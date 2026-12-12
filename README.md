@@ -1,1 +1,27 @@
-# streamer-hilfen
+# Streamer-Hilfen
+
+Kleine Helfer für Twitch-Streams mit OBS und Streamer.bot von [Areadox Gaming](https://areadox.de). Alles ist kostenlos und quelloffen.
+
+| Ordner | Was es macht |
+|---|---|
+| [`shoutout-overlay`](shoutout-overlay) | Shoutout-Karte mit Profilbild in OBS, ausgelöst über `!so` oder bei Raids per Streamer.bot |
+| [`overlay-server`](overlay-server) | Webserver fürs Heimnetz (Caddy + Samba in Docker), der deine HTML-Overlays für OBS ausliefert; Dateien einfach per Netzwerkfreigabe hochladen |
+
+Jeder Ordner hat eine eigene Anleitung.
+
+## Weitere Streaming-Tools von areadox
+
+Diese Tools haben jeweils ein eigenes Repo mit fertigen Downloads:
+
+- [Subathon-Tool](https://github.com/areadox/Subathon-Tool): Subathon-Timer für OBS und Streamer.bot
+- [CyberGiveaway](https://github.com/areadox/giveaway_tool): Giveaway-Tool mit OBS-Overlay
+- [ChatGameOverlay](https://github.com/areadox/ChatGameOverlay): Twitch-Chat immer im Vordergrund über dem Spiel
+- [Jellyfin Stream Music](https://github.com/areadox/jellyfin_overlay): Musik vom eigenen Jellyfin-Server mit Now-Playing-Overlay
+- [Kanalwache](https://github.com/areadox/Kanalwache): schaut automatisch zu, sobald deine Lieblingskanäle live gehen
+- [areadox-blur](https://github.com/areadox/areadox-blur): Weichzeichner-Plugin für OBS
+
+## Lizenz
+
+Copyright (C) 2026 areadox
+
+Die Streamer-Hilfen sind freie Software: Sie dürfen sie unter den Bedingungen der **GNU General Public License, Version 3** oder (nach Ihrer Wahl) jeder späteren Version weitergeben und verändern – auch gewerblich. Wer eine veränderte Version weitergibt, muss deren Quellcode ebenfalls unter der GPL offenlegen. Sie werden ohne jede Gewährleistung bereitgestellt. Den vollständigen Text finden Sie in [LICENSE](LICENSE).

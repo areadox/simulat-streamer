@@ -1,0 +1,15 @@
+# Overlay-Server – nur im internen Netz verwenden!
+# Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+
+:80 {
+	root * /srv
+
+	# OBS soll geänderte Overlays sofort sehen, nichts zwischenspeichern
+	header Cache-Control "no-store"
+
+	# Overlays dürfen Dateien voneinander laden (Schriften, JSON, Bilder)
+	header Access-Control-Allow-Origin "*"
+
+	# Ordnerübersicht im Browser, praktisch zum Kopieren der Links
+	file_server browse
+}

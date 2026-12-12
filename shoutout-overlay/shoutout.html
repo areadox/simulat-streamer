@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Shoutout-Overlay</title>
+<!--
+  Shoutout-Overlay für OBS (Browserquelle) + Streamer.bot
+  Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+
+  URL-Parameter (alle optional):
+    host=127.0.0.1     Adresse des Streamer.bot-WebSocket-Servers
+    port=8080          Port des Streamer.bot-WebSocket-Servers
+    passwort=...       Passwort, falls in Streamer.bot gesetzt
+    dauer=10           Anzeigedauer in Sekunden
+    farbe=9146ff       Akzentfarbe (Hex ohne #)
+    position=unten     oben | unten | mitte
+    text=Schaut%20vorbei%20bei   Überschrift über dem Namen
+    test=1             zeigt sofort einen Beispiel-Shoutout
+-->
+<style>
+  :root { --akzent: #9146ff; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
+    font-family: "Segoe UI", "Inter", system-ui, sans-serif; }
+  #buehne { position: absolute; inset: 0; display: flex; justify-content: center; padding: 40px; box-sizing: border-box; }
+  #buehne.unten { align-items: flex-end; }
+  #buehne.oben  { align-items: flex-start; }
+  #buehne.mitte { align-items: center; }
+
+  .karte { display: flex; align-items: center; gap: 24px; min-width: 520px; max-width: 900px;
+    padding: 20px 32px 20px 20px; border-radius: 18px; color: #fff;
+    background: linear-gradient(135deg, rgba(20,18,30,.94), rgba(35,28,55,.94));
+    border: 2px solid var(--akzent); box-shadow: 0 0 28px color-mix(in srgb, var(--akzent) 55%, transparent), 0 12px 40px rgba(0,0,0,.5);
+    opacity: 0; transform: translateY(40px) scale(.96); transition: opacity .5s ease, transform .5s cubic-bezier(.2,.9,.3,1.2); }
+  .karte.sichtbar { opacity: 1; transform: none; }
+  .bild { width: 112px; height: 112px; border-radius: 50%; flex: none; position: relative;
+    border: 4px solid var(--akzent); background: #2a2340 center/cover no-repeat;
+    display: flex; align-items: center; justify-content: center; font-size: 44px; font-weight: 700; }
+  .bild::after { content: ""; position: absolute; inset: -10px; border-radius: 50%;
+    border: 2px solid var(--akzent); opacity: .6; animation: puls 1.6s ease-out infinite; }
+  @keyframes puls { from { transform: scale(.9); opacity: .7; } to { transform: scale(1.25); opacity: 0; } }
+  .ueber { font-size: 18px; letter-spacing: .12em; text-transform: uppercase; color: var(--akzent); font-weight: 700; }
+  .name { font-size: 46px; font-weight: 800; line-height: 1.1; margin: 2px 0 6px; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  .spiel { font-size: 20px; opacity: .9; }
+  .spiel:empty { display: none; }
+  .link { font-size: 17px; opacity: .7; margin-top: 4px; }
+  .balken { height: 4px; background: var(--akzent); border-radius: 2px; margin-top: 10px; transform-origin: left; }
+  #status { position: absolute; right: 6px; bottom: 6px; width: 8px; height: 8px; border-radius: 50%; background: #e33; }
+  #status.ok { display: none; }
+</style>
+</head>
+<body>
+<div id="buehne"></div>
+<div id="status" title="keine Verbindung zu Streamer.bot"></div>
+<script>
+"use strict";
+const p = new URLSearchParams(location.search);
+const CFG = {
+  host: p.get("host") || "127.0.0.1",
+  port: p.get("port") || "8080",
+  passwort: p.get("passwort") || p.get("password") || "",
+  dauer: Math.max(3, Number(p.get("dauer")) || 10),
+  farbe: (p.get("farbe") || "9146ff").replace(/[^0-9a-fA-F]/g, ""),
+  position: ["oben", "unten", "mitte"].includes(p.get("position")) ? p.get("position") : "unten",
+  text: p.get("text") || "Schaut vorbei bei",
+};
+document.documentElement.style.setProperty("--akzent", "#" + CFG.farbe);
+const buehne = document.getElementById("buehne");
+buehne.className = CFG.position;
+const statusPunkt = document.getElementById("status");
+
+/* ---------- Warteschlange: mehrere Shoutouts nacheinander ---------- */
+const schlange = [];
+let laeuft = false;
+
+function einreihen(so) {
+  if (!so || !(so.login || so.name)) return;
+  schlange.push(so);
+  if (!laeuft) naechster();
+}
+
+function naechster() {
+  const so = schlange.shift();
+  if (!so) { laeuft = false; return; }
+  laeuft = true;
+  const name = so.name || so.login;
+  const login = (so.login || name).toLowerCase();
+
+  const karte = document.createElement("div");
+  karte.className = "karte";
+  const bild = document.createElement("div");
+  bild.className = "bild";
+  if (so.avatar) bild.style.backgroundImage = `url("${String(so.avatar).replace(/"/g, "%22")}")`;
+  else bild.textContent = name.charAt(0).toUpperCase();
+
+  const txt = document.createElement("div");
+  txt.style.flex = "1";
+  const el = (cls, t) => { const d = document.createElement("div"); d.className = cls; d.textContent = t; return d; };
+  txt.append(
+    el("ueber", CFG.text),
+    el("name", name),
+    el("spiel", so.spiel ? "Zuletzt gespielt: " + so.spiel : ""),
+    el("link", "twitch.tv/" + login),
+  );
+  const balken = el("balken", "");
+  txt.append(balken);
+  karte.append(bild, txt);
+  buehne.replaceChildren(karte);
+
+  requestAnimationFrame(() => requestAnimationFrame(() => karte.classList.add("sichtbar")));
+  balken.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
+                 { duration: CFG.dauer * 1000, easing: "linear", fill: "forwards" });
+
+  setTimeout(() => {
+    karte.classList.remove("sichtbar");
+    setTimeout(() => { karte.remove(); setTimeout(naechster, 400); }, 600);
+  }, CFG.dauer * 1000);
+}
+
+/* ---------- SHA-256 (ohne crypto.subtle, das in OBS über http:// fehlen kann) ---------- */
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+  return out;
+}
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = u => btoa(String.fromCharCode(...u));
+
+/* ---------- Verbindung zu Streamer.bot ---------- */
+function verbinden() {
+  let ws;
+  try { ws = new WebSocket(`ws://${CFG.host}:${CFG.port}/`); }
+  catch { setTimeout(verbinden, 3000); return; }
+
+  const abonnieren = () => ws.send(JSON.stringify({
+    request: "Subscribe", id: "so-sub", events: { General: ["Custom"] },
+  }));
+
+  ws.onmessage = ev => {
+    let msg; try { msg = JSON.parse(ev.data); } catch { return; }
+
+    if (msg.request === "Hello") {
+      if (msg.authentication) {
+        const { salt, challenge } = msg.authentication;
+        const secret = b64(sha256(utf8(CFG.passwort + salt)));
+        const auth = b64(sha256(utf8(secret + challenge)));
+        ws.send(JSON.stringify({ request: "Authenticate", id: "so-auth", authentication: auth }));
+      } else abonnieren();
+      return;
+    }
+    if (msg.id === "so-auth") {
+      if (msg.status === "ok") abonnieren();
+      else console.warn("Streamer.bot: Passwort falsch");
+      return;
+    }
+    if (msg.id === "so-sub") { statusPunkt.className = msg.status === "ok" ? "ok" : ""; return; }
+
+    if (msg.event && msg.event.source === "General" && msg.event.type === "Custom") {
+      let d = msg.data;
+      if (typeof d === "string") { try { d = JSON.parse(d); } catch { return; } }
+      if (d && d.data && !d.typ && !d.type) d = d.data;
+      if (d && (d.typ === "shoutout" || d.type === "shoutout")) einreihen(d);
+    }
+  };
+  ws.onopen = () => { /* Streamer.bot schickt von sich aus "Hello" */ setTimeout(() => {
+    if (statusPunkt.className !== "ok" && ws.readyState === 1) abonnieren(); }, 1500); };
+  ws.onclose = () => { statusPunkt.className = ""; setTimeout(verbinden, 3000); };
+  ws.onerror = () => ws.close();
+}
+
+if (p.get("test")) {
+  statusPunkt.className = "ok";
+  einreihen({ typ: "shoutout", name: "BeispielStreamer", login: "beispielstreamer", spiel: "EVE Online", avatar: "" });
+} else {
+  verbinden();
+}
+</script>
+</body>
+</html>

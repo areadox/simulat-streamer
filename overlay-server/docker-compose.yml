@@ -1,0 +1,38 @@
+# Overlay-Server: Caddy liefert HTML-Overlays für OBS aus, Samba stellt den
+# Ordner als Netzwerkfreigabe bereit (Dateien einfach vom Windows-PC hineinkopieren).
+# Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+#
+# Start:   cp .env.example .env   (Werte anpassen)
+#          docker compose up -d
+# Overlays: http://<server-ip>:8090/<ordner>/<datei>.html
+
+services:
+  overlays:
+    image: caddy:2-alpine
+    container_name: stream-overlays
+    restart: unless-stopped
+    ports:
+      - "${OVERLAY_PORT:-8090}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./overlays:/srv:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  samba:
+    image: ghcr.io/servercontainers/samba:latest
+    container_name: stream-overlays-samba
+    restart: unless-stopped
+    ports:
+      - "445:445"
+    environment:
+      # Benutzer und Passwort für die Freigabe (aus der .env)
+      - "ACCOUNT_${SMB_USER:-streamer}=${SMB_PASSWORD:?SMB_PASSWORD in .env setzen}"
+      - "UID_${SMB_USER:-streamer}=${SMB_UID:-1000}"
+      - "SAMBA_VOLUME_CONFIG_overlays=[overlays]; path=/shares/overlays; valid users = ${SMB_USER:-streamer}; guest ok = no; read only = no; browseable = yes; force user = ${SMB_USER:-streamer}"
+    volumes:
+      - ./overlays:/shares/overlays
+
+volumes:
+  caddy_data:
+  caddy_config:
