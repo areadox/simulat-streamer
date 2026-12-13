@@ -1,66 +1,98 @@
-// Shoutout-Overlay – Code für Streamer.bot (Sub-Action "Execute C# Code")
-// Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
-//
-// Voraussetzung: Davor in derselben Action die Sub-Action
-// "Twitch > User > Get User Info for Target" ausführen.
-// Der Code schickt die Daten per WebSocket an alle verbundenen Overlays.
-
 using System;
-using System.Text;
-
+using System.Collections.Generic;
+using Newtonsoft.Json;
+ 
+// Streamer.bot – Sub-Action "Core > C# > Execute C# Code" in der Action "Shoutout"
+// Die Action wird auf drei Wegen gestartet:
+//   1) Befehl !so / !shoutout          -> Daten ans Overlay schicken
+//   2) Twitch > Chat > First Words      -> dasselbe automatisch für bekannte Streamer
+//      Twitch > Raid                    -> dasselbe automatisch für JEDEN Raider
+//   3) vom Overlay selbst (soModus)     -> sobald die Karte in der Gaming-Szene
+//                                          erscheint: Chat-Nachricht + Twitch-Shoutout
+//
+// Sounds: einfach "sounds\<loginname>.mp3" neben die shoutout.html legen.
+//
+// Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
 public class CPHInline
 {
+    // ===== Bekannte Streamer: Login-Name -> eigener Text ("" = kein Text) =====
+    static readonly Dictionary<string, string> Bekannte =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        // Beispiele – durch deine eigenen Freunde ersetzen:
+        { "beispielkanal", "Mein Lieblings-Streamer!" },
+        { "nochjemand",    "" },
+    };
+ 
+    // ===== Was soll passieren, wenn die Karte erscheint? =====
+    const bool ChatNachricht  = true;  // Nachricht mit Link in den Chat
+    const bool TwitchShoutout = true;  // offizieller Twitch-Shoutout (/shoutout)
+ 
     public bool Execute()
     {
-        string login  = Arg("targetUserName", Arg("userName", ""));
-        string name   = Arg("targetUser", Arg("user", login));
-        string avatar = Arg("targetUserProfileImageUrl", "");
-        string spiel  = Arg("game", Arg("targetGame", ""));
-
-        if (string.IsNullOrWhiteSpace(login))
+        // ---------- 3) Rückmeldung vom Overlay: Karte ist gerade erschienen ----------
+        if (args.ContainsKey("soModus"))
         {
-            CPH.LogWarn("Shoutout-Overlay: kein Benutzer gefunden");
-            return false;
-        }
-
-        string json = "{"
-            + "\"typ\":\"shoutout\","
-            + "\"login\":" + Quote(login) + ","
-            + "\"name\":" + Quote(name) + ","
-            + "\"avatar\":" + Quote(avatar) + ","
-            + "\"spiel\":" + Quote(spiel)
-            + "}";
-
-        CPH.WebsocketBroadcastJson(json);
-        return true;
-    }
-
-    private string Arg(string key, string fallback)
-    {
-        object v;
-        if (args.TryGetValue(key, out v) && v != null && !string.IsNullOrWhiteSpace(v.ToString()))
-            return v.ToString().Trim();
-        return fallback;
-    }
-
-    private static string Quote(string s)
-    {
-        var sb = new StringBuilder("\"");
-        foreach (char c in s ?? "")
-        {
-            switch (c)
+            string l = args.TryGetValue("soLogin", out var a) ? a?.ToString() : "";
+            string n = args.TryGetValue("soName",  out var b) ? b?.ToString() : l;
+            string g = args.TryGetValue("soSpiel", out var c) ? c?.ToString() : "";
+            if (string.IsNullOrWhiteSpace(l)) return false;
+ 
+            if (ChatNachricht)
             {
-                case '"':  sb.Append("\\\""); break;
-                case '\\': sb.Append("\\\\"); break;
-                case '\n': sb.Append("\\n"); break;
-                case '\r': sb.Append("\\r"); break;
-                case '\t': sb.Append("\\t"); break;
-                default:
-                    if (c < 0x20) sb.AppendFormat("\\u{0:x4}", (int)c);
-                    else sb.Append(c);
-                    break;
+                string spielText = string.IsNullOrWhiteSpace(g) ? "" : $" – zuletzt gespielt: {g}";
+                CPH.SendMessage($"Schaut unbedingt bei {n} vorbei: https://twitch.tv/{l}{spielText}");
+            }
+            if (TwitchShoutout)
+                CPH.TwitchSendShoutoutByLogin(l);
+            return true;
+        }
+ 
+        // ---------- 1) und 2): Daten holen und ans Overlay schicken ----------
+        bool istBefehl = args.ContainsKey("command");
+        bool istRaid = args.ContainsKey("viewers")
+            || (args.TryGetValue("__source", out var quelle) && quelle?.ToString() == "TwitchRaid");
+        string login = null;
+ 
+        if (istBefehl)
+        {
+            if (args.TryGetValue("input0", out var eingabe)) login = eingabe?.ToString();
+            if (string.IsNullOrWhiteSpace(login))
+            {
+                CPH.SendMessage("Benutzung: !so @streamername");
+                return false;
             }
         }
-        return sb.Append('"').ToString();
+        else
+        {
+            if (args.TryGetValue("userName", out var u)) login = u?.ToString();
+        }
+ 
+        if (string.IsNullOrWhiteSpace(login)) return false;
+        login = login.Trim().TrimStart('@').ToLower();
+ 
+        // Automatischer Modus (First Words): nur für bekannte Streamer – Raider bekommen immer einen Shoutout
+        if (!istBefehl && !istRaid && !Bekannte.ContainsKey(login)) return true;
+ 
+        var info = CPH.TwitchGetExtendedUserInfoByLogin(login);
+        if (info == null)
+        {
+            if (istBefehl) CPH.SendMessage($"Streamer \"{login}\" wurde nicht gefunden.");
+            return false;
+        }
+ 
+        Bekannte.TryGetValue(login, out var notiz);
+ 
+        var daten = new
+        {
+            typ    = "areadox-so",
+            login  = info.UserLogin,
+            name   = info.UserName,
+            avatar = info.ProfileImageUrl,
+            spiel  = info.Game ?? "",
+            notiz  = notiz ?? ""
+        };
+        CPH.WebsocketBroadcastJson(JsonConvert.SerializeObject(daten));
+        return true;
     }
 }

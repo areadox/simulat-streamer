@@ -1,122 +1,235 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="utf-8">
-<title>Shoutout-Overlay</title>
+<meta charset="UTF-8">
+<title>Shoutout-Overlay (Streamer.bot)</title>
 <!--
   Shoutout-Overlay für OBS (Browserquelle) + Streamer.bot
   Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
-
-  URL-Parameter (alle optional):
-    host=127.0.0.1     Adresse des Streamer.bot-WebSocket-Servers
-    port=8080          Port des Streamer.bot-WebSocket-Servers
-    passwort=...       Passwort, falls in Streamer.bot gesetzt
-    dauer=10           Anzeigedauer in Sekunden
-    farbe=9146ff       Akzentfarbe (Hex ohne #)
-    position=unten     oben | unten | mitte
-    text=Schaut%20vorbei%20bei   Überschrift über dem Namen
-    test=1             zeigt sofort einen Beispiel-Shoutout
+  Anleitung und URL-Parameter: README.md
 -->
 <style>
-  :root { --akzent: #9146ff; }
-  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
-    font-family: "Segoe UI", "Inter", system-ui, sans-serif; }
-  #buehne { position: absolute; inset: 0; display: flex; justify-content: center; padding: 40px; box-sizing: border-box; }
-  #buehne.unten { align-items: flex-end; }
-  #buehne.oben  { align-items: flex-start; }
-  #buehne.mitte { align-items: center; }
+  /* ====== Aussehen ====== */
+  :root {
+    --akzent: #00e5ff;      /* Leuchtfarbe */
+    --akzent2: #9146ff;     /* Twitch-Lila */
+    --hintergrund: rgba(12, 14, 24, 0.92);
+    --text: #ffffff;
+    --text2: #a9b4c8;
+  }
+  html, body {
+    margin: 0; padding: 0;
+    background: transparent;
+    overflow: hidden;
+    font-family: "Segoe UI", "Inter", Arial, sans-serif;
+  }
+  #buehne {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .karte {
+    display: flex; align-items: center; gap: 22px;
+    min-width: 520px; max-width: 760px;
+    padding: 20px 32px 20px 20px;
+    background: var(--hintergrund);
+    border: 2px solid var(--akzent);
+    border-radius: 18px;
+    box-shadow: 0 0 25px rgba(0, 229, 255, .45), inset 0 0 20px rgba(145, 70, 255, .25);
+    color: var(--text);
+    transform: scale(0);
+    opacity: 0;
+  }
+  .karte.rein { animation: plopp .6s cubic-bezier(.2,1.6,.4,1) forwards; }
+  .karte.raus { animation: weg .4s ease-in forwards; }
+  @keyframes plopp {
+    0%   { transform: scale(0);    opacity: 0; }
+    60%  { transform: scale(1.12); opacity: 1; }
+    100% { transform: scale(1);    opacity: 1; }
+  }
+  @keyframes weg {
+    0%   { transform: scale(1);    opacity: 1; }
+    30%  { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(0);    opacity: 0; }
+  }
 
-  .karte { display: flex; align-items: center; gap: 24px; min-width: 520px; max-width: 900px;
-    padding: 20px 32px 20px 20px; border-radius: 18px; color: #fff;
-    background: linear-gradient(135deg, rgba(20,18,30,.94), rgba(35,28,55,.94));
-    border: 2px solid var(--akzent); box-shadow: 0 0 28px color-mix(in srgb, var(--akzent) 55%, transparent), 0 12px 40px rgba(0,0,0,.5);
-    opacity: 0; transform: translateY(40px) scale(.96); transition: opacity .5s ease, transform .5s cubic-bezier(.2,.9,.3,1.2); }
-  .karte.sichtbar { opacity: 1; transform: none; }
-  .bild { width: 112px; height: 112px; border-radius: 50%; flex: none; position: relative;
-    border: 4px solid var(--akzent); background: #2a2340 center/cover no-repeat;
-    display: flex; align-items: center; justify-content: center; font-size: 44px; font-weight: 700; }
-  .bild::after { content: ""; position: absolute; inset: -10px; border-radius: 50%;
-    border: 2px solid var(--akzent); opacity: .6; animation: puls 1.6s ease-out infinite; }
-  @keyframes puls { from { transform: scale(.9); opacity: .7; } to { transform: scale(1.25); opacity: 0; } }
-  .ueber { font-size: 18px; letter-spacing: .12em; text-transform: uppercase; color: var(--akzent); font-weight: 700; }
-  .name { font-size: 46px; font-weight: 800; line-height: 1.1; margin: 2px 0 6px; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
-  .spiel { font-size: 20px; opacity: .9; }
-  .spiel:empty { display: none; }
-  .link { font-size: 17px; opacity: .7; margin-top: 4px; }
-  .balken { height: 4px; background: var(--akzent); border-radius: 2px; margin-top: 10px; transform-origin: left; }
-  #status { position: absolute; right: 6px; bottom: 6px; width: 8px; height: 8px; border-radius: 50%; background: #e33; }
-  #status.ok { display: none; }
+  .avatar-wrap { position: relative; flex: 0 0 auto; width: 120px; height: 120px; }
+  .avatar-wrap::before {
+    content: ""; position: absolute; inset: -6px; border-radius: 50%;
+    background: conic-gradient(var(--akzent), var(--akzent2), var(--akzent));
+    animation: dreh 3s linear infinite;
+  }
+  @keyframes dreh { to { transform: rotate(360deg); } }
+  .avatar {
+    position: relative; width: 120px; height: 120px; border-radius: 50%;
+    object-fit: cover; border: 4px solid #0c0e18; background: #222;
+  }
+  .infos { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .titel { font-size: 18px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--akzent); }
+  .name {
+    font-size: 40px; font-weight: 800; line-height: 1.1;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    text-shadow: 0 0 12px rgba(0, 229, 255, .5);
+  }
+  .spiel { font-size: 20px; color: var(--text2); }
+  .notiz { font-size: 20px; font-style: italic; }
+  .link  { font-size: 20px; font-weight: 600; color: var(--akzent2); filter: brightness(1.4); }
+  .leer  { display: none; }
 </style>
 </head>
 <body>
 <div id="buehne"></div>
-<div id="status" title="keine Verbindung zu Streamer.bot"></div>
-<script>
-"use strict";
-const p = new URLSearchParams(location.search);
-const CFG = {
-  host: p.get("host") || "127.0.0.1",
-  port: p.get("port") || "8080",
-  passwort: p.get("passwort") || p.get("password") || "",
-  dauer: Math.max(3, Number(p.get("dauer")) || 10),
-  farbe: (p.get("farbe") || "9146ff").replace(/[^0-9a-fA-F]/g, ""),
-  position: ["oben", "unten", "mitte"].includes(p.get("position")) ? p.get("position") : "unten",
-  text: p.get("text") || "Schaut vorbei bei",
-};
-document.documentElement.style.setProperty("--akzent", "#" + CFG.farbe);
-const buehne = document.getElementById("buehne");
-buehne.className = CFG.position;
-const statusPunkt = document.getElementById("status");
 
-/* ---------- Warteschlange: mehrere Shoutouts nacheinander ---------- */
-const schlange = [];
+<script>
+/* =====================================================================
+   EINSTELLUNGEN
+   Per URL überschreibbar, z. B.: shoutout.html?dauer=10&szene=Game
+   ===================================================================== */
+const CONFIG = {
+  streamerbot: "ws://127.0.0.1:8080/",   // WebSocket-Server von Streamer.bot
+  dauer: 12,                             // Sekunden pro Karte
+  titel: "Schaut mal vorbei!",
+  soundOrdner: "sounds/",                // Ordner neben dieser Datei
+  lautstaerke: 0.8,                      // 0.0 – 1.0
+  mindestDauer: 4,                       // Sekunden – Karte bleibt mind. so lange, auch bei kurzem Sound
+  szene: "Game",                       // Name deiner Gaming-Szene in OBS (genau so geschrieben!)
+  aktion: "Shoutout",                    // Name der Action in Streamer.bot (für Chat + Twitch-Shoutout)
+};
+const p = new URLSearchParams(location.search);
+if (p.get("sb"))    CONFIG.streamerbot = p.get("sb");
+if (p.get("dauer")) CONFIG.dauer = Number(p.get("dauer"));
+if (p.get("titel")) CONFIG.titel = p.get("titel");
+if (p.get("lautstaerke")) CONFIG.lautstaerke = Number(p.get("lautstaerke"));
+if (p.has("szene")) CONFIG.szene = p.get("szene");
+if (p.get("text"))  CONFIG.titel = p.get("text");
+if (p.get("aktion")) CONFIG.aktion = p.get("aktion");
+if (p.get("host") || p.get("port"))
+  CONFIG.streamerbot = "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + "/";
+const PASSWORT = p.get("passwort") || p.get("password") || "";
+if (/^[0-9a-f]{6}$/i.test(p.get("farbe") || "")) document.documentElement.style.setProperty("--akzent", "#" + p.get("farbe"));
+const POSITION = { oben: "flex-start", mitte: "center", unten: "flex-end" }[p.get("position") || "mitte"] || "center";
+
+// Spielt sounds/<loginname>.mp3 – gibt es die nicht, dann sounds/standard.mp3.
+// Liefert ein Promise, das erfüllt wird, wenn der Sound zu Ende ist
+// (true) bzw. sofort, wenn es keinen Sound gibt (false).
+function spieleSound(login) {
+  const kandidaten = [
+    CONFIG.soundOrdner + login + ".mp3",
+    CONFIG.soundOrdner + "standard.mp3",
+  ];
+  return new Promise(fertig => {
+    const versuch = i => {
+      if (i >= kandidaten.length) { fertig(false); return; }
+      const audio = new Audio(kandidaten[i]);
+      audio.volume = CONFIG.lautstaerke;
+      audio.onerror = () => versuch(i + 1);
+      audio.onended = () => fertig(true);
+      audio.play().catch(() => {});
+    };
+    versuch(0);
+  });
+}
+
+const warte = ms => new Promise(r => setTimeout(r, ms));
+
+/* ====================== Warteschlange & Anzeige ====================== */
+const warteschlange = [];
 let laeuft = false;
 
-function einreihen(so) {
-  if (!so || !(so.login || so.name)) return;
-  schlange.push(so);
-  if (!laeuft) naechster();
+// Nur in der Gaming-Szene abspielen. Außerhalb von OBS (normaler Browser) immer aktiv.
+let aktiv = !window.obsstudio;
+function setzeAktiv(wert) {
+  aktiv = wert;
+  if (typeof status === "function" && debug) status(aktiv ? "Gaming-Szene aktiv ✔" : "Andere Szene – Shoutouts warten (" + warteschlange.length + ")");
+  if (aktiv && !laeuft) naechste();
 }
 
-function naechster() {
-  const so = schlange.shift();
-  if (!so) { laeuft = false; return; }
-  laeuft = true;
-  const name = so.name || so.login;
-  const login = (so.login || name).toLowerCase();
+function einreihen(d) {
+  warteschlange.push(d);
+  if (!laeuft && aktiv) naechste();
+}
 
+async function naechste() {
+  if (!aktiv) { laeuft = false; return; }   // Szene gewechselt -> Rest wartet
+  const d = warteschlange.shift();
+  if (!d) { laeuft = false; return; }
+  laeuft = true;
+
+  const login = String(d.login || "").toLowerCase();
   const karte = document.createElement("div");
   karte.className = "karte";
-  const bild = document.createElement("div");
-  bild.className = "bild";
-  if (so.avatar) bild.style.backgroundImage = `url("${String(so.avatar).replace(/"/g, "%22")}")`;
-  else bild.textContent = name.charAt(0).toUpperCase();
+  karte.innerHTML = `
+    <div class="avatar-wrap"><img class="avatar" alt=""></div>
+    <div class="infos">
+      <div class="titel"></div><div class="name"></div>
+      <div class="notiz"></div><div class="spiel"></div><div class="link"></div>
+    </div>`;
+  const img = karte.querySelector(".avatar");
+  karte.querySelector(".titel").textContent = CONFIG.titel;
+  karte.querySelector(".name").textContent = d.name || login;
+  const notiz = karte.querySelector(".notiz");
+  d.notiz ? (notiz.textContent = d.notiz) : notiz.classList.add("leer");
+  const spiel = karte.querySelector(".spiel");
+  d.spiel ? (spiel.textContent = "Zuletzt gespielt: " + d.spiel) : spiel.classList.add("leer");
+  karte.querySelector(".link").textContent = "twitch.tv/" + login;
 
-  const txt = document.createElement("div");
-  txt.style.flex = "1";
-  const el = (cls, t) => { const d = document.createElement("div"); d.className = cls; d.textContent = t; return d; };
-  txt.append(
-    el("ueber", CFG.text),
-    el("name", name),
-    el("spiel", so.spiel ? "Zuletzt gespielt: " + so.spiel : ""),
-    el("link", "twitch.tv/" + login),
-  );
-  const balken = el("balken", "");
-  txt.append(balken);
-  karte.append(bild, txt);
-  buehne.replaceChildren(karte);
+  // Profilbild laden, bevor die Karte einfliegt
+  await new Promise(res => {
+    img.onload = img.onerror = res;
+    img.src = d.avatar || "";
+    if (!d.avatar) res();
+    setTimeout(res, 3000);
+  });
 
-  requestAnimationFrame(() => requestAnimationFrame(() => karte.classList.add("sichtbar")));
-  balken.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
-                 { duration: CFG.dauer * 1000, easing: "linear", fill: "forwards" });
+  document.getElementById("buehne").appendChild(karte);
+  requestAnimationFrame(() => karte.classList.add("rein"));
+  meldeAnStreamerbot(d);   // jetzt erst Chat-Nachricht + Twitch-Shoutout
+  const start = Date.now();
+  // Mit Sound: so lange wie der Sound (mind. mindestDauer, max. 60 s).
+  // Ohne Sound: CONFIG.dauer Sekunden.
+  const hatteSound = await Promise.race([spieleSound(login), warte(60000).then(() => true)]);
+  const soll = (hatteSound ? CONFIG.mindestDauer : CONFIG.dauer) * 1000;
+  const rest = soll - (Date.now() - start);
+  if (rest > 0) await warte(rest);
 
-  setTimeout(() => {
-    karte.classList.remove("sichtbar");
-    setTimeout(() => { karte.remove(); setTimeout(naechster, 400); }, 600);
-  }, CFG.dauer * 1000);
+  karte.classList.remove("rein");
+  karte.style.transform = "scale(1)"; karte.style.opacity = "1";
+  karte.classList.add("raus");
+  setTimeout(() => { karte.remove(); setTimeout(naechste, 300); }, 450);
 }
 
-/* ---------- SHA-256 (ohne crypto.subtle, das in OBS über http:// fehlen kann) ---------- */
+/* ===================== Verbindung zu Streamer.bot ===================== */
+// Statusanzeige zur Fehlersuche: so-overlay.html?debug=1
+const debug = p.get("debug");
+const statusEl = document.createElement("div");
+statusEl.style.cssText = "position:absolute;top:10px;left:10px;padding:6px 12px;background:#000c;color:#fff;font:16px monospace;border-radius:6px;white-space:pre";
+if (debug) document.body.appendChild(statusEl);
+function status(text) { statusEl.textContent = text; console.log("[SO]", text); }
+
+function findeShoutout(d) {
+  if (!d || typeof d !== "object") return null;
+  if (d.typ === "areadox-so") return d;
+  // Streamer.bot verpackt Broadcasts als Event "General.Custom" -> Inhalt steckt in d.data
+  let inhalt = d.data;
+  if (typeof inhalt === "string") { try { inhalt = JSON.parse(inhalt); } catch { return null; } }
+  if (inhalt && inhalt.typ === "areadox-so") return inhalt;
+  return null;
+}
+
+let sbSocket = null;
+
+// Sagt Streamer.bot: "Karte ist jetzt zu sehen" -> Action schreibt in den Chat
+function meldeAnStreamerbot(d) {
+  if (!d.login || d.test) return;
+  if (!sbSocket || sbSocket.readyState !== WebSocket.OPEN) return;
+  sbSocket.send(JSON.stringify({
+    request: "DoAction",
+    id: "areadox-so-" + Date.now(),
+    action: { name: CONFIG.aktion },
+    args: { soModus: "angezeigt", soLogin: d.login, soName: d.name || d.login, soSpiel: d.spiel || "" },
+  }));
+}
+
+// SHA-256 für die Passwort-Anmeldung (crypto.subtle fehlt in OBS über http://)
 function sha256(bytes) {
   const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
   const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
@@ -147,54 +260,76 @@ function sha256(bytes) {
 const utf8 = s => new TextEncoder().encode(s);
 const b64 = u => btoa(String.fromCharCode(...u));
 
-/* ---------- Verbindung zu Streamer.bot ---------- */
 function verbinden() {
-  let ws;
-  try { ws = new WebSocket(`ws://${CFG.host}:${CFG.port}/`); }
-  catch { setTimeout(verbinden, 3000); return; }
-
-  const abonnieren = () => ws.send(JSON.stringify({
-    request: "Subscribe", id: "so-sub", events: { General: ["Custom"] },
-  }));
-
+  status("Verbinde mit " + CONFIG.streamerbot + " …");
+  const ws = new WebSocket(CONFIG.streamerbot);
+  sbSocket = ws;
+  let abonniert = false;
+  // Für Broadcast-Nachrichten (General.Custom) anmelden
+  const abonnieren = () => {
+    if (abonniert || ws.readyState !== WebSocket.OPEN) return;
+    abonniert = true;
+    ws.send(JSON.stringify({ request: "Subscribe", id: "areadox-so-sub", events: { General: ["Custom"] } }));
+    status("Verbunden ✔ – warte auf Shoutout");
+  };
+  ws.onopen = () => setTimeout(abonnieren, 1500);   // falls Streamer.bot kein „Hello“ schickt
   ws.onmessage = ev => {
-    let msg; try { msg = JSON.parse(ev.data); } catch { return; }
-
-    if (msg.request === "Hello") {
-      if (msg.authentication) {
-        const { salt, challenge } = msg.authentication;
-        const secret = b64(sha256(utf8(CFG.passwort + salt)));
-        const auth = b64(sha256(utf8(secret + challenge)));
-        ws.send(JSON.stringify({ request: "Authenticate", id: "so-auth", authentication: auth }));
+    let d;
+    try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.request === "Hello") {
+      if (d.authentication) {
+        abonniert = true;   // erst nach erfolgreicher Anmeldung
+        const secret = b64(sha256(utf8(PASSWORT + d.authentication.salt)));
+        ws.send(JSON.stringify({ request: "Authenticate", id: "areadox-so-auth", authentication: b64(sha256(utf8(secret + d.authentication.challenge))) }));
       } else abonnieren();
       return;
     }
-    if (msg.id === "so-auth") {
-      if (msg.status === "ok") abonnieren();
-      else console.warn("Streamer.bot: Passwort falsch");
+    if (d.id === "areadox-so-auth") {
+      if (d.status === "ok") { abonniert = false; abonnieren(); }
+      else status("Passwort falsch – ?passwort=… angeben");
       return;
     }
-    if (msg.id === "so-sub") { statusPunkt.className = msg.status === "ok" ? "ok" : ""; return; }
-
-    if (msg.event && msg.event.source === "General" && msg.event.type === "Custom") {
-      let d = msg.data;
-      if (typeof d === "string") { try { d = JSON.parse(d); } catch { return; } }
-      if (d && d.data && !d.typ && !d.type) d = d.data;
-      if (d && (d.typ === "shoutout" || d.type === "shoutout")) einreihen(d);
-    }
+    if (debug) status("Empfangen: " + ev.data.slice(0, 200));
+    const so = findeShoutout(d);
+    if (so) einreihen(so);
   };
-  ws.onopen = () => { /* Streamer.bot schickt von sich aus "Hello" */ setTimeout(() => {
-    if (statusPunkt.className !== "ok" && ws.readyState === 1) abonnieren(); }, 1500); };
-  ws.onclose = () => { statusPunkt.className = ""; setTimeout(verbinden, 3000); };
+  ws.onclose = () => { status("Keine Verbindung ✘ – neuer Versuch in 3 s"); setTimeout(verbinden, 3000); };
   ws.onerror = () => ws.close();
 }
+verbinden();
+document.getElementById("buehne").style.alignItems = POSITION;
+document.getElementById("buehne").style.padding = "60px 0";
 
-if (p.get("test")) {
-  statusPunkt.className = "ok";
-  einreihen({ typ: "shoutout", name: "BeispielStreamer", login: "beispielstreamer", spiel: "EVE Online", avatar: "" });
-} else {
-  verbinden();
+/* ======================= Szenen-Erkennung in OBS ====================== */
+if (window.obsstudio) {
+  let szeneBekannt = false;
+  if (CONFIG.szene) {
+    // Braucht in den Eigenschaften der Browserquelle:
+    // Seitenberechtigungen = "Lesezugriff auf Benutzerinformationen" (oder höher)
+    try {
+      window.obsstudio.getCurrentScene(s => { szeneBekannt = true; setzeAktiv(s.name === CONFIG.szene); });
+    } catch (e) {}
+    window.addEventListener("obsSceneChanged", e => {
+      szeneBekannt = true;
+      setzeAktiv(e.detail.name === CONFIG.szene);
+    });
+  }
+  // Fallback ohne Berechtigung: Quelle ist aktiv, wenn ihre Szene auf Sendung ist
+  // (funktioniert, wenn die Browserquelle nur in der Gaming-Szene liegt)
+  window.addEventListener("obsSourceActiveChanged", e => {
+    if (!szeneBekannt) setzeAktiv(e.detail.active);
+  });
+  setTimeout(() => {
+    if (!szeneBekannt && debug) status("Szene nicht lesbar – Seitenberechtigungen prüfen");
+  }, 1500);
 }
+
+// Testmodus ohne Streamer.bot: shoutout.html?test=1 oder shoutout.html?test=kanalname
+if (p.get("test")) einreihen({
+  typ: "areadox-so", login: p.get("test") === "1" ? "beispielkanal" : p.get("test"),
+  name: p.get("test") === "1" ? "Beispielkanal" : p.get("test"),
+  avatar: "", spiel: "EVE Online", notiz: "Testkarte", test: true,
+});
 </script>
 </body>
 </html>
