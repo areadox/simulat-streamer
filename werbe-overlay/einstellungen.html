@@ -193,7 +193,7 @@
    ========================================================================== */
 const STANDARD_CFG = {
   modus: 'liste', intervall: 20, start: null, dauer: 14, cooldown: 60, pos: 'unten', lautstaerke: 0.8,
-  hinweis: 'IM CHAT FÜR DEN LINK',
+  hinweis: 'IM CHAT FÜR DEN LINK', chatbei: 'immer',
   werbungen: []
 };
 
@@ -206,12 +206,14 @@ const ALLGEMEIN_FELDER = [
   { k: 'pos', l: 'Position', t: 'select', o: [['unten', 'Unten'], ['mitte', 'Mitte'], ['oben', 'Oben']] },
   { k: 'lautstaerke', l: 'Lautstärke Sounddateien', t: 'range', min: 0, max: 1, step: 0.05 },
   { k: 'hinweis', l: 'Text hinter dem Chatbefehl', t: 'text' },
+  { k: 'chatbei', l: 'Chatnachricht schicken', t: 'select', o: [['immer', 'Bei jeder Einblendung'], ['befehl', 'Nur bei Chatbefehl']] },
 ];
 
 const WERBUNG_FELDER = [
   { k: 'aktiv', l: 'Aktiv (wird eingeblendet)', t: 'check', standard: true },
   { k: 'id', l: 'ID / Ordnername', t: 'text', tip: 'nur a–z, 0–9, - und _ · Dateien liegen in werbung/<ID>/' },
   { k: 'befehl', l: 'Chatbefehl', t: 'text', tip: 'z. B. !github – mehrere mit Komma, leer = keiner' },
+  { k: 'chat', l: 'Chatnachricht', t: 'text', breit: true, tip: 'schreibt der Bot beim Einblenden in den Chat, z. B. der Link · leer = keine' },
   { k: 'farbe', l: 'Farbe', t: 'farbe' },
   { k: 'symbol', l: 'Symbol (wenn kein eigenes Bild)', t: 'select',
     o: [['branch', 'Code / Branch'], ['web', 'Website / Globus'], ['chat', 'Chat / Discord'], ['herz', 'Herz'], ['keins', 'Keins']] },

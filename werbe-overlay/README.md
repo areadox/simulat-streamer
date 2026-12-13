@@ -17,6 +17,7 @@ Blendet in OBS Werbung für deine Kanäle und Projekte ein, z. B. GitHub, Discor
 - beliebig viele Werbungen, jede mit eigener Farbe, eigenem Text, Symbol und Chatbefehl
 - **automatisch** alle X Minuten, *der Reihe nach* oder *zufällig* (nie zweimal dieselbe hintereinander). Gezählt wird nur, solange die Browserquelle sichtbar ist, also z. B. nicht in der Pause-Szene.
 - **Chatbefehle** wie `!github` oder `!discord`. Das Overlay liest den Chat direkt über den Streamer.bot-WebSocket mit, du brauchst dafür keine eigene Action. Nach jeder Einblendung gibt es eine einstellbare Sperre gegen Spam.
+- **Chatnachricht** pro Werbung, z. B. mit dem Link: Der Bot schreibt sie beim Einblenden in den Chat, wahlweise bei jeder Einblendung oder nur beim Chatbefehl
 - bei GitHub-Werbung optional die **zuletzt bearbeiteten Repos** live von GitHub, alternativ eigene Stichpunkte
 - **eigenes Bild, eigener Rahmen und eigener Sound** pro Werbung
 - Änderungen an `werbung.json` und an den Dateien greifen bei der nächsten Einblendung, ohne OBS neu zu laden
@@ -35,7 +36,7 @@ Kopiere den ganzen Ordner `werbe-overlay` dorthin, wo deine Overlays liegen, z. 
 
 Die Action schreibt nur in diesen einen Ordner, und dort nur `werbung.json` sowie `bild.png`, `rahmen.png` und `sound.mp3` in `werbung/<id>/`.
 
-Damit zusätzlich der Link im Chat erscheint, lege in Streamer.bot zu jedem Befehl (z. B. `!github`) einen Command mit einer Action an, die **Send Message to Channel** mit dem Link ausführt. Das Overlay reagiert parallel darauf.
+Damit zusätzlich der Link im Chat erscheint, trag auf der Einstellseite bei der Werbung eine **Chatnachricht** ein. Das Overlay lässt sie beim Einblenden über die Action `Werbung speichern` in den Chat schreiben (über deinen Bot-Account, falls eingerichtet). Eigene Streamer.bot-Commands mit *Send Message to Channel* brauchst du dafür nicht mehr. Hast du noch welche von früher, lösch sie, sonst kommt der Link doppelt. Die Chatnachricht kommt nur, wenn die Browserquelle in OBS geladen ist, und nicht bei der Vorschau oder beim Test aus der Einstellseite.
 
 Eine Werbung aus einer eigenen Action heraus auslösen (Sub-Action *Core → C# → Execute C# Code*):
 
@@ -102,6 +103,7 @@ Breite **1920**, Höhe **1080**. Haken bei *Audio über OBS steuern*, wenn der S
   "pos": "unten",
   "lautstaerke": 0.8,
   "hinweis": "IM CHAT FÜR DEN LINK",
+  "chatbei": "immer",
   "werbungen": [
     {
       "id": "github",
@@ -111,11 +113,14 @@ Breite **1920**, Höhe **1080**. Haken bei *Audio über OBS steuern*, wenn der S
       "kopf": "OPEN SOURCE // REPOSITORY ONLINE",
       "gross": "GITHUB.COM/DEINNAME",
       "text": "SELBST PROGRAMMIERTE TOOLS — KOSTENLOS",
-      "github": "deinname"
+      "github": "deinname",
+      "chat": "Meine Tools: https://github.com/deinname"
     }
   ]
 }
 ```
+
+`chatbei` legt fest, wann die Chatnachricht einer Werbung kommt: `immer` (bei jeder Einblendung, Standard) oder `befehl` (nur, wenn jemand den Chatbefehl schreibt).
 
 Felder einer Werbung (alles außer `id` ist optional):
 
@@ -124,6 +129,7 @@ Felder einer Werbung (alles außer `id` ist optional):
 | `id` | Name des Unterordners in `werbung/` (nur `a–z`, `0–9`, `-`, `_`) |
 | `aktiv` | `false` = wird nicht eingeblendet |
 | `befehl` | Chatbefehl, mehrere mit Komma: `"!discord,!dc"` |
+| `chat` | Chatnachricht beim Einblenden, z. B. `"Mein Discord: https://discord.gg/…"` |
 | `farbe` | `cyan`, `pink`, `gelb`, `lila` oder ein Hex-Wert wie `"#00ff88"` |
 | `symbol` | eingebautes Symbol: `branch`, `web`, `chat`, `herz` oder `keins` |
 | `kopf` | Text im Kopfbalken |

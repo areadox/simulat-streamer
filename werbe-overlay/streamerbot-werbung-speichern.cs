@@ -1,5 +1,6 @@
 // Streamer.bot-Action „Werbung speichern“ für die Einstellseite des Werbe-Overlays.
 // Liest und schreibt werbung.json sowie bild.png / rahmen.png / sound.mp3 in werbung/<id>/.
+// Schreibt außerdem die Chatnachricht einer Werbung in den Chat, wenn das Overlay sie einblendet.
 //
 // Einrichten: Action „Werbung speichern“ anlegen (genau dieser Name), Sub-Action
 // Core → C# → Execute C# Code, diesen Code einfügen, unten ORDNER anpassen, „Compile“ klicken.
@@ -103,6 +104,16 @@ public class CPHInline
                     if (!IdOk(id)) throw new Exception("Ungültige ID: " + id);
                     CPH.WebsocketBroadcastJson("{\"areadox\":\"werbung\",\"id\":" + Str(id) + ",\"test\":true}");
                     break;
+                }
+
+                case "chat":
+                {
+                    // Chatnachricht zur Werbung (kommt vom Overlay beim Einblenden)
+                    string text = Arg("werbungText").Trim();
+                    if (text == "") break;
+                    if (text.Length > 480) text = text.Substring(0, 480);
+                    CPH.SendMessage(text, true);
+                    return true;   // keine Antwort nötig
                 }
 
                 case "umbenennen":

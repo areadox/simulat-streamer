@@ -360,6 +360,7 @@
     pos:        'unten',
     lautstaerke: 0.8,
     hinweis:    'IM CHAT FÜR DEN LINK',
+    chatbei:    'immer',    // Chatnachricht: 'immer' = bei jeder Einblendung, 'befehl' = nur bei Chatbefehl
     werbungen: [
       {
         id: 'beispiel', befehl: '!werbung', symbol: 'chat', farbe: 'cyan',
@@ -379,6 +380,7 @@
   const TEST     = params.get('test') === '1';
   const JSON_DATEI = params.get('liste') || 'werbung.json';
   const VORSCHAU   = params.get('vorschau') === '1';   // eingebettet in einstellungen.html
+  const AKTION     = params.get('aktion') || 'Werbung speichern';   // Streamer.bot-Action für Chatnachrichten
   let vorschauCfg  = null;
   let vorschauTon  = false;
 
@@ -547,6 +549,7 @@
       if (!w) { busy = false; if (DEBUG) console.log('[Werbung] keine passende Werbung', id); return; }
       letzteId = w.id;
       if (quelle === 'Chat') letzteChat[w.id] = Date.now();
+      if (w.chat && !VORSCHAU && quelle !== 'Test' && (CFG.chatbei !== 'befehl' || quelle === 'Chat')) sendeChat(w.chat);
       autoZaehler = 0;
       if (DEBUG) console.log('[Werbung]', w.id, 'durch', quelle);
 
@@ -746,10 +749,21 @@
     statusEl.textContent = 'STREAMER.BOT // ' + text;
     statusEl.classList.toggle('ok', !!ok);
   }
+  // Chatnachricht über die Action „Werbung speichern“ in den Chat schreiben lassen
+  let sbWs = null;
+  function sendeChat(text) {
+    if (!sbWs || sbWs.readyState !== 1) { if (DEBUG) console.log('[Werbung] Chat nicht gesendet – keine Verbindung'); return; }
+    sbWs.send(JSON.stringify({
+      request: 'DoAction', id: 'areadox-werbung-chat-' + Date.now(),
+      action: { name: AKTION },
+      args: { werbungModus: 'chat', werbungAnfrage: 'chat-' + Date.now(), werbungText: String(text) }
+    }));
+  }
+
   let retry = 1000;
   function connect() {
     let ws;
-    try { ws = new WebSocket('ws://' + HOST + ':' + PORT + ENDPOINT); }
+    try { ws = sbWs = new WebSocket('ws://' + HOST + ':' + PORT + ENDPOINT); }
     catch (e) { setStatus('FEHLER', false); return setTimeout(connect, retry); }
 
     let abonniert = false;
