@@ -11,7 +11,6 @@
 using System;
 using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
 
 public class CPHInline
 {
@@ -22,7 +21,6 @@ public class CPHInline
     // =================================================
 
     private static readonly string[] ERLAUBT = { "bild.png", "rahmen.png", "sound.mp3" };
-    private static readonly Regex ID_OK = new Regex("^[a-z0-9_-]+$");
     private const int MAX_BYTES = 15 * 1024 * 1024;
 
     public bool Execute()
@@ -137,8 +135,20 @@ public class CPHInline
 
     private string IdOrdner(string id)
     {
-        if (!ID_OK.IsMatch(id ?? "")) throw new Exception("Ungültige ID: " + id);
+        if (!IdOk(id)) throw new Exception("Ungültige ID: " + id);
         return Path.Combine(ORDNER, "werbung", id);
+    }
+
+    // nur a–z, 0–9, - und _
+    private static bool IdOk(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return false;
+        foreach (char c in id)
+        {
+            bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+            if (!ok) return false;
+        }
+        return true;
     }
 
     private string Datei(string name)
