@@ -1,6 +1,6 @@
 # Werbe-Overlay
 
-Blendet in OBS Werbung für deine Kanäle und Projekte ein, z. B. GitHub, Discord oder deine Website. Die Einblendungen erscheinen automatisch alle paar Minuten (der Reihe nach oder zufällig) und zusätzlich, wenn jemand im Chat den passenden Befehl schreibt. Eingestellt wird alles bequem über eine eigene Einstellseite mit Live-Vorschau.
+Blendet in OBS Werbung für deine Kanäle und Projekte ein, z. B. GitHub, Discord oder deine Website. Die Einblendungen erscheinen automatisch alle paar Minuten (der Reihe nach oder zufällig) und zusätzlich, wenn jemand im Chat den passenden Befehl schreibt. Eingestellt wird alles bequem über eine eigene Einstellseite mit Live-Vorschau, die über Streamer.bot speichert.
 
 ![Vorschau](vorschau.png)
 
@@ -9,6 +9,7 @@ Blendet in OBS Werbung für deine Kanäle und Projekte ein, z. B. GitHub, Discor
 | `werbung.html` | das Overlay (OBS-Browserquelle) |
 | `einstellungen.html` | Einstellseite mit Vorschau, speichert direkt in den Ordner |
 | `werbung.json` | die Liste deiner Werbungen und die allgemeinen Einstellungen |
+| `streamerbot-werbung-speichern.cs` | Code für die Streamer.bot-Action, über die die Einstellseite speichert |
 | `werbung/<id>/` | optionale eigene Dateien pro Werbung: `bild.png`, `rahmen.png`, `sound.mp3` |
 
 ## Funktionen
@@ -24,22 +25,15 @@ Blendet in OBS Werbung für deine Kanäle und Projekte ein, z. B. GitHub, Discor
 
 Kopiere den ganzen Ordner `werbe-overlay` dorthin, wo deine Overlays liegen, z. B. in die Freigabe vom [Overlay-Server](../overlay-server) oder in einen lokalen Ordner.
 
-## 2. Werbungen einstellen
+## 2. Streamer.bot vorbereiten
 
-![Einstellseite](einstellungen.png)
+1. *Servers/Clients → WebSocket Server*: **Auto Start** und **Enabled** an, Adresse `127.0.0.1`, Port `8080`. Das reicht schon für die Chatbefehle.
+2. Damit die Einstellseite speichern kann: neue Action mit genau dem Namen **`Werbung speichern`** anlegen, Sub-Action *Core → C# → Execute C# Code*, den Inhalt von [`streamerbot-werbung-speichern.cs`](streamerbot-werbung-speichern.cs) einfügen.
+3. Oben im Code bei `ORDNER` den Ordner eintragen, in dem `werbung.html` liegt, z. B. `@"X:\meinkanal\werbe-overlay"`. Danach **Compile** klicken; es muss „Compiled successfully“ erscheinen. Einen Auslöser braucht die Action nicht.
 
-1. `einstellungen.html` per **Doppelklick im Explorer** öffnen, und zwar in **Chrome oder Edge**. Das klappt auch direkt aus der Netzwerkfreigabe oder einem Netzlaufwerk.
-2. Oben auf **„Overlay-Ordner wählen“** klicken und den Ordner auswählen, in dem `werbung.html` liegt. Der Browser fragt einmal nach der Erlaubnis zum Bearbeiten. Beim nächsten Öffnen reicht ein Klick auf „Ordner wieder verbinden“.
-3. Links Werbungen anlegen, kopieren, sortieren oder ausschalten. Rechts bearbeiten. Bild, Rahmen und Sound einfach in die Felder ziehen; sie landen sofort in `werbung/<id>/`.
-4. **Speichern** (oder `Strg + S`). OBS übernimmt die Änderungen bei der nächsten Einblendung.
+> Meldet die Einstellseite „Ordner nicht gefunden“, obwohl der Pfad stimmt, läuft Streamer.bot vermutlich als Administrator. Als Administrator sieht Streamer.bot keine verbundenen Netzlaufwerke. Trag dann den Netzwerkpfad ein, z. B. `@"\\192.168.0.10\overlays\meinkanal\werbe-overlay"`.
 
-> Die Einstellseite speichert über die *File System Access API*. Die gibt es nur in Chrome und Edge, und nur wenn die Seite als Datei geöffnet wird (nicht über `http://` vom Overlay-Server). In anderen Browsern kannst du bearbeiten und die `werbung.json` herunterladen.
-
-Wer lieber von Hand arbeitet, bearbeitet `werbung.json` mit einem Texteditor (siehe unten).
-
-## 3. Streamer.bot vorbereiten
-
-*Servers/Clients → WebSocket Server*: **Auto Start** und **Enabled** an, Adresse `127.0.0.1`, Port `8080`. Mehr ist für die Chatbefehle nicht nötig.
+Die Action schreibt nur in diesen einen Ordner, und dort nur `werbung.json` sowie `bild.png`, `rahmen.png` und `sound.mp3` in `werbung/<id>/`.
 
 Damit zusätzlich der Link im Chat erscheint, lege in Streamer.bot zu jedem Befehl (z. B. `!github`) einen Command mit einer Action an, die **Send Message to Channel** mit dem Link ausführt. Das Overlay reagiert parallel darauf.
 
@@ -50,12 +44,24 @@ CPH.WebsocketBroadcastJson("{\"areadox\":\"werbung\",\"id\":\"github\"}");   // 
 CPH.WebsocketBroadcastJson("{\"areadox\":\"werbung\"}");                     // die nächste aus der Liste
 ```
 
+## 3. Werbungen einstellen
+
+![Einstellseite](einstellungen.png)
+
+1. `einstellungen.html` öffnen, egal in welchem Browser. Du kannst sie per Doppelklick als Datei öffnen oder über den Overlay-Server, z. B. `http://192.168.0.10:8090/meinkanal/werbe-overlay/einstellungen.html`. Die Seite verbindet sich von selbst mit Streamer.bot (oben steht dann „Speichern über Streamer.bot“).
+2. Links Werbungen anlegen, kopieren, sortieren oder ausschalten. Rechts bearbeiten. Bild, Rahmen und Sound einfach in die Felder ziehen; sie werden sofort gespeichert.
+3. **Speichern** (oder `Strg + S`). OBS übernimmt die Änderungen bei der nächsten Einblendung.
+
+Die Einstellseite muss auf demselben PC laufen wie Streamer.bot. Für einen anderen PC oder ein WebSocket-Passwort hängst du Parameter an: `einstellungen.html?host=192.168.0.20&port=8080&passwort=…`
+
+**Ohne Streamer.bot-Action:** In Chrome und Edge gibt es zusätzlich den Knopf „Overlay-Ordner wählen“. Das klappt aber nur, wenn die Seite als Datei per Doppelklick geöffnet wurde, nicht über `http://`. In allen anderen Fällen kannst du bearbeiten und die `werbung.json` herunterladen, oder du bearbeitest sie direkt mit einem Texteditor (Aufbau siehe unten).
+
 ## 4. Overlay in OBS einbinden
 
 Neue Quelle → *Browser*:
 
 - **URL** vom Overlay-Server, z. B. `http://192.168.0.10:8090/meinkanal/werbe-overlay/werbung.html`, oder
-- **Lokale Datei**. Dann `werbung.json` aber nur von Hand pflegen und die Einstellseite nicht über `http://` öffnen. Mit lokaler Datei kann OBS die `werbung.json` nicht nachladen und nutzt nur die eingebaute Beispiel-Werbung. Empfohlen ist daher der Overlay-Server.
+- **Lokale Datei** geht nicht: Als lokale Datei darf OBS die `werbung.json` nicht nachladen und zeigt nur die eingebaute Beispiel-Werbung. Nutze daher den Overlay-Server oder einen anderen kleinen Webserver.
 
 Breite **1920**, Höhe **1080**. Haken bei *Audio über OBS steuern*, wenn der Sound über einen eigenen Mixer-Kanal laufen soll.
 

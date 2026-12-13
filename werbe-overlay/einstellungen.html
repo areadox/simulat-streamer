@@ -140,7 +140,8 @@
 <header>
   <h1>WERBUNG // EINSTELLUNGEN</h1>
   <span class="ordner" id="ordnerInfo">Kein Ordner verbunden</span>
-  <button id="btnOrdner" class="gelb">Overlay-Ordner wählen</button>
+  <button id="btnSb" class="gelb">Mit Streamer.bot verbinden</button>
+  <button id="btnOrdner">Overlay-Ordner wählen</button>
   <span class="spacer"></span>
   <span class="dirty" id="dirty">● ungespeicherte Änderungen</span>
   <button id="btnSpeichern" class="haupt" disabled>Speichern</button>
@@ -239,7 +240,12 @@ const DATEIEN = [
 
 let cfg = structuredClone(STANDARD_CFG);
 let sel = 0;
-let dir = null;          // FileSystemDirectoryHandle des Overlay-Ordners
+let backend = null;      // Speicherweg: Streamer.bot oder Ordnerzugriff
+const params = new URLSearchParams(location.search);
+const SB_HOST = params.get('host') || '127.0.0.1';
+const SB_PORT = params.get('port') || '8080';
+const SB_PASSWORT = params.get('passwort') || params.get('password') || '';
+const SB_AKTION = params.get('aktion') || 'Werbung speichern';
 let dirty = false;
 
 const $ = id => document.getElementById(id);
@@ -258,9 +264,140 @@ function setDirty(v) {
 window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ==========================================================================
-   Ordnerzugriff (File System Access API, Chrome/Edge)
+   Speicherweg 1: Streamer.bot (funktioniert in jedem Browser)
+   Die Action „Werbung speichern“ (streamerbot-werbung-speichern.cs) schreibt die Dateien.
    ========================================================================== */
-const KANN_ORDNER = 'showDirectoryPicker' in window;
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+  return out;
+}
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = u => btoa(String.fromCharCode(...u));
+
+function alsBase64(file) {
+  return new Promise((ok, err) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1] || '');
+    r.onerror = () => err(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+function streamerbotBackend() {
+  let ws = null, zaehler = 0;
+  const offen = {};
+
+  function verbinde() {
+    return new Promise((ok, err) => {
+      let fertig = false;
+      const ende = (fn, x) => { if (!fertig) { fertig = true; clearTimeout(t); fn(x); } };
+      const t = setTimeout(() => { try { ws.close(); } catch {} ende(err, new Error('Streamer.bot nicht erreichbar (' + SB_HOST + ':' + SB_PORT + ')')); }, 4000);
+      try { ws = new WebSocket('ws://' + SB_HOST + ':' + SB_PORT + '/'); }
+      catch (e) { return ende(err, e); }
+      const abo = () => ws.send(JSON.stringify({ request: 'Subscribe', id: 'wbe-sub', events: { General: ['Custom'] } }));
+      ws.onopen = () => setTimeout(() => { if (!fertig && ws.readyState === 1) abo(); }, 1500);
+      ws.onmessage = ev => {
+        let m; try { m = JSON.parse(ev.data); } catch { return; }
+        if (m.request === 'Hello') {
+          if (m.authentication) {
+            const { salt, challenge } = m.authentication;
+            const secret = b64(sha256(utf8(SB_PASSWORT + salt)));
+            ws.send(JSON.stringify({ request: 'Authenticate', id: 'wbe-auth', authentication: b64(sha256(utf8(secret + challenge))) }));
+          } else abo();
+          return;
+        }
+        if (m.id === 'wbe-auth') {
+          if (m.status === 'ok') abo();
+          else ende(err, new Error('Streamer.bot-Passwort fehlt oder ist falsch – Seite mit ?passwort=… öffnen'));
+          return;
+        }
+        if (m.id === 'wbe-sub') { ende(ok); return; }
+        if (m.id && offen[m.id] && m.status && m.status !== 'ok') {
+          offen[m.id].err(new Error('Streamer.bot: ' + (m.error || 'Action „' + SB_AKTION + '“ nicht gefunden')));
+          return;
+        }
+        if (m.event && m.event.source === 'General' && m.event.type === 'Custom') {
+          let d = m.data;
+          if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
+          if (d && d.data && !d.areadox) d = typeof d.data === 'string' ? JSON.parse(d.data) : d.data;
+          if (d && d.areadox === 'werbung-antwort' && offen[d.anfrage]) {
+            d.ok ? offen[d.anfrage].ok(d) : offen[d.anfrage].err(new Error(d.fehler || 'Fehler in der Action'));
+          }
+        }
+      };
+      ws.onerror = () => {};
+      ws.onclose = () => {
+        ende(err, new Error('Streamer.bot nicht erreichbar (' + SB_HOST + ':' + SB_PORT + ')'));
+        if (backend && backend.typ === 'streamerbot') verbindungWeg();
+      };
+    });
+  }
+
+  function rufe(modus, args) {
+    return new Promise((ok, err) => {
+      if (!ws || ws.readyState !== 1) return err(new Error('Keine Verbindung zu Streamer.bot'));
+      const id = 'wbe-' + Date.now() + '-' + (++zaehler);
+      const t = setTimeout(() => {
+        if (!offen[id]) return;
+        delete offen[id];
+        err(new Error('Keine Antwort von der Action „' + SB_AKTION + '“ – ist sie angelegt und kompiliert?'));
+      }, 10000);
+      offen[id] = {
+        ok: d => { clearTimeout(t); delete offen[id]; ok(d); },
+        err: e => { clearTimeout(t); delete offen[id]; err(e); }
+      };
+      ws.send(JSON.stringify({
+        request: 'DoAction', id,
+        action: { name: SB_AKTION },
+        args: Object.assign({ werbungModus: modus, werbungAnfrage: id }, args || {})
+      }));
+    });
+  }
+
+  return {
+    typ: 'streamerbot',
+    name: 'Speichern über Streamer.bot',
+    verbinde,
+    async laden() { const d = await rufe('lesen'); return d.json || null; },
+    async speichern(text) { await rufe('speichern', { werbungJson: text }); },
+    async dateien(id) { return (await rufe('dateien', { werbungId: id })).dateien || []; },
+    async schreiben(id, name, file) {
+      if (file.size > 15 * 1024 * 1024) throw new Error('Datei zu groß (max. 15 MB)');
+      await rufe('datei', { werbungId: id, werbungDatei: name, werbungDaten: await alsBase64(file) });
+    },
+    async loeschen(id, name) { await rufe('loeschen', { werbungId: id, werbungDatei: name }); },
+    async umbenennen(alt, neu) { await rufe('umbenennen', { werbungId: alt, werbungNeu: neu }); },
+    async url(id, name) { return 'werbung/' + encodeURIComponent(id) + '/' + name + '?v=' + Date.now(); }
+  };
+}
+
+/* ==========================================================================
+   Speicherweg 2: Ordnerzugriff (nur Chrome/Edge, Seite als Datei geöffnet)
+   ========================================================================== */
+const KANN_ORDNER = 'showDirectoryPicker' in window && window.isSecureContext;
 
 // Handle in IndexedDB merken, damit man den Ordner nur einmal wählen muss
 function idb() {
@@ -280,43 +417,102 @@ async function hatRecht(h, fragen) {
   return false;
 }
 
+function ordnerBackend(h) {
+  const sub = async (id, anlegen) => {
+    try { return await (await h.getDirectoryHandle('werbung', { create: anlegen })).getDirectoryHandle(id, { create: anlegen }); }
+    catch { return null; }
+  };
+  const recht = async () => { if (!await hatRecht(h, true)) throw new Error('Kein Schreibrecht für den Ordner'); };
+  const schreibe = async (ordner, name, inhalt) => {
+    const w = await (await ordner.getFileHandle(name, { create: true })).createWritable();
+    await w.write(inhalt); await w.close();
+  };
+  return {
+    typ: 'ordner',
+    name: 'Ordner: ' + h.name,
+    async laden() {
+      try { return await (await (await h.getFileHandle('werbung.json')).getFile()).text(); }
+      catch (e) { if (e.name === 'NotFoundError') return null; throw e; }
+    },
+    async speichern(text) { await recht(); await schreibe(h, 'werbung.json', text); },
+    async dateien(id) {
+      const o = await sub(id, false), r = [];
+      if (o) for (const d of DATEIEN) { try { await o.getFileHandle(d.datei); r.push(d.datei); } catch {} }
+      return r;
+    },
+    async schreiben(id, name, file) { await recht(); await schreibe(await sub(id, true), name, file); },
+    async loeschen(id, name) { await recht(); const o = await sub(id, false); if (o) await o.removeEntry(name); },
+    async umbenennen(alt, neu) {
+      const a = await sub(alt, false);
+      if (!a) return;
+      await recht();
+      const n = await sub(neu, true);
+      for (const d of DATEIEN) {
+        try { const f = await (await a.getFileHandle(d.datei)).getFile(); await schreibe(n, d.datei, f); await a.removeEntry(d.datei); } catch {}
+      }
+      try { await (await h.getDirectoryHandle('werbung')).removeEntry(alt); } catch {}
+    },
+    async url(id, name) {
+      const o = await sub(id, false);
+      const f = await (await o.getFileHandle(name)).getFile();
+      return URL.createObjectURL(f);
+    }
+  };
+}
+
 async function ordnerWaehlen() {
   try {
     let h = await idbGet('ordner');
-    if (h && await hatRecht(h, true)) return verbinde(h);
-    h = await window.showDirectoryPicker({ id: 'areadox-overlay', mode: 'readwrite' });
-    await idbSet('ordner', h);
-    verbinde(h);
+    if (!(h && await hatRecht(h, true))) {
+      h = await window.showDirectoryPicker({ id: 'areadox-overlay', mode: 'readwrite' });
+      await idbSet('ordner', h);
+    }
+    let hatOverlay = true;
+    try { await h.getFileHandle('werbung.html'); } catch { hatOverlay = false; }
+    if (!hatOverlay) toast('Achtung: In diesem Ordner liegt keine werbung.html', true);
+    await nutze(ordnerBackend(h));
   } catch (e) {
     if (e.name !== 'AbortError') toast('Ordner konnte nicht geöffnet werden: ' + e.message, true);
   }
 }
 
-async function verbinde(h) {
-  dir = h;
-  let hatOverlay = true;
-  try { await dir.getFileHandle('werbung.html'); } catch { hatOverlay = false; }
-  $('ordnerInfo').textContent = 'Ordner: ' + dir.name + (hatOverlay ? '' : '  (werbung.html fehlt hier!)');
-  $('ordnerInfo').classList.toggle('ok', hatOverlay);
-  $('btnOrdner').textContent = 'Anderer Ordner';
-  meldung('');
-  await ladeAusOrdner();
+async function mitStreamerbot(still) {
+  const b = streamerbotBackend();
+  try {
+    await b.verbinde();
+    await nutze(b);
+    return true;
+  } catch (e) {
+    if (!still) toast(e.message, true);
+    return e;
+  }
 }
 
-async function ladeAusOrdner() {
-  try {
-    const f = await (await dir.getFileHandle('werbung.json')).getFile();
-    setzeCfg(JSON.parse(await f.text()));
-    toast('werbung.json geladen');
-  } catch (e) {
-    if (e.name === 'NotFoundError') { setzeCfg(structuredClone(STANDARD_CFG)); toast('Noch keine werbung.json – wird beim Speichern angelegt'); }
-    else toast('werbung.json ist fehlerhaft: ' + e.message, true);
+async function nutze(b) {
+  const text = await b.laden();      // wirft, wenn die Action fehlt
+  backend = b;
+  $('ordnerInfo').textContent = b.name;
+  $('ordnerInfo').classList.add('ok');
+  meldung('');
+  if (text) {
+    try { setzeCfg(JSON.parse(text)); toast('werbung.json geladen'); }
+    catch (e) { toast('werbung.json ist fehlerhaft: ' + e.message, true); }
+  } else {
+    setzeCfg(structuredClone(STANDARD_CFG));
+    toast('Noch keine werbung.json – wird beim Speichern angelegt');
   }
+}
+
+function verbindungWeg() {
+  backend = null;
+  $('ordnerInfo').textContent = 'Verbindung zu Streamer.bot verloren';
+  $('ordnerInfo').classList.remove('ok');
+  zeichneEditor();
 }
 
 async function speichern() {
   const daten = JSON.stringify(sauber(cfg), null, 2) + '\n';
-  if (!dir) {
+  if (!backend) {
     // Fallback: herunterladen
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([daten], { type: 'application/json' }));
@@ -326,9 +522,7 @@ async function speichern() {
     return;
   }
   try {
-    if (!await hatRecht(dir, true)) throw new Error('Kein Schreibrecht');
-    const w = await (await dir.getFileHandle('werbung.json', { create: true })).createWritable();
-    await w.write(daten); await w.close();
+    await backend.speichern(daten);
     setDirty(false);
     toast('Gespeichert ✔ – OBS übernimmt es bei der nächsten Einblendung');
   } catch (e) { toast('Speichern fehlgeschlagen: ' + e.message, true); }
@@ -349,14 +543,6 @@ function sauber(c) {
     return o;
   });
   return out;
-}
-
-async function werbungsOrdner(id, anlegen) {
-  if (!dir || !id) return null;
-  try {
-    const w = await dir.getDirectoryHandle('werbung', { create: anlegen });
-    return await w.getDirectoryHandle(id, { create: anlegen });
-  } catch { return null; }
 }
 
 /* ==========================================================================
@@ -468,15 +654,15 @@ function zeichneEditor() {
     <h2>WERBUNG BEARBEITEN</h2>
     <div class="grid">${WERBUNG_FELDER.map(f => feldHtml(f, w[f.k], 'w_')).join('')}</div>
     <h2 style="margin-top:22px">EIGENE DATEIEN <small>– Datei hierher ziehen oder klicken · landet in werbung/${esc(w.id || '?')}/</small></h2>
-    ${dir ? '' : '<div class="hinweis">Für Bild, Rahmen und Sound zuerst oben den Overlay-Ordner wählen.</div>'}
+    ${backend ? '' : '<div class="hinweis">Für Bild, Rahmen und Sound zuerst oben mit Streamer.bot verbinden oder den Overlay-Ordner wählen.</div>'}
     <div class="dateien">${DATEIEN.map(d => `
       <div class="drop" id="d_${d.k}">
         <div class="t">${d.titel}</div>
         <div class="inhalt" id="d_${d.k}_inhalt"><span class="s">…</span></div>
         <div class="s">${d.info}</div>
         <div class="reihe">
-          <button class="klein" data-wahl="${d.k}" ${dir ? '' : 'disabled'}>Datei wählen</button>
-          <button class="klein pink" data-weg="${d.k}" ${dir ? '' : 'disabled'}>Entfernen</button>
+          <button class="klein" data-wahl="${d.k}" ${backend ? '' : 'disabled'}>Datei wählen</button>
+          <button class="klein pink" data-weg="${d.k}" ${backend ? '' : 'disabled'}>Entfernen</button>
         </div>
         <input type="file" accept="${d.accept}" id="d_${d.k}_input" hidden>
       </div>`).join('')}
@@ -515,42 +701,38 @@ function zeichneEditor() {
 const objektUrls = [];
 async function zeigeDateien(w) {
   objektUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
-  const ordner = await werbungsOrdner(w.id, false);
+  let vorhanden = [];
+  if (backend && w.id) { try { vorhanden = await backend.dateien(w.id); } catch (e) { toast(e.message, true); } }
   for (const d of DATEIEN) {
     const box = $('d_' + d.k + '_inhalt');
     if (!box) continue;
-    let file = null;
-    if (ordner) { try { file = await (await ordner.getFileHandle(d.datei)).getFile(); } catch {} }
-    if (!file) { box.innerHTML = `<span class="s">${dir ? 'keine – eingebaut' : '–'}</span>`; continue; }
-    const url = URL.createObjectURL(file); objektUrls.push(url);
-    box.innerHTML = d.k === 'sound'
-      ? `<audio controls src="${url}"></audio>`
-      : `<img src="${url}" alt="">`;
+    if (!vorhanden.includes(d.datei)) { box.innerHTML = `<span class="s">${backend ? 'keine – eingebaut' : '–'}</span>`; continue; }
+    let url;
+    try { url = await backend.url(w.id, d.datei); } catch { box.innerHTML = '<span class="s">vorhanden</span>'; continue; }
+    if (url.startsWith('blob:')) objektUrls.push(url);
+    box.innerHTML = d.k === 'sound' ? `<audio controls src="${url}"></audio>` : `<img src="${url}" alt="">`;
   }
 }
 
 async function schreibeDatei(w, d, file) {
-  if (!dir) return toast('Zuerst den Overlay-Ordner wählen', true);
+  if (!backend) return toast('Zuerst mit Streamer.bot verbinden oder den Ordner wählen', true);
   if (!w.id) return toast('Bitte zuerst eine ID vergeben', true);
   try {
-    if (!await hatRecht(dir, true)) throw new Error('Kein Schreibrecht');
-    const ordner = await werbungsOrdner(w.id, true);
-    const out = await (await ordner.getFileHandle(d.datei, { create: true })).createWritable();
-    await out.write(file); await out.close();
+    toast(d.titel + ' wird gespeichert …');
+    await backend.schreiben(w.id, d.datei, file);
     toast(d.titel + ' gespeichert ✔');
     zeigeDateien(w); vorschau();
   } catch (e) { toast('Datei konnte nicht gespeichert werden: ' + e.message, true); }
 }
 
 async function entferneDatei(w, d) {
-  const ordner = await werbungsOrdner(w.id, false);
-  if (!ordner) return;
+  if (!backend) return;
   if (!confirm(d.titel + ' von „' + (w.gross || w.id) + '“ wirklich löschen?')) return;
   try {
-    await ordner.removeEntry(d.datei);
+    await backend.loeschen(w.id, d.datei);
     toast(d.titel + ' entfernt');
     zeigeDateien(w); vorschau();
-  } catch (e) { toast(e.name === 'NotFoundError' ? 'Keine Datei vorhanden' : 'Löschen fehlgeschlagen: ' + e.message, true); }
+  } catch (e) { toast('Löschen fehlgeschlagen: ' + e.message, true); }
 }
 
 const ID_OK = /^[a-z0-9_-]+$/;
@@ -561,28 +743,15 @@ async function aendereId(w) {
   if (neu === w.id) return;
   if (!ID_OK.test(neu)) { toast('ID: nur a–z, 0–9, - und _', true); el.value = w.id || ''; return; }
   if (cfg.werbungen.some(x => x !== w && x.id === neu)) { toast('Diese ID gibt es schon', true); el.value = w.id || ''; return; }
-  const alt = w.id;
   // vorhandene Dateien in den neuen Ordner mitnehmen
-  const altOrdner = await werbungsOrdner(alt, false);
-  if (altOrdner) {
-    try {
-      const neuOrdner = await werbungsOrdner(neu, true);
-      for (const d of DATEIEN) {
-        try {
-          const f = await (await altOrdner.getFileHandle(d.datei)).getFile();
-          const out = await (await neuOrdner.getFileHandle(d.datei, { create: true })).createWritable();
-          await out.write(f); await out.close();
-          await altOrdner.removeEntry(d.datei);
-        } catch {}
-      }
-      try { await (await dir.getDirectoryHandle('werbung')).removeEntry(alt); } catch {}
-    } catch (e) { toast('Dateien konnten nicht verschoben werden: ' + e.message, true); }
+  if (backend && w.id) {
+    try { await backend.umbenennen(w.id, neu); }
+    catch (e) { toast('Ordner konnte nicht umbenannt werden: ' + e.message, true); el.value = w.id; return; }
   }
   w.id = neu;
   setDirty(true); zeichneListe(); zeichneEditor(); vorschau();
   toast('ID geändert – Speichern nicht vergessen');
 }
-
 function neueId(basis) {
   let i = 1, id = basis;
   while (cfg.werbungen.some(w => w.id === id)) id = basis + '-' + (++i);
@@ -615,6 +784,7 @@ $('btnLoeschen').onclick = () => {
 };
 $('btnSpeichern').onclick = speichern;
 $('btnOrdner').onclick = ordnerWaehlen;
+$('btnSb').onclick = () => mitStreamerbot(false);
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (dirty) speichern(); }
 });
@@ -658,32 +828,34 @@ function meldung(html, fehler) {
 }
 
 (async function start() {
-  if (!KANN_ORDNER) {
-    $('btnOrdner').disabled = true;
-    meldung('Dieser Browser kann nicht direkt in Ordner speichern. Öffne die Seite in <b>Chrome</b> oder <b>Edge</b> per Doppelklick auf <code>einstellungen.html</code>. Hier kannst du nur bearbeiten und die <code>werbung.json</code> herunterladen.', true);
-  } else if (!window.isSecureContext) {
-    $('btnOrdner').disabled = true;
-    meldung('Über eine http://-Adresse darf der Browser nicht in Ordner speichern. Öffne <code>einstellungen.html</code> direkt vom Laufwerk bzw. aus der Netzwerkfreigabe (Doppelklick im Explorer). Hier kannst du nur bearbeiten und herunterladen.', true);
-  }
+  zeichneAlles();
+  if (!KANN_ORDNER) $('btnOrdner').style.display = 'none';
 
-  // Ordner von letztem Mal wiederverwenden
-  if (KANN_ORDNER && window.isSecureContext) {
+  // 1. Streamer.bot versuchen – klappt in jedem Browser
+  const sb = await mitStreamerbot(true);
+  if (sb === true) return;
+
+  // 2. Ordner von letztem Mal (nur Chrome/Edge, als Datei geöffnet)
+  if (KANN_ORDNER) {
     const h = await idbGet('ordner').catch(() => null);
-    if (h) {
-      if (await hatRecht(h, false)) return verbinde(h);
-      $('btnOrdner').textContent = 'Ordner „' + h.name + '“ wieder verbinden';
-      meldung('Klick oben auf <b>„Ordner wieder verbinden“</b> – der Browser fragt einmal pro Sitzung nach der Erlaubnis.');
-    } else {
-      meldung('Klick oben auf <b>„Overlay-Ordner wählen“</b> und wähle den Ordner, in dem <code>werbung.html</code> liegt. Das ist nur einmal nötig.');
+    if (h && await hatRecht(h, false)) {
+      try { return await nutze(ordnerBackend(h)); } catch {}
     }
   }
 
-  // Ohne Ordner: werbung.json zumindest lesen, falls die Seite vom Webserver kommt
+  meldung(
+    '<b>Noch keine Verbindung zum Speichern.</b> ' + esc(sb.message) + '<br><br>' +
+    '<b>So geht es in jedem Browser:</b> In Streamer.bot die Action <code>' + esc(SB_AKTION) + '</code> mit dem Code aus ' +
+    '<code>streamerbot-werbung-speichern.cs</code> anlegen (Ordner oben im Code eintragen) und den WebSocket-Server einschalten. ' +
+    'Danach oben auf <b>„Mit Streamer.bot verbinden“</b> klicken.' +
+    (KANN_ORDNER ? '<br><br>Oder ohne Streamer.bot: <b>„Overlay-Ordner wählen“</b> und den Ordner mit <code>werbung.html</code> auswählen.' : ''),
+    true);
+
+  // Ohne Speicherweg: werbung.json zumindest anzeigen, falls die Seite vom Webserver kommt
   try {
     const r = await fetch('werbung.json?v=' + Date.now(), { cache: 'no-store' });
-    if (r.ok) { setzeCfg(await r.json()); return; }
+    if (r.ok) setzeCfg(await r.json());
   } catch {}
-  zeichneAlles();
 })();
 </script>
 </body>
