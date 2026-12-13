@@ -10,7 +10,6 @@
 
 using System;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -57,7 +56,7 @@ public class CPHInline
                         }
                     }
                     sb.Append('}');
-                    extra = ",\"json\":" + (json == null ? "null" : Str(json)) + ",\"dateien\":" + sb;
+                    extra = ",\"json\":" + (json == null ? "null" : Str(json)) + ",\"dateien\":" + sb.ToString();
                     break;
                 }
 
@@ -131,7 +130,9 @@ public class CPHInline
     private string Arg(string name)
     {
         object wert;
-        return CPH.TryGetArg(name, out wert) && wert != null ? wert.ToString() : "";
+        if (args.TryGetValue(name, out wert) && wert != null)
+            return wert.ToString();
+        return "";
     }
 
     private string IdOrdner(string id)
@@ -142,16 +143,23 @@ public class CPHInline
 
     private string Datei(string name)
     {
-        if (!ERLAUBT.Contains(name)) throw new Exception("Dateiname nicht erlaubt: " + name);
+        if (Array.IndexOf(ERLAUBT, name) < 0) throw new Exception("Dateiname nicht erlaubt: " + name);
         return name;
     }
 
     private string Liste(string ordner)
     {
-        var namen = Directory.Exists(ordner)
-            ? ERLAUBT.Where(n => File.Exists(Path.Combine(ordner, n))).Select(Str)
-            : Enumerable.Empty<string>();
-        return "[" + string.Join(",", namen) + "]";
+        var sb = new StringBuilder("[");
+        if (Directory.Exists(ordner))
+        {
+            foreach (string n in ERLAUBT)
+            {
+                if (!File.Exists(Path.Combine(ordner, n))) continue;
+                if (sb.Length > 1) sb.Append(',');
+                sb.Append(Str(n));
+            }
+        }
+        return sb.Append(']').ToString();
     }
 
     // JSON-String mit Escaping
@@ -168,7 +176,7 @@ public class CPHInline
                 case '\r': sb.Append("\\r"); break;
                 case '\t': sb.Append("\\t"); break;
                 default:
-                    if (c < 0x20) sb.Append("\\u").Append(((int)c).ToString("x4"));
+                    if (c < 0x20) sb.AppendFormat("\\u{0:x4}", (int)c);
                     else sb.Append(c);
                     break;
             }
