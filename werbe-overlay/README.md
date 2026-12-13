@@ -1,0 +1,135 @@
+# Werbe-Overlay
+
+Blendet in OBS Werbung für deine Kanäle und Projekte ein, z. B. GitHub, Discord oder deine Website. Die Einblendungen erscheinen automatisch alle paar Minuten (der Reihe nach oder zufällig) und zusätzlich, wenn jemand im Chat den passenden Befehl schreibt. Eingestellt wird alles bequem über eine eigene Einstellseite mit Live-Vorschau.
+
+![Vorschau](vorschau.png)
+
+| Datei | Zweck |
+|---|---|
+| `werbung.html` | das Overlay (OBS-Browserquelle) |
+| `einstellungen.html` | Einstellseite mit Vorschau, speichert direkt in den Ordner |
+| `werbung.json` | die Liste deiner Werbungen und die allgemeinen Einstellungen |
+| `werbung/<id>/` | optionale eigene Dateien pro Werbung: `bild.png`, `rahmen.png`, `sound.mp3` |
+
+## Funktionen
+
+- beliebig viele Werbungen, jede mit eigener Farbe, eigenem Text, Symbol und Chatbefehl
+- **automatisch** alle X Minuten, *der Reihe nach* oder *zufällig* (nie zweimal dieselbe hintereinander). Gezählt wird nur, solange die Browserquelle sichtbar ist, also z. B. nicht in der Pause-Szene.
+- **Chatbefehle** wie `!github` oder `!discord`. Das Overlay liest den Chat direkt über den Streamer.bot-WebSocket mit, du brauchst dafür keine eigene Action. Nach jeder Einblendung gibt es eine einstellbare Sperre gegen Spam.
+- bei GitHub-Werbung optional die **zuletzt bearbeiteten Repos** live von GitHub, alternativ eigene Stichpunkte
+- **eigenes Bild, eigener Rahmen und eigener Sound** pro Werbung
+- Änderungen an `werbung.json` und an den Dateien greifen bei der nächsten Einblendung, ohne OBS neu zu laden
+
+## 1. Dateien ablegen
+
+Kopiere den ganzen Ordner `werbe-overlay` dorthin, wo deine Overlays liegen, z. B. in die Freigabe vom [Overlay-Server](../overlay-server) oder in einen lokalen Ordner.
+
+## 2. Werbungen einstellen
+
+![Einstellseite](einstellungen.png)
+
+1. `einstellungen.html` per **Doppelklick im Explorer** öffnen, und zwar in **Chrome oder Edge**. Das klappt auch direkt aus der Netzwerkfreigabe oder einem Netzlaufwerk.
+2. Oben auf **„Overlay-Ordner wählen“** klicken und den Ordner auswählen, in dem `werbung.html` liegt. Der Browser fragt einmal nach der Erlaubnis zum Bearbeiten. Beim nächsten Öffnen reicht ein Klick auf „Ordner wieder verbinden“.
+3. Links Werbungen anlegen, kopieren, sortieren oder ausschalten. Rechts bearbeiten. Bild, Rahmen und Sound einfach in die Felder ziehen; sie landen sofort in `werbung/<id>/`.
+4. **Speichern** (oder `Strg + S`). OBS übernimmt die Änderungen bei der nächsten Einblendung.
+
+> Die Einstellseite speichert über die *File System Access API*. Die gibt es nur in Chrome und Edge, und nur wenn die Seite als Datei geöffnet wird (nicht über `http://` vom Overlay-Server). In anderen Browsern kannst du bearbeiten und die `werbung.json` herunterladen.
+
+Wer lieber von Hand arbeitet, bearbeitet `werbung.json` mit einem Texteditor (siehe unten).
+
+## 3. Streamer.bot vorbereiten
+
+*Servers/Clients → WebSocket Server*: **Auto Start** und **Enabled** an, Adresse `127.0.0.1`, Port `8080`. Mehr ist für die Chatbefehle nicht nötig.
+
+Damit zusätzlich der Link im Chat erscheint, lege in Streamer.bot zu jedem Befehl (z. B. `!github`) einen Command mit einer Action an, die **Send Message to Channel** mit dem Link ausführt. Das Overlay reagiert parallel darauf.
+
+Eine Werbung aus einer eigenen Action heraus auslösen (Sub-Action *Core → C# → Execute C# Code*):
+
+```csharp
+CPH.WebsocketBroadcastJson("{\"areadox\":\"werbung\",\"id\":\"github\"}");   // bestimmte Werbung
+CPH.WebsocketBroadcastJson("{\"areadox\":\"werbung\"}");                     // die nächste aus der Liste
+```
+
+## 4. Overlay in OBS einbinden
+
+Neue Quelle → *Browser*:
+
+- **URL** vom Overlay-Server, z. B. `http://192.168.0.10:8090/meinkanal/werbe-overlay/werbung.html`, oder
+- **Lokale Datei**. Dann `werbung.json` aber nur von Hand pflegen und die Einstellseite nicht über `http://` öffnen. Mit lokaler Datei kann OBS die `werbung.json` nicht nachladen und nutzt nur die eingebaute Beispiel-Werbung. Empfohlen ist daher der Overlay-Server.
+
+Breite **1920**, Höhe **1080**. Haken bei *Audio über OBS steuern*, wenn der Sound über einen eigenen Mixer-Kanal laufen soll.
+
+**Ausprobieren:** `werbung.html?test=1` zeigt sofort eine Werbung und danach alle 20 Sekunden die nächste. `?debug=1` blendet unten links den Verbindungsstatus zu Streamer.bot ein.
+
+## Einstellungen per URL
+
+Überschreiben die Werte aus `werbung.json`, z. B. `werbung.html?intervall=10&pos=oben`.
+
+| Parameter | Standard | Bedeutung |
+|---|---|---|
+| `host` | `127.0.0.1` | Adresse von Streamer.bot (der PC, auf dem OBS läuft) |
+| `port` | `8080` | Port des Streamer.bot-WebSocket-Servers |
+| `passwort` | – | falls in Streamer.bot ein WebSocket-Passwort gesetzt ist |
+| `modus` | `liste` | `liste` (der Reihe nach) oder `zufall` |
+| `intervall` | `20` | Minuten zwischen automatischen Einblendungen, `0` = aus |
+| `start` | wie `intervall` | Minuten bis zur ersten automatischen Einblendung |
+| `dauer` | `14` | Anzeigedauer in Sekunden |
+| `cooldown` | `60` | Sekunden Sperre nach einer Einblendung durch den Chat |
+| `pos` | `unten` | `unten`, `mitte` oder `oben` |
+| `sound` | – | `0` schaltet alle Sounds ab |
+| `lautstaerke` | `0.8` | Lautstärke eigener Sounddateien (0 bis 1) |
+| `liste` | `werbung.json` | andere Listendatei, z. B. für eine zweite Szene |
+| `test` | – | `1` zeigt sofort Werbungen im 20-Sekunden-Takt |
+| `debug` | – | `1` zeigt den Verbindungsstatus |
+
+`host` bleibt auch dann `127.0.0.1`, wenn das Overlay vom Overlay-Server kommt: Die Browserquelle läuft in OBS auf deinem Streaming-PC, und dort läuft auch Streamer.bot.
+
+## Aufbau von `werbung.json`
+
+```json
+{
+  "modus": "liste",
+  "intervall": 20,
+  "dauer": 14,
+  "cooldown": 60,
+  "pos": "unten",
+  "lautstaerke": 0.8,
+  "hinweis": "IM CHAT FÜR DEN LINK",
+  "werbungen": [
+    {
+      "id": "github",
+      "befehl": "!github",
+      "farbe": "cyan",
+      "symbol": "branch",
+      "kopf": "OPEN SOURCE // REPOSITORY ONLINE",
+      "gross": "GITHUB.COM/DEINNAME",
+      "text": "SELBST PROGRAMMIERTE TOOLS — KOSTENLOS",
+      "github": "deinname"
+    }
+  ]
+}
+```
+
+Felder einer Werbung (alles außer `id` ist optional):
+
+| Feld | Bedeutung |
+|---|---|
+| `id` | Name des Unterordners in `werbung/` (nur `a–z`, `0–9`, `-`, `_`) |
+| `aktiv` | `false` = wird nicht eingeblendet |
+| `befehl` | Chatbefehl, mehrere mit Komma: `"!discord,!dc"` |
+| `farbe` | `cyan`, `pink`, `gelb`, `lila` oder ein Hex-Wert wie `"#00ff88"` |
+| `symbol` | eingebautes Symbol: `branch`, `web`, `chat`, `herz` oder `keins` |
+| `kopf` | Text im Kopfbalken |
+| `system`, `status` | die kleine Terminal-Zeile: `> SYSTEM::1A2B // STATUS` |
+| `kanji` | Zeichen am rechten Rand |
+| `gross` | der große Text. Was vor dem letzten `/` steht, wird abgedunkelt. |
+| `text` | die gelbe Zeile |
+| `hinweis` | Text hinter dem Befehl (Standard: allgemeiner `hinweis`) |
+| `github` | GitHub-Benutzer: zeigt die zuletzt bearbeiteten Repos |
+| `chips` | eigene Stichpunkte statt Repos: `["Clips", "Events"]` |
+| `maxchips` | höchstens so viele Stichpunkte/Repos (Standard 5) |
+| `dauer`, `lautstaerke` | eigene Werte nur für diese Werbung |
+| `bildgroesse` | Kantenlänge des Bildes in px (Standard 150) |
+| `rahmenabstand` | wie weit `rahmen.png` über die Karte ragt, in px (Standard −20) |
+| `standardrahmen` | `false` blendet Kopfbalken und eingebauten Rahmen aus, wenn dein Rahmen alles übernimmt |
+| `bild`, `rahmen`, `sound` | anderer Pfad statt `werbung/<id>/…`, oder `false` zum Abschalten |

@@ -1,0 +1,51 @@
+{
+  "modus": "liste",
+  "intervall": 20,
+  "start": null,
+  "dauer": 14,
+  "cooldown": 60,
+  "pos": "unten",
+  "lautstaerke": 0.8,
+  "hinweis": "IM CHAT FÜR DEN LINK",
+  "werbungen": [
+    {
+      "id": "github",
+      "befehl": "!github",
+      "farbe": "cyan",
+      "symbol": "branch",
+      "kopf": "OPEN SOURCE // REPOSITORY ONLINE",
+      "system": "GIT_UPLINK",
+      "status": "ZUGRIFF GEWÄHRT",
+      "kanji": "開発",
+      "gross": "GITHUB.COM/AREADOX",
+      "text": "SELBST PROGRAMMIERTE TOOLS — KOSTENLOS",
+      "github": "areadox"
+    },
+    {
+      "id": "discord",
+      "befehl": "!discord,!dc",
+      "farbe": "lila",
+      "symbol": "chat",
+      "kopf": "COMMUNITY-KANAL // OFFEN",
+      "system": "COMMS_LINK",
+      "status": "FREQUENZ GEFUNDEN",
+      "kanji": "仲間",
+      "gross": "DISCORD.GG/DEINLINK",
+      "text": "QUATSCHEN, ZOCKEN, NEUIGKEITEN",
+      "chips": ["Stream-Ankündigungen", "Clips", "Zusammen spielen"]
+    },
+    {
+      "id": "follow",
+      "aktiv": false,
+      "farbe": "pink",
+      "symbol": "herz",
+      "kopf": "SIGNAL VERSTÄRKEN",
+      "system": "NEURAL_LINK",
+      "status": "WARTE AUF EINGABE",
+      "kanji": "応援",
+      "gross": "FOLLOW NICHT VERGESSEN",
+      "text": "DANN VERPASST DU KEINEN STREAM",
+      "hinweis": "DANKE FÜRS ZUSCHAUEN!"
+    }
+  ]
+}

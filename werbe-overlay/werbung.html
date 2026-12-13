@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>WERBUNG — Overlay</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&family=Share+Tech+Mono&display=swap');
+
+  /*
+    Werbe-Einblendungen (1920×1080, transparent) für OBS + Streamer.bot.
+    Einstellen am bequemsten mit einstellungen.html (im selben Ordner).
+
+    Welche Werbungen es gibt, steht in  werbung.json  (neben dieser Datei).
+    Eigene Dateien pro Werbung liegen in  werbung/<id>/  →  bild.png, rahmen.png, sound.mp3
+    Beides wird bei jeder Einblendung neu gelesen – Änderungen greifen ohne Neuladen in OBS.
+
+    Ausgelöst wird eine Werbung:
+      1) automatisch alle X Minuten – der Reihe nach („liste“) oder zufällig („zufall“),
+         nur solange die Browserquelle sichtbar ist
+      2) per Chatbefehl, den jede Werbung selbst festlegt (z. B. !github)
+      3) per Streamer.bot-Broadcast:
+           CPH.WebsocketBroadcastJson("{\"areadox\":\"werbung\",\"id\":\"github\"}");   → bestimmte Werbung
+           CPH.WebsocketBroadcastJson("{\"areadox\":\"werbung\"}");                     → nächste Werbung
+
+    URL-Parameter (überschreiben werbung.json):
+      ?modus=liste|zufall  ?intervall=20  ?start=2  ?dauer=14  ?cooldown=60
+      ?pos=unten|oben|mitte  ?sound=0  ?lautstaerke=0.8
+      ?host=127.0.0.1&port=8080&passwort=…   ?test=1 (alle 20 s eine Werbung)   ?debug=1
+  */
+
+  :root {
+    --pink:   #ff2a6d;
+    --cyan:   #05d9e8;
+    --yellow: #f9f002;
+    --purple: #b026ff;
+    --head: var(--cyan);
+    --head-text: #000;
+    --frame: var(--cyan);
+    --glow1: rgba(5,217,232,0.6);
+    --glow2: rgba(176,38,255,0.55);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 1920px;
+    height: 1080px;
+    background: transparent;
+    overflow: hidden;
+  }
+
+  /* ── Karte ── */
+  .ad {
+    position: absolute;
+    left: 50%;
+    bottom: 70px;
+    width: 1040px;
+    transform: translateX(-50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .ad.pos-oben  { bottom: auto; top: 130px; }
+  .ad.pos-mitte { bottom: auto; top: 50%; margin-top: -170px; }
+
+  .ad.show { animation: adIn 0.55s steps(1) forwards, adGlow 1.6s ease-in-out 0.6s infinite; }
+  .ad.hide { animation: adOut 0.45s steps(1) forwards; }
+
+  @keyframes adIn {
+    0%   { opacity: 1; transform: translateX(-50%) scaleY(0.02); filter: brightness(3); }
+    15%  { transform: translateX(calc(-50% - 30px)) scaleY(0.4) skewX(-20deg); }
+    30%  { opacity: 0; }
+    40%  { opacity: 1; transform: translateX(calc(-50% + 20px)) scaleY(1) skewX(10deg); filter: hue-rotate(90deg); }
+    55%  { transform: translateX(calc(-50% - 8px)) skewX(-4deg); filter: none; }
+    70%  { opacity: 0.4; }
+    80%  { opacity: 1; transform: translateX(-50%); }
+    100% { opacity: 1; transform: translateX(-50%); }
+  }
+  @keyframes adOut {
+    0%   { opacity: 1; transform: translateX(-50%); }
+    20%  { transform: translateX(calc(-50% + 24px)) skewX(12deg); filter: hue-rotate(-90deg); }
+    40%  { opacity: 0.2; }
+    55%  { opacity: 1; transform: translateX(calc(-50% - 16px)) scaleY(0.5); }
+    80%  { transform: translateX(-50%) scaleY(0.02); filter: brightness(3); }
+    100% { opacity: 0; transform: translateX(-50%) scaleY(0); }
+  }
+  @keyframes adGlow {
+    0%, 100% { filter: drop-shadow(0 0 18px var(--glow1)); }
+    50%      { filter: drop-shadow(0 0 32px var(--glow2)); }
+  }
+
+  /* Kopfbalken */
+  .ad-head {
+    display: flex; align-items: stretch;
+    height: 46px;
+    background: var(--head);
+    clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%, 0 18px);
+  }
+  .ad-head .stripes {
+    width: 90px;
+    background: repeating-linear-gradient(-45deg, #000 0 12px, var(--head) 12px 24px);
+  }
+  .ad-head .stripes:last-child { transform: scaleX(-1); }
+  .ad-head .title {
+    flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Orbitron', sans-serif; font-weight: 900;
+    font-size: 21px; letter-spacing: 7px; color: var(--head-text);
+    white-space: nowrap; overflow: hidden;
+  }
+
+  /* Hauptteil */
+  .ad-body {
+    position: relative;
+    display: flex; align-items: center; gap: 34px;
+    padding: 24px 64px 26px 40px;
+    background:
+      linear-gradient(135deg, rgba(5,217,232,0.18), transparent 45%),
+      linear-gradient(315deg, rgba(255,42,109,0.18), transparent 45%),
+      rgba(7,0,15,0.94);
+    border: 2px solid var(--frame);
+    border-top: none;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%);
+    overflow: hidden;
+  }
+  .ad-body::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent 0 2px, rgba(0,0,0,0.35) 2px 3px);
+  }
+  .ad-body .scan {
+    position: absolute; left: 0; right: 0; height: 3px; top: 0;
+    background: linear-gradient(90deg, transparent, var(--pink), transparent);
+    filter: blur(1px);
+    animation: scan 1.8s linear infinite;
+  }
+  @keyframes scan { from { top: 0; } to { top: 100%; } }
+
+  /* Symbol / Bild links */
+  .icon { position: relative; flex: 0 0 auto; width: 150px; height: 150px; }
+  .icon svg { width: 100%; height: 100%; overflow: visible; display: none; }
+  .icon svg.an { display: block; }
+  .icon .ring { animation: dreh 6s linear infinite; transform-origin: 75px 75px; }
+  @keyframes dreh { to { transform: rotate(360deg); } }
+  .icon .blink { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .icon img {
+    display: none;
+    width: 100%; height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 10px rgba(5,217,232,0.6));
+  }
+  .icon.eigenes-bild svg { display: none !important; }
+  .icon.eigenes-bild img { display: block; }
+
+  .infos { flex: 1; min-width: 0; text-align: left; }
+
+  .sys {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 15px; letter-spacing: 4px;
+    color: var(--cyan);
+    white-space: nowrap; overflow: hidden;
+  }
+  .sys .hex { color: rgba(5,217,232,0.5); }
+
+  .name {
+    margin: 10px 0 6px;
+    font-family: 'Orbitron', sans-serif; font-weight: 900;
+    font-size: 52px; letter-spacing: 3px; line-height: 1.1;
+    color: #fff;
+    white-space: nowrap; overflow: visible;
+    text-shadow:
+      -3px 0 0 var(--cyan),
+       3px 0 0 var(--pink),
+       0 0 26px var(--glow1),
+       0 0 70px rgba(176,38,255,0.55);
+  }
+  .name .dim { color: rgba(255,255,255,0.55); }
+
+  .msg {
+    font-family: 'Rajdhani', sans-serif; font-weight: 700;
+    font-size: 24px; letter-spacing: 3px;
+    color: var(--yellow);
+    text-shadow: 0 0 12px rgba(249,240,2,0.6);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Chips (Repos oder eigene Stichpunkte) */
+  .chips {
+    display: flex; flex-wrap: wrap; gap: 8px 10px;
+    margin-top: 12px;
+  }
+  .chips:empty { display: none; }
+  .chip {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 16px; letter-spacing: 1px;
+    padding: 3px 12px 3px 10px;
+    color: #fff;
+    background: rgba(255,42,109,0.12);
+    border: 1px solid rgba(255,42,109,0.7);
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  .chip::before { content: '▸ '; color: var(--pink); }
+  .chip.da { animation: chipIn .3s ease-out forwards; }
+  @keyframes chipIn { to { opacity: 1; transform: none; } }
+
+  .extra {
+    margin-top: 14px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 23px; letter-spacing: 3px;
+    color: var(--cyan);
+    text-shadow: 0 0 10px rgba(5,217,232,0.6);
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .extra:empty { display: none; }
+  .extra b {
+    font-family: 'Orbitron', sans-serif; font-weight: 900;
+    font-size: 28px; letter-spacing: 2px;
+    color: #000;
+    background: var(--yellow);
+    padding: 3px 14px 2px;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    text-shadow: none;
+    box-shadow: 0 0 18px rgba(249,240,2,0.7);
+  }
+
+  .bar {
+    margin-top: 14px;
+    width: 100%;
+    height: 6px;
+    border: 1px solid rgba(5,217,232,0.6);
+    padding: 1px;
+  }
+  .bar-fill {
+    height: 100%; width: 100%;
+    background: repeating-linear-gradient(90deg, var(--frame) 0 8px, transparent 8px 11px);
+    box-shadow: 0 0 10px var(--frame);
+    transform-origin: left;
+  }
+  .ad.show .bar-fill { animation: drain linear forwards; animation-duration: var(--dur, 13s); }
+  @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+  .kanji {
+    position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
+    writing-mode: vertical-rl;
+    font-family: 'Rajdhani', sans-serif; font-weight: 700;
+    font-size: 26px; letter-spacing: 6px;
+    color: rgba(255,42,109,0.6);
+  }
+
+  /* eigener Rahmen über der ganzen Karte */
+  .rahmen {
+    position: absolute;
+    inset: var(--rahmenabstand, -20px);
+    width: calc(100% - 2 * var(--rahmenabstand, -20px));
+    height: calc(100% - 2 * var(--rahmenabstand, -20px));
+    object-fit: fill;
+    pointer-events: none;
+    z-index: 5;
+    display: none;
+  }
+  .rahmen.da { display: block; }
+
+  /* eingebauten Rahmen ausblenden */
+  .ad.ohne-standard .ad-body { border-color: transparent; background: rgba(7,0,15,0.88); }
+  .ad.ohne-standard .ad-head { display: none; }
+  .ad.ohne-standard.show { animation: adIn 0.55s steps(1) forwards; }
+
+  /* Status (nur mit ?debug=1) */
+  .status {
+    position: absolute; left: 20px; bottom: 16px;
+    font-family: 'Share Tech Mono', monospace; font-size: 14px; letter-spacing: 2px;
+    padding: 6px 12px;
+    background: rgba(7,0,15,0.85);
+    border-left: 3px solid var(--pink);
+    color: var(--pink);
+    display: none;
+  }
+  .status.on { display: block; }
+  .status.ok { border-color: var(--cyan); color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<div class="ad" id="ad">
+  <div class="ad-head">
+    <div class="stripes"></div>
+    <div class="title" id="kopf"></div>
+    <div class="stripes"></div>
+  </div>
+  <div class="ad-body">
+    <div class="scan"></div>
+    <div class="kanji" id="kanji"></div>
+
+    <div class="icon" id="icon">
+      <img id="bild" alt="">
+      <!-- eingebaute Symbole: branch, web, chat, herz -->
+      <svg viewBox="0 0 150 150" data-symbol="rahmen" class="an" style="position:absolute;inset:0">
+        <defs>
+          <linearGradient id="gr" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#05d9e8"/><stop offset="1" stop-color="#b026ff"/>
+          </linearGradient>
+        </defs>
+        <g class="ring">
+          <polygon points="75,4 136,39.5 136,110.5 75,146 14,110.5 14,39.5"
+                   fill="none" stroke="url(#gr)" stroke-width="3" stroke-dasharray="22 10"/>
+        </g>
+        <polygon points="75,20 122,47 122,103 75,130 28,103 28,47"
+                 fill="rgba(5,217,232,0.08)" stroke="#ff2a6d" stroke-width="2"/>
+        <rect class="blink" x="100" y="96" width="14" height="5" fill="#05d9e8"/>
+      </svg>
+      <svg viewBox="0 0 150 150" data-symbol="branch" style="position:absolute;inset:0">
+        <g stroke="#05d9e8" stroke-width="5" fill="none" stroke-linecap="round">
+          <line x1="58" y1="50" x2="58" y2="100"/>
+          <path d="M92 62 C92 82 58 78 58 96"/>
+        </g>
+        <circle cx="58" cy="48" r="8" fill="#07000f" stroke="#f9f002" stroke-width="4"/>
+        <circle cx="58" cy="102" r="8" fill="#07000f" stroke="#f9f002" stroke-width="4"/>
+        <circle cx="92" cy="56" r="8" fill="#07000f" stroke="#ff2a6d" stroke-width="4"/>
+      </svg>
+      <svg viewBox="0 0 150 150" data-symbol="web" style="position:absolute;inset:0">
+        <g stroke="#05d9e8" stroke-width="4" fill="none">
+          <circle cx="75" cy="75" r="30"/>
+          <ellipse cx="75" cy="75" rx="13" ry="30"/>
+          <line x1="45" y1="75" x2="105" y2="75"/>
+          <path d="M50 60 H100 M50 90 H100" stroke="#ff2a6d" stroke-width="3"/>
+        </g>
+      </svg>
+      <svg viewBox="0 0 150 150" data-symbol="chat" style="position:absolute;inset:0">
+        <path d="M45 52 H105 V90 H78 L62 104 V90 H45 Z" fill="none" stroke="#05d9e8" stroke-width="5" stroke-linejoin="round"/>
+        <circle cx="62" cy="71" r="4" fill="#f9f002"/><circle cx="75" cy="71" r="4" fill="#f9f002"/><circle cx="88" cy="71" r="4" fill="#ff2a6d"/>
+      </svg>
+      <svg viewBox="0 0 150 150" data-symbol="herz" style="position:absolute;inset:0">
+        <path d="M75 104 L47 76 A16 16 0 0 1 75 54 A16 16 0 0 1 103 76 Z" fill="rgba(255,42,109,0.2)" stroke="#ff2a6d" stroke-width="5" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="infos">
+      <div class="sys">&gt; <span id="sys"></span>::<span id="hexId" class="hex">0000</span> // <span id="sysStatus"></span></div>
+      <div class="name" id="name"></div>
+      <div class="msg" id="msg"></div>
+      <div class="chips" id="chips"></div>
+      <div class="extra" id="extra"></div>
+      <div class="bar"><div class="bar-fill"></div></div>
+    </div>
+  </div>
+  <img class="rahmen" id="rahmen" alt="">
+</div>
+
+<div class="status" id="status">STREAMER.BOT // OFFLINE</div>
+
+<script>
+  // ── Grundeinstellungen (werbung.json und URL-Parameter überschreiben sie) ──
+  const STANDARD = {
+    modus:      'liste',    // 'liste' = der Reihe nach, 'zufall' = zufällig
+    intervall:  20,         // Minuten zwischen automatischen Einblendungen (0 = aus)
+    start:      null,       // Minuten bis zur ersten Einblendung (null = wie intervall)
+    dauer:      14,         // Sekunden
+    cooldown:   60,         // Sekunden Sperre nach einer Einblendung durch den Chat
+    pos:        'unten',
+    lautstaerke: 0.8,
+    hinweis:    'IM CHAT FÜR DEN LINK',
+    werbungen: [
+      {
+        id: 'beispiel', befehl: '!werbung', symbol: 'chat', farbe: 'cyan',
+        kopf: 'KEINE WERBUNG.JSON GEFUNDEN', system: 'SYS_MSG', status: 'STANDARD', kanji: '',
+        gross: 'WERBUNG.JSON ANLEGEN', text: 'MIT EINSTELLUNGEN.HTML BEARBEITEN'
+      }
+    ]
+  };
+
+  const params   = new URLSearchParams(location.search);
+  const HOST     = params.get('host') || '127.0.0.1';
+  const PORT     = params.get('port') || '8080';
+  const ENDPOINT = params.get('endpoint') || '/';
+  const PASSWORT = params.get('passwort') || params.get('password') || '';
+  const SOUND    = params.get('sound') !== '0';
+  const DEBUG    = params.get('debug') === '1';
+  const TEST     = params.get('test') === '1';
+  const JSON_DATEI = params.get('liste') || 'werbung.json';
+  const VORSCHAU   = params.get('vorschau') === '1';   // eingebettet in einstellungen.html
+  let vorschauCfg  = null;
+  let vorschauTon  = false;
+
+  let CFG = mitUrl(Object.assign({}, STANDARD));
+
+  function mitUrl(c) {
+    for (const k of ['intervall', 'start', 'dauer', 'cooldown', 'lautstaerke'])
+      if (params.has(k)) c[k] = Number(params.get(k));
+    for (const k of ['modus', 'pos'])
+      if (params.get(k)) c[k] = params.get(k);
+    return c;
+  }
+
+  // werbung.json bei jeder Einblendung neu lesen → Änderungen greifen sofort
+  async function ladeListe() {
+    if (vorschauCfg) {
+      CFG = mitUrl(Object.assign({}, STANDARD, vorschauCfg));
+      setzePosition();
+      return aktive(true);
+    }
+    try {
+      const r = await fetch(JSON_DATEI + '?v=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      const c = mitUrl(Object.assign({}, STANDARD, j));
+      if (!Array.isArray(c.werbungen) || !c.werbungen.length) c.werbungen = STANDARD.werbungen;
+      CFG = c;
+      setzePosition();
+    } catch (e) {
+      if (DEBUG) console.log('[Werbung] werbung.json nicht lesbar – nutze letzte/eingebaute Liste:', e);
+    }
+    return aktive();
+  }
+  function aktive(alle) {
+    return CFG.werbungen.filter(w => w && (alle || w.aktiv !== false)).map((w, i) => Object.assign({ id: 'werbung' + (i + 1) }, w));
+  }
+
+  // ── Elemente ──
+  const adEl     = document.getElementById('ad');
+  const nameEl   = document.getElementById('name');
+  const chipsEl  = document.getElementById('chips');
+  const extraEl  = document.getElementById('extra');
+  const iconEl   = document.getElementById('icon');
+  const bildEl   = document.getElementById('bild');
+  const rahmenEl = document.getElementById('rahmen');
+  const statusEl = document.getElementById('status');
+  if (DEBUG) statusEl.classList.add('on');
+
+  function setzePosition() {
+    adEl.classList.remove('pos-oben', 'pos-mitte');
+    if (CFG.pos === 'oben' || CFG.pos === 'mitte') adEl.classList.add('pos-' + CFG.pos);
+  }
+  setzePosition();
+
+  const FARBEN = {
+    cyan: ['#05d9e8', '#000'], pink: ['#ff2a6d', '#000'],
+    gelb: ['#f9f002', '#000'], lila: ['#b026ff', '#fff']
+  };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  const hex = n => Array.from({ length: n }, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join('');
+  function hexToRgba(h, a) {
+    const n = parseInt(h.slice(1), 16);
+    return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  const mitV = url => /^(data|blob):/.test(url) ? url : url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+
+  // ── Repos von GitHub (pro Benutzer max. alle 30 Minuten) ──
+  const repoCache = {};
+  async function holeRepos(user) {
+    const c = repoCache[user];
+    if (c && Date.now() - c.zeit < 30 * 60 * 1000) return c.liste;
+    try {
+      const ctl = new AbortController();
+      setTimeout(() => ctl.abort(), 4000);
+      const r = await fetch('https://api.github.com/users/' + encodeURIComponent(user) + '/repos?sort=pushed&per_page=30', { signal: ctl.signal });
+      if (!r.ok) throw new Error(r.status);
+      const liste = (await r.json())
+        .filter(x => !x.fork && !x.archived && x.name.toLowerCase() !== user.toLowerCase())
+        .map(x => x.name);
+      repoCache[user] = { liste, zeit: Date.now() };
+      return liste;
+    } catch (e) { return c ? c.liste : []; }
+  }
+
+  // ── eigene Dateien ──
+  function ladeBild(img, url) {
+    return new Promise(fertig => {
+      if (!url) { img.removeAttribute('src'); return fertig(false); }
+      const t = setTimeout(() => fertig(false), 3000);
+      img.onload  = () => { clearTimeout(t); fertig(true); };
+      img.onerror = () => { clearTimeout(t); fertig(false); };
+      img.src = mitV(url);
+    });
+  }
+  function pfad(w, feld, datei) {
+    if (w[feld] === false || w[feld] === '') return null;     // ausdrücklich abgeschaltet
+    return w[feld] || ('werbung/' + w.id + '/' + datei);
+  }
+
+  // ── Schriftgröße anpassen ──
+  function passeAn(el) {
+    let size = 52;
+    el.style.fontSize = size + 'px';
+    while (el.scrollWidth > el.clientWidth && size > 24) { size -= 1; el.style.fontSize = size + 'px'; }
+  }
+  function grossHtml(t) {
+    const i = t.lastIndexOf('/');
+    return i > 0 && i < t.length - 1 ? '<span class="dim">' + esc(t.slice(0, i + 1)) + '</span>' + esc(t.slice(i + 1)) : esc(t);
+  }
+  function decode(el, finalText) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&@*';
+    let frame = 0;
+    const total = 24;
+    const iv = setInterval(() => {
+      frame++;
+      const revealed = Math.floor((frame / total) * finalText.length);
+      let out = '';
+      for (let i = 0; i < finalText.length; i++) {
+        const ch = finalText[i];
+        out += i < revealed || ' ./:'.includes(ch) ? ch : chars[Math.floor(Math.random() * chars.length)];
+      }
+      el.textContent = out;
+      if (frame >= total) { clearInterval(iv); el.innerHTML = grossHtml(finalText); }
+    }, 40);
+  }
+
+  // ── Auswahl der nächsten Werbung ──
+  let index = -1, letzteId = null;
+  function naechste(liste) {
+    if (!liste.length) return null;
+    if (CFG.modus === 'zufall') {
+      if (liste.length === 1) return liste[0];
+      let w;
+      do { w = liste[Math.floor(Math.random() * liste.length)]; } while (w.id === letzteId);
+      return w;
+    }
+    const pos = liste.findIndex(w => w.id === letzteId);   // robust, falls die Liste sich geändert hat
+    index = (pos + 1) % liste.length;
+    return liste[index];
+  }
+
+  // ── Anzeige ──
+  let busy = false;
+  let letzteAnzeige = 0;
+  let timerAus = null, timerEnde = null;
+  function abbrechen() {
+    clearTimeout(timerAus); clearTimeout(timerEnde);
+    adEl.classList.remove('show', 'hide');
+    busy = false;
+  }
+
+  async function zeige(quelle, id) {
+    if (busy) return;
+    busy = true;
+    try {
+      const liste = await ladeListe();
+      const w = id ? liste.find(x => x.id === id) : naechste(liste);
+      if (!w) { busy = false; if (DEBUG) console.log('[Werbung] keine passende Werbung', id); return; }
+      letzteId = w.id;
+      letzteAnzeige = Date.now();
+      autoZaehler = 0;
+      if (DEBUG) console.log('[Werbung]', w.id, 'durch', quelle);
+
+      const dauer = Number(w.dauer || CFG.dauer) || 14;
+
+      // Farbe
+      const [farbe, farbText] = FARBEN[w.farbe] || (String(w.farbe || '').startsWith('#') ? [w.farbe, '#000'] : FARBEN.cyan);
+      const s = adEl.style;
+      s.setProperty('--head', farbe);
+      s.setProperty('--head-text', farbText);
+      s.setProperty('--frame', farbe);
+      s.setProperty('--glow1', hexToRgba(farbe, 0.6));
+      s.setProperty('--dur', (dauer - 0.6) + 's');
+      s.setProperty('--rahmenabstand', (w.rahmenabstand != null ? w.rahmenabstand : -20) + 'px');
+      adEl.classList.toggle('ohne-standard', w.standardrahmen === false);
+
+      // Texte
+      document.getElementById('kopf').textContent = w.kopf || '';
+      document.getElementById('sys').textContent = w.system || 'SYS_MSG';
+      document.getElementById('sysStatus').textContent = w.status || 'ÜBERTRAGUNG AKTIV';
+      document.getElementById('hexId').textContent = hex(4);
+      document.getElementById('kanji').textContent = w.kanji || '';
+      document.getElementById('msg').textContent = w.text || '';
+      const befehl = String(w.befehl || '').split(',')[0].trim();
+      extraEl.innerHTML = befehl
+        ? '<span>// TIPPE</span><b>' + esc(befehl.toUpperCase()) + '</b><span>' + esc(w.hinweis || CFG.hinweis) + '</span>'
+        : (w.hinweis ? '<span>// ' + esc(w.hinweis) + '</span>' : '');
+
+      // Symbol
+      const symbol = w.symbol || 'branch';
+      iconEl.querySelectorAll('svg[data-symbol]').forEach(svg => {
+        const sym = svg.dataset.symbol;
+        svg.classList.toggle('an', sym === 'rahmen' ? symbol !== 'keins' : sym === symbol);
+      });
+      const gr = Number(w.bildgroesse) || 150;
+      iconEl.style.width = iconEl.style.height = gr + 'px';
+
+      // Chips + eigene Dateien parallel laden
+      const [chips, bildOk, rahmenOk] = await Promise.all([
+        w.github ? holeRepos(w.github) : Promise.resolve(Array.isArray(w.chips) ? w.chips : []),
+        ladeBild(bildEl, pfad(w, 'bild', 'bild.png')),
+        ladeBild(rahmenEl, pfad(w, 'rahmen', 'rahmen.png')),
+      ]);
+      iconEl.classList.toggle('eigenes-bild', bildOk);
+      iconEl.style.display = (bildOk || symbol !== 'keins') ? '' : 'none';
+      rahmenEl.classList.toggle('da', rahmenOk);
+      const maxChips = Number(w.maxchips) || 5;
+      chipsEl.innerHTML = chips.slice(0, maxChips).map(n => '<span class="chip">' + esc(n) + '</span>').join('');
+
+      // Großer Text – Größe vorab festlegen
+      const gross = String(w.gross || '').toUpperCase();
+      nameEl.textContent = gross;
+      passeAn(nameEl);
+      nameEl.textContent = '';
+
+      adEl.classList.remove('hide', 'show');
+      void adEl.offsetWidth;
+      adEl.classList.add('show');
+      if (SOUND && (!VORSCHAU || vorschauTon)) spieleSound(pfad(w, 'sound', 'sound.mp3'), w.lautstaerke != null ? w.lautstaerke : CFG.lautstaerke);
+
+      setTimeout(() => decode(nameEl, gross), 350);
+      chipsEl.querySelectorAll('.chip').forEach((el, i) => setTimeout(() => el.classList.add('da'), 1300 + i * 160));
+
+      timerAus = setTimeout(() => {
+        adEl.classList.remove('show');
+        adEl.classList.add('hide');
+        timerEnde = setTimeout(() => { adEl.classList.remove('hide'); busy = false; }, 700);
+      }, dauer * 1000);
+    } catch (e) {
+      console.error('[Werbung]', e);
+      busy = false;
+    }
+  }
+
+  // ── Sound: eigene Datei, sonst Synth ──
+  function spieleSound(url, lautstaerke) {
+    if (!url) return synthSound();
+    const a = new Audio(mitV(url));
+    a.volume = Math.max(0, Math.min(1, Number(lautstaerke)));
+    let ersatz = false;
+    const fallback = () => { if (!ersatz) { ersatz = true; synthSound(); } };
+    a.onerror = fallback;
+    a.play().catch(fallback);
+  }
+  let ac;
+  function synthSound() {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const t = ac.currentTime;
+      const blip = (freq, start, len, type, vol) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, t + start);
+        g.gain.setValueAtTime(vol, t + start);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + start + len);
+        o.connect(g).connect(ac.destination);
+        o.start(t + start); o.stop(t + start + len);
+      };
+      for (let i = 0; i < 6; i++) blip(300 + Math.random() * 1200, i * 0.035, 0.03, 'square', 0.03);
+      [392.00, 587.33, 783.99].forEach((f, i) => blip(f, 0.25 + i * 0.09, 0.4, 'sawtooth', 0.035));
+    } catch (e) {}
+  }
+
+  // ── Automatisch – zählt nur, solange die Quelle sichtbar ist ──
+  let sichtbar = true;
+  let autoZaehler = 0;
+  let ersteNochOffen = true;
+  setInterval(() => {
+    if (VORSCHAU || !CFG.intervall || !sichtbar || busy) return;
+    autoZaehler++;
+    const ziel = (ersteNochOffen && CFG.start != null ? CFG.start : CFG.intervall) * 60;
+    if (autoZaehler >= ziel) { ersteNochOffen = false; zeige('Intervall'); }
+  }, 1000);
+  if (window.obsstudio) {
+    window.addEventListener('obsSourceVisibleChanged', e => { sichtbar = e.detail.visible; });
+    window.addEventListener('obsSourceActiveChanged',  e => { sichtbar = e.detail.active; });
+  }
+
+  // ── Chatbefehle ──
+  function chatText(d) {
+    if (!d) return '';
+    if (d.message && typeof d.message === 'object') {
+      if (typeof d.message.message === 'string') return d.message.message;
+      if (typeof d.message.text === 'string') return d.message.text;
+    }
+    if (typeof d.message === 'string') return d.message;
+    if (typeof d.text === 'string') return d.text;
+    return '';
+  }
+  function werbungFuerBefehl(cmd) {
+    return aktive().find(w => String(w.befehl || '').toLowerCase().split(',').map(s => s.trim()).includes(cmd));
+  }
+  function vomChat(w) {
+    const rest = CFG.cooldown * 1000 - (Date.now() - letzteAnzeige);
+    if (rest > 0) { if (DEBUG) console.log('[Werbung] Cooldown noch', Math.ceil(rest / 1000), 's'); return; }
+    zeige('Chat', w.id);
+  }
+
+  function findeBroadcast(obj, tiefe) {
+    if (tiefe > 5 || obj == null) return null;
+    if (typeof obj === 'string') {
+      if (obj.indexOf('areadox') === -1) return null;
+      try { return findeBroadcast(JSON.parse(obj), tiefe + 1); } catch { return null; }
+    }
+    if (typeof obj !== 'object') return null;
+    if (obj.areadox === 'werbung') return { id: obj.id || null };
+    if (obj.areadox === 'github')  return { id: 'github' };        // alte Variante
+    for (const k in obj) { const h = findeBroadcast(obj[k], tiefe + 1); if (h) return h; }
+    return null;
+  }
+
+  /* ---------- SHA-256 (ohne crypto.subtle, das in OBS über http:// fehlen kann) ---------- */
+  function sha256(bytes) {
+    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+    const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+    const dv = new DataView(m.buffer);
+    dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+    const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+    for (let o = 0; o < n; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+        const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+        w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+        const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+    }
+    const out = new Uint8Array(32);
+    H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+    return out;
+  }
+  const utf8 = s => new TextEncoder().encode(s);
+  const b64 = u => btoa(String.fromCharCode(...u));
+
+  // ── Streamer.bot WebSocket ──
+  function setStatus(text, ok) {
+    statusEl.textContent = 'STREAMER.BOT // ' + text;
+    statusEl.classList.toggle('ok', !!ok);
+  }
+  let retry = 1000;
+  function connect() {
+    let ws;
+    try { ws = new WebSocket('ws://' + HOST + ':' + PORT + ENDPOINT); }
+    catch (e) { setStatus('FEHLER', false); return setTimeout(connect, retry); }
+
+    let abonniert = false;
+    const abonnieren = () => {
+      if (abonniert) return;
+      abonniert = true;
+      ws.send(JSON.stringify({
+        request: 'Subscribe',
+        id: 'areadox-werbung',
+        events: { Twitch: ['ChatMessage'], General: ['Custom'] }
+      }));
+    };
+    ws.onopen = () => {
+      retry = 1000;
+      setStatus('ONLINE ' + HOST + ':' + PORT, true);
+      // Streamer.bot schickt von sich aus „Hello“ – falls nicht, trotzdem abonnieren
+      setTimeout(() => { if (ws.readyState === 1) abonnieren(); }, 1500);
+    };
+    ws.onmessage = (msg) => {
+      let payload;
+      try { payload = JSON.parse(msg.data); } catch { return; }
+      if (payload.request === 'Hello') {
+        if (payload.authentication) {
+          const { salt, challenge } = payload.authentication;
+          const secret = b64(sha256(utf8(PASSWORT + salt)));
+          const auth = b64(sha256(utf8(secret + challenge)));
+          abonniert = true;   // erst nach erfolgreicher Anmeldung
+          ws.send(JSON.stringify({ request: 'Authenticate', id: 'areadox-werbung-auth', authentication: auth }));
+        } else abonnieren();
+        return;
+      }
+      if (payload.id === 'areadox-werbung-auth') {
+        if (payload.status === 'ok') { abonniert = false; abonnieren(); }
+        else setStatus('PASSWORT FALSCH', false);
+        return;
+      }
+      const ev = payload && payload.event;
+      if (ev && ev.source === 'Twitch' && ev.type === 'ChatMessage') {
+        const erstes = chatText(payload.data).trim().toLowerCase().split(/\s+/)[0];
+        if (!erstes || erstes[0] !== '!') return;
+        const w = werbungFuerBefehl(erstes);
+        if (w) vomChat(w);
+        return;
+      }
+      const b = findeBroadcast(payload, 0);
+      if (b) zeige('Broadcast', b.id);
+    };
+    ws.onclose = () => {
+      setStatus('OFFLINE — neuer Versuch …', false);
+      setTimeout(connect, retry);
+      retry = Math.min(retry * 2, 15000);
+    };
+    ws.onerror = () => { try { ws.close(); } catch {} };
+  }
+
+  // ── Vorschau aus einstellungen.html ──
+  if (VORSCHAU) {
+    CFG.intervall = 0;
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (!d || d.typ !== 'areadox-vorschau') return;
+      vorschauCfg = d.cfg;
+      vorschauTon = !!d.ton;
+      abbrechen();
+      zeige('Vorschau', d.id);
+    });
+  }
+
+  // Liste einmal vorab laden, damit die Chatbefehle sofort bekannt sind
+  if (!VORSCHAU) ladeListe().then(() => {
+    connect();
+    if (TEST) { zeige('Test'); setInterval(() => zeige('Test'), 20000); }
+  });
+  if (!VORSCHAU) setInterval(ladeListe, 5 * 60 * 1000);   // neue Chatbefehle ohne Neuladen übernehmen
+
+  // In der Browser-Konsole: zeigeWerbung() oder zeigeWerbung('github')
+  window.zeigeWerbung = id => zeige('manuell', id);
+</script>
+</body>
+</html>

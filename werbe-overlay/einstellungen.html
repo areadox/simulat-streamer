@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Werbung einstellen</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --pink: #ff2a6d; --cyan: #05d9e8; --yellow: #f9f002; --purple: #b026ff;
+    --bg: #07000f; --panel: #10071c; --panel2: #170b28; --line: #2c1a44; --text: #e6e9f2; --text2: #9aa3b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'Rajdhani', 'Segoe UI', sans-serif; font-size: 16px;
+    background-image:
+      linear-gradient(135deg, rgba(255,42,109,0.07), transparent 40%),
+      linear-gradient(315deg, rgba(5,217,232,0.07), transparent 40%);
+    min-height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 14px 24px; border-bottom: 2px solid var(--cyan);
+    background: rgba(7,0,15,0.9); position: sticky; top: 0; z-index: 10;
+  }
+  header h1 {
+    margin: 0; font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 20px; letter-spacing: 4px;
+    text-shadow: -2px 0 var(--cyan), 2px 0 var(--pink);
+  }
+  header .ordner { font-family: 'Share Tech Mono', monospace; color: var(--text2); font-size: 14px; }
+  header .ordner.ok { color: var(--cyan); }
+  header .spacer { flex: 1; }
+  .dirty { font-family: 'Share Tech Mono', monospace; color: var(--yellow); font-size: 14px; display: none; }
+  .dirty.on { display: inline; }
+
+  button, .btn {
+    font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 1px;
+    background: transparent; color: var(--cyan); border: 1px solid var(--cyan);
+    padding: 6px 14px; cursor: pointer;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+  button:hover { background: rgba(5,217,232,0.15); }
+  button.haupt { background: var(--cyan); color: #000; }
+  button.haupt:hover { filter: brightness(1.15); }
+  button.gelb { border-color: var(--yellow); color: var(--yellow); }
+  button.pink { border-color: var(--pink); color: var(--pink); }
+  button.pink:hover { background: rgba(255,42,109,0.15); }
+  button.klein { padding: 3px 9px; font-size: 13px; }
+  button:disabled { opacity: .35; cursor: default; }
+
+  main { display: grid; grid-template-columns: 300px 1fr; gap: 20px; padding: 20px 24px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); padding: 16px 18px;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  }
+  .panel + .panel { margin-top: 16px; }
+  .panel h2 {
+    margin: 0 0 12px; font-family: 'Orbitron', sans-serif; font-size: 13px; letter-spacing: 3px; color: var(--cyan);
+  }
+  .panel h2 small { color: var(--text2); font-family: 'Rajdhani'; letter-spacing: 0; font-size: 14px; font-weight: 500; }
+
+  /* Liste */
+  .liste { list-style: none; margin: 0 0 12px; padding: 0; }
+  .liste li {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; margin-bottom: 6px; cursor: pointer;
+    background: var(--panel2); border-left: 4px solid var(--farbe, var(--cyan));
+  }
+  .liste li.sel { outline: 1px solid var(--cyan); background: rgba(5,217,232,0.12); }
+  .liste li.aus { opacity: .45; }
+  .liste li .n { flex: 1; min-width: 0; }
+  .liste li .n b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .liste li .n span { font-family: 'Share Tech Mono', monospace; font-size: 13px; color: var(--text2); }
+  .liste li .pf { display: flex; flex-direction: column; gap: 2px; }
+  .liste li .pf button { padding: 0 6px; font-size: 11px; line-height: 14px; clip-path: none; border: none; color: var(--text2); }
+  .liste li .pf button:hover { color: var(--cyan); }
+  .reihe { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* Formulare */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 16px; }
+  .grid .breit { grid-column: 1 / -1; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: var(--text2); font-size: 14px; }
+  label.f .tip { font-weight: 500; font-size: 12px; color: #6f7890; }
+  input[type=text], input[type=number], select {
+    font-family: 'Share Tech Mono', monospace; font-size: 15px;
+    background: #05000b; color: var(--text); border: 1px solid var(--line); padding: 7px 9px; width: 100%;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 8px rgba(5,217,232,0.4); }
+  input[type=color] { width: 44px; height: 34px; border: 1px solid var(--line); background: #05000b; padding: 2px; }
+  label.check { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); cursor: pointer; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--cyan); }
+  .farbreihe { display: flex; gap: 8px; align-items: center; }
+
+  /* Dateien */
+  .dateien { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .dateien { grid-template-columns: 1fr; } }
+  .drop {
+    border: 2px dashed var(--line); padding: 12px; text-align: center; min-height: 150px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    transition: border-color .15s, background .15s;
+  }
+  .drop.over { border-color: var(--yellow); background: rgba(249,240,2,0.06); }
+  .drop .t { font-family: 'Orbitron', sans-serif; font-size: 12px; letter-spacing: 2px; color: var(--cyan); }
+  .drop .s { font-size: 13px; color: var(--text2); }
+  .drop img { max-width: 100%; max-height: 80px; object-fit: contain; background: repeating-conic-gradient(#222 0 25%, #333 0 50%) 0 0 / 12px 12px; }
+  .drop audio { width: 100%; height: 32px; }
+
+  /* Vorschau */
+  .vorschau-wrap {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+    background: repeating-conic-gradient(#14101c 0 25%, #1b1626 0 50%) 0 0 / 24px 24px;
+    border: 1px solid var(--line);
+  }
+  .vorschau-wrap iframe {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0;
+    transform-origin: 0 0; background: transparent;
+  }
+  .hinweis {
+    font-size: 14px; color: var(--text2); line-height: 1.45;
+    border-left: 3px solid var(--yellow); padding: 8px 12px; background: rgba(249,240,2,0.05); margin-bottom: 12px;
+  }
+  .hinweis.fehler { border-color: var(--pink); background: rgba(255,42,109,0.08); color: #ffb3c8; }
+  .hinweis code { font-family: 'Share Tech Mono', monospace; color: var(--yellow); }
+  .leer { color: var(--text2); padding: 30px; text-align: center; }
+
+  .toast {
+    position: fixed; right: 24px; bottom: 24px; padding: 10px 18px; z-index: 50;
+    background: var(--panel2); border-left: 4px solid var(--cyan); font-weight: 600;
+    opacity: 0; transform: translateY(10px); transition: .25s; pointer-events: none;
+  }
+  .toast.on { opacity: 1; transform: none; }
+  .toast.fehler { border-color: var(--pink); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>WERBUNG // EINSTELLUNGEN</h1>
+  <span class="ordner" id="ordnerInfo">Kein Ordner verbunden</span>
+  <button id="btnOrdner" class="gelb">Overlay-Ordner wählen</button>
+  <span class="spacer"></span>
+  <span class="dirty" id="dirty">● ungespeicherte Änderungen</span>
+  <button id="btnSpeichern" class="haupt" disabled>Speichern</button>
+</header>
+
+<main>
+  <!-- links: Liste + allgemeine Einstellungen -->
+  <div>
+    <div class="panel">
+      <h2>WERBUNGEN</h2>
+      <ul class="liste" id="liste"></ul>
+      <div class="reihe">
+        <button id="btnNeu">+ Neu</button>
+        <button id="btnKopie">Kopieren</button>
+        <button id="btnLoeschen" class="pink">Löschen</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>ALLGEMEIN</h2>
+      <div class="grid" id="allgemein" style="grid-template-columns: 1fr;"></div>
+    </div>
+  </div>
+
+  <!-- rechts: Vorschau + Editor -->
+  <div>
+    <div id="meldung"></div>
+
+    <div class="panel">
+      <h2>VORSCHAU <small>– so sieht es in OBS aus (1920×1080)</small></h2>
+      <div class="vorschau-wrap" id="vwrap"><iframe id="vorschau" src="werbung.html?vorschau=1" title="Vorschau"></iframe></div>
+      <div class="reihe" style="margin-top:12px; align-items:center">
+        <button id="btnVorschau" class="haupt">▶ Abspielen</button>
+        <label class="check"><input type="checkbox" id="vTon"> mit Ton</label>
+        <label class="check"><input type="checkbox" id="vAuto" checked> bei Änderungen automatisch</label>
+      </div>
+    </div>
+
+    <div class="panel" id="editor"></div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==========================================================================
+   Datenmodell (entspricht werbung.json)
+   ========================================================================== */
+const STANDARD_CFG = {
+  modus: 'liste', intervall: 20, start: null, dauer: 14, cooldown: 60, pos: 'unten', lautstaerke: 0.8,
+  hinweis: 'IM CHAT FÜR DEN LINK',
+  werbungen: []
+};
+
+const ALLGEMEIN_FELDER = [
+  { k: 'modus', l: 'Reihenfolge', t: 'select', o: [['liste', 'Der Reihe nach'], ['zufall', 'Zufällig']] },
+  { k: 'intervall', l: 'Alle X Minuten einblenden', t: 'number', min: 0, step: 1, tip: '0 = nur per Chatbefehl' },
+  { k: 'start', l: 'Erste Einblendung nach Minuten', t: 'number', min: 0, step: 1, tip: 'leer = wie oben', leer: null },
+  { k: 'dauer', l: 'Anzeigedauer (Sekunden)', t: 'number', min: 3, step: 1 },
+  { k: 'cooldown', l: 'Sperre nach Chatbefehl (Sekunden)', t: 'number', min: 0, step: 5 },
+  { k: 'pos', l: 'Position', t: 'select', o: [['unten', 'Unten'], ['mitte', 'Mitte'], ['oben', 'Oben']] },
+  { k: 'lautstaerke', l: 'Lautstärke Sounddateien', t: 'range', min: 0, max: 1, step: 0.05 },
+  { k: 'hinweis', l: 'Text hinter dem Chatbefehl', t: 'text' },
+];
+
+const WERBUNG_FELDER = [
+  { k: 'aktiv', l: 'Aktiv (wird eingeblendet)', t: 'check', standard: true },
+  { k: 'id', l: 'ID / Ordnername', t: 'text', tip: 'nur a–z, 0–9, - und _ · Dateien liegen in werbung/<ID>/' },
+  { k: 'befehl', l: 'Chatbefehl', t: 'text', tip: 'z. B. !github – mehrere mit Komma, leer = keiner' },
+  { k: 'farbe', l: 'Farbe', t: 'farbe' },
+  { k: 'symbol', l: 'Symbol (wenn kein eigenes Bild)', t: 'select',
+    o: [['branch', 'Code / Branch'], ['web', 'Website / Globus'], ['chat', 'Chat / Discord'], ['herz', 'Herz'], ['keins', 'Keins']] },
+  { k: 'gross', l: 'Großer Text', t: 'text', breit: true, tip: 'Teil vor dem letzten „/“ wird abgedunkelt (z. B. GITHUB.COM/DEINNAME)' },
+  { k: 'text', l: 'Gelbe Zeile', t: 'text', breit: true },
+  { k: 'kopf', l: 'Kopfbalken', t: 'text', breit: true },
+  { k: 'system', l: 'System-Zeile links', t: 'text', tip: 'z. B. GIT_UPLINK' },
+  { k: 'status', l: 'System-Zeile rechts', t: 'text', tip: 'z. B. ZUGRIFF GEWÄHRT' },
+  { k: 'kanji', l: 'Zeichen am Rand', t: 'text', tip: 'z. B. 開発 – leer = keine' },
+  { k: 'hinweis', l: 'Eigener Text hinter dem Befehl', t: 'text', tip: 'leer = allgemeiner Text' },
+  { k: 'github', l: 'GitHub-Benutzer für Repo-Liste', t: 'text', tip: 'zeigt die zuletzt bearbeiteten Repos' },
+  { k: 'chips', l: 'Eigene Stichpunkte', t: 'liste', tip: 'mit Komma trennen – wird ignoriert, wenn GitHub-Benutzer gesetzt' },
+  { k: 'maxchips', l: 'Max. Stichpunkte/Repos', t: 'number', min: 0, step: 1, tip: 'leer = 5' },
+  { k: 'dauer', l: 'Eigene Anzeigedauer (s)', t: 'number', min: 3, step: 1, tip: 'leer = allgemein' },
+  { k: 'lautstaerke', l: 'Eigene Lautstärke', t: 'number', min: 0, max: 1, step: 0.05, tip: 'leer = allgemein' },
+  { k: 'bildgroesse', l: 'Bildgröße (px)', t: 'number', min: 40, step: 10, tip: 'leer = 150' },
+  { k: 'rahmenabstand', l: 'Rahmen-Überstand (px)', t: 'number', step: 5, tip: 'leer = -20 · negativ = größer als die Karte' },
+  { k: 'standardrahmen', l: 'Eingebauten Kopfbalken/Rahmen zeigen', t: 'check', standard: true },
+];
+
+const FARBEN = { cyan: '#05d9e8', pink: '#ff2a6d', gelb: '#f9f002', lila: '#b026ff' };
+const DATEIEN = [
+  { k: 'bild',   datei: 'bild.png',   titel: 'BILD',   info: 'ersetzt das Symbol links · PNG/GIF/WebP', accept: 'image/*' },
+  { k: 'rahmen', datei: 'rahmen.png', titel: 'RAHMEN', info: 'transparentes PNG über der Karte · ca. 1080×380', accept: 'image/*' },
+  { k: 'sound',  datei: 'sound.mp3',  titel: 'SOUND',  info: 'statt des Synth-Sounds · MP3', accept: 'audio/*' },
+];
+
+let cfg = structuredClone(STANDARD_CFG);
+let sel = 0;
+let dir = null;          // FileSystemDirectoryHandle des Overlay-Ordners
+let dirty = false;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function toast(text, fehler) {
+  const t = $('toast');
+  t.textContent = text; t.classList.toggle('fehler', !!fehler); t.classList.add('on');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600);
+}
+function setDirty(v) {
+  dirty = v;
+  $('dirty').classList.toggle('on', v);
+  $('btnSpeichern').disabled = !v;
+}
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ==========================================================================
+   Ordnerzugriff (File System Access API, Chrome/Edge)
+   ========================================================================== */
+const KANN_ORDNER = 'showDirectoryPicker' in window;
+
+// Handle in IndexedDB merken, damit man den Ordner nur einmal wählen muss
+function idb() {
+  return new Promise((ok, err) => {
+    const r = indexedDB.open('areadox-werbung', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => ok(r.result); r.onerror = () => err(r.error);
+  });
+}
+async function idbSet(k, v) { const db = await idb(); return new Promise(ok => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; }); }
+async function idbGet(k) { const db = await idb(); return new Promise(ok => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }); }
+
+async function hatRecht(h, fragen) {
+  const opt = { mode: 'readwrite' };
+  if ((await h.queryPermission(opt)) === 'granted') return true;
+  if (fragen && (await h.requestPermission(opt)) === 'granted') return true;
+  return false;
+}
+
+async function ordnerWaehlen() {
+  try {
+    let h = await idbGet('ordner');
+    if (h && await hatRecht(h, true)) return verbinde(h);
+    h = await window.showDirectoryPicker({ id: 'areadox-overlay', mode: 'readwrite' });
+    await idbSet('ordner', h);
+    verbinde(h);
+  } catch (e) {
+    if (e.name !== 'AbortError') toast('Ordner konnte nicht geöffnet werden: ' + e.message, true);
+  }
+}
+
+async function verbinde(h) {
+  dir = h;
+  let hatOverlay = true;
+  try { await dir.getFileHandle('werbung.html'); } catch { hatOverlay = false; }
+  $('ordnerInfo').textContent = 'Ordner: ' + dir.name + (hatOverlay ? '' : '  (werbung.html fehlt hier!)');
+  $('ordnerInfo').classList.toggle('ok', hatOverlay);
+  $('btnOrdner').textContent = 'Anderer Ordner';
+  meldung('');
+  await ladeAusOrdner();
+}
+
+async function ladeAusOrdner() {
+  try {
+    const f = await (await dir.getFileHandle('werbung.json')).getFile();
+    setzeCfg(JSON.parse(await f.text()));
+    toast('werbung.json geladen');
+  } catch (e) {
+    if (e.name === 'NotFoundError') { setzeCfg(structuredClone(STANDARD_CFG)); toast('Noch keine werbung.json – wird beim Speichern angelegt'); }
+    else toast('werbung.json ist fehlerhaft: ' + e.message, true);
+  }
+}
+
+async function speichern() {
+  const daten = JSON.stringify(sauber(cfg), null, 2) + '\n';
+  if (!dir) {
+    // Fallback: herunterladen
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([daten], { type: 'application/json' }));
+    a.download = 'werbung.json'; a.click();
+    toast('werbung.json heruntergeladen – in den Overlay-Ordner kopieren');
+    setDirty(false);
+    return;
+  }
+  try {
+    if (!await hatRecht(dir, true)) throw new Error('Kein Schreibrecht');
+    const w = await (await dir.getFileHandle('werbung.json', { create: true })).createWritable();
+    await w.write(daten); await w.close();
+    setDirty(false);
+    toast('Gespeichert ✔ – OBS übernimmt es bei der nächsten Einblendung');
+  } catch (e) { toast('Speichern fehlgeschlagen: ' + e.message, true); }
+}
+
+// leere Felder entfernen, damit die Standardwerte greifen
+function sauber(c) {
+  const out = {};
+  for (const [k, v] of Object.entries(c)) if (k !== 'werbungen') out[k] = v;
+  out.werbungen = c.werbungen.map(w => {
+    const o = {};
+    for (const [k, v] of Object.entries(w)) {
+      if (v === '' || v === null || v === undefined) continue;
+      if (Array.isArray(v) && !v.length) continue;
+      if ((k === 'aktiv' || k === 'standardrahmen') && v === true) continue;
+      o[k] = v;
+    }
+    return o;
+  });
+  return out;
+}
+
+async function werbungsOrdner(id, anlegen) {
+  if (!dir || !id) return null;
+  try {
+    const w = await dir.getDirectoryHandle('werbung', { create: anlegen });
+    return await w.getDirectoryHandle(id, { create: anlegen });
+  } catch { return null; }
+}
+
+/* ==========================================================================
+   Oberfläche
+   ========================================================================== */
+function setzeCfg(c) {
+  cfg = Object.assign(structuredClone(STANDARD_CFG), c);
+  if (!Array.isArray(cfg.werbungen)) cfg.werbungen = [];
+  sel = Math.min(sel, Math.max(0, cfg.werbungen.length - 1));
+  setDirty(false);
+  zeichneAlles();
+  vorschau();
+}
+
+function zeichneAlles() { zeichneListe(); zeichneAllgemein(); zeichneEditor(); }
+
+function farbeVon(w) { return FARBEN[w.farbe] || (String(w.farbe || '').startsWith('#') ? w.farbe : FARBEN.cyan); }
+
+function zeichneListe() {
+  const ul = $('liste');
+  ul.innerHTML = '';
+  if (!cfg.werbungen.length) ul.innerHTML = '<li class="leer" style="cursor:default">Noch keine Werbung</li>';
+  cfg.werbungen.forEach((w, i) => {
+    const li = document.createElement('li');
+    li.className = (i === sel ? 'sel ' : '') + (w.aktiv === false ? 'aus' : '');
+    li.style.setProperty('--farbe', farbeVon(w));
+    li.innerHTML = `
+      <div class="n"><b>${esc(w.gross || w.id || 'Ohne Titel')}</b><span>${esc(w.befehl || '– kein Befehl –')}${w.aktiv === false ? ' · aus' : ''}</span></div>
+      <div class="pf"><button title="nach oben" data-m="-1">▲</button><button title="nach unten" data-m="1">▼</button></div>`;
+    li.onclick = e => {
+      const m = e.target.dataset.m;
+      if (m) { e.stopPropagation(); verschiebe(i, Number(m)); return; }
+      sel = i; zeichneListe(); zeichneEditor(); vorschau();
+    };
+    ul.appendChild(li);
+  });
+  $('btnKopie').disabled = $('btnLoeschen').disabled = !cfg.werbungen.length;
+}
+
+function verschiebe(i, d) {
+  const j = i + d;
+  if (j < 0 || j >= cfg.werbungen.length) return;
+  [cfg.werbungen[i], cfg.werbungen[j]] = [cfg.werbungen[j], cfg.werbungen[i]];
+  if (sel === i) sel = j; else if (sel === j) sel = i;
+  setDirty(true); zeichneListe();
+}
+
+function feldHtml(f, wert, praefix) {
+  const id = praefix + f.k;
+  const tip = f.tip ? `<span class="tip">${esc(f.tip)}</span>` : '';
+  const cls = 'f' + (f.breit ? ' breit' : '');
+  switch (f.t) {
+    case 'check':
+      return `<label class="check ${f.breit ? 'breit' : ''}"><input type="checkbox" id="${id}" ${wert !== false ? 'checked' : ''}> ${esc(f.l)}</label>`;
+    case 'select':
+      return `<label class="${cls}">${esc(f.l)}<select id="${id}">${f.o.map(([v, t]) =>
+        `<option value="${v}" ${String(wert ?? f.o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>${tip}</label>`;
+    case 'range':
+      return `<label class="${cls}">${esc(f.l)} <span id="${id}_w">${Math.round((wert ?? 0.8) * 100)} %</span>
+        <input type="range" id="${id}" min="${f.min}" max="${f.max}" step="${f.step}" value="${wert ?? 0.8}">${tip}</label>`;
+    case 'number':
+      return `<label class="${cls}">${esc(f.l)}<input type="number" id="${id}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} step="${f.step || 1}" value="${wert ?? ''}">${tip}</label>`;
+    case 'liste':
+      return `<label class="${cls}">${esc(f.l)}<input type="text" id="${id}" value="${esc((wert || []).join(', '))}">${tip}</label>`;
+    case 'farbe': {
+      const name = FARBEN[wert] ? wert : (String(wert || '').startsWith('#') ? 'eigen' : 'cyan');
+      const hex = FARBEN[wert] || (name === 'eigen' ? wert : FARBEN.cyan);
+      return `<label class="${cls}">${esc(f.l)}<span class="farbreihe">
+        <select id="${id}">${[['cyan', 'Cyan'], ['pink', 'Pink'], ['gelb', 'Gelb'], ['lila', 'Lila'], ['eigen', 'Eigene …']]
+          .map(([v, t]) => `<option value="${v}" ${name === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <input type="color" id="${id}_c" value="${hex}"></span></label>`;
+    }
+    default:
+      return `<label class="${cls}">${esc(f.l)}<input type="text" id="${id}" value="${esc(wert ?? '')}">${tip}</label>`;
+  }
+}
+
+function leseFeld(f, praefix) {
+  const el = $(praefix + f.k);
+  switch (f.t) {
+    case 'check': return el.checked;
+    case 'number': return el.value === '' ? (f.leer !== undefined ? f.leer : '') : Number(el.value);
+    case 'range': return Number(el.value);
+    case 'liste': return el.value.split(',').map(s => s.trim()).filter(Boolean);
+    case 'farbe': return el.value === 'eigen' ? $(praefix + f.k + '_c').value : el.value;
+    default: return el.value.trim();
+  }
+}
+
+function zeichneAllgemein() {
+  const box = $('allgemein');
+  box.innerHTML = ALLGEMEIN_FELDER.map(f => feldHtml(f, cfg[f.k], 'g_')).join('');
+  ALLGEMEIN_FELDER.forEach(f => {
+    const el = $('g_' + f.k);
+    el.addEventListener('input', () => {
+      cfg[f.k] = leseFeld(f, 'g_');
+      if (f.t === 'range') $('g_' + f.k + '_w').textContent = Math.round(cfg[f.k] * 100) + ' %';
+      setDirty(true); vorschauBald();
+    });
+  });
+}
+
+function zeichneEditor() {
+  const ed = $('editor');
+  const w = cfg.werbungen[sel];
+  if (!w) { ed.innerHTML = '<div class="leer">Lege links mit „+ Neu“ eine Werbung an.</div>'; return; }
+
+  ed.innerHTML = `
+    <h2>WERBUNG BEARBEITEN</h2>
+    <div class="grid">${WERBUNG_FELDER.map(f => feldHtml(f, w[f.k], 'w_')).join('')}</div>
+    <h2 style="margin-top:22px">EIGENE DATEIEN <small>– Datei hierher ziehen oder klicken · landet in werbung/${esc(w.id || '?')}/</small></h2>
+    ${dir ? '' : '<div class="hinweis">Für Bild, Rahmen und Sound zuerst oben den Overlay-Ordner wählen.</div>'}
+    <div class="dateien">${DATEIEN.map(d => `
+      <div class="drop" id="d_${d.k}">
+        <div class="t">${d.titel}</div>
+        <div class="inhalt" id="d_${d.k}_inhalt"><span class="s">…</span></div>
+        <div class="s">${d.info}</div>
+        <div class="reihe">
+          <button class="klein" data-wahl="${d.k}" ${dir ? '' : 'disabled'}>Datei wählen</button>
+          <button class="klein pink" data-weg="${d.k}" ${dir ? '' : 'disabled'}>Entfernen</button>
+        </div>
+        <input type="file" accept="${d.accept}" id="d_${d.k}_input" hidden>
+      </div>`).join('')}
+    </div>`;
+
+  WERBUNG_FELDER.forEach(f => {
+    const el = $('w_' + f.k);
+    const neu = () => {
+      if (f.k === 'id') return;   // ID erst beim Verlassen übernehmen (Ordner umbenennen)
+      w[f.k] = leseFeld(f, 'w_');
+      if (f.t === 'farbe') $('w_farbe_c').value = farbeVon(w);
+      setDirty(true); zeichneListe(); vorschauBald();
+    };
+    el.addEventListener('input', neu);
+    el.addEventListener('change', neu);
+    if (f.t === 'farbe') $('w_farbe_c').addEventListener('input', () => { $('w_farbe').value = 'eigen'; neu(); });
+  });
+  $('w_id').addEventListener('change', () => aendereId(w));
+
+  DATEIEN.forEach(d => {
+    const box = $('d_' + d.k), input = $('d_' + d.k + '_input');
+    box.querySelector('[data-wahl]').onclick = () => input.click();
+    box.querySelector('[data-weg]').onclick = () => entferneDatei(w, d);
+    input.onchange = () => input.files[0] && schreibeDatei(w, d, input.files[0]);
+    box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('over'); });
+    box.addEventListener('dragleave', () => box.classList.remove('over'));
+    box.addEventListener('drop', e => {
+      e.preventDefault(); box.classList.remove('over');
+      const f = e.dataTransfer.files[0];
+      if (f) schreibeDatei(w, d, f);
+    });
+  });
+  zeigeDateien(w);
+}
+
+const objektUrls = [];
+async function zeigeDateien(w) {
+  objektUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
+  const ordner = await werbungsOrdner(w.id, false);
+  for (const d of DATEIEN) {
+    const box = $('d_' + d.k + '_inhalt');
+    if (!box) continue;
+    let file = null;
+    if (ordner) { try { file = await (await ordner.getFileHandle(d.datei)).getFile(); } catch {} }
+    if (!file) { box.innerHTML = `<span class="s">${dir ? 'keine – eingebaut' : '–'}</span>`; continue; }
+    const url = URL.createObjectURL(file); objektUrls.push(url);
+    box.innerHTML = d.k === 'sound'
+      ? `<audio controls src="${url}"></audio>`
+      : `<img src="${url}" alt="">`;
+  }
+}
+
+async function schreibeDatei(w, d, file) {
+  if (!dir) return toast('Zuerst den Overlay-Ordner wählen', true);
+  if (!w.id) return toast('Bitte zuerst eine ID vergeben', true);
+  try {
+    if (!await hatRecht(dir, true)) throw new Error('Kein Schreibrecht');
+    const ordner = await werbungsOrdner(w.id, true);
+    const out = await (await ordner.getFileHandle(d.datei, { create: true })).createWritable();
+    await out.write(file); await out.close();
+    toast(d.titel + ' gespeichert ✔');
+    zeigeDateien(w); vorschau();
+  } catch (e) { toast('Datei konnte nicht gespeichert werden: ' + e.message, true); }
+}
+
+async function entferneDatei(w, d) {
+  const ordner = await werbungsOrdner(w.id, false);
+  if (!ordner) return;
+  if (!confirm(d.titel + ' von „' + (w.gross || w.id) + '“ wirklich löschen?')) return;
+  try {
+    await ordner.removeEntry(d.datei);
+    toast(d.titel + ' entfernt');
+    zeigeDateien(w); vorschau();
+  } catch (e) { toast(e.name === 'NotFoundError' ? 'Keine Datei vorhanden' : 'Löschen fehlgeschlagen: ' + e.message, true); }
+}
+
+const ID_OK = /^[a-z0-9_-]+$/;
+async function aendereId(w) {
+  const el = $('w_id');
+  const neu = el.value.trim().toLowerCase().replace(/\s+/g, '-');
+  el.value = neu;
+  if (neu === w.id) return;
+  if (!ID_OK.test(neu)) { toast('ID: nur a–z, 0–9, - und _', true); el.value = w.id || ''; return; }
+  if (cfg.werbungen.some(x => x !== w && x.id === neu)) { toast('Diese ID gibt es schon', true); el.value = w.id || ''; return; }
+  const alt = w.id;
+  // vorhandene Dateien in den neuen Ordner mitnehmen
+  const altOrdner = await werbungsOrdner(alt, false);
+  if (altOrdner) {
+    try {
+      const neuOrdner = await werbungsOrdner(neu, true);
+      for (const d of DATEIEN) {
+        try {
+          const f = await (await altOrdner.getFileHandle(d.datei)).getFile();
+          const out = await (await neuOrdner.getFileHandle(d.datei, { create: true })).createWritable();
+          await out.write(f); await out.close();
+          await altOrdner.removeEntry(d.datei);
+        } catch {}
+      }
+      try { await (await dir.getDirectoryHandle('werbung')).removeEntry(alt); } catch {}
+    } catch (e) { toast('Dateien konnten nicht verschoben werden: ' + e.message, true); }
+  }
+  w.id = neu;
+  setDirty(true); zeichneListe(); zeichneEditor(); vorschau();
+  toast('ID geändert – Speichern nicht vergessen');
+}
+
+function neueId(basis) {
+  let i = 1, id = basis;
+  while (cfg.werbungen.some(w => w.id === id)) id = basis + '-' + (++i);
+  return id;
+}
+
+$('btnNeu').onclick = () => {
+  cfg.werbungen.push({
+    id: neueId('werbung'), aktiv: true, befehl: '', farbe: 'pink', symbol: 'chat',
+    kopf: 'NEUE ÜBERTRAGUNG', system: 'SYS_MSG', status: 'ÜBERTRAGUNG AKTIV', kanji: '',
+    gross: 'NEUE WERBUNG', text: 'BESCHREIBUNG HIER EINTRAGEN'
+  });
+  sel = cfg.werbungen.length - 1;
+  setDirty(true); zeichneListe(); zeichneEditor(); vorschau();
+};
+$('btnKopie').onclick = () => {
+  const w = structuredClone(cfg.werbungen[sel]);
+  w.id = neueId(w.id || 'werbung');
+  cfg.werbungen.splice(sel + 1, 0, w);
+  sel++;
+  setDirty(true); zeichneListe(); zeichneEditor(); vorschau();
+  toast('Kopiert (eigene Dateien werden nicht mitkopiert)');
+};
+$('btnLoeschen').onclick = () => {
+  const w = cfg.werbungen[sel];
+  if (!w || !confirm('Werbung „' + (w.gross || w.id) + '“ aus der Liste löschen?\n(Ihre Dateien im Ordner werbung/' + w.id + '/ bleiben liegen.)')) return;
+  cfg.werbungen.splice(sel, 1);
+  sel = Math.max(0, sel - 1);
+  setDirty(true); zeichneListe(); zeichneEditor(); vorschau();
+};
+$('btnSpeichern').onclick = speichern;
+$('btnOrdner').onclick = ordnerWaehlen;
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (dirty) speichern(); }
+});
+
+/* ==========================================================================
+   Vorschau
+   ========================================================================== */
+const iframe = $('vorschau');
+function skaliere() {
+  const b = $('vwrap').clientWidth;
+  iframe.style.transform = 'scale(' + (b / 1920) + ')';
+}
+new ResizeObserver(skaliere).observe($('vwrap'));
+
+let iframeBereit = false;
+iframe.addEventListener('load', () => { iframeBereit = true; vorschau(); });
+
+function vorschau() {
+  if (!iframeBereit) return;
+  const w = cfg.werbungen[sel];
+  if (!w) return;
+  iframe.contentWindow.postMessage({
+    typ: 'areadox-vorschau',
+    cfg: sauber(cfg),
+    id: w.id,
+    ton: $('vTon').checked
+  }, '*');
+}
+let vTimer;
+function vorschauBald() {
+  if (!$('vAuto').checked) return;
+  clearTimeout(vTimer); vTimer = setTimeout(vorschau, 900);
+}
+$('btnVorschau').onclick = vorschau;
+
+/* ==========================================================================
+   Start
+   ========================================================================== */
+function meldung(html, fehler) {
+  $('meldung').innerHTML = html ? `<div class="hinweis ${fehler ? 'fehler' : ''}">${html}</div>` : '';
+}
+
+(async function start() {
+  if (!KANN_ORDNER) {
+    $('btnOrdner').disabled = true;
+    meldung('Dieser Browser kann nicht direkt in Ordner speichern. Öffne die Seite in <b>Chrome</b> oder <b>Edge</b> per Doppelklick auf <code>einstellungen.html</code>. Hier kannst du nur bearbeiten und die <code>werbung.json</code> herunterladen.', true);
+  } else if (!window.isSecureContext) {
+    $('btnOrdner').disabled = true;
+    meldung('Über eine http://-Adresse darf der Browser nicht in Ordner speichern. Öffne <code>einstellungen.html</code> direkt vom Laufwerk bzw. aus der Netzwerkfreigabe (Doppelklick im Explorer). Hier kannst du nur bearbeiten und herunterladen.', true);
+  }
+
+  // Ordner von letztem Mal wiederverwenden
+  if (KANN_ORDNER && window.isSecureContext) {
+    const h = await idbGet('ordner').catch(() => null);
+    if (h) {
+      if (await hatRecht(h, false)) return verbinde(h);
+      $('btnOrdner').textContent = 'Ordner „' + h.name + '“ wieder verbinden';
+      meldung('Klick oben auf <b>„Ordner wieder verbinden“</b> – der Browser fragt einmal pro Sitzung nach der Erlaubnis.');
+    } else {
+      meldung('Klick oben auf <b>„Overlay-Ordner wählen“</b> und wähle den Ordner, in dem <code>werbung.html</code> liegt. Das ist nur einmal nötig.');
+    }
+  }
+
+  // Ohne Ordner: werbung.json zumindest lesen, falls die Seite vom Webserver kommt
+  try {
+    const r = await fetch('werbung.json?v=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) { setzeCfg(await r.json()); return; }
+  } catch {}
+  zeichneAlles();
+})();
+</script>
+</body>
+</html>
