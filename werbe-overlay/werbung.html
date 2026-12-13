@@ -533,12 +533,16 @@
     busy = false;
   }
 
-  async function zeige(quelle, id) {
-    if (busy) return;
+  async function zeige(quelle, id, auchAus) {
+    if (busy) {
+      if (!auchAus) return;
+      abbrechen();          // Test aus der Einstellseite: laufende Einblendung abbrechen
+    }
     busy = true;
     try {
       const liste = await ladeListe();
-      const w = id ? liste.find(x => x.id === id) : naechste(liste);
+      const pool = auchAus ? aktive(true) : liste;
+      const w = id ? pool.find(x => x.id === id) : naechste(liste);
       if (!w) { busy = false; if (DEBUG) console.log('[Werbung] keine passende Werbung', id); return; }
       letzteId = w.id;
       letzteAnzeige = Date.now();
@@ -686,7 +690,7 @@
       try { return findeBroadcast(JSON.parse(obj), tiefe + 1); } catch { return null; }
     }
     if (typeof obj !== 'object') return null;
-    if (obj.areadox === 'werbung') return { id: obj.id || null };
+    if (obj.areadox === 'werbung') return { id: obj.id || null, test: obj.test === true };
     if (obj.areadox === 'github')  return { id: 'github' };        // alte Variante
     for (const k in obj) { const h = findeBroadcast(obj[k], tiefe + 1); if (h) return h; }
     return null;
@@ -777,7 +781,7 @@
         return;
       }
       const b = findeBroadcast(payload, 0);
-      if (b) zeige('Broadcast', b.id);
+      if (b) zeige(b.test ? 'Test' : 'Broadcast', b.id, b.test);
     };
     ws.onclose = () => {
       setStatus('OFFLINE — neuer Versuch …', false);

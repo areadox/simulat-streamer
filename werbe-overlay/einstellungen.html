@@ -175,6 +175,7 @@
       <div class="vorschau-wrap" id="vwrap"><iframe id="vorschau" src="werbung.html?vorschau=1" title="Vorschau"></iframe></div>
       <div class="reihe" style="margin-top:12px; align-items:center">
         <button id="btnVorschau" class="haupt">▶ Abspielen</button>
+        <button id="btnObs" class="gelb" disabled title="Braucht die Verbindung zu Streamer.bot">📺 In OBS testen</button>
         <label class="check"><input type="checkbox" id="vTon"> mit Ton</label>
         <label class="check"><input type="checkbox" id="vAuto" checked> bei Änderungen automatisch</label>
       </div>
@@ -390,6 +391,7 @@ function streamerbotBackend() {
     },
     async loeschen(id, name) { await rufe('loeschen', { werbungId: id, werbungDatei: name }); },
     async umbenennen(alt, neu) { await rufe('umbenennen', { werbungId: alt, werbungNeu: neu }); },
+    async test(id) { await rufe('test', { werbungId: id }); },
     async url(id, name) { return 'werbung/' + encodeURIComponent(id) + '/' + name + '?v=' + Date.now(); }
   };
 }
@@ -491,6 +493,8 @@ async function mitStreamerbot(still) {
 async function nutze(b) {
   const text = await b.laden();      // wirft, wenn die Action fehlt
   backend = b;
+  $('btnObs').disabled = !b.test;
+  $('btnObs').title = b.test ? 'Blendet die ausgewählte Werbung jetzt im echten Overlay ein' : 'Geht nur beim Speichern über Streamer.bot';
   $('ordnerInfo').textContent = b.name;
   $('ordnerInfo').classList.add('ok');
   meldung('');
@@ -505,6 +509,7 @@ async function nutze(b) {
 
 function verbindungWeg() {
   backend = null;
+  $('btnObs').disabled = true;
   $('ordnerInfo').textContent = 'Verbindung zu Streamer.bot verloren';
   $('ordnerInfo').classList.remove('ok');
   zeichneEditor();
@@ -819,6 +824,23 @@ function vorschauBald() {
   clearTimeout(vTimer); vTimer = setTimeout(vorschau, 900);
 }
 $('btnVorschau').onclick = vorschau;
+
+$('btnObs').onclick = async () => {
+  const w = cfg.werbungen[sel];
+  if (!w || !backend || !backend.test) return;
+  const btn = $('btnObs');
+  btn.disabled = true;
+  try {
+    if (dirty) await speichern();          // OBS liest die gespeicherte werbung.json
+    if (dirty) return;                     // Speichern fehlgeschlagen
+    await backend.test(w.id);
+    toast('„' + (w.gross || w.id) + '“ wird jetzt in OBS eingeblendet');
+  } catch (e) {
+    toast('Test fehlgeschlagen: ' + e.message, true);
+  } finally {
+    btn.disabled = !(backend && backend.test);
+  }
+};
 
 /* ==========================================================================
    Start

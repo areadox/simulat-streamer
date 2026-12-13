@@ -96,6 +96,15 @@ public class CPHInline
                     break;
                 }
 
+                case "test":
+                {
+                    // Werbung sofort im Overlay einblenden (auch wenn sie ausgeschaltet ist)
+                    string id = Arg("werbungId");
+                    if (!IdOk(id)) throw new Exception("Ungültige ID: " + id);
+                    CPH.WebsocketBroadcastJson("{\"areadox\":\"werbung\",\"id\":" + Str(id) + ",\"test\":true}");
+                    break;
+                }
+
                 case "umbenennen":
                 {
                     string alt = IdOrdner(Arg("werbungId"));

@@ -51,6 +51,7 @@ CPH.WebsocketBroadcastJson("{\"areadox\":\"werbung\"}");                     // 
 1. `einstellungen.html` öffnen, egal in welchem Browser. Du kannst sie per Doppelklick als Datei öffnen oder über den Overlay-Server, z. B. `http://192.168.0.10:8090/meinkanal/werbe-overlay/einstellungen.html`. Die Seite verbindet sich von selbst mit Streamer.bot (oben steht dann „Speichern über Streamer.bot“).
 2. Links Werbungen anlegen, kopieren, sortieren oder ausschalten. Rechts bearbeiten. Bild, Rahmen und Sound einfach in die Felder ziehen; sie werden sofort gespeichert.
 3. **Speichern** (oder `Strg + S`). OBS übernimmt die Änderungen bei der nächsten Einblendung.
+4. **📺 In OBS testen** blendet die ausgewählte Werbung sofort im echten Overlay ein. Das geht auch, wenn sie ausgeschaltet ist, und ungespeicherte Änderungen werden vorher gespeichert. Dafür muss die Seite über Streamer.bot verbunden sein.
 
 Die Einstellseite muss auf demselben PC laufen wie Streamer.bot. Für einen anderen PC oder ein WebSocket-Passwort hängst du Parameter an: `einstellungen.html?host=192.168.0.20&port=8080&passwort=…`
 
