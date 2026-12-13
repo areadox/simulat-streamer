@@ -525,7 +525,8 @@
 
   // ── Anzeige ──
   let busy = false;
-  let letzteAnzeige = 0;
+  const letzteChat = {};      // Sperre pro Werbung, nur für Chatbefehle
+  let wartendChat = null;     // Chatbefehl, der während einer Einblendung kam
   let timerAus = null, timerEnde = null;
   function abbrechen() {
     clearTimeout(timerAus); clearTimeout(timerEnde);
@@ -545,7 +546,7 @@
       const w = id ? pool.find(x => x.id === id) : naechste(liste);
       if (!w) { busy = false; if (DEBUG) console.log('[Werbung] keine passende Werbung', id); return; }
       letzteId = w.id;
-      letzteAnzeige = Date.now();
+      if (quelle === 'Chat') letzteChat[w.id] = Date.now();
       autoZaehler = 0;
       if (DEBUG) console.log('[Werbung]', w.id, 'durch', quelle);
 
@@ -612,7 +613,11 @@
       timerAus = setTimeout(() => {
         adEl.classList.remove('show');
         adEl.classList.add('hide');
-        timerEnde = setTimeout(() => { adEl.classList.remove('hide'); busy = false; }, 700);
+        timerEnde = setTimeout(() => {
+          adEl.classList.remove('hide');
+          busy = false;
+          if (wartendChat) { const id = wartendChat; wartendChat = null; setTimeout(() => zeige('Chat', id), 400); }
+        }, 700);
       }, dauer * 1000);
     } catch (e) {
       console.error('[Werbung]', e);
@@ -672,14 +677,23 @@
     }
     if (typeof d.message === 'string') return d.message;
     if (typeof d.text === 'string') return d.text;
-    return '';
+    // andere Streamer.bot-Versionen: erstes Textfeld „message“/„text“ suchen
+    const suche = (o, tiefe) => {
+      if (!o || typeof o !== 'object' || tiefe > 3) return '';
+      for (const k of ['message', 'text', 'rawInput'])
+        if (typeof o[k] === 'string' && o[k].trim()) return o[k];
+      for (const k in o) { const r = suche(o[k], tiefe + 1); if (r) return r; }
+      return '';
+    };
+    return suche(d, 0);
   }
   function werbungFuerBefehl(cmd) {
     return aktive().find(w => String(w.befehl || '').toLowerCase().split(',').map(s => s.trim()).includes(cmd));
   }
   function vomChat(w) {
-    const rest = CFG.cooldown * 1000 - (Date.now() - letzteAnzeige);
-    if (rest > 0) { if (DEBUG) console.log('[Werbung] Cooldown noch', Math.ceil(rest / 1000), 's'); return; }
+    const rest = CFG.cooldown * 1000 - (Date.now() - (letzteChat[w.id] || 0));
+    if (rest > 0) { setStatus('ONLINE // ' + w.id + ': Sperre noch ' + Math.ceil(rest / 1000) + ' s', true); return; }
+    if (busy) { wartendChat = w.id; return; }   // nach der laufenden Einblendung zeigen
     zeige('Chat', w.id);
   }
 
@@ -775,6 +789,7 @@
       const ev = payload && payload.event;
       if (ev && ev.source === 'Twitch' && ev.type === 'ChatMessage') {
         const erstes = chatText(payload.data).trim().toLowerCase().split(/\s+/)[0];
+        if (DEBUG) setStatus('ONLINE // Chat: ' + (erstes || '(leer)'), true);
         if (!erstes || erstes[0] !== '!') return;
         const w = werbungFuerBefehl(erstes);
         if (w) vomChat(w);
