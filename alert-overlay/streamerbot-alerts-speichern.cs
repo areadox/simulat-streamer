@@ -1,6 +1,7 @@
 // Streamer.bot-Action „Alerts speichern“ für die Einstellseite des Alert-Overlays (follow-alert.html).
 // Liest und schreibt alerts.json, listet die Sounds im Sound-Ordner, nimmt neue Sounds entgegen
-// und kann einen Test-Alert im Overlay auslösen.
+// und kann einen Test-Alert im Overlay auslösen. Beim Speichern legt sie außerdem die Chatnachrichten
+// als globale Variablen alertChat_<art> ab – die liest die Action „Alerts Chat“.
 //
 // Einrichten: Action „Alerts speichern“ anlegen (genau dieser Name), Sub-Action
 // Core → C# → Execute C# Code, diesen Code einfügen, unten ORDNER und SOUNDORDNER anpassen,
@@ -65,6 +66,10 @@ public class CPHInline
                     File.WriteAllText(tmp, json + "\n", new UTF8Encoding(false));
                     File.Copy(tmp, pfad, true);
                     File.Delete(tmp);
+                    // Chatnachrichten für die Action „Alerts Chat“ merken
+                    foreach (string typ in TYPEN)
+                        if (args.ContainsKey("alertChat_" + typ))
+                            CPH.SetGlobalVar("alertChat_" + typ, Arg("alertChat_" + typ), true);
                     break;
                 }
 

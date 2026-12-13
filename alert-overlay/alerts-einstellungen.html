@@ -205,13 +205,13 @@ const ARTEN = [
   ['raid',     'Raid'],
 ];
 const STANDARD_ALERTS = {
-  follow:   { aktiv: true, titel: 'NEW FOLLOWER DETECTED', system: 'NEURAL_LINK', status: 'IDENTITY DECRYPTED', kanjiLinks: '接続', kanjiRechts: '新規', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'pink', dauer: 7, sound: 'synth:follow', text: 'JOINED THE AREADOX NETWORK' },
-  sub:      { aktiv: true, titel: 'NEW SUBSCRIBER', system: 'CHROME_INSTALL', status: 'IDENTITY DECRYPTED', kanjiLinks: '契約', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan', dauer: 8, sound: 'synth:sub', text: 'HAS INSTALLED PREMIUM CHROME', stufe: true },
-  resub:    { aktiv: true, titel: 'RESUB DETECTED', system: 'CHROME_UPGRADE', status: 'IDENTITY DECRYPTED', kanjiLinks: '継続', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan', dauer: 8, sound: 'synth:sub', text: '{anzahl} MONATE IM NETZWERK', textOhne: 'IST WIEDER IM NETZWERK', stufe: true },
-  giftsub:  { aktiv: true, titel: 'SUB GIFTED', system: 'PACKAGE_DROP', status: 'IDENTITY DECRYPTED', kanjiLinks: '贈物', kanjiRechts: '配達', kopf: 'lila', kopftext: 'weiss', rahmen: 'lila', dauer: 7.5, sound: 'synth:sub', text: 'SCHENKT {empfaenger} EIN SUB', textOhne: 'HAT EIN SUB VERSCHENKT', stufe: true },
-  giftbomb: { aktiv: true, titel: 'GIFT BOMB INCOMING', system: 'MASS_DEPLOY', status: 'IDENTITY DECRYPTED', kanjiLinks: '爆弾', kanjiRechts: '贈物', kopf: 'pink', kopftext: 'schwarz', rahmen: 'lila', dauer: 10, sound: 'synth:big', text: 'WIRFT {anzahl} SUBS INS NETZWERK', gross: true, stufe: true },
-  cheer:    { aktiv: true, titel: 'BITS RECEIVED', system: 'EDDIES_TRANSFER', status: 'IDENTITY DECRYPTED', kanjiLinks: '送金', kanjiRechts: '電子', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'gelb', dauer: 7.5, sound: 'synth:cheer', text: 'SENDET {anzahl} BITS' },
-  raid:     { aktiv: true, titel: 'RAID INCOMING', system: 'PERIMETER_BREACH', status: 'IDENTITY DECRYPTED', kanjiLinks: '襲撃', kanjiRechts: '警報', kopf: 'pink', kopftext: 'schwarz', rahmen: 'pink', dauer: 10, sound: 'synth:big', text: 'STÜRMT REIN MIT {anzahl} RUNNERN', gross: true },
+  follow:   { aktiv: true, titel: 'NEW FOLLOWER DETECTED', system: 'NEURAL_LINK', status: 'IDENTITY DECRYPTED', kanjiLinks: '接続', kanjiRechts: '新規', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'pink', dauer: 7, sound: 'synth:follow', text: 'JOINED THE AREADOX NETWORK', chat: 'Willkommen im Netzwerk, @{name}! Danke fürs Folgen 💜' },
+  sub:      { aktiv: true, titel: 'NEW SUBSCRIBER', system: 'CHROME_INSTALL', status: 'IDENTITY DECRYPTED', kanjiLinks: '契約', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan', dauer: 8, sound: 'synth:sub', text: 'HAS INSTALLED PREMIUM CHROME', stufe: true, chat: '@{name} hat Premium-Chrome installiert – danke für den Sub! 🔧' },
+  resub:    { aktiv: true, titel: 'RESUB DETECTED', system: 'CHROME_UPGRADE', status: 'IDENTITY DECRYPTED', kanjiLinks: '継続', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan', dauer: 8, sound: 'synth:sub', text: '{anzahl} MONATE IM NETZWERK', textOhne: 'IST WIEDER IM NETZWERK', stufe: true, chat: '@{name} ist seit {anzahl} Monaten im Netzwerk – danke für den Resub! 🔧' },
+  giftsub:  { aktiv: true, titel: 'SUB GIFTED', system: 'PACKAGE_DROP', status: 'IDENTITY DECRYPTED', kanjiLinks: '贈物', kanjiRechts: '配達', kopf: 'lila', kopftext: 'weiss', rahmen: 'lila', dauer: 7.5, sound: 'synth:sub', text: 'SCHENKT {empfaenger} EIN SUB', textOhne: 'HAT EIN SUB VERSCHENKT', stufe: true, chat: '@{name} schenkt @{empfaenger} ein Sub – vielen Dank! 🎁' },
+  giftbomb: { aktiv: true, titel: 'GIFT BOMB INCOMING', system: 'MASS_DEPLOY', status: 'IDENTITY DECRYPTED', kanjiLinks: '爆弾', kanjiRechts: '贈物', kopf: 'pink', kopftext: 'schwarz', rahmen: 'lila', dauer: 10, sound: 'synth:big', text: 'WIRFT {anzahl} SUBS INS NETZWERK', gross: true, stufe: true, chat: '@{name} wirft {anzahl} Subs ins Netzwerk – vielen Dank! 💣' },
+  cheer:    { aktiv: true, titel: 'BITS RECEIVED', system: 'EDDIES_TRANSFER', status: 'IDENTITY DECRYPTED', kanjiLinks: '送金', kanjiRechts: '電子', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'gelb', dauer: 7.5, sound: 'synth:cheer', text: 'SENDET {anzahl} BITS', chat: 'Danke für {anzahl} Bits, @{name}! ⚡' },
+  raid:     { aktiv: true, titel: 'RAID INCOMING', system: 'PERIMETER_BREACH', status: 'IDENTITY DECRYPTED', kanjiLinks: '襲撃', kanjiRechts: '警報', kopf: 'pink', kopftext: 'schwarz', rahmen: 'pink', dauer: 10, sound: 'synth:big', text: 'STÜRMT REIN MIT {anzahl} RUNNERN', gross: true, chat: 'Raid-Alarm! @{name} stürmt mit {anzahl} Runnern rein – willkommen alle! Schaut auch mal bei @{name} vorbei 💜' },
 };
 const STANDARD_CFG = { lautstaerke: 0.8, soundordner: 'sounds/', abstand: 130, alerts: STANDARD_ALERTS };
 
@@ -244,6 +244,7 @@ const ALERT_FELDER = [
   { k: 'titel', l: 'Kopfbalken', t: 'text', breit: true },
   { k: 'text', l: 'Gelbe Zeile', t: 'text', breit: true, tip: 'Platzhalter: {anzahl} (Monate, Bits, Subs, Zuschauer) · {empfaenger} · {name}' },
   { k: 'textOhne', l: 'Gelbe Zeile, wenn ein Platzhalter-Wert fehlt', t: 'text', breit: true, tip: 'leer = „?“ statt des fehlenden Werts' },
+  { k: 'chat', l: 'Chatnachricht', t: 'text', breit: true, tip: 'schreibt der Bot über die Action „Alerts Chat“ · leer = keine Nachricht · Platzhalter: {name} {anzahl} {empfaenger} {stufe}' },
   { k: 'system', l: 'System-Zeile links', t: 'text', tip: 'z. B. NEURAL_LINK' },
   { k: 'status', l: 'System-Zeile rechts', t: 'text', tip: 'z. B. IDENTITY DECRYPTED – leer = keine' },
   { k: 'kanjiLinks', l: 'Zeichen links', t: 'text', tip: 'leer = keine' },
@@ -403,7 +404,12 @@ function streamerbotBackend() {
   return {
     verbinde,
     async laden() { const d = await rufe('lesen'); return { json: d.json || null, sounds: d.sounds || [] }; },
-    async speichern(text) { await rufe('speichern', { alertJson: text }); },
+    async speichern(text, c) {
+      // Chatnachrichten zusätzlich als Streamer.bot-Variablen ablegen (liest die Action „Alerts Chat“)
+      const chats = {};
+      for (const [art] of ARTEN) chats['alertChat_' + art] = (c.alerts[art] && c.alerts[art].chat) || '';
+      await rufe('speichern', Object.assign({ alertJson: text }, chats));
+    },
     async sounds() { return (await rufe('sounds')).sounds || []; },
     async sound(file) {
       if (file.size > 15 * 1024 * 1024) throw new Error('Datei zu groß (max. 15 MB)');
@@ -463,7 +469,7 @@ async function speichern() {
     return;
   }
   try {
-    await backend.speichern(daten);
+    await backend.speichern(daten, sauber(cfg));
     setDirty(false);
     toast('Gespeichert ✔ – OBS übernimmt es beim nächsten Alert');
   } catch (e) { toast('Speichern fehlgeschlagen: ' + e.message, true); }
@@ -475,8 +481,8 @@ function sauber(c) {
   for (const [art] of ARTEN) {
     const o = {};
     for (const [k, v] of Object.entries(c.alerts[art] || {})) {
-      if (v === '' || v === null || v === undefined) continue;
-      o[k] = v;
+      if (k !== 'chat' && (v === '' || v === null || v === undefined)) continue;   // leerer Chat = bewusst aus
+      o[k] = v ?? '';
     }
     out.alerts[art] = o;
   }

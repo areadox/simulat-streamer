@@ -10,6 +10,7 @@ Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits un
 | `alerts-einstellungen.html` | Einstellseite mit Vorschau, speichert über Streamer.bot |
 | `alerts.json` | Texte, Farben, Dauer und Sounds aller Alert-Arten |
 | `streamerbot-alerts-speichern.cs` | Code für die Streamer.bot-Action, über die die Einstellseite speichert |
+| `streamerbot-alerts-chat.cs` | Code für die Streamer.bot-Action, die die Dankesnachrichten in den Chat schreibt |
 | `sounds/` | deine eigenen Sounddateien (`.mp3`, `.wav`, `.ogg`) |
 
 ## Funktionen
@@ -19,6 +20,7 @@ Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits un
 - **eigene Sounddateien** oder eingebaute Synth-Sounds, mit eigener Lautstärke
 - **Warteschlange**: kommen mehrere Alerts gleichzeitig, laufen sie nacheinander
 - **Gift-Bomb-Schutz**: Bei einer Gift-Bomb erscheint ein einziger Alert statt einem pro verschenktem Sub
+- **Chatnachrichten**: auf Wunsch schreibt der Bot zu jedem Alert eine Dankesnachricht in den Chat, Text pro Alert-Art einstellbar
 - Änderungen an `alerts.json` greifen beim nächsten Alert, ohne OBS neu zu laden
 
 ## 1. Dateien ablegen
@@ -33,7 +35,15 @@ Kopiere den ganzen Ordner `alert-overlay` dorthin, wo deine Overlays liegen, z. 
 
 > Meldet die Einstellseite „Ordner nicht gefunden“, obwohl der Pfad stimmt, läuft Streamer.bot vermutlich als Administrator. Als Administrator sieht Streamer.bot keine verbundenen Netzlaufwerke. Trag dann den Netzwerkpfad ein, z. B. `@"\\192.168.0.10\overlays\meinkanal\alert-overlay"`.
 
-Die Action schreibt nur `alerts.json` in `ORDNER` und nur Audiodateien (`.mp3`, `.wav`, `.ogg`) in `SOUNDORDNER`. Löschen kann sie nichts.
+### Chatnachrichten (optional)
+
+Damit der Bot sich im Chat bedankt: neue Action **`Alerts Chat`** anlegen, Sub-Action *Core → C# → Execute C# Code*, den Inhalt von [`streamerbot-alerts-chat.cs`](streamerbot-alerts-chat.cs) einfügen und **Compile** klicken. Dann unter *Triggers* die Twitch-Auslöser **Follow, Subscription, Resubscription, Gift Subscription, Gift Bomb, Cheer** und **Raid** hinzufügen.
+
+Die Texte stellst du auf der Einstellseite im Feld **Chatnachricht** ein (leer = keine Nachricht). Beim Speichern legt die Action `Alerts speichern` sie zusätzlich als globale Variablen `alertChat_follow`, `alertChat_sub` … in Streamer.bot ab; daraus liest `Alerts Chat`. Speichere die Einstellungen deshalb einmal über die Einstellseite, bevor du die Chatnachrichten ausprobierst. Platzhalter: `{name}`, `{anzahl}`, `{empfaenger}`, `{stufe}`. Bei einer Gift-Bomb kommt nur eine Nachricht, nicht eine pro verschenktem Sub.
+
+Oben im Code steht `ALS_BOT = true`: Die Nachricht geht dann über deinen Bot-Account, falls du einen in Streamer.bot eingerichtet hast, sonst über deinen eigenen.
+
+Die Action `Alerts speichern` schreibt nur `alerts.json` in `ORDNER` und nur Audiodateien (`.mp3`, `.wav`, `.ogg`) in `SOUNDORDNER`. Löschen kann sie nichts.
 
 Einen Alert aus einer eigenen Action heraus auslösen (Sub-Action *Core → C# → Execute C# Code*):
 
@@ -124,6 +134,7 @@ Felder einer Alert-Art unter `alerts` (`follow`, `sub`, `resub`, `giftsub`, `gif
 |---|---|
 | `aktiv` | `false` = wird nicht angezeigt |
 | `titel` | Text im Kopfbalken |
+| `chat` | Dankesnachricht im Chat (leer = keine), siehe [Chatnachrichten](#chatnachrichten-optional) |
 | `text` | die gelbe Zeile. Platzhalter: `{anzahl}` (Monate, Bits, Subs oder Zuschauer), `{empfaenger}` (bei Gift-Subs), `{name}` |
 | `textOhne` | gelbe Zeile, wenn ein Platzhalter-Wert fehlt (sonst steht dort `?`) |
 | `system`, `status` | die kleine Terminal-Zeile: `> SYSTEM::1A2B // STATUS` |

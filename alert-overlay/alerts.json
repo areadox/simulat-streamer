@@ -15,7 +15,8 @@
       "rahmen": "pink",
       "dauer": 7,
       "sound": "synth:follow",
-      "text": "JOINED THE AREADOX NETWORK"
+      "text": "JOINED THE AREADOX NETWORK",
+      "chat": "Willkommen im Netzwerk, @{name}! Danke fürs Folgen 💜"
     },
     "sub": {
       "aktiv": true,
@@ -30,7 +31,8 @@
       "dauer": 8,
       "sound": "synth:sub",
       "text": "HAS INSTALLED PREMIUM CHROME",
-      "stufe": true
+      "stufe": true,
+      "chat": "@{name} hat Premium-Chrome installiert – danke für den Sub! 🔧"
     },
     "resub": {
       "aktiv": true,
@@ -46,7 +48,8 @@
       "sound": "synth:sub",
       "text": "{anzahl} MONATE IM NETZWERK",
       "textOhne": "IST WIEDER IM NETZWERK",
-      "stufe": true
+      "stufe": true,
+      "chat": "@{name} ist seit {anzahl} Monaten im Netzwerk – danke für den Resub! 🔧"
     },
     "giftsub": {
       "aktiv": true,
@@ -62,7 +65,8 @@
       "sound": "synth:sub",
       "text": "SCHENKT {empfaenger} EIN SUB",
       "textOhne": "HAT EIN SUB VERSCHENKT",
-      "stufe": true
+      "stufe": true,
+      "chat": "@{name} schenkt @{empfaenger} ein Sub – vielen Dank! 🎁"
     },
     "giftbomb": {
       "aktiv": true,
@@ -78,7 +82,8 @@
       "sound": "synth:big",
       "text": "WIRFT {anzahl} SUBS INS NETZWERK",
       "gross": true,
-      "stufe": true
+      "stufe": true,
+      "chat": "@{name} wirft {anzahl} Subs ins Netzwerk – vielen Dank! 💣"
     },
     "cheer": {
       "aktiv": true,
@@ -92,7 +97,8 @@
       "rahmen": "gelb",
       "dauer": 7.5,
       "sound": "synth:cheer",
-      "text": "SENDET {anzahl} BITS"
+      "text": "SENDET {anzahl} BITS",
+      "chat": "Danke für {anzahl} Bits, @{name}! ⚡"
     },
     "raid": {
       "aktiv": true,
@@ -107,7 +113,8 @@
       "dauer": 10,
       "sound": "synth:big",
       "text": "STÜRMT REIN MIT {anzahl} RUNNERN",
-      "gross": true
+      "gross": true,
+      "chat": "Raid-Alarm! @{name} stürmt mit {anzahl} Runnern rein – willkommen alle! Schaut auch mal bei @{name} vorbei 💜"
     }
   }
 }
