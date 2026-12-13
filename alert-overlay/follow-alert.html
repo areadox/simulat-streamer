@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>AREADOX — ALERTS</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&family=Share+Tech+Mono&display=swap');
+
+  /*
+    Transparentes Alert-Overlay (1920×1080) für OBS + Streamer.bot.
+    Alerts: Follow, Sub, Resub, Gift-Sub, Gift-Bomb, Bits (Cheer), Raid
+
+    Texte, Farben, Dauer und Sounds kommen aus alerts.json (einstellen mit alerts-einstellungen.html).
+    Änderungen greifen beim nächsten Alert, ohne OBS neu zu laden.
+
+    URL-Parameter (optional):
+      ?host=127.0.0.1&port=8080   → Streamer.bot-WebSocket (Standard: 127.0.0.1:8080)
+      ?passwort=…                 → falls in Streamer.bot ein WebSocket-Passwort gesetzt ist
+      ?test=1                     → spielt nacheinander alle Alert-Arten als Test ab
+      ?sound=0                    → Alert-Sounds aus
+      ?debug=1                    → Verbindungsstatus unten links + Rohdaten in der Konsole
+      ?off=follow,cheer           → einzelne Alert-Arten abschalten
+      ?einstellungen=andere.json  → andere Einstellungsdatei (Standard: alerts.json)
+  */
+
+  :root {
+    --pink:   #ff2a6d;
+    --cyan:   #05d9e8;
+    --yellow: #f9f002;
+    --purple: #b026ff;
+    --head: var(--yellow);
+    --head-text: #000;
+    --frame: var(--pink);
+    --glow1: rgba(255,42,109,0.55);
+    --glow2: rgba(5,217,232,0.65);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 1920px;
+    height: 1080px;
+    background: transparent;
+    overflow: hidden;
+  }
+
+  /* ── Alert-Karte ── */
+  .alert {
+    position: absolute;
+    top: 130px;
+    left: 50%;
+    width: 900px;
+    transform: translateX(-50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .alert.show { animation: alertIn 0.55s steps(1) forwards, alertGlow 1.5s ease-in-out 0.6s infinite; }
+  .alert.hide { animation: alertOut 0.45s steps(1) forwards; }
+  .alert.big.show { animation: alertIn 0.55s steps(1) forwards, alertGlow 0.8s ease-in-out 0.6s infinite, shake 0.5s 0.6s 3; }
+
+  @keyframes alertIn {
+    0%   { opacity: 1; transform: translateX(-50%) scaleY(0.02); filter: brightness(3); }
+    15%  { transform: translateX(calc(-50% - 30px)) scaleY(0.4) skewX(-20deg); }
+    30%  { opacity: 0; }
+    40%  { opacity: 1; transform: translateX(calc(-50% + 20px)) scaleY(1) skewX(10deg); filter: hue-rotate(90deg); }
+    55%  { transform: translateX(calc(-50% - 8px)) skewX(-4deg); filter: none; }
+    70%  { opacity: 0.4; }
+    80%  { opacity: 1; transform: translateX(-50%); }
+    100% { opacity: 1; transform: translateX(-50%); }
+  }
+  @keyframes alertOut {
+    0%   { opacity: 1; transform: translateX(-50%); }
+    20%  { transform: translateX(calc(-50% + 24px)) skewX(12deg); filter: hue-rotate(-90deg); }
+    40%  { opacity: 0.2; }
+    55%  { opacity: 1; transform: translateX(calc(-50% - 16px)) scaleY(0.5); }
+    80%  { transform: translateX(-50%) scaleY(0.02); filter: brightness(3); }
+    100% { opacity: 0; transform: translateX(-50%) scaleY(0); }
+  }
+  @keyframes alertGlow {
+    0%, 100% { filter: drop-shadow(0 0 18px var(--glow1)); }
+    50%      { filter: drop-shadow(0 0 32px var(--glow2)); }
+  }
+  @keyframes shake {
+    0%, 100% { margin-left: 0; }
+    20% { margin-left: -10px; } 40% { margin-left: 8px; }
+    60% { margin-left: -6px; }  80% { margin-left: 4px; }
+  }
+
+  /* Kopfbalken */
+  .alert-head {
+    display: flex; align-items: stretch;
+    height: 48px;
+    background: var(--head);
+    clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%, 0 18px);
+  }
+  .alert-head .stripes {
+    width: 90px;
+    background: repeating-linear-gradient(-45deg, #000 0 12px, var(--head) 12px 24px);
+  }
+  .alert-head .stripes:last-child { transform: scaleX(-1); }
+  .alert-head .title {
+    flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Orbitron', sans-serif; font-weight: 900;
+    font-size: 22px; letter-spacing: 7px; color: var(--head-text);
+  }
+
+  /* Hauptteil */
+  .alert-body {
+    position: relative;
+    padding: 26px 60px 30px;
+    background:
+      linear-gradient(135deg, rgba(255,42,109,0.18), transparent 45%),
+      linear-gradient(315deg, rgba(5,217,232,0.18), transparent 45%),
+      rgba(7,0,15,0.94);
+    border: 2px solid var(--frame);
+    border-top: none;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%);
+    text-align: center;
+    overflow: hidden;
+  }
+  .alert-body::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent 0 2px, rgba(0,0,0,0.35) 2px 3px);
+  }
+  .alert-body .scan {
+    position: absolute; left: 0; right: 0; height: 3px; top: 0;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    filter: blur(1px);
+    animation: scan 1.8s linear infinite;
+  }
+  @keyframes scan { from { top: 0; } to { top: 100%; } }
+
+  .sys {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 15px; letter-spacing: 4px;
+    color: var(--cyan);
+  }
+  .sys .hex { color: rgba(5,217,232,0.5); }
+
+  .name {
+    margin: 14px 0 10px;
+    font-family: 'Orbitron', sans-serif; font-weight: 900;
+    font-size: 64px; letter-spacing: 4px; line-height: 1.1;
+    color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    text-shadow:
+      -3px 0 0 var(--cyan),
+       3px 0 0 var(--pink),
+       0 0 26px rgba(255,42,109,0.8),
+       0 0 70px rgba(176,38,255,0.55);
+  }
+  .name.small  { font-size: 50px; }
+  .name.xsmall { font-size: 38px; }
+
+  .msg {
+    font-family: 'Rajdhani', sans-serif; font-weight: 700;
+    font-size: 26px; letter-spacing: 6px;
+    color: var(--yellow);
+    text-shadow: 0 0 12px rgba(249,240,2,0.6);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .msg .num {
+    font-family: 'Orbitron', sans-serif; font-weight: 900;
+    font-size: 34px; letter-spacing: 3px;
+    color: #fff;
+    text-shadow: -2px 0 var(--cyan), 2px 0 var(--pink), 0 0 16px var(--frame);
+  }
+  .extra {
+    margin-top: 6px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 15px; letter-spacing: 4px;
+    color: rgba(5,217,232,0.75);
+    min-height: 18px;
+  }
+
+  .bar {
+    margin: 16px auto 0;
+    width: 70%;
+    height: 6px;
+    border: 1px solid rgba(5,217,232,0.6);
+    padding: 1px;
+  }
+  .bar-fill {
+    height: 100%; width: 100%;
+    background: repeating-linear-gradient(90deg, var(--cyan) 0 8px, transparent 8px 11px);
+    box-shadow: 0 0 10px var(--cyan);
+    transform-origin: left;
+  }
+  .alert.show .bar-fill { animation: drain linear forwards; animation-duration: var(--dur, 7s); }
+  @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+  .kanji {
+    position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
+    writing-mode: vertical-rl;
+    font-family: 'Rajdhani', sans-serif; font-weight: 700;
+    font-size: 26px; letter-spacing: 6px;
+    color: rgba(255,42,109,0.6);
+  }
+  .kanji.left { right: auto; left: 18px; color: rgba(5,217,232,0.55); }
+
+  /* Status (nur mit ?debug=1) */
+  .status {
+    position: absolute; left: 20px; bottom: 16px;
+    font-family: 'Share Tech Mono', monospace; font-size: 14px; letter-spacing: 2px;
+    padding: 6px 12px;
+    background: rgba(7,0,15,0.85);
+    border-left: 3px solid var(--pink);
+    color: var(--pink);
+    display: none;
+  }
+  .status.on { display: block; }
+  .status.ok { border-color: var(--cyan); color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<div class="alert" id="alert">
+  <div class="alert-head">
+    <div class="stripes"></div>
+    <div class="title" id="aTitle">NEW FOLLOWER DETECTED</div>
+    <div class="stripes"></div>
+  </div>
+  <div class="alert-body">
+    <div class="scan"></div>
+    <div class="kanji left" id="kL">接続</div>
+    <div class="kanji" id="kR">新規</div>
+    <div class="sys">&gt; <span id="aSys">NEURAL_LINK</span>::<span id="hexId" class="hex">0000</span><span id="aStatus"> // IDENTITY DECRYPTED</span></div>
+    <div class="name" id="name">USERNAME</div>
+    <div class="msg" id="aMsg">JOINED THE AREADOX NETWORK</div>
+    <div class="extra" id="aExtra"></div>
+    <div class="bar"><div class="bar-fill"></div></div>
+  </div>
+</div>
+
+<div class="status" id="status">STREAMER.BOT // OFFLINE</div>
+
+
+<script>
+  // ── Einstellungen aus der URL ──
+  const params   = new URLSearchParams(location.search);
+  const HOST     = params.get('host') || '127.0.0.1';
+  const PORT     = params.get('port') || '8080';
+  const ENDPOINT = params.get('endpoint') || '/';
+  const PASSWORT = params.get('passwort') || params.get('password') || '';
+  const TEST     = params.get('test') === '1';
+  const SOUND    = params.get('sound') !== '0';
+  const DEBUG    = params.get('debug') === '1';
+  const OFF      = (params.get('off') || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+  const DATEI    = params.get('einstellungen') || 'alerts.json';
+  const VORSCHAU = params.get('vorschau') === '1';   // eingebettet in alerts-einstellungen.html
+
+  // ── Standardwerte – werden von alerts.json überschrieben ──
+  //   kopf/kopftext = Kopfbalken, rahmen = Rahmenfarbe, dauer = Sekunden
+  //   text: Platzhalter {anzahl}, {empfaenger}, {name} · textOhne: wenn ein Platzhalter-Wert fehlt
+  //   sound: 'aus', 'synth:follow|sub|cheer|big' oder ein Dateiname aus dem Sound-Ordner
+  const FARBEN = { cyan: '#05d9e8', pink: '#ff2a6d', gelb: '#f9f002', lila: '#b026ff', schwarz: '#000000', weiss: '#ffffff' };
+  const STANDARD = {
+    lautstaerke: 0.8,
+    soundordner: 'sounds/',
+    abstand: 130,
+    alerts: {
+      follow: {
+        aktiv: true, titel: 'NEW FOLLOWER DETECTED', system: 'NEURAL_LINK', status: 'IDENTITY DECRYPTED',
+        kanjiLinks: '接続', kanjiRechts: '新規', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'pink',
+        dauer: 7, sound: 'synth:follow', text: 'JOINED THE AREADOX NETWORK'
+      },
+      sub: {
+        aktiv: true, titel: 'NEW SUBSCRIBER', system: 'CHROME_INSTALL', status: 'IDENTITY DECRYPTED',
+        kanjiLinks: '契約', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan',
+        dauer: 8, sound: 'synth:sub', text: 'HAS INSTALLED PREMIUM CHROME', stufe: true
+      },
+      resub: {
+        aktiv: true, titel: 'RESUB DETECTED', system: 'CHROME_UPGRADE', status: 'IDENTITY DECRYPTED',
+        kanjiLinks: '継続', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan',
+        dauer: 8, sound: 'synth:sub', text: '{anzahl} MONATE IM NETZWERK', textOhne: 'IST WIEDER IM NETZWERK', stufe: true
+      },
+      giftsub: {
+        aktiv: true, titel: 'SUB GIFTED', system: 'PACKAGE_DROP', status: 'IDENTITY DECRYPTED',
+        kanjiLinks: '贈物', kanjiRechts: '配達', kopf: 'lila', kopftext: 'weiss', rahmen: 'lila',
+        dauer: 7.5, sound: 'synth:sub', text: 'SCHENKT {empfaenger} EIN SUB', textOhne: 'HAT EIN SUB VERSCHENKT', stufe: true
+      },
+      giftbomb: {
+        aktiv: true, titel: 'GIFT BOMB INCOMING', system: 'MASS_DEPLOY', status: 'IDENTITY DECRYPTED',
+        kanjiLinks: '爆弾', kanjiRechts: '贈物', kopf: 'pink', kopftext: 'schwarz', rahmen: 'lila',
+        dauer: 10, sound: 'synth:big', text: 'WIRFT {anzahl} SUBS INS NETZWERK', gross: true, stufe: true
+      },
+      cheer: {
+        aktiv: true, titel: 'BITS RECEIVED', system: 'EDDIES_TRANSFER', status: 'IDENTITY DECRYPTED',
+        kanjiLinks: '送金', kanjiRechts: '電子', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'gelb',
+        dauer: 7.5, sound: 'synth:cheer', text: 'SENDET {anzahl} BITS'
+      },
+      raid: {
+        aktiv: true, titel: 'RAID INCOMING', system: 'PERIMETER_BREACH', status: 'IDENTITY DECRYPTED',
+        kanjiLinks: '襲撃', kanjiRechts: '警報', kopf: 'pink', kopftext: 'schwarz', rahmen: 'pink',
+        dauer: 10, sound: 'synth:big', text: 'STÜRMT REIN MIT {anzahl} RUNNERN', gross: true
+      }
+    }
+  };
+
+  // Beispieldaten für Test und Vorschau
+  const DEMO = {
+    follow:   { user: 'NightCityRunner' },
+    sub:      { user: 'Chromefox', tier: 1 },
+    resub:    { user: 'V_the_Merc', amount: 14, tier: 'prime' },
+    giftsub:  { user: 'Glitch_Queen_2077', recipient: 'NightCityRunner', tier: 1 },
+    giftbomb: { user: 'Arasaka_Exec', amount: 10, tier: 1 },
+    cheer:    { user: 'WortgewandtPro', amount: 500 },
+    raid:     { user: 'NetwatchAgent', amount: 42 }
+  };
+
+  let CFG = STANDARD;
+  let vorschauCfg = null;
+  let vorschauTon = false;
+
+  // alerts.json vor jedem Alert neu lesen → Änderungen greifen sofort
+  async function ladeCfg() {
+    if (vorschauCfg) { CFG = Object.assign({}, STANDARD, vorschauCfg); return; }
+    try {
+      const r = await fetch(DATEI + '?v=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      CFG = Object.assign({}, STANDARD, await r.json());
+    } catch (e) {
+      if (DEBUG) console.log('[Alerts] ' + DATEI + ' nicht lesbar – nutze letzte/eingebaute Einstellungen:', e);
+    }
+  }
+
+  function typ(name) {
+    if (!STANDARD.alerts[name]) return null;
+    return Object.assign({}, STANDARD.alerts[name], (CFG.alerts && CFG.alerts[name]) || {});
+  }
+  function farbe(v, std) {
+    if (FARBEN[v]) return FARBEN[v];
+    return /^#[0-9a-f]{6}$/i.test(String(v || '')) ? v : std;
+  }
+
+  function tierText(t) {
+    if (!t) return '';
+    if (t === 'prime') return '// PRIME GAMING';
+    return '// TIER ' + t;
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // Text mit Platzhaltern füllen
+  function fuelle(t, a) {
+    const werte = { anzahl: a.amount, empfaenger: a.recipient, name: a.user };
+    let vorlage = String(t.text || '');
+    const fehlt = [...vorlage.matchAll(/\{(anzahl|empfaenger|name)\}/g)].some(m => werte[m[1]] == null || werte[m[1]] === '');
+    if (fehlt && t.textOhne) vorlage = String(t.textOhne);
+    return esc(vorlage)
+      .replace(/\{anzahl\}/g,     '<span class="num">' + esc(a.amount != null ? a.amount : '?') + '</span>')
+      .replace(/\{empfaenger\}/g, esc(String(a.recipient || '?').toUpperCase()))
+      .replace(/\{name\}/g,       esc(String(a.user || '').toUpperCase()));
+  }
+
+  const alertEl  = document.getElementById('alert');
+  const nameEl   = document.getElementById('name');
+  const hexEl    = document.getElementById('hexId');
+  const statusEl = document.getElementById('status');
+  if (DEBUG) statusEl.classList.add('on');
+
+  const hex = n => Array.from({ length: n }, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join('');
+
+  // ── Warteschlange ──
+  const queue = [];
+  let busy = false;
+
+  function enqueue(a) {
+    if (!a || !STANDARD.alerts[a.type]) return;
+    if (!a.test && OFF.includes(a.type)) return;
+    a.user = a.user || 'ANONYMOUS';
+    queue.push(a);
+    if (!busy) next();
+  }
+
+  async function next() {
+    if (!queue.length) { busy = false; return; }
+    busy = true;
+    const a = queue.shift();
+    await ladeCfg();
+    const t = typ(a.type);
+    if (!t || (t.aktiv === false && !a.test)) return next();   // ausgeschaltet → überspringen
+    showAlert(a, t);
+  }
+
+  // ── Namen „entschlüsseln“ ──
+  let decodeIv;
+  function decode(el, finalText) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&@*';
+    let frame = 0;
+    const total = 22;
+    clearInterval(decodeIv);
+    decodeIv = setInterval(() => {
+      frame++;
+      const revealed = Math.floor((frame / total) * finalText.length);
+      let out = '';
+      for (let i = 0; i < finalText.length; i++) {
+        out += i < revealed ? finalText[i] : chars[Math.floor(Math.random() * chars.length)];
+      }
+      el.textContent = out;
+      if (frame >= total) { clearInterval(decodeIv); el.textContent = finalText; }
+    }, 40);
+  }
+
+  function hexToRgba(h, a) {
+    const n = parseInt(h.slice(1), 16);
+    return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
+  let timerDecode, timerAus, timerEnde;
+  function showAlert(a, t) {
+    const kopf   = farbe(t.kopf, FARBEN.gelb);
+    const rahmen = farbe(t.rahmen, FARBEN.pink);
+    const ms     = Math.max(2, Number(t.dauer) || 7) * 1000;
+    const s = alertEl.style;
+    s.top = (Number(CFG.abstand) >= 0 ? Number(CFG.abstand) : 130) + 'px';
+    s.setProperty('--head', kopf);
+    s.setProperty('--head-text', farbe(t.kopftext, '#000000'));
+    s.setProperty('--frame', rahmen);
+    s.setProperty('--glow1', hexToRgba(rahmen, 0.6));
+    s.setProperty('--glow2', hexToRgba(kopf, 0.6));
+    s.setProperty('--dur', (ms / 1000 - 0.6) + 's');
+
+    document.getElementById('aTitle').textContent = t.titel || '';
+    document.getElementById('aSys').textContent = t.system || '';
+    document.getElementById('aStatus').textContent = t.status ? ' // ' + t.status : '';
+    document.getElementById('kL').textContent = t.kanjiLinks || '';
+    document.getElementById('kR').textContent = t.kanjiRechts || '';
+    document.getElementById('aMsg').innerHTML = fuelle(t, a);
+    document.getElementById('aExtra').textContent = t.stufe ? tierText(a.tier) : '';
+    hexEl.textContent = hex(4);
+
+    const name = String(a.user);
+    nameEl.classList.toggle('small',  name.length > 14 && name.length <= 18);
+    nameEl.classList.toggle('xsmall', name.length > 18);
+    nameEl.textContent = '';
+
+    alertEl.classList.remove('hide', 'show', 'big');
+    void alertEl.offsetWidth;
+    if (t.gross) alertEl.classList.add('big');
+    alertEl.classList.add('show');
+
+    if (SOUND && (!VORSCHAU || vorschauTon)) spieleSound(t);
+    timerDecode = setTimeout(() => decode(nameEl, name), 350);
+
+    timerAus = setTimeout(() => {
+      alertEl.classList.remove('show');
+      alertEl.classList.add('hide');
+      timerEnde = setTimeout(() => { alertEl.classList.remove('hide', 'big'); next(); }, 700);
+    }, ms);
+  }
+
+  // laufenden Alert sofort beenden (für die Vorschau)
+  function abbrechen() {
+    clearTimeout(timerDecode); clearTimeout(timerAus); clearTimeout(timerEnde); clearInterval(decodeIv);
+    queue.length = 0;
+    alertEl.classList.remove('show', 'hide', 'big');
+    busy = false;
+  }
+
+  // ── Sound: eigene Datei oder Synth ──
+  function soundUrl(datei) {
+    let o = String(CFG.soundordner == null ? 'sounds/' : CFG.soundordner).replace(/\\/g, '/');
+    if (o && !o.endsWith('/')) o += '/';
+    return o + encodeURIComponent(datei);
+  }
+  function spieleSound(t) {
+    const s = String(t.sound || 'synth:follow');
+    if (s === 'aus') return;
+    if (s.startsWith('synth:')) return synthSound(s.slice(6));
+    const audio = new Audio(soundUrl(s));
+    const vol = t.lautstaerke != null && t.lautstaerke !== '' ? t.lautstaerke : CFG.lautstaerke;
+    audio.volume = Math.max(0, Math.min(1, Number(vol)));
+    let ersatz = false;
+    const fallback = () => {
+      if (ersatz) return;
+      ersatz = true;
+      if (DEBUG) console.log('[Alerts] Sound nicht abspielbar:', audio.src);
+      synthSound('follow');
+    };
+    audio.onerror = fallback;
+    audio.play().catch(fallback);
+  }
+
+  let ac;
+  function synthSound(kind) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const t = ac.currentTime;
+      const blip = (freq, start, len, type = 'square', vol = 0.06) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, t + start);
+        g.gain.setValueAtTime(vol, t + start);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + start + len);
+        o.connect(g).connect(ac.destination);
+        o.start(t + start); o.stop(t + start + len);
+      };
+      for (let i = 0; i < 6; i++) blip(200 + Math.random() * 1400, i * 0.035, 0.03, 'square', 0.04);
+      const chords = {
+        follow: [523.25, 659.25, 987.77],
+        sub:    [440.00, 554.37, 659.25, 880.00],
+        cheer:  [783.99, 987.77, 1174.66, 1567.98],
+        big:    [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50]
+      }[kind] || [523.25, 659.25, 987.77];
+      const step = kind === 'big' ? 0.09 : 0.1;
+      chords.forEach((f, i) => blip(f, 0.25 + i * step, 0.5, 'sawtooth', 0.045));
+      if (kind === 'big') {
+        // tiefes Alarm-Wummern
+        for (let i = 0; i < 3; i++) blip(110, 0.9 + i * 0.35, 0.25, 'square', 0.05);
+      }
+    } catch (e) { /* Audio nicht verfügbar */ }
+  }
+
+  // ── Daten aus Streamer.bot-Events herausziehen ──
+  // Streamer.bot-Versionen benennen Felder unterschiedlich → mehrere Varianten probieren.
+  function deepFind(obj, keys, skip = [], depth = 0) {
+    if (!obj || typeof obj !== 'object' || depth > 4) return undefined;
+    for (const k of keys) {
+      if (obj[k] !== undefined && obj[k] !== null && typeof obj[k] !== 'object') return obj[k];
+    }
+    for (const k in obj) {
+      if (skip.includes(k)) continue;
+      const v = obj[k];
+      if (v && typeof v === 'object') {
+        const r = deepFind(v, keys, skip, depth + 1);
+        if (r !== undefined) return r;
+      }
+    }
+    return undefined;
+  }
+
+  const NAME_KEYS = ['user_name', 'displayName', 'display_name', 'userName', 'name', 'user_login', 'login', 'username'];
+
+  function userName(d) {
+    if (!d) return null;
+    if (d.isAnonymous === true || d.anonymous === true || d.is_anonymous === true) return 'ANONYMOUS';
+    if (d.user && typeof d.user === 'object') {
+      const n = deepFind(d.user, NAME_KEYS);
+      if (n) return String(n);
+    }
+    for (const k of ['from_broadcaster_user_name', 'fromBroadcasterUserName', 'from_broadcaster_user_login']) {
+      if (d[k]) return String(d[k]);
+    }
+    if (d.from_broadcaster) { const n = deepFind(d.from_broadcaster, NAME_KEYS); if (n) return String(n); }
+    const n = deepFind(d, NAME_KEYS, ['recipient', 'recipients', 'parts', 'emotes', 'badges']);
+    return n ? String(n) : null;
+  }
+
+  function recipientName(d) {
+    if (!d) return null;
+    for (const k of ['recipientDisplayName', 'recipient_display_name', 'recipient_user_name', 'recipientUserName', 'recipientUser']) {
+      if (d[k] && typeof d[k] !== 'object') return String(d[k]);
+    }
+    if (d.recipient && typeof d.recipient === 'object') {
+      const n = deepFind(d.recipient, NAME_KEYS);
+      if (n) return String(n);
+    }
+    return null;
+  }
+
+  function num(d, keys) {
+    const v = deepFind(d, keys, ['user', 'recipient', 'badges']);
+    const n = parseInt(v, 10);
+    return isNaN(n) ? null : n;
+  }
+
+  function tier(d) {
+    if (!d) return null;
+    if (d.is_prime === true || d.isPrime === true) return 'prime';
+    const v = deepFind(d, ['sub_tier', 'subTier', 'tier'], ['user', 'recipient', 'badges']);
+    if (v === undefined || v === null) return null;
+    const s = String(v).toLowerCase();
+    if (s.includes('prime')) return 'prime';
+    if (s === '1000' || s === '1' || s.includes('tier 1') || s === 'tier1') return 1;
+    if (s === '2000' || s === '2' || s.includes('tier 2') || s === 'tier2') return 2;
+    if (s === '3000' || s === '3' || s.includes('tier 3') || s === 'tier3') return 3;
+    return null;
+  }
+
+  function isTrue(d, keys) {
+    for (const k of keys) if (d && d[k] === true) return true;
+    return false;
+  }
+
+  // Gift-Bomb-Schutz: einzelne Gift-Subs aus einer Bombe nicht extra anzeigen
+  const bombUntil = {};   // gifter → Zeitstempel
+  function handleTwitch(type, d) {
+    switch (type) {
+      case 'Follow':
+        return enqueue({ type: 'follow', user: userName(d) });
+      case 'Sub':
+        return enqueue({ type: 'sub', user: userName(d), tier: tier(d) });
+      case 'ReSub':
+        return enqueue({ type: 'resub', user: userName(d), tier: tier(d),
+          amount: num(d, ['cumulative_months', 'cumulativeMonths', 'cumulative', 'duration_months', 'months', 'monthsSubscribed']) });
+      case 'GiftBomb': {
+        const u = userName(d);
+        const amount = num(d, ['gifts', 'total', 'amount', 'count']);
+        bombUntil[u] = Date.now() + 15000;
+        return enqueue({ type: 'giftbomb', user: u, tier: tier(d), amount });
+      }
+      case 'GiftSub': {
+        if (isTrue(d, ['fromSubBomb', 'from_sub_bomb', 'fromCommunitySubGift', 'from_community_sub_gift', 'isCommunityGift', 'is_community_gift'])) return;
+        const u = userName(d);
+        // kurz warten – falls das zugehörige GiftBomb-Event noch nachkommt
+        return setTimeout(() => {
+          if (bombUntil[u] && bombUntil[u] > Date.now()) return;
+          enqueue({ type: 'giftsub', user: u, recipient: recipientName(d), tier: tier(d) });
+        }, 1500);
+      }
+      case 'Cheer':
+        return enqueue({ type: 'cheer', user: userName(d), amount: num(d, ['bits', 'amount', 'cheerAmount']) });
+      case 'Raid':
+        return enqueue({ type: 'raid', user: userName(d), amount: num(d, ['viewers', 'viewerCount', 'viewer_count']) });
+    }
+  }
+
+  // Test-Nachrichten aus Streamer.bot (CPH.WebsocketBroadcastJson) – egal wie verpackt
+  function findTest(obj, depth) {
+    if (depth > 5 || obj == null) return null;
+    if (typeof obj === 'string') {
+      if (obj.indexOf('areadox') === -1) return null;
+      try { return findTest(JSON.parse(obj), depth + 1); } catch { return null; }
+    }
+    if (typeof obj !== 'object') return null;
+    if (obj.areadox === 'alert' || obj.areadox === 'follow') return obj;
+    for (const k in obj) {
+      const hit = findTest(obj[k], depth + 1);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  // ── Streamer.bot WebSocket ──
+  function setStatus(text, ok) {
+    statusEl.textContent = 'STREAMER.BOT // ' + text;
+    statusEl.classList.toggle('ok', !!ok);
+  }
+
+  // SHA-256 für die Passwort-Anmeldung (crypto.subtle gibt es nicht über http://)
+  function sha256(bytes) {
+    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+    const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+    const dv = new DataView(m.buffer);
+    dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+    const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+    for (let o = 0; o < n; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+        const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+        w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+        const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+    }
+    const out = new Uint8Array(32);
+    H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+    return out;
+  }
+  const utf8 = s => new TextEncoder().encode(s);
+  const b64 = u => btoa(String.fromCharCode(...u));
+
+  let retry = 1000;
+  function connect() {
+    let ws, abonniert = false;
+    try {
+      ws = new WebSocket('ws://' + HOST + ':' + PORT + ENDPOINT);
+    } catch (e) {
+      setStatus('FEHLER', false);
+      return setTimeout(connect, retry);
+    }
+
+    const abo = () => {
+      if (abonniert || ws.readyState !== 1) return;
+      abonniert = true;
+      ws.send(JSON.stringify({
+        request: 'Subscribe',
+        id: 'areadox-alerts',
+        events: {
+          Twitch: ['Follow', 'Sub', 'ReSub', 'GiftSub', 'GiftBomb', 'Cheer', 'Raid'],
+          General: ['Custom']
+        }
+      }));
+    };
+
+    ws.onopen = () => {
+      retry = 1000;
+      setStatus('ONLINE ' + HOST + ':' + PORT, true);
+      setTimeout(abo, 1500);   // ältere Streamer.bot-Versionen schicken kein „Hello“
+    };
+
+    ws.onmessage = (msg) => {
+      let payload;
+      try { payload = JSON.parse(msg.data); } catch { return; }
+
+      if (payload.request === 'Hello') {
+        if (payload.authentication) {
+          const { salt, challenge } = payload.authentication;
+          const secret = b64(sha256(utf8(PASSWORT + salt)));
+          ws.send(JSON.stringify({ request: 'Authenticate', id: 'areadox-auth', authentication: b64(sha256(utf8(secret + challenge))) }));
+        } else abo();
+        return;
+      }
+      if (payload.id === 'areadox-auth') {
+        if (payload.status === 'ok') abo();
+        else setStatus('PASSWORT FALSCH – ?passwort=… angeben', false);
+        return;
+      }
+
+      const ev = payload && payload.event;
+
+      if (DEBUG) {
+        const kind = ev ? (ev.source + '.' + ev.type) : (payload.request || payload.status || 'raw');
+        setStatus('ONLINE // letzte Nachricht: ' + kind, true);
+        console.log('[Streamer.bot]', kind, payload);
+      }
+
+      if (ev && ev.source === 'Twitch') {
+        handleTwitch(ev.type, payload.data || {});
+        return;
+      }
+
+      const t = findTest(payload, 0);
+      if (t) {
+        if (t.areadox === 'follow') return enqueue({ type: 'follow', user: t.user || 'TestFollower', test: !!t.test });
+        enqueue({
+          type: String(t.type || 'follow').toLowerCase(),
+          user: t.user || 'TestUser',
+          recipient: t.recipient || null,
+          amount: t.amount ? parseInt(t.amount, 10) : null,
+          tier: t.tier === 'prime' ? 'prime' : (t.tier ? parseInt(t.tier, 10) : null),
+          test: !!t.test
+        });
+      }
+    };
+
+    ws.onclose = () => {
+      setStatus('OFFLINE — neuer Versuch …', false);
+      setTimeout(connect, retry);
+      retry = Math.min(retry * 2, 15000);
+    };
+
+    ws.onerror = () => { try { ws.close(); } catch {} };
+  }
+
+  if (VORSCHAU) {
+    // ── Vorschau aus alerts-einstellungen.html: kein WebSocket, Daten kommen per postMessage ──
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (!d || d.typ !== 'areadox-alert-vorschau') return;
+      vorschauCfg = d.cfg;
+      vorschauTon = !!d.ton;
+      abbrechen();
+      enqueue(Object.assign({ type: d.alert, test: true }, d.daten || DEMO[d.alert] || {}));
+    });
+  } else {
+    ladeCfg();
+    connect();
+  }
+
+  // ── Testmodus: alle Arten nacheinander ──
+  if (TEST && !VORSCHAU) {
+    const arten = Object.keys(DEMO);
+    let i = 0;
+    const loop = () => {
+      if (busy || queue.length) return;
+      const art = arten[i++ % arten.length];
+      enqueue(Object.assign({ type: art }, DEMO[art]));
+    };
+    loop();
+    setInterval(loop, 1000);
+  }
+
+  // Für manuelle Tests in der Browser-Konsole: testAlert('raid', 'Name', 42)
+  window.testAlert = (type, user, amount, recipient) => enqueue({ type, user, amount, recipient, tier: 1, test: true });
+  window.testFollow = (n) => enqueue({ type: 'follow', user: n || 'TestUser', test: true });
+</script>
+</body>
+</html>

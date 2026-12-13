@@ -4,6 +4,7 @@ Kleine Helfer für Twitch-Streams mit OBS und Streamer.bot von [Areadox Gaming](
 
 | Ordner | Was es macht |
 |---|---|
+| [`alert-overlay`](alert-overlay) | Alerts für Follows, Subs, Gift-Subs, Bits und Raids im Cyberpunk-Stil, direkt über Streamer.bot – mit Einstellseite, Live-Vorschau und eigenen Sounds |
 | [`shoutout-overlay`](shoutout-overlay) | Shoutout-Karte mit Profilbild in OBS, ausgelöst über `!so` oder bei Raids per Streamer.bot |
 | [`werbe-overlay`](werbe-overlay) | Werbe-Einblendungen für GitHub, Discord, Website & Co. – automatisch im Wechsel oder per Chatbefehl, mit Einstellseite und Live-Vorschau |
 | [`overlay-server`](overlay-server) | Webserver fürs Heimnetz (Caddy + Samba in Docker), der deine HTML-Overlays für OBS ausliefert; Dateien einfach per Netzwerkfreigabe hochladen |

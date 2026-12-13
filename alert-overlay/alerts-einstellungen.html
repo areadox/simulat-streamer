@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Alerts einstellen</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --pink: #ff2a6d; --cyan: #05d9e8; --yellow: #f9f002; --purple: #b026ff;
+    --bg: #07000f; --panel: #10071c; --panel2: #170b28; --line: #2c1a44; --text: #e6e9f2; --text2: #9aa3b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'Rajdhani', 'Segoe UI', sans-serif; font-size: 16px;
+    background-image:
+      linear-gradient(135deg, rgba(255,42,109,0.07), transparent 40%),
+      linear-gradient(315deg, rgba(5,217,232,0.07), transparent 40%);
+    min-height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 14px 24px; border-bottom: 2px solid var(--cyan);
+    background: rgba(7,0,15,0.9); position: sticky; top: 0; z-index: 10;
+  }
+  header h1 {
+    margin: 0; font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 20px; letter-spacing: 4px;
+    text-shadow: -2px 0 var(--cyan), 2px 0 var(--pink);
+  }
+  header .ordner { font-family: 'Share Tech Mono', monospace; color: var(--text2); font-size: 14px; }
+  header .ordner.ok { color: var(--cyan); }
+  header .spacer { flex: 1; }
+  .dirty { font-family: 'Share Tech Mono', monospace; color: var(--yellow); font-size: 14px; display: none; }
+  .dirty.on { display: inline; }
+
+  button, .btn {
+    font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 1px;
+    background: transparent; color: var(--cyan); border: 1px solid var(--cyan);
+    padding: 6px 14px; cursor: pointer;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+  button:hover { background: rgba(5,217,232,0.15); }
+  button.haupt { background: var(--cyan); color: #000; }
+  button.haupt:hover { filter: brightness(1.15); }
+  button.gelb { border-color: var(--yellow); color: var(--yellow); }
+  button.pink { border-color: var(--pink); color: var(--pink); }
+  button.pink:hover { background: rgba(255,42,109,0.15); }
+  button.klein { padding: 3px 9px; font-size: 13px; }
+  button:disabled { opacity: .35; cursor: default; }
+
+  main { display: grid; grid-template-columns: 300px 1fr; gap: 20px; padding: 20px 24px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); padding: 16px 18px;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  }
+  .panel + .panel { margin-top: 16px; }
+  .panel h2 {
+    margin: 0 0 12px; font-family: 'Orbitron', sans-serif; font-size: 13px; letter-spacing: 3px; color: var(--cyan);
+  }
+  .panel h2 small { color: var(--text2); font-family: 'Rajdhani'; letter-spacing: 0; font-size: 14px; font-weight: 500; }
+
+  /* Liste */
+  .liste { list-style: none; margin: 0 0 12px; padding: 0; }
+  .liste li {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; margin-bottom: 6px; cursor: pointer;
+    background: var(--panel2); border-left: 4px solid var(--farbe, var(--cyan));
+  }
+  .liste li.sel { outline: 1px solid var(--cyan); background: rgba(5,217,232,0.12); }
+  .liste li.aus { opacity: .45; }
+  .liste li .n { flex: 1; min-width: 0; }
+  .liste li .n b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .liste li .n span { font-family: 'Share Tech Mono', monospace; font-size: 13px; color: var(--text2); }
+  .liste li .pf { display: flex; flex-direction: column; gap: 2px; }
+  .liste li .pf button { padding: 0 6px; font-size: 11px; line-height: 14px; clip-path: none; border: none; color: var(--text2); }
+  .liste li .pf button:hover { color: var(--cyan); }
+  .reihe { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* Formulare */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 16px; }
+  .grid .breit { grid-column: 1 / -1; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: var(--text2); font-size: 14px; }
+  label.f .tip { font-weight: 500; font-size: 12px; color: #6f7890; }
+  input[type=text], input[type=number], select {
+    font-family: 'Share Tech Mono', monospace; font-size: 15px;
+    background: #05000b; color: var(--text); border: 1px solid var(--line); padding: 7px 9px; width: 100%;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 8px rgba(5,217,232,0.4); }
+  input[type=color] { width: 44px; height: 34px; border: 1px solid var(--line); background: #05000b; padding: 2px; }
+  label.check { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); cursor: pointer; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--cyan); }
+  .farbreihe { display: flex; gap: 8px; align-items: center; }
+
+  /* Dateien */
+  .dateien { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .dateien { grid-template-columns: 1fr; } }
+  .drop {
+    border: 2px dashed var(--line); padding: 12px; text-align: center; min-height: 150px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    transition: border-color .15s, background .15s;
+  }
+  .drop.over { border-color: var(--yellow); background: rgba(249,240,2,0.06); }
+  .drop .t { font-family: 'Orbitron', sans-serif; font-size: 12px; letter-spacing: 2px; color: var(--cyan); }
+  .drop .s { font-size: 13px; color: var(--text2); }
+  .drop img { max-width: 100%; max-height: 80px; object-fit: contain; background: repeating-conic-gradient(#222 0 25%, #333 0 50%) 0 0 / 12px 12px; }
+  .drop audio { width: 100%; height: 32px; }
+
+  /* Vorschau */
+  .vorschau-wrap {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+    background: repeating-conic-gradient(#14101c 0 25%, #1b1626 0 50%) 0 0 / 24px 24px;
+    border: 1px solid var(--line);
+  }
+  .vorschau-wrap iframe {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0;
+    transform-origin: 0 0; background: transparent;
+  }
+  .hinweis {
+    font-size: 14px; color: var(--text2); line-height: 1.45;
+    border-left: 3px solid var(--yellow); padding: 8px 12px; background: rgba(249,240,2,0.05); margin-bottom: 12px;
+  }
+  .hinweis.fehler { border-color: var(--pink); background: rgba(255,42,109,0.08); color: #ffb3c8; }
+  .hinweis code { font-family: 'Share Tech Mono', monospace; color: var(--yellow); }
+  .leer { color: var(--text2); padding: 30px; text-align: center; }
+
+  .toast {
+    position: fixed; right: 24px; bottom: 24px; padding: 10px 18px; z-index: 50;
+    background: var(--panel2); border-left: 4px solid var(--cyan); font-weight: 600;
+    opacity: 0; transform: translateY(10px); transition: .25s; pointer-events: none;
+  }
+  .toast.on { opacity: 1; transform: none; }
+  .toast.fehler { border-color: var(--pink); }
+  .testdaten { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .liste li label.check input { margin: 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ALERTS // EINSTELLUNGEN</h1>
+  <span class="ordner" id="ordnerInfo">Nicht verbunden</span>
+  <button id="btnSb" class="gelb">Mit Streamer.bot verbinden</button>
+  <span class="spacer"></span>
+  <span class="dirty" id="dirty">● ungespeicherte Änderungen</span>
+  <button id="btnSpeichern" class="haupt" disabled>Speichern</button>
+</header>
+
+<main>
+  <!-- links: Alert-Arten + allgemeine Einstellungen -->
+  <div>
+    <div class="panel">
+      <h2>ALERT-ARTEN</h2>
+      <ul class="liste" id="liste"></ul>
+    </div>
+
+    <div class="panel">
+      <h2>ALLGEMEIN</h2>
+      <div class="grid" id="allgemein" style="grid-template-columns: 1fr;"></div>
+    </div>
+  </div>
+
+  <!-- rechts: Vorschau + Editor -->
+  <div>
+    <div id="meldung"></div>
+
+    <div class="panel">
+      <h2>VORSCHAU <small>– so sieht es in OBS aus (1920×1080)</small></h2>
+      <div class="vorschau-wrap" id="vwrap"><iframe id="vorschau" src="follow-alert.html?vorschau=1" title="Vorschau"></iframe></div>
+      <div class="grid testdaten" style="margin-top:12px">
+        <label class="f">Testname<input type="text" id="tName"></label>
+        <label class="f" id="tAnzahlBox">Anzahl<input type="number" id="tAnzahl" min="1" step="1"></label>
+        <label class="f" id="tEmpfBox">Empfänger<input type="text" id="tEmpf"></label>
+        <label class="f" id="tStufeBox">Sub-Stufe<select id="tStufe">
+          <option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option><option value="prime">Prime</option>
+        </select></label>
+      </div>
+      <div class="reihe" style="margin-top:12px; align-items:center">
+        <button id="btnVorschau" class="haupt">▶ Abspielen</button>
+        <button id="btnObs" class="gelb" disabled title="Braucht die Verbindung zu Streamer.bot">📺 In OBS testen</button>
+        <label class="check"><input type="checkbox" id="vTon"> mit Ton</label>
+        <label class="check"><input type="checkbox" id="vAuto" checked> bei Änderungen automatisch</label>
+      </div>
+    </div>
+
+    <div class="panel" id="editor"></div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==========================================================================
+   Datenmodell (entspricht alerts.json) – Standardwerte wie in follow-alert.html
+   ========================================================================== */
+const ARTEN = [
+  ['follow',   'Follow'],
+  ['sub',      'Sub'],
+  ['resub',    'Resub'],
+  ['giftsub',  'Gift-Sub'],
+  ['giftbomb', 'Gift-Bomb'],
+  ['cheer',    'Bits (Cheer)'],
+  ['raid',     'Raid'],
+];
+const STANDARD_ALERTS = {
+  follow:   { aktiv: true, titel: 'NEW FOLLOWER DETECTED', system: 'NEURAL_LINK', status: 'IDENTITY DECRYPTED', kanjiLinks: '接続', kanjiRechts: '新規', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'pink', dauer: 7, sound: 'synth:follow', text: 'JOINED THE AREADOX NETWORK' },
+  sub:      { aktiv: true, titel: 'NEW SUBSCRIBER', system: 'CHROME_INSTALL', status: 'IDENTITY DECRYPTED', kanjiLinks: '契約', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan', dauer: 8, sound: 'synth:sub', text: 'HAS INSTALLED PREMIUM CHROME', stufe: true },
+  resub:    { aktiv: true, titel: 'RESUB DETECTED', system: 'CHROME_UPGRADE', status: 'IDENTITY DECRYPTED', kanjiLinks: '継続', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan', dauer: 8, sound: 'synth:sub', text: '{anzahl} MONATE IM NETZWERK', textOhne: 'IST WIEDER IM NETZWERK', stufe: true },
+  giftsub:  { aktiv: true, titel: 'SUB GIFTED', system: 'PACKAGE_DROP', status: 'IDENTITY DECRYPTED', kanjiLinks: '贈物', kanjiRechts: '配達', kopf: 'lila', kopftext: 'weiss', rahmen: 'lila', dauer: 7.5, sound: 'synth:sub', text: 'SCHENKT {empfaenger} EIN SUB', textOhne: 'HAT EIN SUB VERSCHENKT', stufe: true },
+  giftbomb: { aktiv: true, titel: 'GIFT BOMB INCOMING', system: 'MASS_DEPLOY', status: 'IDENTITY DECRYPTED', kanjiLinks: '爆弾', kanjiRechts: '贈物', kopf: 'pink', kopftext: 'schwarz', rahmen: 'lila', dauer: 10, sound: 'synth:big', text: 'WIRFT {anzahl} SUBS INS NETZWERK', gross: true, stufe: true },
+  cheer:    { aktiv: true, titel: 'BITS RECEIVED', system: 'EDDIES_TRANSFER', status: 'IDENTITY DECRYPTED', kanjiLinks: '送金', kanjiRechts: '電子', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'gelb', dauer: 7.5, sound: 'synth:cheer', text: 'SENDET {anzahl} BITS' },
+  raid:     { aktiv: true, titel: 'RAID INCOMING', system: 'PERIMETER_BREACH', status: 'IDENTITY DECRYPTED', kanjiLinks: '襲撃', kanjiRechts: '警報', kopf: 'pink', kopftext: 'schwarz', rahmen: 'pink', dauer: 10, sound: 'synth:big', text: 'STÜRMT REIN MIT {anzahl} RUNNERN', gross: true },
+};
+const STANDARD_CFG = { lautstaerke: 0.8, soundordner: 'sounds/', abstand: 130, alerts: STANDARD_ALERTS };
+
+// Beispieldaten für Vorschau und OBS-Test
+const DEMO = {
+  follow:   { user: 'NightCityRunner' },
+  sub:      { user: 'Chromefox', tier: '1' },
+  resub:    { user: 'V_the_Merc', amount: 14, tier: 'prime' },
+  giftsub:  { user: 'Glitch_Queen_2077', recipient: 'NightCityRunner', tier: '1' },
+  giftbomb: { user: 'Arasaka_Exec', amount: 10, tier: '1' },
+  cheer:    { user: 'WortgewandtPro', amount: 500 },
+  raid:     { user: 'NetwatchAgent', amount: 42 },
+};
+// welche Testfelder bei welcher Art Sinn ergeben
+const TESTFELDER = {
+  follow: [], sub: ['stufe'], resub: ['anzahl', 'stufe'], giftsub: ['empf', 'stufe'],
+  giftbomb: ['anzahl', 'stufe'], cheer: ['anzahl'], raid: ['anzahl'],
+};
+
+const ALLGEMEIN_FELDER = [
+  { k: 'lautstaerke', l: 'Lautstärke Sounddateien', t: 'range', min: 0, max: 1, step: 0.05 },
+  { k: 'abstand', l: 'Abstand von oben (px)', t: 'number', min: 0, step: 10, tip: 'Standard 130 · Bild ist 1080 px hoch' },
+  { k: 'soundordner', l: 'Sound-Ordner', t: 'text', tip: 'relativ zur follow-alert.html, z. B. sounds/ · muss zu SOUNDORDNER in der Action passen' },
+];
+
+const SYNTHS = [['synth:follow', 'Synth: Follow'], ['synth:sub', 'Synth: Sub'], ['synth:cheer', 'Synth: Bits'], ['synth:big', 'Synth: Groß (Alarm)'], ['aus', 'Kein Sound']];
+
+const ALERT_FELDER = [
+  { k: 'aktiv', l: 'Aktiv (wird angezeigt)', t: 'check', breit: true },
+  { k: 'titel', l: 'Kopfbalken', t: 'text', breit: true },
+  { k: 'text', l: 'Gelbe Zeile', t: 'text', breit: true, tip: 'Platzhalter: {anzahl} (Monate, Bits, Subs, Zuschauer) · {empfaenger} · {name}' },
+  { k: 'textOhne', l: 'Gelbe Zeile, wenn ein Platzhalter-Wert fehlt', t: 'text', breit: true, tip: 'leer = „?“ statt des fehlenden Werts' },
+  { k: 'system', l: 'System-Zeile links', t: 'text', tip: 'z. B. NEURAL_LINK' },
+  { k: 'status', l: 'System-Zeile rechts', t: 'text', tip: 'z. B. IDENTITY DECRYPTED – leer = keine' },
+  { k: 'kanjiLinks', l: 'Zeichen links', t: 'text', tip: 'leer = keine' },
+  { k: 'kanjiRechts', l: 'Zeichen rechts', t: 'text', tip: 'leer = keine' },
+  { k: 'kopf', l: 'Farbe Kopfbalken', t: 'farbe' },
+  { k: 'kopftext', l: 'Schrift im Kopfbalken', t: 'select', o: [['schwarz', 'Schwarz'], ['weiss', 'Weiß']] },
+  { k: 'rahmen', l: 'Farbe Rahmen & Leuchten', t: 'farbe' },
+  { k: 'dauer', l: 'Anzeigedauer (Sekunden)', t: 'number', min: 2, step: 0.5 },
+  { k: 'sound', l: 'Sound', t: 'sound' },
+  { k: 'lautstaerke', l: 'Eigene Lautstärke', t: 'number', min: 0, max: 1, step: 0.05, tip: 'nur für Sounddateien · leer = allgemein' },
+  { k: 'gross', l: 'Großer Auftritt (Wackeln, schnelles Leuchten)', t: 'check', breit: true, standard: false },
+  { k: 'stufe', l: 'Sub-Stufe anzeigen (// TIER 1, // PRIME GAMING)', t: 'check', breit: true, standard: false, nur: ['sub', 'resub', 'giftsub', 'giftbomb'] },
+];
+
+const FARBEN = { cyan: '#05d9e8', pink: '#ff2a6d', gelb: '#f9f002', lila: '#b026ff' };
+
+let cfg = structuredClone(STANDARD_CFG);
+let sel = 'follow';
+let sounds = [];          // Dateien im Sound-Ordner (von Streamer.bot)
+let backend = null;
+const params = new URLSearchParams(location.search);
+const SB_HOST = params.get('host') || '127.0.0.1';
+const SB_PORT = params.get('port') || '8080';
+const SB_PASSWORT = params.get('passwort') || params.get('password') || '';
+const SB_AKTION = params.get('aktion') || 'Alerts speichern';
+const DATEI = params.get('einstellungen') || 'alerts.json';
+let dirty = false;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function toast(text, fehler) {
+  const t = $('toast');
+  t.textContent = text; t.classList.toggle('fehler', !!fehler); t.classList.add('on');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600);
+}
+function setDirty(v) {
+  dirty = v;
+  $('dirty').classList.toggle('on', v);
+  $('btnSpeichern').disabled = !v;
+}
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ==========================================================================
+   Speichern über Streamer.bot – Action „Alerts speichern“ (streamerbot-alerts-speichern.cs)
+   ========================================================================== */
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+  return out;
+}
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = u => btoa(String.fromCharCode(...u));
+
+function alsBase64(file) {
+  return new Promise((ok, err) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1] || '');
+    r.onerror = () => err(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+function streamerbotBackend() {
+  let ws = null, zaehler = 0;
+  const offen = {};
+
+  function verbinde() {
+    return new Promise((ok, err) => {
+      let fertig = false;
+      const ende = (fn, x) => { if (!fertig) { fertig = true; clearTimeout(t); fn(x); } };
+      const t = setTimeout(() => { try { ws.close(); } catch {} ende(err, new Error('Streamer.bot nicht erreichbar (' + SB_HOST + ':' + SB_PORT + ')')); }, 4000);
+      try { ws = new WebSocket('ws://' + SB_HOST + ':' + SB_PORT + '/'); }
+      catch (e) { return ende(err, e); }
+      const abo = () => ws.send(JSON.stringify({ request: 'Subscribe', id: 'ale-sub', events: { General: ['Custom'] } }));
+      ws.onopen = () => setTimeout(() => { if (!fertig && ws.readyState === 1) abo(); }, 1500);
+      ws.onmessage = ev => {
+        let m; try { m = JSON.parse(ev.data); } catch { return; }
+        if (m.request === 'Hello') {
+          if (m.authentication) {
+            const { salt, challenge } = m.authentication;
+            const secret = b64(sha256(utf8(SB_PASSWORT + salt)));
+            ws.send(JSON.stringify({ request: 'Authenticate', id: 'ale-auth', authentication: b64(sha256(utf8(secret + challenge))) }));
+          } else abo();
+          return;
+        }
+        if (m.id === 'ale-auth') {
+          if (m.status === 'ok') abo();
+          else ende(err, new Error('Streamer.bot-Passwort fehlt oder ist falsch – Seite mit ?passwort=… öffnen'));
+          return;
+        }
+        if (m.id === 'ale-sub') { ende(ok); return; }
+        if (m.id && offen[m.id] && m.status && m.status !== 'ok') {
+          offen[m.id].err(new Error('Streamer.bot: ' + (m.error || 'Action „' + SB_AKTION + '“ nicht gefunden')));
+          return;
+        }
+        if (m.event && m.event.source === 'General' && m.event.type === 'Custom') {
+          let d = m.data;
+          if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
+          if (d && d.data && !d.areadox) d = typeof d.data === 'string' ? JSON.parse(d.data) : d.data;
+          if (d && d.areadox === 'alerts-antwort' && offen[d.anfrage]) {
+            d.ok ? offen[d.anfrage].ok(d) : offen[d.anfrage].err(new Error(d.fehler || 'Fehler in der Action'));
+          }
+        }
+      };
+      ws.onerror = () => {};
+      ws.onclose = () => {
+        ende(err, new Error('Streamer.bot nicht erreichbar (' + SB_HOST + ':' + SB_PORT + ')'));
+        if (backend) verbindungWeg();
+      };
+    });
+  }
+
+  function rufe(modus, args) {
+    return new Promise((ok, err) => {
+      if (!ws || ws.readyState !== 1) return err(new Error('Keine Verbindung zu Streamer.bot'));
+      const id = 'ale-' + Date.now() + '-' + (++zaehler);
+      const t = setTimeout(() => {
+        if (!offen[id]) return;
+        delete offen[id];
+        err(new Error('Keine Antwort von der Action „' + SB_AKTION + '“ – ist sie angelegt und kompiliert?'));
+      }, 10000);
+      offen[id] = {
+        ok: d => { clearTimeout(t); delete offen[id]; ok(d); },
+        err: e => { clearTimeout(t); delete offen[id]; err(e); }
+      };
+      ws.send(JSON.stringify({
+        request: 'DoAction', id,
+        action: { name: SB_AKTION },
+        args: Object.assign({ alertModus: modus, alertAnfrage: id }, args || {})
+      }));
+    });
+  }
+
+  return {
+    verbinde,
+    async laden() { const d = await rufe('lesen'); return { json: d.json || null, sounds: d.sounds || [] }; },
+    async speichern(text) { await rufe('speichern', { alertJson: text }); },
+    async sounds() { return (await rufe('sounds')).sounds || []; },
+    async sound(file) {
+      if (file.size > 15 * 1024 * 1024) throw new Error('Datei zu groß (max. 15 MB)');
+      return await rufe('sound', { alertDatei: file.name, alertDaten: await alsBase64(file) });
+    },
+    async test(typ, daten) {
+      await rufe('test', {
+        alertTyp: typ, alertName: daten.user || '', alertAnzahl: daten.amount != null ? String(daten.amount) : '',
+        alertEmpfaenger: daten.recipient || '', alertStufe: daten.tier || ''
+      });
+    }
+  };
+}
+
+async function mitStreamerbot(still) {
+  const b = streamerbotBackend();
+  try {
+    await b.verbinde();
+    const { json, sounds: s } = await b.laden();     // wirft, wenn die Action fehlt
+    backend = b;
+    sounds = s;
+    $('btnObs').disabled = false;
+    $('ordnerInfo').textContent = 'Speichern über Streamer.bot';
+    $('ordnerInfo').classList.add('ok');
+    meldung('');
+    if (json) {
+      try { setzeCfg(JSON.parse(json)); toast('alerts.json geladen'); }
+      catch (e) { toast('alerts.json ist fehlerhaft: ' + e.message, true); zeichneAlles(); }
+    } else {
+      setzeCfg(structuredClone(STANDARD_CFG));
+      toast('Noch keine alerts.json – wird beim Speichern angelegt');
+    }
+    return true;
+  } catch (e) {
+    if (!still) toast(e.message, true);
+    return e;
+  }
+}
+
+function verbindungWeg() {
+  backend = null;
+  $('btnObs').disabled = true;
+  $('ordnerInfo').textContent = 'Verbindung zu Streamer.bot verloren';
+  $('ordnerInfo').classList.remove('ok');
+  zeichneEditor();
+}
+
+async function speichern() {
+  const daten = JSON.stringify(sauber(cfg), null, 2) + '\n';
+  if (!backend) {
+    // ohne Streamer.bot: herunterladen
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([daten], { type: 'application/json' }));
+    a.download = 'alerts.json'; a.click();
+    toast('alerts.json heruntergeladen – neben follow-alert.html ablegen');
+    setDirty(false);
+    return;
+  }
+  try {
+    await backend.speichern(daten);
+    setDirty(false);
+    toast('Gespeichert ✔ – OBS übernimmt es beim nächsten Alert');
+  } catch (e) { toast('Speichern fehlgeschlagen: ' + e.message, true); }
+}
+
+// leere Felder entfernen, damit die Standardwerte greifen
+function sauber(c) {
+  const out = { lautstaerke: c.lautstaerke, soundordner: c.soundordner, abstand: c.abstand, alerts: {} };
+  for (const [art] of ARTEN) {
+    const o = {};
+    for (const [k, v] of Object.entries(c.alerts[art] || {})) {
+      if (v === '' || v === null || v === undefined) continue;
+      o[k] = v;
+    }
+    out.alerts[art] = o;
+  }
+  return out;
+}
+
+/* ==========================================================================
+   Oberfläche
+   ========================================================================== */
+function setzeCfg(c) {
+  const alerts = {};
+  for (const [art] of ARTEN) alerts[art] = Object.assign({}, STANDARD_ALERTS[art], (c.alerts || {})[art] || {});
+  cfg = Object.assign(structuredClone(STANDARD_CFG), c, { alerts });
+  setDirty(false);
+  zeichneAlles();
+  vorschau();
+}
+
+function zeichneAlles() { zeichneListe(); zeichneAllgemein(); zeichneEditor(); setzeTestdaten(); }
+
+function farbeVon(v, std) { return FARBEN[v] || (String(v || '').startsWith('#') ? v : std || FARBEN.cyan); }
+
+function soundName(s) {
+  if (!s) return '';
+  const synth = SYNTHS.find(([v]) => v === s);
+  return synth ? synth[1] : s;
+}
+
+function zeichneListe() {
+  const ul = $('liste');
+  ul.innerHTML = '';
+  ARTEN.forEach(([art, name]) => {
+    const a = cfg.alerts[art];
+    const li = document.createElement('li');
+    li.className = (art === sel ? 'sel ' : '') + (a.aktiv === false ? 'aus' : '');
+    li.style.setProperty('--farbe', farbeVon(a.rahmen));
+    li.innerHTML = `
+      <div class="n"><b>${esc(name)}</b><span>${esc(a.titel || '')}${a.aktiv === false ? ' · aus' : ''}</span></div>
+      <label class="check" title="ein/aus" onclick="event.stopPropagation()"><input type="checkbox" data-art="${art}" ${a.aktiv !== false ? 'checked' : ''}></label>`;
+    li.onclick = () => { sel = art; zeichneListe(); zeichneEditor(); setzeTestdaten(); vorschau(); };
+    li.querySelector('input').onchange = e => {
+      a.aktiv = e.target.checked;
+      setDirty(true); zeichneListe();
+      if (art === sel) zeichneEditor();
+    };
+    ul.appendChild(li);
+  });
+}
+
+function soundOptionen(wert) {
+  const liste = [...SYNTHS.map(([v, t]) => [v, t])];
+  const dateien = [...sounds];
+  if (wert && !wert.startsWith('synth:') && wert !== 'aus' && !dateien.includes(wert)) dateien.unshift(wert);
+  let html = '<optgroup label="Eingebaut">' + liste.map(([v, t]) => `<option value="${esc(v)}" ${v === wert ? 'selected' : ''}>${esc(t)}</option>`).join('') + '</optgroup>';
+  if (dateien.length) {
+    html += '<optgroup label="Sound-Ordner">' + dateien.map(d =>
+      `<option value="${esc(d)}" ${d === wert ? 'selected' : ''}>${esc(d)}${sounds.includes(d) || !backend ? '' : ' (nicht gefunden)'}</option>`).join('') + '</optgroup>';
+  }
+  return html;
+}
+
+function feldHtml(f, wert, praefix) {
+  const id = praefix + f.k;
+  const tip = f.tip ? `<span class="tip">${esc(f.tip)}</span>` : '';
+  const cls = 'f' + (f.breit ? ' breit' : '');
+  switch (f.t) {
+    case 'check':
+      return `<label class="check ${f.breit ? 'breit' : ''}"><input type="checkbox" id="${id}" ${(wert ?? f.standard ?? true) !== false ? 'checked' : ''}> ${esc(f.l)}</label>`;
+    case 'select':
+      return `<label class="${cls}">${esc(f.l)}<select id="${id}">${f.o.map(([v, t]) =>
+        `<option value="${v}" ${String(wert ?? f.o[0][0]) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>${tip}</label>`;
+    case 'sound':
+      return `<label class="${cls}">${esc(f.l)}<select id="${id}">${soundOptionen(wert)}</select>${tip}</label>`;
+    case 'range':
+      return `<label class="${cls}">${esc(f.l)} <span id="${id}_w">${Math.round((wert ?? 0.8) * 100)} %</span>
+        <input type="range" id="${id}" min="${f.min}" max="${f.max}" step="${f.step}" value="${wert ?? 0.8}">${tip}</label>`;
+    case 'number':
+      return `<label class="${cls}">${esc(f.l)}<input type="number" id="${id}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} step="${f.step || 1}" value="${wert ?? ''}">${tip}</label>`;
+    case 'farbe': {
+      const name = FARBEN[wert] ? wert : (String(wert || '').startsWith('#') ? 'eigen' : 'cyan');
+      const hex = FARBEN[wert] || (name === 'eigen' ? wert : FARBEN.cyan);
+      return `<label class="${cls}">${esc(f.l)}<span class="farbreihe">
+        <select id="${id}">${[['cyan', 'Cyan'], ['pink', 'Pink'], ['gelb', 'Gelb'], ['lila', 'Lila'], ['eigen', 'Eigene …']]
+          .map(([v, t]) => `<option value="${v}" ${name === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <input type="color" id="${id}_c" value="${hex}"></span></label>`;
+    }
+    default:
+      return `<label class="${cls}">${esc(f.l)}<input type="text" id="${id}" value="${esc(wert ?? '')}">${tip}</label>`;
+  }
+}
+
+function leseFeld(f, praefix) {
+  const el = $(praefix + f.k);
+  switch (f.t) {
+    case 'check': return el.checked;
+    case 'number': return el.value === '' ? '' : Number(el.value);
+    case 'range': return Number(el.value);
+    case 'farbe': return el.value === 'eigen' ? $(praefix + f.k + '_c').value : el.value;
+    case 'select': case 'sound': return el.value;
+    default: return el.value.trim();
+  }
+}
+
+function zeichneAllgemein() {
+  const box = $('allgemein');
+  box.innerHTML = ALLGEMEIN_FELDER.map(f => feldHtml(f, cfg[f.k], 'g_')).join('');
+  ALLGEMEIN_FELDER.forEach(f => {
+    $('g_' + f.k).addEventListener('input', () => {
+      cfg[f.k] = leseFeld(f, 'g_');
+      if (f.t === 'range') $('g_' + f.k + '_w').textContent = Math.round(cfg[f.k] * 100) + ' %';
+      setDirty(true); vorschauBald();
+      if (f.k === 'soundordner') zeigeSound();
+    });
+  });
+}
+
+function soundUrl(datei) {
+  let o = String(cfg.soundordner ?? 'sounds/').replace(/\\/g, '/');
+  if (o && !o.endsWith('/')) o += '/';
+  return o + encodeURIComponent(datei);
+}
+
+function zeichneEditor() {
+  const ed = $('editor');
+  const a = cfg.alerts[sel];
+  const name = ARTEN.find(([k]) => k === sel)[1];
+  const felder = ALERT_FELDER.filter(f => !f.nur || f.nur.includes(sel));
+
+  ed.innerHTML = `
+    <h2>${esc(name.toUpperCase())} BEARBEITEN</h2>
+    <div class="grid">${felder.map(f => feldHtml(f, a[f.k], 'a_')).join('')}</div>
+    <h2 style="margin-top:22px">SOUND <small>– Hörprobe und neue Datei in den Sound-Ordner laden</small></h2>
+    <div class="dateien" style="grid-template-columns: 1fr 1fr">
+      <div class="drop" style="min-height:110px">
+        <div class="t">AKTUELL</div>
+        <div id="soundProbe" style="width:100%"></div>
+      </div>
+      <div class="drop" id="soundDrop" style="min-height:110px">
+        <div class="t">NEUER SOUND</div>
+        <div class="s">MP3, WAV oder OGG hierher ziehen · landet im Sound-Ordner und wird für ${esc(name)} gewählt</div>
+        <button class="klein" id="soundWahl" ${backend ? '' : 'disabled'}>Datei wählen</button>
+        <input type="file" accept=".mp3,.wav,.ogg,audio/*" id="soundInput" hidden>
+      </div>
+    </div>
+    ${backend ? '' : '<div class="hinweis" style="margin-top:12px">Zum Hochladen neuer Sounds und um die Dateien im Sound-Ordner zu sehen, oben mit Streamer.bot verbinden.</div>'}
+    <div class="reihe" style="margin-top:16px">
+      <button class="pink klein" id="btnStandard">Diese Alert-Art auf Standard zurücksetzen</button>
+    </div>`;
+
+  felder.forEach(f => {
+    const el = $('a_' + f.k);
+    const neu = () => {
+      a[f.k] = leseFeld(f, 'a_');
+      if (f.t === 'farbe') $('a_' + f.k + '_c').value = farbeVon(a[f.k]);
+      setDirty(true); zeichneListe(); vorschauBald();
+      if (f.k === 'sound') zeigeSound();
+    };
+    el.addEventListener('input', neu);
+    el.addEventListener('change', neu);
+    if (f.t === 'farbe') $('a_' + f.k + '_c').addEventListener('input', () => { $('a_' + f.k).value = 'eigen'; neu(); });
+  });
+
+  const drop = $('soundDrop'), input = $('soundInput');
+  $('soundWahl').onclick = () => input.click();
+  input.onchange = () => input.files[0] && ladeSoundHoch(input.files[0]);
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('over');
+    const f = e.dataTransfer.files[0];
+    if (f) ladeSoundHoch(f);
+  });
+  $('btnStandard').onclick = () => {
+    if (!confirm('Alle Einstellungen von „' + name + '“ auf Standard zurücksetzen?')) return;
+    cfg.alerts[sel] = structuredClone(STANDARD_ALERTS[sel]);
+    setDirty(true); zeichneListe(); zeichneEditor(); vorschau();
+  };
+  zeigeSound();
+}
+
+function zeigeSound() {
+  const box = $('soundProbe');
+  if (!box) return;
+  const s = cfg.alerts[sel].sound || '';
+  if (!s || s === 'aus') { box.innerHTML = '<span class="s">kein Sound</span>'; return; }
+  if (s.startsWith('synth:')) { box.innerHTML = `<span class="s">${esc(soundName(s))} – mit „▶ Abspielen“ und „mit Ton“ anhören</span>`; return; }
+  box.innerHTML = `<audio controls preload="none" src="${esc(soundUrl(s))}"></audio><div class="s">${esc(s)}</div>`;
+}
+
+async function ladeSoundHoch(file) {
+  if (!backend) return toast('Zuerst mit Streamer.bot verbinden', true);
+  if (!/\.(mp3|wav|ogg)$/i.test(file.name)) return toast('Nur MP3, WAV oder OGG', true);
+  try {
+    toast(file.name + ' wird hochgeladen …');
+    const d = await backend.sound(file);
+    sounds = d.sounds || sounds;
+    cfg.alerts[sel].sound = d.datei || file.name;
+    setDirty(true); zeichneEditor(); vorschau();
+    toast(cfg.alerts[sel].sound + ' gespeichert ✔ – jetzt noch „Speichern“');
+  } catch (e) { toast('Sound konnte nicht gespeichert werden: ' + e.message, true); }
+}
+
+/* Testdaten (Name, Anzahl …) für Vorschau und OBS-Test */
+function setzeTestdaten() {
+  const d = DEMO[sel];
+  $('tName').value = d.user || '';
+  $('tAnzahl').value = d.amount ?? '';
+  $('tEmpf').value = d.recipient || '';
+  $('tStufe').value = d.tier || '1';
+  const f = TESTFELDER[sel];
+  $('tAnzahlBox').style.display = f.includes('anzahl') ? '' : 'none';
+  $('tEmpfBox').style.display = f.includes('empf') ? '' : 'none';
+  $('tStufeBox').style.display = f.includes('stufe') ? '' : 'none';
+}
+function testdaten() {
+  const f = TESTFELDER[sel];
+  const d = { user: $('tName').value.trim() || 'TestUser' };
+  if (f.includes('anzahl') && $('tAnzahl').value !== '') d.amount = parseInt($('tAnzahl').value, 10);
+  if (f.includes('empf') && $('tEmpf').value.trim()) d.recipient = $('tEmpf').value.trim();
+  if (f.includes('stufe')) d.tier = $('tStufe').value;
+  return d;
+}
+['tName', 'tAnzahl', 'tEmpf', 'tStufe'].forEach(id => $(id).addEventListener('input', vorschauBald));
+
+$('btnSpeichern').onclick = speichern;
+$('btnSb').onclick = () => mitStreamerbot(false);
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (dirty) speichern(); }
+});
+
+/* ==========================================================================
+   Vorschau
+   ========================================================================== */
+const iframe = $('vorschau');
+function skaliere() { iframe.style.transform = 'scale(' + ($('vwrap').clientWidth / 1920) + ')'; }
+new ResizeObserver(skaliere).observe($('vwrap'));
+
+let iframeBereit = false;
+iframe.addEventListener('load', () => { iframeBereit = true; vorschau(); });
+
+function vorschau() {
+  if (!iframeBereit) return;
+  const d = testdaten();
+  if (d.tier && d.tier !== 'prime') d.tier = parseInt(d.tier, 10);
+  iframe.contentWindow.postMessage({
+    typ: 'areadox-alert-vorschau',
+    cfg: sauber(cfg),
+    alert: sel,
+    daten: d,
+    ton: $('vTon').checked
+  }, '*');
+}
+let vTimer;
+function vorschauBald() {
+  if (!$('vAuto').checked) return;
+  clearTimeout(vTimer); vTimer = setTimeout(vorschau, 900);
+}
+$('btnVorschau').onclick = vorschau;
+
+$('btnObs').onclick = async () => {
+  if (!backend) return;
+  const btn = $('btnObs');
+  btn.disabled = true;
+  try {
+    if (dirty) await speichern();          // OBS liest die gespeicherte alerts.json
+    if (dirty) return;                     // Speichern fehlgeschlagen
+    await backend.test(sel, testdaten());
+    toast('Test-Alert „' + ARTEN.find(([k]) => k === sel)[1] + '“ wird jetzt in OBS gezeigt');
+  } catch (e) {
+    toast('Test fehlgeschlagen: ' + e.message, true);
+  } finally {
+    btn.disabled = !backend;
+  }
+};
+
+/* ==========================================================================
+   Start
+   ========================================================================== */
+function meldung(html, fehler) {
+  $('meldung').innerHTML = html ? `<div class="hinweis ${fehler ? 'fehler' : ''}">${html}</div>` : '';
+}
+
+(async function start() {
+  zeichneAlles();
+
+  const sb = await mitStreamerbot(true);
+  if (sb === true) return;
+
+  meldung(
+    '<b>Noch keine Verbindung zum Speichern.</b> ' + esc(sb.message) + '<br><br>' +
+    'In Streamer.bot die Action <code>' + esc(SB_AKTION) + '</code> mit dem Code aus ' +
+    '<code>streamerbot-alerts-speichern.cs</code> anlegen (Ordner oben im Code eintragen) und den WebSocket-Server einschalten. ' +
+    'Danach oben auf <b>„Mit Streamer.bot verbinden“</b> klicken.<br><br>' +
+    'Ohne Streamer.bot kannst du trotzdem alles einstellen: „Speichern“ lädt dann die <code>alerts.json</code> herunter.',
+    true);
+
+  // Ohne Streamer.bot: alerts.json zumindest anzeigen, falls die Seite vom Webserver kommt
+  try {
+    const r = await fetch(DATEI + '?v=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) setzeCfg(await r.json());
+  } catch {}
+})();
+</script>
+</body>
+</html>
