@@ -42,7 +42,7 @@ const SUBSCRIPTIONS: &[(&str, &str, &str)] = &[
 impl Twitch {
     pub fn spawn_eventsub(self: &Arc<Self>) {
         let me = self.clone();
-        tokio::spawn(async move {
+        self.core.spawn_task(async move {
             let mut backoff = 2u64;
             loop {
                 if me.account(Role::Broadcaster).is_none() {

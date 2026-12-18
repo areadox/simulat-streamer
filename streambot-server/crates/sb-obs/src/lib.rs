@@ -112,7 +112,7 @@ impl Obs {
 
     fn spawn(self: &Arc<Self>) {
         let me = self.clone();
-        tokio::spawn(async move {
+        self.core.spawn_task(async move {
             let mut backoff = 2u64;
             loop {
                 let cfg = me.config();

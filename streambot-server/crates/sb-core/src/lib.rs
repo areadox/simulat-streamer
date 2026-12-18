@@ -53,6 +53,7 @@ pub struct Core {
     queues: Mutex<HashMap<String, tokio::sync::mpsc::UnboundedSender<engine::Job>>>,
     cooldowns: Mutex<HashMap<(uuid::Uuid, Option<String>), std::time::Instant>>,
     status: RwLock<BTreeMap<String, Value>>,
+    stop: tokio::sync::watch::Sender<bool>,
 }
 
 impl Core {
@@ -71,9 +72,33 @@ impl Core {
             queues: Mutex::new(HashMap::new()),
             cooldowns: Mutex::new(HashMap::new()),
             status: RwLock::new(BTreeMap::new()),
+            stop: tokio::sync::watch::channel(false).0,
         });
         engine::register_core_ops(&core);
         core
+    }
+
+    /// Hintergrundaufgabe starten, die mit `stop()` endet.
+    pub fn spawn_task<F>(&self, f: F)
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        let mut rx = self.stop.subscribe();
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = rx.wait_for(|s| *s) => {}
+                _ = f => {}
+            }
+        });
+    }
+
+    /// Hält alle Hintergrundaufgaben dieser Instanz an (z. B. wenn ein Benutzer gelöscht wird).
+    pub fn stop(&self) {
+        self.stop.send_replace(true);
+    }
+
+    pub fn is_stopped(&self) -> bool {
+        *self.stop.borrow()
     }
 
     /// Modul-Funktion anmelden, z. B. `twitch.sendMessage`.

@@ -186,6 +186,10 @@ Alle Punkte unten sind umgesetzt. Abweichungen vom ursprünglichen Plan:
 8. Weboberfläche, zunächst schlicht
 9. **Abnahme:** Alert-, Shoutout- und Werbe-Overlay laufen gegen den neuen Server
 
+### Zwischenschritt: mehrere Benutzer – umgesetzt
+
+Mehrere Streamer teilen sich einen Server (Crate `sb-host`): eigener Login, eigene Datenbank unter `data/users/<name>/`, eigener Dateiordner, eigene Twitch- und OBS-Verbindungen. Der WebSocket-Server ordnet Overlays über ihr WebSocket-Passwort (oder den Pfad `/u/<name>`) dem richtigen Benutzer zu. Eine bestehende Einzelbenutzer-Installation wird beim ersten Start zum Admin-Benutzer.
+
 ### Etappe 3: Integrationen ausbauen
 
 - Restliche Twitch-Funktionen (Umfragen, Vorhersagen, Hype Train, Werbung, Moderation, Shared Chat)

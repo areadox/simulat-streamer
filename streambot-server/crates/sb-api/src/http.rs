@@ -6,14 +6,16 @@ use axum::middleware::{self, Next};
 use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use base64::Engine as _;
 use futures_util::Stream;
 use sb_core::model::{Action, Command, Timer};
 use sb_core::{Args, CoreRef};
+use sb_host::{Host, Instance, UserUpdate};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::convert::Infallible;
+use std::sync::Arc;
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::BroadcastStream;
 use uuid::Uuid;
@@ -42,7 +44,7 @@ fn not_found(what: &str) -> ApiError {
     ApiError(StatusCode::NOT_FOUND, format!("{what} nicht gefunden"))
 }
 
-pub fn router(core: CoreRef) -> Router {
+pub fn router(host: Arc<Host>) -> Router {
     Router::new()
         .route(
             "/",
@@ -98,18 +100,24 @@ pub fn router(core: CoreRef) -> Router {
         .route("/api/events", get(events))
         .route("/api/export", get(export))
         .route("/api/import", post(import))
-        .layer(middleware::from_fn_with_state(core.clone(), auth))
-        .with_state(core)
+        .route("/api/me", get(me).put(update_me))
+        .route("/api/users", get(list_users).post(create_user))
+        .route(
+            "/api/users/{name}",
+            axum::routing::put(update_user).delete(delete_user),
+        )
+        .layer(middleware::from_fn_with_state(host.clone(), auth))
+        .with_state(host)
 }
 
-pub async fn start(core: CoreRef) -> anyhow::Result<()> {
-    let addr = std::net::SocketAddr::from(([0, 0, 0, 0], core.config.http_port));
+pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
+    let addr = std::net::SocketAddr::from(([0, 0, 0, 0], host.config.http_port));
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    if core.config.admin_password.is_empty() {
+    if host.open_mode().is_some() {
         tracing::warn!("Weboberfläche ohne Passwort! STREAMBOT_ADMIN_PASSWORD setzen.");
     }
     tracing::info!("Weboberfläche auf http://{addr}/");
-    let app = router(core);
+    let app = router(host);
     tokio::spawn(async move {
         if let Err(e) = axum::serve(listener, app).await {
             tracing::error!("HTTP-Server beendet: {e}");
@@ -119,38 +127,40 @@ pub async fn start(core: CoreRef) -> anyhow::Result<()> {
 }
 
 async fn auth(
-    State(core): State<CoreRef>,
+    State(host): State<Arc<Host>>,
     headers: HeaderMap,
-    req: Request,
+    mut req: Request,
     next: Next,
 ) -> Response {
-    let pw = &core.config.admin_password;
-    if pw.is_empty() {
-        return next.run(req).await;
-    }
-    let ok = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|h| h.to_str().ok())
-        .and_then(|h| h.strip_prefix("Basic "))
-        .and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok())
-        .and_then(|b| String::from_utf8(b).ok())
-        .is_some_and(|s| s == format!("admin:{pw}"));
-    if ok {
-        next.run(req).await
-    } else {
-        (
+    let inst = host.open_mode().or_else(|| {
+        let creds = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|h| h.to_str().ok())
+            .and_then(|h| h.strip_prefix("Basic "))
+            .and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok())
+            .and_then(|b| String::from_utf8(b).ok())?;
+        let (name, pw) = creds.split_once(':')?;
+        host.verify_login(name.trim(), pw)
+    });
+    match inst {
+        Some(inst) => {
+            req.extensions_mut().insert(inst.core.clone());
+            req.extensions_mut().insert(inst);
+            next.run(req).await
+        }
+        None => (
             StatusCode::UNAUTHORIZED,
             [(
                 header::WWW_AUTHENTICATE,
                 "Basic realm=\"Streambot-Server\", charset=\"UTF-8\"",
             )],
-            "Anmeldung nötig (Benutzer: admin)",
+            "Anmeldung nötig",
         )
-            .into_response()
+            .into_response(),
     }
 }
 
-async fn status(State(core): State<CoreRef>) -> Json<Value> {
+async fn status(Extension(core): Extension<CoreRef>) -> Json<Value> {
     Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "name": core.config.instance_name,
@@ -161,12 +171,12 @@ async fn status(State(core): State<CoreRef>) -> Json<Value> {
 }
 
 // ---------- Actions ----------
-async fn list_actions(State(core): State<CoreRef>) -> Json<Value> {
+async fn list_actions(Extension(core): Extension<CoreRef>) -> Json<Value> {
     Json(json!(*core.store.actions()))
 }
 
 async fn get_action(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Path(id): Path<String>,
 ) -> ApiResult<Json<Action>> {
     core.store
@@ -176,7 +186,7 @@ async fn get_action(
 }
 
 async fn save_action(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Json(a): Json<Action>,
 ) -> ApiResult<Json<Action>> {
     if a.name.trim().is_empty() {
@@ -198,15 +208,18 @@ async fn save_action(
 }
 
 async fn save_action_id(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Path(id): Path<Uuid>,
     Json(mut a): Json<Action>,
 ) -> ApiResult<Json<Action>> {
     a.id = id;
-    save_action(State(core), Json(a)).await
+    save_action(Extension(core), Json(a)).await
 }
 
-async fn delete_action(State(core): State<CoreRef>, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
+async fn delete_action(
+    Extension(core): Extension<CoreRef>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
     if core.store.delete_action(id)? {
         Ok(StatusCode::NO_CONTENT)
     } else {
@@ -223,7 +236,7 @@ struct RunBody {
 }
 
 async fn run_action(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Path(id): Path<String>,
     body: Option<Json<RunBody>>,
 ) -> ApiResult<Json<Value>> {
@@ -235,12 +248,12 @@ async fn run_action(
 }
 
 // ---------- Befehle ----------
-async fn list_commands(State(core): State<CoreRef>) -> Json<Value> {
+async fn list_commands(Extension(core): Extension<CoreRef>) -> Json<Value> {
     Json(json!(*core.store.commands()))
 }
 
 async fn save_command(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Json(c): Json<Command>,
 ) -> ApiResult<Json<Command>> {
     if c.name.trim().is_empty() || c.commands.iter().all(|x| x.trim().is_empty()) {
@@ -254,16 +267,16 @@ async fn save_command(
 }
 
 async fn save_command_id(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Path(id): Path<Uuid>,
     Json(mut c): Json<Command>,
 ) -> ApiResult<Json<Command>> {
     c.id = id;
-    save_command(State(core), Json(c)).await
+    save_command(Extension(core), Json(c)).await
 }
 
 async fn delete_command(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Path(id): Path<Uuid>,
 ) -> ApiResult<StatusCode> {
     if core.store.delete_command(id)? {
@@ -274,11 +287,14 @@ async fn delete_command(
 }
 
 // ---------- Timer ----------
-async fn list_timers(State(core): State<CoreRef>) -> Json<Value> {
+async fn list_timers(Extension(core): Extension<CoreRef>) -> Json<Value> {
     Json(json!(*core.store.timers()))
 }
 
-async fn save_timer(State(core): State<CoreRef>, Json(t): Json<Timer>) -> ApiResult<Json<Timer>> {
+async fn save_timer(
+    Extension(core): Extension<CoreRef>,
+    Json(t): Json<Timer>,
+) -> ApiResult<Json<Timer>> {
     if t.name.trim().is_empty() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "Name fehlt".into()));
     }
@@ -287,15 +303,18 @@ async fn save_timer(State(core): State<CoreRef>, Json(t): Json<Timer>) -> ApiRes
 }
 
 async fn save_timer_id(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Path(id): Path<Uuid>,
     Json(mut t): Json<Timer>,
 ) -> ApiResult<Json<Timer>> {
     t.id = id;
-    save_timer(State(core), Json(t)).await
+    save_timer(Extension(core), Json(t)).await
 }
 
-async fn delete_timer(State(core): State<CoreRef>, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
+async fn delete_timer(
+    Extension(core): Extension<CoreRef>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
     if core.store.delete_timer(id)? {
         Ok(StatusCode::NO_CONTENT)
     } else {
@@ -313,7 +332,10 @@ fn yes() -> bool {
     true
 }
 
-async fn list_globals(State(core): State<CoreRef>, Query(q): Query<PersistedQuery>) -> Json<Value> {
+async fn list_globals(
+    Extension(core): Extension<CoreRef>,
+    Query(q): Query<PersistedQuery>,
+) -> Json<Value> {
     Json(json!(core.store.globals(q.persisted)))
 }
 
@@ -325,7 +347,7 @@ struct GlobalBody {
 }
 
 async fn set_global(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Path(name): Path<String>,
     Json(b): Json<GlobalBody>,
 ) -> ApiResult<StatusCode> {
@@ -334,7 +356,7 @@ async fn set_global(
 }
 
 async fn delete_global(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Path(name): Path<String>,
     Query(q): Query<PersistedQuery>,
 ) -> ApiResult<StatusCode> {
@@ -344,7 +366,7 @@ async fn delete_global(
 
 // ---------- Modul-Funktionen ----------
 async fn call_op(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
     Path(name): Path<String>,
     body: Option<Json<Value>>,
 ) -> ApiResult<Json<Value>> {
@@ -354,7 +376,7 @@ async fn call_op(
 
 // ---------- Live-Ereignisse ----------
 async fn events(
-    State(core): State<CoreRef>,
+    Extension(core): Extension<CoreRef>,
 ) -> Sse<impl Stream<Item = Result<SseEvent, Infallible>>> {
     let stream = BroadcastStream::new(core.bus.subscribe()).filter_map(|ev| {
         let ev = ev.ok()?;
@@ -370,7 +392,7 @@ async fn events(
 }
 
 // ---------- Export / Import ----------
-async fn export(State(core): State<CoreRef>) -> impl IntoResponse {
+async fn export(Extension(core): Extension<CoreRef>) -> impl IntoResponse {
     let data = json!({
         "format": "streambot-server",
         "version": 1,
@@ -397,7 +419,10 @@ struct ImportBody {
     timers: Vec<Timer>,
 }
 
-async fn import(State(core): State<CoreRef>, Json(b): Json<ImportBody>) -> ApiResult<Json<Value>> {
+async fn import(
+    Extension(core): Extension<CoreRef>,
+    Json(b): Json<ImportBody>,
+) -> ApiResult<Json<Value>> {
     for a in &b.actions {
         core.store.put_action(a)?;
     }
@@ -410,4 +435,134 @@ async fn import(State(core): State<CoreRef>, Json(b): Json<ImportBody>) -> ApiRe
     Ok(Json(
         json!({ "actions": b.actions.len(), "commands": b.commands.len(), "timers": b.timers.len() }),
     ))
+}
+
+// ---------- Benutzer ----------
+fn user_json(inst: &Instance, with_secret: bool) -> Value {
+    let u = inst.user.read();
+    let status = inst.core.status();
+    let mut v = json!({
+        "name": u.name,
+        "display": u.display,
+        "admin": u.admin,
+        "filesDir": u.files_dir,
+        "created": u.created,
+        "hasWsPassword": !u.ws_password.is_empty(),
+        "wsPath": format!("/u/{}", u.name),
+        "twitch": status.get("twitch").and_then(|t| t.get("broadcaster")).and_then(|b| b.get("name")).cloned(),
+        "obs": status.get("obs").and_then(|o| o.get("connected")).cloned(),
+        "clients": inst.clients.load(std::sync::atomic::Ordering::Relaxed),
+    });
+    if with_secret {
+        v["wsPassword"] = json!(u.ws_password);
+    }
+    v
+}
+
+fn require_admin(inst: &Instance) -> ApiResult<()> {
+    if inst.user.read().admin {
+        Ok(())
+    } else {
+        Err(ApiError(StatusCode::FORBIDDEN, "Nur für Admins".into()))
+    }
+}
+
+async fn me(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+) -> Json<Value> {
+    let mut v = user_json(&inst, true);
+    v["openMode"] = json!(host.open_mode().is_some());
+    v["userCount"] = json!(host.instances().len());
+    Json(v)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MeUpdate {
+    display: Option<String>,
+    password: Option<String>,
+    ws_password: Option<String>,
+}
+
+async fn update_me(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+    Json(b): Json<MeUpdate>,
+) -> ApiResult<StatusCode> {
+    let upd = UserUpdate {
+        display: b.display,
+        password: b.password.filter(|p| !p.is_empty()),
+        ws_password: b.ws_password,
+        ..Default::default()
+    };
+    host.update_user(&inst.name(), upd)?;
+    if let Some(i) = host.get(&inst.name()) {
+        crate::ws::update_status(&i);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_users(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+) -> ApiResult<Json<Value>> {
+    require_admin(&inst)?;
+    Ok(Json(json!(
+        host.instances()
+            .iter()
+            .map(|i| user_json(i, false))
+            .collect::<Vec<_>>()
+    )))
+}
+
+#[derive(Deserialize)]
+struct NewUser {
+    name: String,
+    #[serde(default)]
+    display: String,
+    password: String,
+    #[serde(default)]
+    admin: bool,
+}
+
+async fn create_user(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+    Json(b): Json<NewUser>,
+) -> ApiResult<Json<Value>> {
+    require_admin(&inst)?;
+    let created = host.create_user(&b.name, &b.display, &b.password, b.admin)?;
+    crate::ws::update_status(&created);
+    Ok(Json(user_json(&created, false)))
+}
+
+async fn update_user(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+    Path(name): Path<String>,
+    Json(upd): Json<UserUpdate>,
+) -> ApiResult<StatusCode> {
+    require_admin(&inst)?;
+    host.update_user(&name, upd)?;
+    if let Some(i) = host.get(&name) {
+        crate::ws::update_status(&i);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn delete_user(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+    Path(name): Path<String>,
+) -> ApiResult<StatusCode> {
+    require_admin(&inst)?;
+    if inst.name() == name {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "Du kannst dich nicht selbst löschen".into(),
+        ));
+    }
+    host.delete_user(&name)?;
+    Ok(StatusCode::NO_CONTENT)
 }

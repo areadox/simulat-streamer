@@ -1,6 +1,6 @@
 # Streambot-Server (Arbeitsname)
 
-Ein eigener Nachbau von Streamer.bot in **Rust**, der ohne Windows als Serverdienst läuft, z. B. in einer Linux-VM unter Proxmox. Bedient wird er über eine Weboberfläche im Browser. Overlays verbinden sich wie gewohnt per WebSocket, nur mit der Adresse des Servers statt `127.0.0.1`.
+Ein eigener Nachbau von Streamer.bot in **Rust**, der ohne Windows als Serverdienst läuft, z. B. in einer Linux-VM unter Proxmox. Bedient wird er über eine Weboberfläche im Browser. **Mehrere Streamer** können sich einen Server teilen: Jeder hat einen eigenen Login, eigene Twitch- und OBS-Verbindungen, eigene Actions und einen eigenen Dateiordner. Overlays verbinden sich wie gewohnt per WebSocket, nur mit der Adresse des Servers statt `127.0.0.1`.
 
 > **Status: erste Version (Etappe 2).** Kern, Twitch, OBS und die Overlays aus diesem Repo funktionieren. Viele Streamer.bot-Funktionen fehlen noch, siehe [Plan](docs/PLAN.md).
 
@@ -18,6 +18,7 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 | Twitch | Anmeldung per Code (ohne Browser auf dem Server), Kanal- und Bot-Konto, Chat lesen und schreiben, Follow, Sub, Resub, Gift-Sub, Gift-Bomb, Bits, Raid, Kanalpunkte, Stream online/offline, First Words, Shoutout, Ankündigung, Titel/Spiel, beliebige Helix-Aufrufe |
 | OBS | OBS WebSocket 5: Szene, Quellen, Filter, Ton, Stream/Aufnahme und jede andere Anfrage; Ereignisse wie Szenenwechsel |
 | WebSocket-Server | Streamer.bot-kompatibel mit Passwort: `Authenticate`, `Subscribe`, `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`, `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`, `ExecuteCodeTrigger` |
+| Mehrere Benutzer | Eigener Login je Streamer, Admins verwalten Benutzer; Daten, Twitch, OBS, Actions und Dateien sind pro Benutzer getrennt |
 | Weboberfläche | Status, Twitch-Anmeldung, OBS-Verbindung, Actions, Befehle, Timer, Variablen, Live-Log, Test-Ereignisse, Export/Import |
 
 Getestet: Alert-, Shoutout- und Werbe-Overlay aus diesem Repo laufen unverändert im Browser gegen den Server (Anmeldung mit Passwort, Twitch-Ereignisse, Chatbefehle, Speichern über die Einstellseiten).
@@ -38,7 +39,7 @@ In der Linux-VM mit Docker und Docker Compose:
 git clone https://github.com/areadox/streamer-hilfen.git
 cd streamer-hilfen/streambot-server
 cp .env.example .env
-nano .env                    # Admin-Passwort, WebSocket-Passwort, TWITCH_CLIENT_ID
+nano .env                    # erster Benutzer mit Passwort, WebSocket-Passwort, TWITCH_CLIENT_ID
 docker compose up -d --build
 ```
 
@@ -46,17 +47,25 @@ Der erste Build dauert einige Minuten. Danach läuft der Server mit dem System m
 
 ### 3. Weboberfläche
 
-`http://<server-ip>:8091/` öffnen, Benutzer `admin`, Passwort aus der `.env`.
+`http://<server-ip>:8091/` öffnen und mit dem Benutzer und Passwort aus der `.env` anmelden (Standard-Benutzer `admin`).
 
 - **Twitch:** bei *Kanal* auf *anmelden* klicken. Es erscheint ein Code, den du unter [twitch.tv/activate](https://www.twitch.tv/activate) eingibst. Optional genauso ein *Bot-Konto* (dazu am besten in einem privaten Browserfenster mit dem Bot-Konto anmelden).
 - **OBS:** in OBS unter *Werkzeuge → WebSocket-Servereinstellungen* den Server einschalten und das Passwort ansehen. In der Weboberfläche die IP des Streaming-PCs, Port `4455` und das Passwort eintragen. Die Windows-Firewall muss Port 4455 im Heimnetz erlauben.
 
-### 4. Overlays aus diesem Repo
+### 4. Weitere Streamer anlegen
+
+Als Admin unter *Benutzer → Neuer Benutzer* Name und Passwort vergeben. Der neue Benutzer meldet sich mit seinen Daten an, verbindet sein eigenes Twitch und OBS und setzt unter *Übersicht → Mein Konto* ein **WebSocket-Passwort**.
+
+Woran erkennt der Server, zu wem ein Overlay gehört? Am WebSocket-Passwort, das im Overlay steht (`?passwort=…`). Deshalb braucht bei mehreren Benutzern jeder ein eigenes WebSocket-Passwort; zweimal dasselbe lässt der Server nicht zu. Alternativ geht der Pfad `ws://<server-ip>:8080/u/<name>` (bei den Overlays `&endpoint=/u/<name>`), das unterstützen aber nicht alle Einstellseiten. Gibt es nur einen Benutzer, verhält sich der Server wie ein normales Streamer.bot.
+
+Alle Benutzer teilen sich die Twitch-Anwendung (`TWITCH_CLIENT_ID`), melden sich aber jeweils mit ihrem eigenen Kanal an.
+
+### 5. Overlays aus diesem Repo
 
 1. In der Weboberfläche unter *Übersicht → Importieren* die Datei [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json) einspielen. Das legt die Actions *Alerts speichern*, *Alerts Chat*, *Shoutout*, *Werbung speichern* und den Befehl *Shoutout* (`!so`, `!shoutout`) an.
-2. Der Dateiordner des Servers ist im Docker-Setup der Ordner `overlay-server/overlays`. Die Skripte erwarten die Overlays dort unter `alert-overlay` und `werbe-overlay`. Liegen sie woanders, z. B. in `meinkanal/alert-overlay`, passe oben im Skript `ORDNER` an (Weboberfläche → Actions).
+2. Jeder Benutzer hat einen eigenen Dateiordner: im Docker-Setup `overlay-server/overlays/<name>`. Das passt zum Overlay-Server, wo die Overlays ohnehin unter `<kanal>/alert-overlay` usw. liegen. Die Skripte erwarten die Overlays in diesem Ordner unter `alert-overlay` und `werbe-overlay`. Liegen sie woanders, passe oben im Skript `ORDNER` an (Weboberfläche → Actions) oder ändere als Admin den Dateiordner des Benutzers.
 3. In den Overlay-URLs in OBS die Adresse des Servers anhängen, z. B.
-   `http://<server-ip>:8090/meinkanal/alert-overlay/follow-alert.html?host=<server-ip>&port=8080&passwort=…`
+   `http://<server-ip>:8090/meinkanal/alert-overlay/follow-alert.html?host=<server-ip>&port=8080&passwort=<dein WebSocket-Passwort>`
    Das gilt auch für die Einstellseiten.
 4. In der Weboberfläche unter *Test-Ereignis* einen Follow auslösen: Das Alert-Overlay sollte ihn zeigen.
 
@@ -80,10 +89,15 @@ Ohne Docker liest das Programm dieselben Umgebungsvariablen wie in `.env.example
 |---|---|
 | `sb-core` | Datenmodell, SQLite-Speicher, Event-Bus, Action-Engine, Befehle, Timer, Dateien |
 | `sb-script` | JavaScript (QuickJS) mit `CPH`-Objekt |
+| `sb-host` | Benutzer und ihre getrennten Instanzen |
 | `sb-api` | Streamer.bot-kompatibler WebSocket-Server, HTTP-API, Weboberfläche |
 | `sb-twitch` | Twitch-Anmeldung, EventSub, Helix |
 | `sb-obs` | OBS WebSocket 5 |
 | `streambot` | Das Programm |
+
+## Umstieg von der Einzelbenutzer-Version
+
+Wer von einer früheren Version mit nur einem Benutzer kommt: Beim ersten Start wird daraus automatisch der Benutzer aus `STREAMBOT_ADMIN_USER`; seine Daten und sein Dateiordner bleiben, wo sie waren.
 
 ## Sicherheit
 

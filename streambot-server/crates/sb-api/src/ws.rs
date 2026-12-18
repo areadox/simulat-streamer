@@ -8,15 +8,17 @@
 use axum::Router;
 use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::http::Uri;
 use axum::response::Response;
 use futures_util::{SinkExt, StreamExt};
 use parking_lot::Mutex;
 use sb_core::util::{random_b64, sha256_b64};
 use sb_core::{Args, CoreRef, Event};
+use sb_host::{Host, Instance};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::Ordering;
 use tokio::sync::mpsc;
 
 /// Ereignisse, die `GetEvents` meldet (Auswahl, wächst mit den Modulen).
@@ -29,8 +31,6 @@ pub fn known_events() -> Value {
         "Custom": ["CodeTrigger"]
     })
 }
-
-static CLIENTS: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Default)]
 struct Client {
@@ -52,12 +52,14 @@ impl Client {
     }
 }
 
-pub async fn start(core: CoreRef) -> anyhow::Result<()> {
-    let app = Router::new().fallback(upgrade).with_state(core.clone());
-    let addr = std::net::SocketAddr::from(([0, 0, 0, 0], core.config.ws_port));
+pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
+    let app = Router::new().fallback(upgrade).with_state(host.clone());
+    let addr = std::net::SocketAddr::from(([0, 0, 0, 0], host.config.ws_port));
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!("WebSocket-Server (Streamer.bot-kompatibel) auf ws://{addr}/");
-    update_status(&core);
+    for inst in host.instances() {
+        update_status(&inst);
+    }
     tokio::spawn(async move {
         if let Err(e) = axum::serve(listener, app).await {
             tracing::error!("WebSocket-Server beendet: {e}");
@@ -66,15 +68,22 @@ pub async fn start(core: CoreRef) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn update_status(core: &CoreRef) {
-    core.set_status(
+pub fn update_status(inst: &Instance) {
+    let u = inst.user.read();
+    inst.core.set_status(
         "websocket",
-        json!({ "port": core.config.ws_port, "clients": CLIENTS.load(Ordering::Relaxed), "password": !core.config.ws_password.is_empty() }),
+        json!({
+            "port": inst.core.config.ws_port,
+            "clients": inst.clients.load(Ordering::Relaxed),
+            "password": !u.ws_password.is_empty(),
+            "path": format!("/u/{}", u.name),
+        }),
     );
 }
 
-async fn upgrade(State(core): State<CoreRef>, ws: WebSocketUpgrade) -> Response {
-    ws.on_upgrade(move |socket| handle(core, socket))
+async fn upgrade(State(host): State<Arc<Host>>, uri: Uri, ws: WebSocketUpgrade) -> Response {
+    let path = uri.path().to_string();
+    ws.on_upgrade(move |socket| handle(host, path, socket))
 }
 
 pub fn info(core: &CoreRef) -> Value {
@@ -99,9 +108,10 @@ fn instance_id(core: &CoreRef) -> String {
     id
 }
 
-async fn handle(core: CoreRef, socket: WebSocket) {
-    CLIENTS.fetch_add(1, Ordering::Relaxed);
-    update_status(&core);
+/// Verbindung eines Overlays. Zu welchem Benutzer sie gehört, ergibt sich aus dem Pfad
+/// (`/u/<name>`), aus dem WebSocket-Passwort beim `Authenticate` oder – wenn es nur einen
+/// Benutzer gibt – von selbst.
+async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
     let (mut sink, mut stream) = socket.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
     let writer = tokio::spawn(async move {
@@ -112,30 +122,38 @@ async fn handle(core: CoreRef, socket: WebSocket) {
         }
     });
 
-    let client = Arc::new(Mutex::new(Client {
-        authenticated: core.config.ws_password.is_empty(),
-        ..Default::default()
-    }));
-    let session = uuid::Uuid::new_v4().to_string();
+    let fixed: Option<Arc<Instance>> = match path.trim_end_matches('/').strip_prefix("/u/") {
+        Some(name) => match host.get(name) {
+            Some(i) => Some(i),
+            None => {
+                let _ = tx.send(json!({ "status": "error", "error": format!("Benutzer {name} nicht gefunden") }).to_string());
+                drop(tx);
+                let _ = writer.await;
+                return;
+            }
+        },
+        None => {
+            let all = host.instances();
+            if all.len() == 1 {
+                all.into_iter().next()
+            } else {
+                None
+            }
+        }
+    };
+
+    let client = Arc::new(Mutex::new(Client::default()));
     let salt = random_b64(32);
     let challenge = random_b64(32);
+    let mut bound: Option<Arc<Instance>> = None;
+    let mut forward: Option<tokio::task::JoinHandle<()>> = None;
 
-    let mut hello = json!({
-        "timestamp": chrono::Utc::now().to_rfc3339(),
-        "session": session,
-        "request": "Hello",
-        "info": info(&core),
-    });
-    if !core.config.ws_password.is_empty() {
-        hello["authentication"] = json!({ "salt": salt, "challenge": challenge });
-    }
-    let _ = tx.send(hello.to_string());
-
-    // Ereignisse an diesen Client weiterleiten
-    let forward = {
+    let bind = |inst: &Arc<Instance>| -> tokio::task::JoinHandle<()> {
+        inst.clients.fetch_add(1, Ordering::Relaxed);
+        update_status(inst);
         let client = client.clone();
         let tx = tx.clone();
-        let mut bus = core.bus.subscribe();
+        let mut bus = inst.core.bus.subscribe();
         tokio::spawn(async move {
             loop {
                 match bus.recv().await {
@@ -158,11 +176,30 @@ async fn handle(core: CoreRef, socket: WebSocket) {
         })
     };
 
-    let expected_auth = if core.config.ws_password.is_empty() {
-        String::new()
-    } else {
-        sha256_b64(&(sha256_b64(&(core.config.ws_password.clone() + &salt)) + &challenge))
+    let needs_auth = fixed
+        .as_ref()
+        .is_none_or(|i| !i.user.read().ws_password.is_empty());
+    let hello_info = match &fixed {
+        Some(i) => info(&i.core),
+        None => {
+            json!({ "name": host.config.instance_name, "version": env!("CARGO_PKG_VERSION"), "mode": "server", "source": "websocketServer" })
+        }
     };
+    let mut hello = json!({
+        "timestamp": chrono::Utc::now().to_rfc3339(),
+        "session": uuid::Uuid::new_v4().to_string(),
+        "request": "Hello",
+        "info": hello_info,
+    });
+    if needs_auth {
+        hello["authentication"] = json!({ "salt": salt, "challenge": challenge });
+    }
+    if let Some(i) = &fixed {
+        client.lock().authenticated = !needs_auth;
+        forward = Some(bind(i));
+        bound = Some(i.clone());
+    }
+    let _ = tx.send(hello.to_string());
 
     while let Some(Ok(msg)) = stream.next().await {
         let text = match msg {
@@ -174,15 +211,60 @@ async fn handle(core: CoreRef, socket: WebSocket) {
             let _ = tx.send(json!({ "status": "error", "error": "Ungültiges JSON" }).to_string());
             continue;
         };
-        let reply = handle_request(&core, &client, &req, &expected_auth).await;
+        let id = req.get("id").cloned().unwrap_or(Value::Null);
+        let request = req.get("request").and_then(|r| r.as_str()).unwrap_or("");
+
+        if request == "Authenticate" {
+            let given = req
+                .get("authentication")
+                .and_then(|a| a.as_str())
+                .unwrap_or("");
+            let found = match &bound {
+                Some(i) => {
+                    let pw = i.user.read().ws_password.clone();
+                    (pw.is_empty()
+                        || sha256_b64(&(sha256_b64(&(pw + &salt)) + &challenge)) == given)
+                        .then(|| i.clone())
+                }
+                None => host.find_by_ws_auth(&salt, &challenge, given),
+            };
+            let reply = match found {
+                Some(i) => {
+                    if bound.is_none() {
+                        forward = Some(bind(&i));
+                        bound = Some(i);
+                    }
+                    client.lock().authenticated = true;
+                    ok(&id, json!({}))
+                }
+                None => {
+                    tracing::warn!("WebSocket-Anmeldung mit falschem Passwort");
+                    err(&id, "Authentication failed")
+                }
+            };
+            let _ = tx.send(reply.to_string());
+            continue;
+        }
+
+        let reply = match &bound {
+            Some(inst) if client.lock().authenticated || request == "GetInfo" => {
+                handle_request(&inst.core, &client, &req).await
+            }
+            _ if request == "GetInfo" => ok(&id, json!({ "info": hello["info"] })),
+            _ => err(&id, "Authentication required"),
+        };
         let _ = tx.send(reply.to_string());
     }
 
-    forward.abort();
+    if let Some(f) = forward {
+        f.abort();
+    }
     drop(tx);
     let _ = writer.await;
-    CLIENTS.fetch_sub(1, Ordering::Relaxed);
-    update_status(&core);
+    if let Some(i) = bound {
+        i.clients.fetch_sub(1, Ordering::Relaxed);
+        update_status(&i);
+    }
 }
 
 fn ok(id: &Value, extra: Value) -> Value {
@@ -218,30 +300,9 @@ fn parse_subs(events: &Value) -> Vec<(String, Vec<String>)> {
         .unwrap_or_default()
 }
 
-async fn handle_request(
-    core: &CoreRef,
-    client: &Arc<Mutex<Client>>,
-    req: &Value,
-    expected_auth: &str,
-) -> Value {
+async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value) -> Value {
     let id = req.get("id").cloned().unwrap_or(Value::Null);
     let request = req.get("request").and_then(|r| r.as_str()).unwrap_or("");
-
-    if request == "Authenticate" {
-        let given = req
-            .get("authentication")
-            .and_then(|a| a.as_str())
-            .unwrap_or("");
-        if expected_auth.is_empty() || given == expected_auth {
-            client.lock().authenticated = true;
-            return ok(&id, json!({}));
-        }
-        tracing::warn!("WebSocket-Anmeldung mit falschem Passwort");
-        return err(&id, "Authentication failed");
-    }
-    if !client.lock().authenticated && request != "GetInfo" {
-        return err(&id, "Authentication required");
-    }
 
     match request {
         "Subscribe" => {

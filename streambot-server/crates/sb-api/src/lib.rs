@@ -4,11 +4,12 @@
 pub mod http;
 pub mod ws;
 
-use sb_core::CoreRef;
+use sb_host::Host;
+use std::sync::Arc;
 
 /// Startet beide Server und kehrt zurück, sobald sie lauschen.
-pub async fn start(core: CoreRef) -> anyhow::Result<()> {
-    ws::start(core.clone()).await?;
-    http::start(core).await?;
+pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
+    ws::start(host.clone()).await?;
+    http::start(host).await?;
     Ok(())
 }

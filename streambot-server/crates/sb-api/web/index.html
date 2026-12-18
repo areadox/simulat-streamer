@@ -17,7 +17,9 @@
     <button data-tab="globals">Variablen</button>
     <button data-tab="log">Live-Log</button>
     <button data-tab="hilfe">Hilfe</button>
+    <button data-tab="benutzer" id="tab-benutzer" hidden>Benutzer</button>
   </nav>
+  <span id="ich" class="hinweis" style="margin-left:auto"></span>
 </header>
 
 <main>
@@ -42,7 +44,16 @@
       <div class="karte">
         <h2>WebSocket-Server</h2>
         <div id="ws-status">…</div>
-        <p class="hinweis">Overlays verbinden sich mit <code id="ws-url"></code> – wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
+        <div id="ws-hinweis" class="hinweis"></div>
+      </div>
+      <div class="karte">
+        <h2>Mein Konto</h2>
+        <form id="konto-form" class="formular">
+          <label>Anzeigename <input name="display"></label>
+          <label>WebSocket-Passwort für deine Overlays <input name="wsPassword" placeholder="leer = ohne"></label>
+          <label>Neues Login-Passwort <input name="password" type="password" placeholder="leer lassen für unverändert"></label>
+          <button>Speichern</button>
+        </form>
       </div>
       <div class="karte">
         <h2>Test-Ereignis</h2>
@@ -116,6 +127,13 @@
       <label><input type="checkbox" id="log-obs"> OBS-Rohereignisse zeigen</label>
     </div>
     <ul id="log-liste" class="log"></ul>
+  </section>
+
+  <!-- Benutzer (nur Admins) -->
+  <section id="benutzer" class="tab">
+    <button id="benutzer-neu">+ Neuer Benutzer</button>
+    <table class="tabelle"><thead><tr><th>Name</th><th>Anzeigename</th><th>Admin</th><th>Dateiordner</th><th>Twitch</th><th>OBS</th><th>Overlays</th><th></th></tr></thead><tbody id="benutzer-liste"></tbody></table>
+    <p class="hinweis">Jeder Benutzer hat eigene Actions, Befehle, Timer, Variablen, Twitch- und OBS-Verbindungen. Gelöschte Benutzer verschwinden aus der Liste, ihre Daten bleiben aber auf dem Server liegen.</p>
   </section>
 
   <!-- Hilfe -->

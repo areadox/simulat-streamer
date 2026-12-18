@@ -286,7 +286,7 @@ impl Twitch {
     /// Twitch verlangt, Tokens stündlich zu prüfen.
     pub fn spawn_validator(self: &Arc<Self>) {
         let me = self.clone();
-        tokio::spawn(async move {
+        self.core.spawn_task(async move {
             let mut tick = tokio::time::interval(std::time::Duration::from_secs(45 * 60));
             loop {
                 tick.tick().await;

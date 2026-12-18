@@ -2,8 +2,7 @@
 //!
 //! Einstellungen kommen aus Umgebungsvariablen (siehe `.env.example`).
 
-use sb_core::{Config, Core, Store};
-use std::sync::Arc;
+use sb_core::Config;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -16,8 +15,6 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let config = Config::from_env();
-    std::fs::create_dir_all(&config.data_dir)?;
-    std::fs::create_dir_all(&config.files_dir)?;
     tracing::info!(
         "Streambot-Server {} startet, Daten in {:?}, Dateien in {:?}",
         env!("CARGO_PKG_VERSION"),
@@ -25,15 +22,8 @@ async fn main() -> anyhow::Result<()> {
         config.files_dir
     );
 
-    let store = Store::open(&config.data_dir.join("streambot.db"))?;
-    let core = Core::new(config, store);
-    core.set_script_runner(Arc::new(sb_script::JsRunner::default()));
-
-    sb_core::engine::spawn(core.clone());
-    sb_core::timers::spawn(core.clone());
-    let _twitch = sb_twitch::start(&core);
-    let _obs = sb_obs::start(&core);
-    sb_api::start(core.clone()).await?;
+    let host = sb_host::Host::open(config)?;
+    sb_api::start(host.clone()).await?;
 
     shutdown_signal().await;
     tracing::info!("Beende …");

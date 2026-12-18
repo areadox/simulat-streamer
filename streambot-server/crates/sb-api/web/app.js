@@ -39,6 +39,31 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
 });
 
 let status = { modules: {}, ops: [], events: {} };
+let ich = null;
+
+async function ladeIch() {
+  ich = await api('GET', 'me');
+  $('#ich').textContent = ich.openMode ? '' : `angemeldet als ${ich.display} (${ich.name})`;
+  $('#tab-benutzer').hidden = !ich.admin;
+  const f = $('#konto-form');
+  f.display.value = ich.display;
+  f.wsPassword.value = ich.wsPassword || '';
+}
+
+$('#konto-form').onsubmit = versuch(async e => {
+  e.preventDefault();
+  const f = e.target;
+  const body = { display: f.display.value, wsPassword: f.wsPassword.value };
+  if (f.password.value) {
+    if (f.password.value.length < 6) throw new Error('Passwort zu kurz (mindestens 6 Zeichen)');
+    body.password = f.password.value;
+  }
+  await api('PUT', 'me', body);
+  toast(body.password ? 'Gespeichert. Bitte mit dem neuen Passwort neu anmelden.' : 'Gespeichert');
+  f.password.value = '';
+  await ladeIch();
+  setTimeout(ladeStatus, 1200);
+});
 
 // ---------- Übersicht ----------
 async function ladeStatus() {
@@ -78,7 +103,14 @@ async function ladeStatus() {
   }
   const w = m.websocket || {};
   $('#ws-status').innerHTML = `<p>Port ${esc(w.port)} · ${w.clients || 0} verbunden · ${w.password ? 'mit Passwort' : '<span class="fehler">ohne Passwort</span>'}</p>`;
-  $('#ws-url').textContent = `ws://${location.hostname}:${w.port || 8080}/`;
+  const host = location.hostname, port = w.port || 8080;
+  const viele = ich && ich.userCount > 1;
+  const pw = ich && ich.wsPassword ? '&passwort=' + encodeURIComponent(ich.wsPassword) : '';
+  $('#ws-hinweis').innerHTML = `<p>Overlays verbinden sich mit <code>ws://${esc(host)}:${esc(port)}/</code> – wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
+    <p>An die Overlay-URLs anhängen: <code>?host=${esc(host)}&amp;port=${esc(port)}${esc(pw)}</code></p>` +
+    (viele ? (w.password
+      ? '<p>Auf diesem Server gibt es mehrere Benutzer. Deine Overlays werden dir über dein WebSocket-Passwort zugeordnet, deshalb darf es niemand anderes benutzen.</p>'
+      : `<p class="fehler">Auf diesem Server gibt es mehrere Benutzer. Setze unter „Mein Konto“ ein WebSocket-Passwort, sonst finden deine Overlays dich nicht. (Alternativ <code>&amp;endpoint=${esc(w.path)}</code> anhängen, das klappt aber nicht bei allen Einstellseiten.)</p>`) : '');
   if (tw.pendingLogin) setTimeout(ladeStatus, 3000);
 }
 
@@ -408,9 +440,38 @@ function ladeHilfe() {
     <p>Skripte sind JavaScript. Argumente stehen in <code>args</code>, das <code>CPH</code>-Objekt kennt u. a. <code>SendMessage</code>, <code>WebsocketBroadcastJson</code>, <code>GetGlobalVar</code>, <code>SetGlobalVar</code>, <code>SetArgument</code>, <code>RunAction</code>, <code>TwitchSendShoutoutByLogin</code>, <code>TwitchGetExtendedUserInfoByLogin</code>, <code>ObsSetScene</code>, <code>ReadFile</code>, <code>WriteFile</code>, <code>ListFiles</code>, <code>LogInfo</code> und <code>Call(funktion, parameter)</code>. <code>return false</code> in <code>execute()</code> beendet die Action.</p>`;
 }
 
-const laden = { uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, timer: ladeTimer, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); ladeHilfe(); } };
+// ---------- Benutzer (Admin) ----------
+async function ladeBenutzer() {
+  const list = await api('GET', 'users');
+  $('#benutzer-liste').innerHTML = list.map(u => `<tr>
+    <td>${esc(u.name)}</td><td>${esc(u.display)}</td><td>${u.admin ? '✔' : '–'}</td><td><code>${esc(u.filesDir || '(Hauptordner)')}</code></td>
+    <td>${esc(u.twitch || '–')}</td><td>${u.obs ? 'verbunden' : '–'}</td><td>${u.clients} ${u.hasWsPassword ? '' : '<span class="fehler">kein WS-Passwort</span>'}</td>
+    <td><button data-edit="${esc(u.name)}">Bearbeiten</button> ${u.name === ich.name ? '' : `<button data-del="${esc(u.name)}" class="gefahr">Löschen</button>`}</td></tr>`).join('');
+  $('#benutzer-liste').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => benutzerBearbeiten(list.find(u => u.name === b.dataset.edit)));
+  $('#benutzer-liste').querySelectorAll('[data-del]').forEach(b => b.onclick = versuch(async () => {
+    if (!confirm(`Benutzer „${b.dataset.del}“ löschen? Seine Daten bleiben auf dem Server, aber er kann sich nicht mehr anmelden.`)) return;
+    await api('DELETE', 'users/' + encodeURIComponent(b.dataset.del)); ladeBenutzer();
+  }));
+}
+const benutzerBearbeiten = versuch(async u => {
+  const neu = !u;
+  const felder = neu
+    ? [{ name: 'name', label: 'Benutzername (a–z, 0–9, - und _)' }, { name: 'display', label: 'Anzeigename' }, { name: 'password', label: 'Passwort (mindestens 6 Zeichen)', type: 'password' }, { name: 'admin', label: 'Admin (darf Benutzer verwalten)', type: 'checkbox' }]
+    : [{ name: 'display', label: 'Anzeigename' }, { name: 'password', label: 'Neues Passwort (leer = unverändert)', type: 'password' }, { name: 'filesDir', label: 'Dateiordner (relativ zum Hauptordner)' }, { name: 'admin', label: 'Admin', type: 'checkbox' }];
+  const r = await formDialog(neu ? 'Neuer Benutzer' : `Benutzer ${u.name}`, felder, neu ? { admin: false } : { display: u.display, filesDir: u.filesDir, admin: u.admin, password: '' });
+  if (!r) return;
+  if (neu) await api('POST', 'users', r);
+  else {
+    if (!r.password) delete r.password;
+    await api('PUT', 'users/' + encodeURIComponent(u.name), r);
+  }
+  ladeBenutzer();
+});
+$('#benutzer-neu').onclick = () => benutzerBearbeiten(null);
 
-versuch(ladeStatus)();
+const laden = { benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, timer: ladeTimer, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); ladeHilfe(); } };
+
+versuch(async () => { await ladeIch(); await ladeStatus(); })();
 startLog();
 setInterval(() => { if ($('#uebersicht').classList.contains('aktiv')) ladeStatus().catch(() => {}); }, 15000);
 const start = location.hash.slice(1);

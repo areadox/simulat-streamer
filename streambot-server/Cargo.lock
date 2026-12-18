@@ -1518,6 +1518,7 @@ dependencies = [
  "futures-util",
  "parking_lot",
  "sb-core",
+ "sb-host",
  "serde",
  "serde_json",
  "tokio",
@@ -1543,6 +1544,25 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "sb-host"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "parking_lot",
+ "rusqlite",
+ "sb-core",
+ "sb-obs",
+ "sb-script",
+ "sb-twitch",
+ "serde",
+ "serde_json",
  "tokio",
  "tracing",
  "uuid",
@@ -1815,9 +1835,7 @@ dependencies = [
  "anyhow",
  "sb-api",
  "sb-core",
- "sb-obs",
- "sb-script",
- "sb-twitch",
+ "sb-host",
  "tokio",
  "tracing",
  "tracing-subscriber",

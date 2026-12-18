@@ -14,6 +14,7 @@ sb-script = { path = "crates/sb-script" }
 sb-api = { path = "crates/sb-api" }
 sb-twitch = { path = "crates/sb-twitch" }
 sb-obs = { path = "crates/sb-obs" }
+sb-host = { path = "crates/sb-host" }
 anyhow = "1"
 async-trait = "0.1"
 axum = { version = "0.8", features = ["ws"] }

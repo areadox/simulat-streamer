@@ -27,7 +27,8 @@ fn next_due(t: &crate::model::Timer, from: DateTime<Utc>) -> Option<DateTime<Utc
 }
 
 pub fn spawn(core: CoreRef) {
-    tokio::spawn(async move {
+    let c = core.clone();
+    c.spawn_task(async move {
         // Timer-ID -> (Einstellung als Text, nächster Zeitpunkt)
         let mut due: HashMap<Uuid, (String, DateTime<Utc>)> = HashMap::new();
         let mut tick = tokio::time::interval(std::time::Duration::from_millis(500));

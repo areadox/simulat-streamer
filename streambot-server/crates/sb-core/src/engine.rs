@@ -39,7 +39,8 @@ struct RunCtx {
 /// Startet die Ereignisschleife: Befehle prüfen und Trigger auslösen.
 pub fn spawn(core: CoreRef) {
     let mut rx = core.bus.subscribe();
-    tokio::spawn(async move {
+    let c = core.clone();
+    c.spawn_task(async move {
         loop {
             match rx.recv().await {
                 Ok(ev) => {
@@ -151,7 +152,7 @@ impl crate::Core {
                 let tx = queues.entry(q.clone()).or_insert_with(|| {
                     let (tx, mut rx) = mpsc::unbounded_channel::<Job>();
                     let core = self.clone();
-                    tokio::spawn(async move {
+                    self.spawn_task(async move {
                         while let Some(job) = rx.recv().await {
                             core.run_job(job).await;
                         }
