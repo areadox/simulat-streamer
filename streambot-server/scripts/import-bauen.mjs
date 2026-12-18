@@ -1,0 +1,47 @@
+// Baut areadox-overlays.json aus den Skripten in diesem Ordner.
+// Aufruf: node scripts/import-bauen.mjs
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const dir = dirname(fileURLToPath(import.meta.url));
+const code = f => readFileSync(join(dir, f), 'utf8');
+const script = (name, file) => [{ id: '00000000-0000-4000-8000-' + name, type: 'script', name: file, code: code(file) }];
+
+const data = {
+  format: 'streambot-server',
+  version: 1,
+  actions: [
+    {
+      id: '11111111-0000-4000-8000-000000000001', name: 'Alerts speichern', group: 'areadox', enabled: true,
+      triggers: [], subActions: script('000000000001', 'alerts-speichern.js'),
+    },
+    {
+      id: '11111111-0000-4000-8000-000000000002', name: 'Alerts Chat', group: 'areadox', enabled: true,
+      triggers: ['Follow', 'Sub', 'ReSub', 'GiftSub', 'GiftBomb', 'Cheer', 'Raid'].map((t, i) => ({ id: `22222222-0000-4000-8000-00000000000${i}`, type: 'Twitch.' + t })),
+      subActions: script('000000000002', 'alerts-chat.js'),
+    },
+    {
+      id: '11111111-0000-4000-8000-000000000003', name: 'Shoutout', group: 'areadox', enabled: true,
+      triggers: [
+        { id: '22222222-0000-4000-8000-000000000010', type: 'Command.Triggered', filter: { commandName: 'Shoutout' } },
+        { id: '22222222-0000-4000-8000-000000000011', type: 'Twitch.FirstWord' },
+        { id: '22222222-0000-4000-8000-000000000012', type: 'Twitch.Raid' },
+      ],
+      subActions: script('000000000003', 'shoutout.js'),
+    },
+    {
+      id: '11111111-0000-4000-8000-000000000004', name: 'Werbung speichern', group: 'areadox', enabled: true,
+      triggers: [], subActions: script('000000000004', 'werbung-speichern.js'),
+    },
+  ],
+  commands: [
+    {
+      id: '33333333-0000-4000-8000-000000000001', name: 'Shoutout', enabled: true, commands: ['!so', '!shoutout'],
+      mode: 'startsWith', permission: 'moderator', globalCooldown: 5, userCooldown: 0,
+    },
+  ],
+  timers: [],
+};
+writeFileSync(join(dir, 'areadox-overlays.json'), JSON.stringify(data, null, 2) + '\n');
+console.log('areadox-overlays.json geschrieben');

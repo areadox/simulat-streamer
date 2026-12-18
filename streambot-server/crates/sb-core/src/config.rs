@@ -1,0 +1,49 @@
+//! Einstellungen aus Umgebungsvariablen (passt zu Docker und `.env`).
+
+use std::path::PathBuf;
+
+#[derive(Debug, Clone)]
+pub struct Config {
+    /// Ordner für Datenbank und Logs.
+    pub data_dir: PathBuf,
+    /// Ordner, auf den Skripte und Datei-Sub-Actions zugreifen dürfen.
+    pub files_dir: PathBuf,
+    /// Port des Streamer.bot-kompatiblen WebSocket-Servers.
+    pub ws_port: u16,
+    /// Port der Weboberfläche und HTTP-API.
+    pub http_port: u16,
+    /// Passwort für den WebSocket-Server (leer = ohne Anmeldung).
+    pub ws_password: String,
+    /// Passwort für die Weboberfläche (Benutzer `admin`, leer = ohne Login).
+    pub admin_password: String,
+    /// Client-ID der eigenen Twitch-Anwendung.
+    pub twitch_client_id: String,
+    /// Optional: Client-Secret (nur bei „vertraulichen“ Twitch-Anwendungen).
+    pub twitch_client_secret: String,
+    /// Name, den der Server im WebSocket-„Hello“ meldet.
+    pub instance_name: String,
+}
+
+fn env(name: &str, default: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| default.to_string())
+}
+
+impl Config {
+    pub fn from_env() -> Self {
+        let data_dir = PathBuf::from(env("STREAMBOT_DATA_DIR", "./data"));
+        let files_dir = std::env::var("STREAMBOT_FILES_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| data_dir.join("files"));
+        Config {
+            data_dir,
+            files_dir,
+            ws_port: env("STREAMBOT_WS_PORT", "8080").parse().unwrap_or(8080),
+            http_port: env("STREAMBOT_HTTP_PORT", "8091").parse().unwrap_or(8091),
+            ws_password: env("STREAMBOT_WS_PASSWORD", ""),
+            admin_password: env("STREAMBOT_ADMIN_PASSWORD", ""),
+            twitch_client_id: env("TWITCH_CLIENT_ID", ""),
+            twitch_client_secret: env("TWITCH_CLIENT_SECRET", ""),
+            instance_name: env("STREAMBOT_NAME", "Streambot-Server"),
+        }
+    }
+}

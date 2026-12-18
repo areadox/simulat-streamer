@@ -1,0 +1,21 @@
+services:
+  streambot:
+    build: .
+    container_name: streambot-server
+    restart: unless-stopped
+    ports:
+      - "${STREAMBOT_WS_PORT:-8080}:8080"     # WebSocket für Overlays (wie Streamer.bot)
+      - "${STREAMBOT_HTTP_PORT:-8091}:8091"   # Weboberfläche
+    environment:
+      STREAMBOT_ADMIN_PASSWORD: ${STREAMBOT_ADMIN_PASSWORD:?Bitte STREAMBOT_ADMIN_PASSWORD in .env setzen}
+      STREAMBOT_WS_PASSWORD: ${STREAMBOT_WS_PASSWORD:-}
+      TWITCH_CLIENT_ID: ${TWITCH_CLIENT_ID:-}
+      TWITCH_CLIENT_SECRET: ${TWITCH_CLIENT_SECRET:-}
+      STREAMBOT_NAME: ${STREAMBOT_NAME:-Streambot-Server}
+      STREAMBOT_LOG: ${STREAMBOT_LOG:-info}
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./data:/data
+      # Dateiordner für Skripte: hier der Overlay-Ordner des overlay-servers aus diesem Repo.
+      # So landen z. B. alerts.json und hochgeladene Sounds direkt bei den Overlays.
+      - ../overlay-server/overlays:/data/files

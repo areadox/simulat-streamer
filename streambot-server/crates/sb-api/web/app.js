@@ -1,0 +1,417 @@
+// Weboberfläche des Streambot-Servers – ohne Framework, ohne Build-Schritt.
+'use strict';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function api(method, path, body) {
+  const r = await fetch('api/' + path, {
+    method,
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 204) return null;
+  const text = await r.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!r.ok) throw new Error((data && data.error) || text || r.statusText);
+  return data;
+}
+const op = (name, params) => api('POST', 'ops/' + encodeURIComponent(name), params || {});
+
+let toastTimer;
+function toast(text, fehler) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.className = 'zeigen' + (fehler ? ' fehler' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 3500);
+}
+const versuch = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
+
+// ---------- Tabs ----------
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button, .tab').forEach(x => x.classList.remove('aktiv'));
+  b.classList.add('aktiv');
+  $('#' + b.dataset.tab).classList.add('aktiv');
+  laden[b.dataset.tab]?.();
+  location.hash = b.dataset.tab;
+});
+
+let status = { modules: {}, ops: [], events: {} };
+
+// ---------- Übersicht ----------
+async function ladeStatus() {
+  status = await api('GET', 'status');
+  const m = status.modules;
+  const tw = m.twitch || {};
+  let h = '';
+  if (!tw.configured) {
+    h = '<p class="fehler">TWITCH_CLIENT_ID ist nicht gesetzt. Siehe Hilfe.</p>';
+  } else {
+    h += `<p><span class="punkt ${tw.eventsub ? 'an' : ''}"></span>Ereignisse ${tw.eventsub ? 'verbunden' : 'getrennt'}</p>`;
+    for (const rolle of ['broadcaster', 'bot']) {
+      const a = tw[rolle];
+      const titel = rolle === 'broadcaster' ? 'Kanal' : 'Bot-Konto';
+      h += `<p><b>${titel}:</b> ${a ? esc(a.name) + ` <button data-logout="${rolle}" class="gefahr">trennen</button>` : `nicht verbunden <button data-login="${rolle}">anmelden</button>`}</p>`;
+    }
+    const p = tw.pendingLogin;
+    if (p) {
+      h += `<div class="karte"><p>Öffne <a href="${esc(p.verificationUri)}" target="_blank">${esc(p.verificationUri)}</a> und gib diesen Code ein (als ${p.role === 'bot' ? 'Bot-Konto' : 'Kanal'} angemeldet):</p>
+            <div class="code-box">${esc(p.userCode)}</div><p class="hinweis">Die Seite aktualisiert sich von selbst.</p></div>`;
+    }
+  }
+  $('#twitch-status').innerHTML = h;
+  $('#twitch-status').querySelectorAll('[data-login]').forEach(b => b.onclick = versuch(async () => { await op('twitch.startLogin', { role: b.dataset.login }); ladeStatus(); }));
+  $('#twitch-status').querySelectorAll('[data-logout]').forEach(b => b.onclick = versuch(async () => {
+    if (!confirm('Konto wirklich trennen?')) return;
+    await op('twitch.logout', { role: b.dataset.logout }); ladeStatus();
+  }));
+
+  const o = m.obs || {};
+  $('#obs-status').innerHTML = `<p><span class="punkt ${o.connected ? 'an' : ''}"></span>${esc(o.info || (o.connected ? 'verbunden' : 'getrennt'))}</p>`;
+  const f = $('#obs-form');
+  if (!f.dataset.geladen) {
+    f.enabled.checked = !!o.enabled; f.host.value = o.host || ''; f.port.value = o.port || 4455;
+    f.password.placeholder = o.hasPassword ? 'gesetzt – leer lassen für unverändert' : 'kein Passwort';
+    f.dataset.geladen = 1;
+  }
+  const w = m.websocket || {};
+  $('#ws-status').innerHTML = `<p>Port ${esc(w.port)} · ${w.clients || 0} verbunden · ${w.password ? 'mit Passwort' : '<span class="fehler">ohne Passwort</span>'}</p>`;
+  $('#ws-url').textContent = `ws://${location.hostname}:${w.port || 8080}/`;
+  if (tw.pendingLogin) setTimeout(ladeStatus, 3000);
+}
+
+$('#obs-form').onsubmit = versuch(async e => {
+  e.preventDefault();
+  const f = e.target;
+  const body = { enabled: f.enabled.checked, host: f.host.value, port: Number(f.port.value) || 4455 };
+  if (f.password.value) body.password = f.password.value;
+  await op('obs.configure', body);
+  f.password.value = '';
+  toast('OBS-Einstellungen gespeichert');
+  setTimeout(ladeStatus, 1500);
+});
+
+$('#test-form').onsubmit = versuch(async e => {
+  e.preventDefault();
+  const f = e.target;
+  await op('twitch.testEvent', { type: f.type.value, user: f.user.value, amount: Number(f.amount.value) || 1, recipient: f.recipient.value, tier: f.tier.value });
+  toast('Test-Ereignis ' + f.type.value + ' ausgelöst');
+});
+
+$('#import-datei').onchange = versuch(async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const data = JSON.parse(await file.text());
+  const r = await api('POST', 'import', data);
+  toast(`Importiert: ${r.actions} Actions, ${r.commands} Befehle, ${r.timers} Timer`);
+  e.target.value = '';
+});
+
+// ---------- Actions ----------
+let actions = [], aktuelleAction = null;
+
+async function ladeActions() {
+  actions = await api('GET', 'actions');
+  zeigeActionListe();
+  if (aktuelleAction) {
+    const a = actions.find(x => x.id === aktuelleAction.id);
+    if (a) zeigeAction(a);
+  }
+}
+
+function zeigeActionListe() {
+  const q = $('#action-suche').value.toLowerCase();
+  let h = '', gruppe = null;
+  for (const a of actions.filter(a => !q || a.name.toLowerCase().includes(q) || (a.group || '').toLowerCase().includes(q))) {
+    if ((a.group || '') !== gruppe) { gruppe = a.group || ''; h += `<li class="gruppe">${esc(gruppe || 'Ohne Gruppe')}</li>`; }
+    h += `<li data-id="${a.id}" class="${a.enabled ? '' : 'aus'} ${aktuelleAction && aktuelleAction.id === a.id ? 'aktiv' : ''}"><span>${esc(a.name)}</span><span class="hinweis">${a.subActions.length}</span></li>`;
+  }
+  $('#action-liste').innerHTML = h || '<li class="hinweis">Noch keine Actions</li>';
+  $('#action-liste').querySelectorAll('li[data-id]').forEach(li => li.onclick = () => zeigeAction(actions.find(a => a.id === li.dataset.id)));
+}
+$('#action-suche').oninput = zeigeActionListe;
+
+// Skript-Code wird in eigenen Feldern bearbeitet, im JSON steht nur ein Verweis „@skript:N“.
+let skripte = [];
+function skripteHerausziehen(list) {
+  return (list || []).map(sa => {
+    const x = { ...sa };
+    if (x.type === 'script' && typeof x.code === 'string') { skripte.push({ name: x.name || '', code: x.code }); x.code = '@skript:' + (skripte.length - 1); }
+    for (const k of ['then', 'else', 'body']) if (Array.isArray(x[k])) x[k] = skripteHerausziehen(x[k]);
+    return x;
+  });
+}
+function skripteEinsetzen(list) {
+  return (list || []).map(sa => {
+    const x = { ...sa };
+    const m = x.type === 'script' && /^@skript:(\d+)$/.exec(x.code || '');
+    if (m) {
+      const el = document.querySelector(`textarea[data-skript="${m[1]}"]`);
+      x.code = el ? el.value : (skripte[m[1]] || {}).code || '';
+    }
+    for (const k of ['then', 'else', 'body']) if (Array.isArray(x[k])) x[k] = skripteEinsetzen(x[k]);
+    return x;
+  });
+}
+
+function zeigeAction(a) {
+  aktuelleAction = a;
+  skripte = [];
+  const subJson = JSON.stringify(skripteHerausziehen(a.subActions), null, 2);
+  zeigeActionListe();
+  const ed = $('#action-editor');
+  ed.classList.remove('leer');
+  ed.innerHTML = `
+    <div class="zeile">
+      <label>Name <input id="a-name" value="${esc(a.name)}"></label>
+      <label>Gruppe <input id="a-gruppe" value="${esc(a.group || '')}"></label>
+      <label>Warteschlange <input id="a-queue" value="${esc(a.queue || '')}" placeholder="leer = parallel"></label>
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="a-an" ${a.enabled ? 'checked' : ''}> eingeschaltet</label>
+    </div>
+    <label>Trigger (JSON) <textarea id="a-trigger" spellcheck="false">${esc(JSON.stringify(a.triggers || [], null, 2))}</textarea></label>
+    <label>Sub-Actions (JSON) <textarea id="a-sub" spellcheck="false" style="min-height:220px">${esc(subJson)}</textarea></label>
+    ${skripte.map((sk, i) => `<label>Skript @skript:${i}${sk.name ? ' – ' + esc(sk.name) : ''} <textarea data-skript="${i}" spellcheck="false" style="min-height:360px">${esc(sk.code)}</textarea></label>`).join('')}
+    <div class="knoepfe">
+      <button class="primaer" id="a-speichern">Speichern</button>
+      <button id="a-test">Ausführen</button>
+      <button id="a-vorlage">Vorlage einfügen …</button>
+      <span style="flex:1"></span>
+      <button class="gefahr" id="a-loeschen">Löschen</button>
+    </div>
+    <p class="hinweis">Platzhalter: <code>%argument%</code> und <code>~globaleVariable~</code>. Alle Sub-Action-Typen und Funktionen stehen unter „Hilfe“.</p>`;
+  $('#a-speichern').onclick = versuch(speichereAction);
+  $('#a-test').onclick = versuch(async () => {
+    await speichereAction();
+    const r = await api('POST', `actions/${aktuelleAction.id}/run`, { wait: true, args: {} });
+    toast('Fertig. Argumente: ' + JSON.stringify(r.args).slice(0, 300));
+  });
+  $('#a-loeschen').onclick = versuch(async () => {
+    if (!actions.some(x => x.id === a.id)) { aktuelleAction = null; $('#action-editor').innerHTML = ''; return; }
+    if (!confirm(`Action „${a.name}“ löschen?`)) return;
+    await api('DELETE', 'actions/' + a.id);
+    aktuelleAction = null;
+    $('#action-editor').className = 'editor leer';
+    $('#action-editor').innerHTML = '<p>Gelöscht.</p>';
+    ladeActions();
+  });
+  $('#a-vorlage').onclick = vorlageWaehlen;
+}
+
+async function speichereAction() {
+  let triggers, subActions;
+  try { triggers = JSON.parse($('#a-trigger').value || '[]'); } catch (e) { throw new Error('Trigger: ungültiges JSON – ' + e.message); }
+  try { subActions = skripteEinsetzen(JSON.parse($('#a-sub').value || '[]')); } catch (e) { throw new Error('Sub-Actions: ungültiges JSON – ' + e.message); }
+  const a = {
+    ...aktuelleAction,
+    name: $('#a-name').value.trim(), group: $('#a-gruppe').value.trim(), queue: $('#a-queue').value.trim() || undefined,
+    enabled: $('#a-an').checked, triggers, subActions,
+  };
+  const saved = actions.some(x => x.id === a.id) ? await api('PUT', 'actions/' + a.id, a) : await api('POST', 'actions', a);
+  aktuelleAction = saved;
+  toast('Gespeichert');
+  await ladeActions();
+}
+
+$('#action-neu').onclick = () => zeigeAction({ id: crypto.randomUUID ? crypto.randomUUID() : undefined, name: 'Neue Action', group: '', enabled: true, triggers: [], subActions: [] });
+
+const VORLAGEN = {
+  'Chatnachricht senden': { type: 'call', op: 'twitch.sendMessage', params: { message: 'Danke %user%!' } },
+  'Skript (JavaScript)': { type: 'script', code: 'function execute() {\n  CPH.LogInfo("Hallo " + args.user);\n  return true;\n}' },
+  'JSON an Overlays senden': { type: 'broadcastJson', json: '{"typ":"test","user":"%user%"}' },
+  'Warten': { type: 'delay', ms: 1000 },
+  'Wenn/Sonst': { type: 'if', left: '%user%', op: 'equals', right: 'areadox', then: [], else: [] },
+  'Globale Variable setzen': { type: 'setGlobal', name: 'zaehler', value: '1', persisted: true },
+  'Globale Variable lesen': { type: 'getGlobal', name: 'zaehler', into: 'zaehler' },
+  'Argument setzen': { type: 'setArgument', name: 'text', value: 'Hallo %user%' },
+  'Zufallszahl': { type: 'randomNumber', min: 1, max: 6, into: 'wuerfel' },
+  'OBS-Szene wechseln': { type: 'call', op: 'obs.setScene', params: { scene: 'Pause' } },
+  'OBS-Quelle zeigen/verstecken': { type: 'call', op: 'obs.setSourceVisibility', params: { scene: 'Szene', source: 'Quelle', visible: true } },
+  'Andere Action starten': { type: 'runAction', action: 'Name', wait: false },
+  'Shoutout': { type: 'call', op: 'twitch.shoutout', params: { login: '%input0%' } },
+  'Log': { type: 'log', message: '%user% hat %command% benutzt' },
+};
+
+function vorlageWaehlen() {
+  const d = $('#dialog'), f = $('#dialog-form');
+  f.innerHTML = `<h2>Vorlage einfügen</h2><div class="formular">${Object.keys(VORLAGEN).map(k => `<button value="${esc(k)}">${esc(k)}</button>`).join('')}<button value="">Abbrechen</button></div>`;
+  d.onclose = () => {
+    const v = VORLAGEN[d.returnValue];
+    if (!v) return;
+    let list;
+    try { list = JSON.parse($('#a-sub').value || '[]'); } catch { list = []; }
+    list.push(structuredClone(v));
+    $('#a-sub').value = JSON.stringify(list, null, 2);
+  };
+  d.showModal();
+}
+
+// ---------- Formular-Dialog ----------
+function formDialog(titel, felder, werte) {
+  return new Promise(resolve => {
+    const d = $('#dialog'), f = $('#dialog-form');
+    f.innerHTML = `<h2>${esc(titel)}</h2><div class="formular">` + felder.map(x => {
+      const v = werte[x.name];
+      if (x.type === 'checkbox') return `<label><input type="checkbox" name="${x.name}" ${v ? 'checked' : ''}> ${esc(x.label)}</label>`;
+      if (x.type === 'select') return `<label>${esc(x.label)}<select name="${x.name}">${x.options.map(o => `<option value="${o[0]}" ${o[0] === v ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+      return `<label>${esc(x.label)}<input name="${x.name}" type="${x.type || 'text'}" value="${esc(v ?? '')}" placeholder="${esc(x.placeholder || '')}"></label>`;
+    }).join('') + `</div><div class="knoepfe" style="margin-top:12px"><button value="ok" class="primaer">Speichern</button><button value="">Abbrechen</button></div>`;
+    d.onclose = () => {
+      if (d.returnValue !== 'ok') return resolve(null);
+      const out = {};
+      for (const x of felder) {
+        const el = f.elements[x.name];
+        out[x.name] = x.type === 'checkbox' ? el.checked : x.type === 'number' ? Number(el.value) || 0 : el.value;
+      }
+      resolve(out);
+    };
+    d.showModal();
+  });
+}
+
+// ---------- Befehle ----------
+const RECHTE = [['everyone', 'Alle'], ['subscriber', 'Abonnenten'], ['vip', 'VIPs'], ['moderator', 'Moderatoren'], ['broadcaster', 'Nur Kanal']];
+async function ladeBefehle() {
+  const list = await api('GET', 'commands');
+  $('#befehl-liste').innerHTML = list.map(c => `<tr>
+    <td>${c.enabled ? '✔' : '–'}</td><td>${esc(c.name)}</td><td>${esc(c.commands.join(', '))}</td>
+    <td>${esc((RECHTE.find(r => r[0] === c.permission) || [, c.permission])[1])}</td>
+    <td>${c.globalCooldown}s / ${c.userCooldown}s</td>
+    <td><button data-edit="${c.id}">Bearbeiten</button> <button data-del="${c.id}" class="gefahr">Löschen</button></td></tr>`).join('') || '<tr><td colspan="6" class="hinweis">Noch keine Befehle</td></tr>';
+  $('#befehl-liste').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => befehlBearbeiten(list.find(c => c.id === b.dataset.edit)));
+  $('#befehl-liste').querySelectorAll('[data-del]').forEach(b => b.onclick = versuch(async () => {
+    if (!confirm('Befehl löschen?')) return;
+    await api('DELETE', 'commands/' + b.dataset.del); ladeBefehle();
+  }));
+}
+const befehlBearbeiten = versuch(async c => {
+  const neu = !c;
+  c = c || { name: '', commands: ['!'], enabled: true, mode: 'startsWith', permission: 'everyone', globalCooldown: 0, userCooldown: 0, caseSensitive: false };
+  const r = await formDialog(neu ? 'Neuer Befehl' : 'Befehl bearbeiten', [
+    { name: 'name', label: 'Name (für den Trigger)' },
+    { name: 'commands', label: 'Befehle, mit Komma getrennt', placeholder: '!so, !shoutout' },
+    { name: 'mode', label: 'Erkennung', type: 'select', options: [['startsWith', 'Am Anfang der Nachricht'], ['exact', 'Genau die ganze Nachricht'], ['anywhere', 'Irgendwo in der Nachricht']] },
+    { name: 'permission', label: 'Wer darf?', type: 'select', options: RECHTE },
+    { name: 'globalCooldown', label: 'Cooldown gesamt (Sekunden)', type: 'number' },
+    { name: 'userCooldown', label: 'Cooldown pro Nutzer (Sekunden)', type: 'number' },
+    { name: 'enabled', label: 'eingeschaltet', type: 'checkbox' },
+  ], { ...c, commands: c.commands.join(', ') });
+  if (!r) return;
+  const body = { ...c, ...r, commands: r.commands.split(',').map(s => s.trim()).filter(Boolean) };
+  if (neu) await api('POST', 'commands', body); else await api('PUT', 'commands/' + c.id, body);
+  ladeBefehle();
+});
+$('#befehl-neu').onclick = () => befehlBearbeiten(null);
+
+// ---------- Timer ----------
+async function ladeTimer() {
+  const list = await api('GET', 'timers');
+  $('#timer-liste').innerHTML = list.map(t => `<tr>
+    <td>${t.enabled ? '✔' : '–'}</td><td>${esc(t.name)}</td><td>${t.interval ? t.interval + ' s' : '–'}</td><td>${esc(t.cron || '–')}</td>
+    <td><button data-edit="${t.id}">Bearbeiten</button> <button data-del="${t.id}" class="gefahr">Löschen</button></td></tr>`).join('') || '<tr><td colspan="5" class="hinweis">Noch keine Timer</td></tr>';
+  $('#timer-liste').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => timerBearbeiten(list.find(t => t.id === b.dataset.edit)));
+  $('#timer-liste').querySelectorAll('[data-del]').forEach(b => b.onclick = versuch(async () => {
+    if (!confirm('Timer löschen?')) return;
+    await api('DELETE', 'timers/' + b.dataset.del); ladeTimer();
+  }));
+}
+const timerBearbeiten = versuch(async t => {
+  const neu = !t;
+  t = t || { name: '', interval: 600, cron: '', enabled: true };
+  const r = await formDialog(neu ? 'Neuer Timer' : 'Timer bearbeiten', [
+    { name: 'name', label: 'Name (für den Trigger)' },
+    { name: 'interval', label: 'Abstand in Sekunden', type: 'number' },
+    { name: 'cron', label: 'oder Cron-Ausdruck mit Sekunden (optional)', placeholder: '0 */15 * * * *' },
+    { name: 'enabled', label: 'eingeschaltet', type: 'checkbox' },
+  ], { ...t, cron: t.cron || '' });
+  if (!r) return;
+  const body = { ...t, ...r, cron: r.cron.trim() || undefined };
+  if (neu) await api('POST', 'timers', body); else await api('PUT', 'timers/' + t.id, body);
+  ladeTimer();
+});
+$('#timer-neu').onclick = () => timerBearbeiten(null);
+
+// ---------- Variablen ----------
+async function ladeGlobals() {
+  const persisted = !$('#global-temp').checked;
+  const g = await api('GET', 'globals?persisted=' + persisted);
+  const keys = Object.keys(g);
+  $('#global-liste').innerHTML = keys.map(k => `<tr><td>${esc(k)}</td><td class="wert">${esc(JSON.stringify(g[k]))}</td>
+    <td><button data-edit="${esc(k)}">Bearbeiten</button> <button data-del="${esc(k)}" class="gefahr">Löschen</button></td></tr>`).join('') || '<tr><td colspan="3" class="hinweis">Keine Variablen</td></tr>';
+  $('#global-liste').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => globalBearbeiten(b.dataset.edit, g[b.dataset.edit]));
+  $('#global-liste').querySelectorAll('[data-del]').forEach(b => b.onclick = versuch(async () => {
+    if (!confirm('Variable löschen?')) return;
+    await api('DELETE', `globals/${encodeURIComponent(b.dataset.del)}?persisted=${persisted}`); ladeGlobals();
+  }));
+}
+const globalBearbeiten = versuch(async (name, wert) => {
+  const r = await formDialog(name ? 'Variable bearbeiten' : 'Neue Variable', [
+    { name: 'name', label: 'Name' }, { name: 'value', label: 'Wert (Text oder JSON)' },
+  ], { name: name || '', value: wert === undefined ? '' : (typeof wert === 'string' ? wert : JSON.stringify(wert)) });
+  if (!r || !r.name) return;
+  let value = r.value;
+  try { if (/^[\[{\d"]|^(true|false|null)$/.test(value.trim())) value = JSON.parse(value); } catch { /* Text */ }
+  await api('PUT', 'globals/' + encodeURIComponent(r.name), { value, persisted: !$('#global-temp').checked });
+  ladeGlobals();
+});
+$('#global-neu').onclick = () => globalBearbeiten(null);
+$('#global-temp').onchange = ladeGlobals;
+
+// ---------- Live-Log ----------
+function startLog() {
+  const es = new EventSource('api/events');
+  es.onmessage = m => {
+    const e = JSON.parse(m.data);
+    if (!$('#log-chat').checked && e.event.endsWith('.ChatMessage')) return;
+    if (!$('#log-obs').checked && e.event === 'Obs.Event') return;
+    const li = document.createElement('li');
+    if (!e.public) li.className = 'intern';
+    const zeit = new Date(e.time).toLocaleTimeString('de-DE');
+    li.innerHTML = `<span class="zeit">${esc(zeit)}</span><span class="name">${esc(e.event)}</span><span class="daten">${esc(JSON.stringify(e.args))}</span>`;
+    const list = $('#log-liste');
+    list.prepend(li);
+    while (list.children.length > 300) list.lastChild.remove();
+    if (/^(Twitch|Obs)\.(Connected|Disconnected)/.test(e.event)) ladeStatus();
+  };
+  es.onerror = () => setTimeout(() => { es.close(); startLog(); }, 5000);
+}
+$('#log-leeren').onclick = () => $('#log-liste').innerHTML = '';
+
+// ---------- Hilfe ----------
+function ladeHilfe() {
+  const typen = [
+    ['delay', 'Warten', '{"type":"delay","ms":1000}'],
+    ['log', 'Ins Log schreiben', '{"type":"log","message":"…"}'],
+    ['setArgument', 'Argument setzen', '{"type":"setArgument","name":"x","value":"%user%"}'],
+    ['setGlobal / getGlobal', 'Globale Variable', '{"type":"setGlobal","name":"x","value":"1","persisted":true}'],
+    ['runAction', 'Andere Action starten', '{"type":"runAction","action":"Name","wait":false}'],
+    ['if', 'Bedingung (equals, notEquals, contains, startsWith, greaterThan, lessThan, isEmpty, regex …)', '{"type":"if","left":"%x%","op":"equals","right":"1","then":[],"else":[]}'],
+    ['while', 'Schleife', '{"type":"while","left":"%x%","op":"lessThan","right":"5","body":[]}'],
+    ['break / loopBreak', 'Action / Schleife beenden', '{"type":"break"}'],
+    ['randomNumber', 'Zufallszahl', '{"type":"randomNumber","min":1,"max":6,"into":"wurf"}'],
+    ['fetchUrl', 'URL abrufen', '{"type":"fetchUrl","url":"https://…","into":"antwort","parseJson":true}'],
+    ['readFile / writeFile', 'Datei im Dateiordner', '{"type":"readFile","path":"zitate.txt","randomLine":true,"into":"zitat"}'],
+    ['broadcastJson', 'JSON an Overlays (General.Custom)', '{"type":"broadcastJson","json":"{…}"}'],
+    ['script', 'JavaScript mit CPH-Objekt', '{"type":"script","code":"function execute(){ … return true; }"}'],
+    ['call', 'Funktion eines Moduls (siehe unten)', '{"type":"call","op":"twitch.sendMessage","params":{"message":"Hi %user%"}}'],
+  ];
+  const ev = Object.entries(status.events || {}).map(([s, l]) => l.map(k => `<code>${esc(s)}.${esc(k)}</code>`).join(' ')).join(' ');
+  $('#hilfe-inhalt').innerHTML = `
+    <h2>Sub-Action-Typen</h2>
+    <table>${typen.map(t => `<tr><td><code>${esc(t[0])}</code></td><td>${esc(t[1])}<br><code>${esc(t[2])}</code></td></tr>`).join('')}</table>
+    <h2 style="margin-top:20px">Trigger</h2>
+    <p>Ereignisse: ${ev} <code>Command.Triggered</code> <code>Timer.Elapsed</code> <code>Custom.CodeTrigger</code>. Mit <code>filter</code> lässt sich auf Argumente einschränken, z. B. <code>{"type":"Twitch.RewardRedemption","filter":{"rewardName":"Hydrate"}}</code>. <code>Twitch.*</code> passt auf alle Twitch-Ereignisse.</p>
+    <h2 style="margin-top:20px">Funktionen für <code>call</code> und <code>CPH.Call()</code></h2>
+    <table>${status.ops.map(o => `<tr><td><code>${esc(o.name)}</code></td><td>${esc(o.description)}</td></tr>`).join('')}</table>
+    <h2 style="margin-top:20px">Skripte</h2>
+    <p>Skripte sind JavaScript. Argumente stehen in <code>args</code>, das <code>CPH</code>-Objekt kennt u. a. <code>SendMessage</code>, <code>WebsocketBroadcastJson</code>, <code>GetGlobalVar</code>, <code>SetGlobalVar</code>, <code>SetArgument</code>, <code>RunAction</code>, <code>TwitchSendShoutoutByLogin</code>, <code>TwitchGetExtendedUserInfoByLogin</code>, <code>ObsSetScene</code>, <code>ReadFile</code>, <code>WriteFile</code>, <code>ListFiles</code>, <code>LogInfo</code> und <code>Call(funktion, parameter)</code>. <code>return false</code> in <code>execute()</code> beendet die Action.</p>`;
+}
+
+const laden = { uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, timer: ladeTimer, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); ladeHilfe(); } };
+
+versuch(ladeStatus)();
+startLog();
+setInterval(() => { if ($('#uebersicht').classList.contains('aktiv')) ladeStatus().catch(() => {}); }, 15000);
+const start = location.hash.slice(1);
+if (start && laden[start]) document.querySelector(`#tabs button[data-tab="${start}"]`)?.click();
