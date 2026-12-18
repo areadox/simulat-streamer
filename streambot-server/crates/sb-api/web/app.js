@@ -34,7 +34,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button, .tab').forEach(x => x.classList.remove('aktiv'));
   b.classList.add('aktiv');
   $('#' + b.dataset.tab).classList.add('aktiv');
-  laden[b.dataset.tab]?.();
+  const f = laden[b.dataset.tab]; if (f) versuch(f)();
   location.hash = b.dataset.tab;
 });
 
@@ -106,7 +106,8 @@ async function ladeStatus() {
   const host = location.hostname, port = w.port || 8080;
   const viele = ich && ich.userCount > 1;
   const pw = ich && ich.wsPassword ? '&passwort=' + encodeURIComponent(ich.wsPassword) : '';
-  $('#ws-hinweis').innerHTML = `<p>Overlays verbinden sich mit <code>ws://${esc(host)}:${esc(port)}/</code> – wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
+  $('#ws-hinweis').innerHTML = `<p><b>Am einfachsten:</b> im Tab <a href="#overlays" onclick="document.querySelector('[data-tab=overlays]').click();return false">Overlays</a> gibt es fertige Adressen für OBS, da muss nichts angehängt werden.</p>
+    <p>Overlays verbinden sich mit <code>ws://${esc(host)}:${esc(port)}/</code> – wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
     <p>An die Overlay-URLs anhängen: <code>?host=${esc(host)}&amp;port=${esc(port)}${esc(pw)}</code></p>` +
     (viele ? (w.password
       ? '<p>Auf diesem Server gibt es mehrere Benutzer. Deine Overlays werden dir über dein WebSocket-Passwort zugeordnet, deshalb darf es niemand anderes benutzen.</p>'
@@ -440,6 +441,102 @@ function ladeHilfe() {
     <p>Skripte sind JavaScript. Argumente stehen in <code>args</code>, das <code>CPH</code>-Objekt kennt u. a. <code>SendMessage</code>, <code>WebsocketBroadcastJson</code>, <code>GetGlobalVar</code>, <code>SetGlobalVar</code>, <code>SetArgument</code>, <code>RunAction</code>, <code>TwitchSendShoutoutByLogin</code>, <code>TwitchGetExtendedUserInfoByLogin</code>, <code>ObsSetScene</code>, <code>ReadFile</code>, <code>WriteFile</code>, <code>ListFiles</code>, <code>LogInfo</code> und <code>Call(funktion, parameter)</code>. <code>return false</code> in <code>execute()</code> beendet die Action.</p>`;
 }
 
+// ---------- Overlays ----------
+const groesse = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const overlayBasis = () => location.origin + ich.overlayPath;
+const pfadUrl = p => p.split('/').map(encodeURIComponent).join('/');
+
+async function ladeOverlays() {
+  if (!ich) await ladeIch();
+  const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
+  $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => `<div class="paket">
+      <div><b>${esc(p.name)}</b>${p.installed ? ' <span class="ok">✔ installiert</span>' : ''}<small>${esc(p.description)}</small></div>
+      <button data-install="${esc(p.name)}" class="${p.installed ? '' : 'primaer'}">${p.installed ? 'Aktualisieren' : 'Installieren'}</button>
+    </div>`).join('') : '<p class="hinweis">Keine mitgelieferten Overlays gefunden.</p>';
+  $('#overlay-paket-liste').querySelectorAll('[data-install]').forEach(b => b.onclick = versuch(async () => {
+    b.disabled = true;
+    try {
+      const r = await api('POST', 'overlays/' + encodeURIComponent(b.dataset.install) + '/install');
+      toast(`${b.dataset.install}: ${r.copied} Dateien` + (r.actions.length ? `, neu: ${r.actions.join(', ')}` : ''));
+    } finally { b.disabled = false; }
+    ladeOverlays();
+  }));
+
+  const seiten = dateien.filter(d => /\.html?$/i.test(d.path));
+  $('#overlay-seiten').innerHTML = seiten.length ? seiten.map(d => {
+    const url = overlayBasis() + pfadUrl(d.path);
+    const einst = /einstellungen/i.test(d.path) ? '<small class="hinweis"><br>Einstellseite: im Browser öffnen, nicht in OBS</small>' : '';
+    return `<tr><td>${esc(d.path)}${einst}</td><td class="url">${esc(url)}</td>
+      <td><button data-kopie="${esc(url)}">Kopieren</button> <a class="knopf" href="${esc(url)}" target="_blank" rel="noopener">Öffnen</a></td></tr>`;
+  }).join('') : '<tr><td colspan="3" class="hinweis">Noch keine Overlays. Oben eins installieren oder hochladen.</td></tr>';
+  $('#overlay-seiten').querySelectorAll('[data-kopie]').forEach(b => b.onclick = versuch(async () => {
+    await kopieren(b.dataset.kopie); toast('Adresse kopiert');
+  }));
+
+  $('#datei-liste').innerHTML = dateien.map(d => `<tr><td>${esc(d.path)}</td><td>${groesse(d.size)}</td>
+    <td><button class="gefahr" data-loesch="${esc(d.path)}">Löschen</button></td></tr>`).join('');
+  $('#datei-liste').querySelectorAll('[data-loesch]').forEach(b => b.onclick = versuch(async () => {
+    if (!confirm(`„${b.dataset.loesch}“ löschen?`)) return;
+    await api('DELETE', 'files?path=' + encodeURIComponent(b.dataset.loesch)); ladeOverlays();
+  }));
+}
+
+async function kopieren(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    // ohne HTTPS gibt es keine Zwischenablage-API: Umweg über ein Textfeld
+    const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select();
+    document.execCommand('copy'); t.remove();
+  }
+}
+
+async function hochladen(liste) {
+  if (!liste.length) return;
+  const ziel = $('#upload-form').ziel.value.trim().replace(/^\/+|\/+$/g, '');
+  const st = $('#upload-status');
+  let n = 0;
+  for (const { datei, pfad } of liste) {
+    st.textContent = `Lade hoch (${n + 1}/${liste.length}): ${pfad}`;
+    const r = await fetch('api/files?path=' + encodeURIComponent((ziel ? ziel + '/' : '') + pfad), { method: 'POST', body: datei });
+    if (!r.ok) {
+      const t = await r.text(); let m = t; try { m = JSON.parse(t).error; } catch {}
+      throw new Error(`${pfad}: ${m || r.statusText}`);
+    }
+    n++;
+  }
+  st.textContent = `${n} Datei(en) hochgeladen.`;
+  toast(`${n} Datei(en) hochgeladen`);
+  ladeOverlays();
+}
+const ausInput = input => [...input.files].map(f => ({ datei: f, pfad: f.webkitRelativePath || f.name }));
+$('#upload-dateien').onchange = versuch(async e => { await hochladen(ausInput(e.target)); e.target.value = ''; });
+$('#upload-ordner').onchange = versuch(async e => { await hochladen(ausInput(e.target)); e.target.value = ''; });
+
+// Ziehen & Ablegen, auch ganze Ordner
+async function eintraegeLesen(eintrag, pfad, out) {
+  if (eintrag.isFile) {
+    out.push({ datei: await new Promise((ok, f) => eintrag.file(ok, f)), pfad: pfad + eintrag.name });
+  } else if (eintrag.isDirectory) {
+    const leser = eintrag.createReader();
+    let teil;
+    do {
+      teil = await new Promise((ok, f) => leser.readEntries(ok, f));
+      for (const e of teil) await eintraegeLesen(e, pfad + eintrag.name + '/', out);
+    } while (teil.length);
+  }
+}
+const feld = $('#upload-feld');
+feld.ondragover = e => { e.preventDefault(); feld.classList.add('drueber'); };
+feld.ondragleave = () => feld.classList.remove('drueber');
+feld.ondrop = versuch(async e => {
+  e.preventDefault(); feld.classList.remove('drueber');
+  const eintraege = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const liste = [];
+  if (eintraege.length) for (const en of eintraege) await eintraegeLesen(en, '', liste);
+  else for (const f of e.dataTransfer.files) liste.push({ datei: f, pfad: f.name });
+  await hochladen(liste);
+});
+
 // ---------- Benutzer (Admin) ----------
 async function ladeBenutzer() {
   const list = await api('GET', 'users');
@@ -469,7 +566,7 @@ const benutzerBearbeiten = versuch(async u => {
 });
 $('#benutzer-neu').onclick = () => benutzerBearbeiten(null);
 
-const laden = { benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, timer: ladeTimer, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); ladeHilfe(); } };
+const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, timer: ladeTimer, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); ladeHilfe(); } };
 
 versuch(async () => { await ladeIch(); await ladeStatus(); })();
 startLog();

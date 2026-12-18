@@ -1,6 +1,7 @@
 //! Weboberfläche und HTTP-API (`/api/...`), geschützt mit dem Admin-Passwort.
 
-use axum::extract::{Path, Query, Request, State};
+use crate::overlays;
+use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
@@ -24,7 +25,7 @@ const INDEX_HTML: &str = include_str!("../web/index.html");
 const APP_JS: &str = include_str!("../web/app.js");
 const STYLE_CSS: &str = include_str!("../web/style.css");
 
-pub struct ApiError(StatusCode, String);
+pub struct ApiError(pub StatusCode, pub String);
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
@@ -38,7 +39,7 @@ impl From<anyhow::Error> for ApiError {
     }
 }
 
-type ApiResult<T> = Result<T, ApiError>;
+pub type ApiResult<T> = Result<T, ApiError>;
 
 fn not_found(what: &str) -> ApiError {
     ApiError(StatusCode::NOT_FOUND, format!("{what} nicht gefunden"))
@@ -106,7 +107,21 @@ pub fn router(host: Arc<Host>) -> Router {
             "/api/users/{name}",
             axum::routing::put(update_user).delete(delete_user),
         )
+        .route(
+            "/api/files",
+            get(overlays::list_files)
+                .post(overlays::upload_file)
+                .delete(overlays::delete_file),
+        )
+        .route("/api/overlays", get(overlays::list_bundled))
+        .route(
+            "/api/overlays/{name}/install",
+            post(overlays::install_bundled),
+        )
+        .layer(DefaultBodyLimit::max(overlays::MAX_UPLOAD + 1024))
         .layer(middleware::from_fn_with_state(host.clone(), auth))
+        // ohne Anmeldung: Overlays für OBS
+        .route("/o/{key}/{*path}", get(overlays::serve))
         .with_state(host)
 }
 
@@ -449,6 +464,7 @@ fn user_json(inst: &Instance, with_secret: bool) -> Value {
         "created": u.created,
         "hasWsPassword": !u.ws_password.is_empty(),
         "wsPath": format!("/u/{}", u.name),
+        "overlayPath": format!("/o/{}/", inst.overlay_key()),
         "twitch": status.get("twitch").and_then(|t| t.get("broadcaster")).and_then(|b| b.get("name")).cloned(),
         "obs": status.get("obs").and_then(|o| o.get("connected")).cloned(),
         "clients": inst.clients.load(std::sync::atomic::Ordering::Relaxed),

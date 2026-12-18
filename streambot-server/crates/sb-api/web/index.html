@@ -11,6 +11,7 @@
   <h1>Streambot<span>-Server</span></h1>
   <nav id="tabs">
     <button data-tab="uebersicht" class="aktiv">Übersicht</button>
+    <button data-tab="overlays">Overlays</button>
     <button data-tab="actions">Actions</button>
     <button data-tab="befehle">Befehle</button>
     <button data-tab="timer">Timer</button>
@@ -80,6 +81,39 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- Overlays -->
+  <section id="overlays" class="tab">
+    <div class="karten">
+      <div class="karte">
+        <h2>Fertige Overlays</h2>
+        <p class="hinweis">Ein Klick legt das Overlay in deinem Dateiordner an und richtet die passenden Actions ein. Deine Einstellungen (alerts.json, werbung.json) und eigene Sounds bleiben beim Aktualisieren erhalten.</p>
+        <div id="overlay-paket-liste">…</div>
+      </div>
+      <div class="karte">
+        <h2>Eigenes Overlay hochladen</h2>
+        <p class="hinweis">HTML-Dateien, Bilder, Sounds oder ganze Ordner. Einfach auf das Feld ziehen oder auswählen.</p>
+        <form id="upload-form" class="formular">
+          <label>In Ordner <input name="ziel" placeholder="z. B. mein-overlay (leer = Hauptordner)"></label>
+        </form>
+        <div id="upload-feld" class="ablage">
+          <p>Dateien oder Ordner hierher ziehen</p>
+          <div class="knoepfe">
+            <label class="knopf">Dateien wählen <input type="file" id="upload-dateien" multiple hidden></label>
+            <label class="knopf">Ordner wählen <input type="file" id="upload-ordner" webkitdirectory multiple hidden></label>
+          </div>
+        </div>
+        <div id="upload-status" class="hinweis"></div>
+      </div>
+    </div>
+    <h2 style="margin-top:20px">Deine Overlay-Adressen für OBS</h2>
+    <p class="hinweis">In OBS eine <b>Browserquelle</b> anlegen und die Adresse einfügen. Verbindung und Passwort sind schon enthalten. Die Adresse ist geheim wie ein Passwort; nach einer Änderung des WebSocket-Passworts ändert sie sich.</p>
+    <table class="tabelle"><thead><tr><th>Seite</th><th>Adresse</th><th></th></tr></thead><tbody id="overlay-seiten"></tbody></table>
+    <details>
+      <summary>Alle Dateien im Dateiordner</summary>
+      <table class="tabelle"><thead><tr><th>Datei</th><th>Größe</th><th></th></tr></thead><tbody id="datei-liste"></tbody></table>
+    </details>
   </section>
 
   <!-- Actions -->

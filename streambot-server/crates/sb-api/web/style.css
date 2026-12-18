@@ -63,3 +63,13 @@ dialog::backdrop { background: #000a; }
 #hilfe-inhalt { max-width: 900px; }
 #hilfe-inhalt table { width: 100%; border-collapse: collapse; }
 #hilfe-inhalt td { padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 14px; }
+
+.ablage { border: 2px dashed var(--border); border-radius: 10px; padding: 16px; text-align: center; margin-top: 10px; }
+.ablage.drueber { border-color: var(--accent); background: var(--panel2); }
+.ablage p { margin: 0 0 10px; color: var(--muted); }
+.ablage .knoepfe { justify-content: center; margin: 0; }
+.paket { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.paket:last-child { border-bottom: 0; }
+.paket small { display: block; color: var(--muted); }
+.url { font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; }
+details summary { cursor: pointer; color: var(--muted); margin-top: 16px; }

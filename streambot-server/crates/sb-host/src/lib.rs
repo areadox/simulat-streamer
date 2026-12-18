@@ -56,6 +56,24 @@ impl Instance {
     pub fn name(&self) -> String {
         self.user.read().name.clone()
     }
+
+    /// Geheimer Ordnername für die Overlay-Adressen (`/o/<schlüssel>/…`).
+    ///
+    /// Er hängt vom WebSocket-Passwort ab: wer die Overlay-Adresse kennt, kennt ohnehin das
+    /// Passwort (es steht darin), aber allein aus dem Benutzernamen lässt es sich nicht erraten.
+    /// Ohne WebSocket-Passwort ist der Schlüssel einfach der Benutzername.
+    pub fn overlay_key(&self) -> String {
+        let u = self.user.read();
+        if u.ws_password.is_empty() {
+            return u.name.clone();
+        }
+        let h: String = sha256_b64(&format!("overlay:{}:{}", u.name, u.ws_password))
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .take(16)
+            .collect();
+        format!("{}-{h}", u.name)
+    }
 }
 
 pub struct Host {
@@ -253,6 +271,13 @@ impl Host {
             u.has_password() && hash_password(&u.pw_salt, pw) == u.pw_hash
         };
         ok.then_some(inst)
+    }
+
+    /// Sucht die Instanz zu einem Overlay-Schlüssel (siehe [`Instance::overlay_key`]).
+    pub fn find_by_overlay_key(&self, key: &str) -> Option<Arc<Instance>> {
+        self.instances()
+            .into_iter()
+            .find(|i| i.overlay_key() == key)
     }
 
     /// Sucht den Benutzer, dessen WebSocket-Passwort zur Antwort auf die Challenge passt.
