@@ -60,14 +60,21 @@ Woran erkennt der Server, zu wem ein Overlay gehört? Am WebSocket-Passwort, das
 
 Alle Benutzer teilen sich die Twitch-Anwendung (`TWITCH_CLIENT_ID`), melden sich aber jeweils mit ihrem eigenen Kanal an.
 
-### 5. Overlays aus diesem Repo
+### 5. Overlays
 
-1. In der Weboberfläche unter *Übersicht → Importieren* die Datei [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json) einspielen. Das legt die Actions *Alerts speichern*, *Alerts Chat*, *Shoutout*, *Werbung speichern* und den Befehl *Shoutout* (`!so`, `!shoutout`) an.
-2. Jeder Benutzer hat einen eigenen Dateiordner: im Docker-Setup `overlay-server/overlays/<name>`. Das passt zum Overlay-Server, wo die Overlays ohnehin unter `<kanal>/alert-overlay` usw. liegen. Die Skripte erwarten die Overlays in diesem Ordner unter `alert-overlay` und `werbe-overlay`. Liegen sie woanders, passe oben im Skript `ORDNER` an (Weboberfläche → Actions) oder ändere als Admin den Dateiordner des Benutzers.
-3. In den Overlay-URLs in OBS die Adresse des Servers anhängen, z. B.
-   `http://<server-ip>:8090/meinkanal/alert-overlay/follow-alert.html?host=<server-ip>&port=8080&passwort=<dein WebSocket-Passwort>`
-   Das gilt auch für die Einstellseiten.
-4. In der Weboberfläche unter *Test-Ereignis* einen Follow auslösen: Das Alert-Overlay sollte ihn zeigen.
+Der Server liefert die Overlays selbst aus, ein eigener Webserver ist nicht nötig.
+
+1. In der Weboberfläche den Tab **Overlays** öffnen.
+2. Bei *Fertige Overlays* auf **Installieren** klicken (Alert, Shoutout, Werbung). Das kopiert das Overlay in deinen Dateiordner und legt die passenden Actions an (*Alerts speichern*, *Alerts Chat*, *Shoutout* mit Befehl `!so`/`!shoutout`, *Werbung speichern*). Vorhandene Actions mit demselben Namen bleiben unverändert. **Aktualisieren** holt neue Versionen der HTML-Dateien, deine Einstellungen (`alerts.json`, `werbung.json`) und eigene Sounds bleiben erhalten.
+3. Eigene Overlays einfach auf das Upload-Feld ziehen (einzelne Dateien oder ganze Ordner).
+4. Unter *Deine Overlay-Adressen für OBS* die Adresse kopieren und in OBS als **Browserquelle** einfügen. Adresse, Port und WebSocket-Passwort hängt der Server beim Aufruf selbst an. Die Einstellseiten (`…einstellungen.html`) öffnest du über *Öffnen* im normalen Browser.
+5. Unter *Übersicht → Test-Ereignis* einen Follow auslösen: Das Alert-Overlay sollte ihn zeigen.
+
+Die Adressen sehen so aus: `http://<server-ip>:8091/o/<name>-<schlüssel>/alert-overlay/follow-alert.html`. Der Schlüssel hängt vom WebSocket-Passwort ab, damit niemand allein mit dem Benutzernamen an dein Passwort kommt. Ändert sich das Passwort, ändern sich die Adressen, dann in OBS neu eintragen.
+
+Die mitgelieferten Overlays werden beim Docker-Build aus diesem Repo ins Image kopiert (`STREAMBOT_BUNDLED_DIR`, im Image `/app/overlays`). Nach einem `git pull` und `docker compose up --build -d` sind neue Versionen verfügbar.
+
+Der alte Weg geht weiterhin: Overlays über einen anderen Webserver (z. B. den `overlay-server` aus diesem Repo) und `?host=<server-ip>&port=8080&passwort=…` an die URL hängen. Die Actions gibt es dann über *Übersicht → Importieren* mit [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
 
 ## Von Streamer.bot umsteigen
 

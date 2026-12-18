@@ -1,0 +1,432 @@
+//! Overlays direkt vom Server: ausliefern (`/o/<benutzer>/…`), mitgelieferte Overlays
+//! installieren und eigene Dateien hochladen.
+
+use crate::http::{ApiError, ApiResult};
+use axum::body::Bytes;
+use axum::extract::{Path, Query, RawQuery, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::{Extension, Json};
+use sb_core::CoreRef;
+use sb_host::{Host, Instance};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::path::{Path as FsPath, PathBuf};
+use std::sync::Arc;
+
+pub const MAX_UPLOAD: usize = 50 * 1024 * 1024;
+
+fn mime(path: &FsPath) -> &'static str {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase()
+        .as_str()
+    {
+        "html" | "htm" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json; charset=utf-8",
+        "txt" => "text/plain; charset=utf-8",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "ico" => "image/x-icon",
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        "ogg" => "audio/ogg",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        _ => "application/octet-stream",
+    }
+}
+
+fn err(code: StatusCode, msg: impl Into<String>) -> ApiError {
+    ApiError(code, msg.into())
+}
+
+/// Öffentliche Auslieferung für OBS: `/o/<overlay-schlüssel>/<pfad>`. Ohne Login, wie der Overlay-Server.
+///
+/// HTML-Seiten ohne `host` in der Adresse werden einmal umgeleitet, damit sie Adresse, Port
+/// und WebSocket-Passwort dieses Servers mitbekommen – so muss man in OBS nichts anhängen.
+pub async fn serve(
+    State(host): State<Arc<Host>>,
+    Path((key, path)): Path<(String, String)>,
+    RawQuery(query): RawQuery,
+    headers: HeaderMap,
+) -> Response {
+    let Some(inst) = host.find_by_overlay_key(&key) else {
+        return (StatusCode::NOT_FOUND, "Unbekannte Overlay-Adresse").into_response();
+    };
+    let file = match inst.core.file_path(&path) {
+        Ok(f) => f,
+        Err(_) => return (StatusCode::BAD_REQUEST, "Pfad nicht erlaubt").into_response(),
+    };
+    let is_html = matches!(
+        file.extension().and_then(|e| e.to_str()),
+        Some("html" | "htm")
+    );
+    let q = query.unwrap_or_default();
+    if is_html && !q.split('&').any(|kv| kv.starts_with("host=")) {
+        let req_host = headers
+            .get(header::HOST)
+            .and_then(|h| h.to_str().ok())
+            .map(|h| {
+                h.rsplit_once(':')
+                    .map(|(a, _)| a)
+                    .unwrap_or(h)
+                    .trim_matches(['[', ']'])
+                    .to_string()
+            })
+            .unwrap_or_else(|| "127.0.0.1".into());
+        let mut extra = format!("host={}&port={}", enc(&req_host), host.config.ws_port);
+        let pw = inst.user.read().ws_password.clone();
+        if !pw.is_empty() {
+            extra.push_str(&format!("&passwort={}", enc(&pw)));
+        } else if host.instances().len() > 1 {
+            extra.push_str(&format!(
+                "&endpoint={}",
+                enc(&format!("/u/{}", inst.name()))
+            ));
+        }
+        let sep = if q.is_empty() {
+            String::new()
+        } else {
+            format!("{q}&")
+        };
+        return Redirect::temporary(&format!(
+            "/o/{}/{}?{sep}{extra}",
+            enc(&key),
+            enc_path(&path)
+        ))
+        .into_response();
+    }
+    match tokio::fs::read(&file).await {
+        Ok(data) => (
+            [
+                (header::CONTENT_TYPE, mime(&file)),
+                (header::CACHE_CONTROL, "no-store"),
+                (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            ],
+            data,
+        )
+            .into_response(),
+        Err(_) => (StatusCode::NOT_FOUND, "Datei nicht gefunden").into_response(),
+    }
+}
+
+fn enc(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+fn enc_path(p: &str) -> String {
+    p.split('/').map(enc).collect::<Vec<_>>().join("/")
+}
+
+// ---------- Dateien des Benutzers ----------
+
+#[derive(Deserialize)]
+pub struct PathQuery {
+    #[serde(default)]
+    path: String,
+    #[serde(default)]
+    overwrite: Option<bool>,
+}
+
+/// Alle Dateien (rekursiv, max. 2000) im Dateiordner bzw. Unterordner.
+pub async fn list_files(
+    Extension(core): Extension<CoreRef>,
+    Query(q): Query<PathQuery>,
+) -> ApiResult<Json<Value>> {
+    let root = core.file_path(&q.path)?;
+    let base = core.file_path("")?;
+    let mut out = Vec::new();
+    let mut stack = vec![root];
+    while let Some(dir) = stack.pop() {
+        let Ok(mut rd) = tokio::fs::read_dir(&dir).await else {
+            continue;
+        };
+        while let Ok(Some(e)) = rd.next_entry().await {
+            let p = e.path();
+            let ft = match e.file_type().await {
+                Ok(ft) => ft,
+                Err(_) => continue,
+            };
+            if ft.is_dir() {
+                stack.push(p);
+            } else if ft.is_file() {
+                let rel = p
+                    .strip_prefix(&base)
+                    .unwrap_or(&p)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let size = e.metadata().await.map(|m| m.len()).unwrap_or(0);
+                out.push(json!({ "path": rel, "size": size }));
+                if out.len() >= 2000 {
+                    break;
+                }
+            }
+        }
+    }
+    out.sort_by(|a, b| a["path"].as_str().cmp(&b["path"].as_str()));
+    Ok(Json(json!(out)))
+}
+
+pub async fn upload_file(
+    Extension(core): Extension<CoreRef>,
+    Query(q): Query<PathQuery>,
+    body: Bytes,
+) -> ApiResult<StatusCode> {
+    if q.path.trim().is_empty() || q.path.ends_with('/') {
+        return Err(err(StatusCode::BAD_REQUEST, "Dateiname fehlt"));
+    }
+    if body.len() > MAX_UPLOAD {
+        return Err(err(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Datei zu groß (max. 50 MB)",
+        ));
+    }
+    core.write_bytes(&q.path, &body, false).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn delete_file(
+    Extension(core): Extension<CoreRef>,
+    Query(q): Query<PathQuery>,
+) -> ApiResult<StatusCode> {
+    let p = core.file_path(&q.path)?;
+    if p == core.file_path("")? {
+        return Err(err(
+            StatusCode::BAD_REQUEST,
+            "Der Hauptordner kann nicht gelöscht werden",
+        ));
+    }
+    match tokio::fs::metadata(&p).await {
+        Ok(m) if m.is_dir() => tokio::fs::remove_dir_all(&p)
+            .await
+            .map_err(|e| err(StatusCode::BAD_REQUEST, e.to_string()))?,
+        Ok(_) => tokio::fs::remove_file(&p)
+            .await
+            .map_err(|e| err(StatusCode::BAD_REQUEST, e.to_string()))?,
+        Err(_) => return Err(err(StatusCode::NOT_FOUND, "Nicht gefunden")),
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ---------- Mitgelieferte Overlays ----------
+
+fn bundled(host: &Host) -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(&host.config.bundled_dir) {
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.ends_with("-overlay") && e.path().is_dir() {
+                out.push((name, e.path()));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn html_files(dir: &FsPath) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .filter(|n| n.ends_with(".html"))
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+fn readme_title(dir: &FsPath) -> String {
+    std::fs::read_to_string(dir.join("README.md"))
+        .ok()
+        .and_then(|t| {
+            let mut lines = t.lines().filter(|l| !l.trim().is_empty());
+            let _title = lines.next();
+            lines.next().map(|l| {
+                let t = strip_markdown(l.trim());
+                // nur der erste Satz
+                match t.find(". ") {
+                    Some(i) => t[..=i].to_string(),
+                    None => t,
+                }
+            })
+        })
+        .unwrap_or_default()
+}
+
+/// Entfernt `**fett**` und macht aus `[Text](url)` einfach `Text`.
+fn strip_markdown(s: &str) -> String {
+    let s = s.replace("**", "");
+    let mut out = String::new();
+    let mut rest = s.as_str();
+    while let Some(start) = rest.find('[') {
+        let Some(mid) = rest[start..].find("](").map(|m| start + m) else {
+            break;
+        };
+        let Some(end) = rest[mid..].find(')').map(|e| mid + e) else {
+            break;
+        };
+        out.push_str(&rest[..start]);
+        out.push_str(&rest[start + 1..mid]);
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+pub async fn list_bundled(
+    State(host): State<Arc<Host>>,
+    Extension(inst): Extension<Arc<Instance>>,
+) -> Json<Value> {
+    let files_root = inst.core.config.files_dir.clone();
+    let list: Vec<Value> = bundled(&host)
+        .into_iter()
+        .map(|(name, dir)| {
+            json!({
+                "name": name,
+                "description": readme_title(&dir),
+                "pages": html_files(&dir),
+                "installed": files_root.join(&name).is_dir(),
+            })
+        })
+        .collect();
+    Json(json!(list))
+}
+
+fn copy_dir(from: &FsPath, to: &FsPath, overwrite: bool, count: &mut usize) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)?.flatten() {
+        let name = e.file_name();
+        let n = name.to_string_lossy();
+        if n.starts_with('.')
+            || n.ends_with(".cs")
+            || n == "README.md"
+            || n.ends_with(".png") && n.starts_with("vorschau")
+            || n == "einstellungen.png"
+        {
+            continue;
+        }
+        let (src, dst) = (e.path(), to.join(&name));
+        if src.is_dir() {
+            copy_dir(&src, &dst, overwrite, count)?;
+        } else if overwrite_ok(&dst, overwrite, &n) {
+            std::fs::copy(&src, &dst)?;
+            *count += 1;
+        }
+    }
+    Ok(())
+}
+
+/// Einstellungen (`*.json`) und vorhandene Medien bleiben beim Aktualisieren erhalten,
+/// nur Programmdateien (HTML/JS/CSS) werden ersetzt.
+fn overwrite_ok(dst: &FsPath, overwrite: bool, name: &str) -> bool {
+    if !dst.exists() {
+        return true;
+    }
+    overwrite && [".html", ".js", ".css"].iter().any(|e| name.ends_with(e))
+}
+
+pub async fn install_bundled(
+    State(host): State<Arc<Host>>,
+    Extension(inst): Extension<Arc<Instance>>,
+    Path(name): Path<String>,
+    Query(q): Query<PathQuery>,
+) -> ApiResult<Json<Value>> {
+    let (_, dir) = bundled(&host)
+        .into_iter()
+        .find(|(n, _)| *n == name)
+        .ok_or_else(|| err(StatusCode::NOT_FOUND, "Overlay nicht gefunden"))?;
+    let target = inst.core.file_path(&name)?;
+    let overwrite = q.overwrite.unwrap_or(true);
+    let copied = tokio::task::spawn_blocking(move || {
+        let mut count = 0;
+        copy_dir(&dir, &target, overwrite, &mut count).map(|_| count)
+    })
+    .await
+    .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| {
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Kopieren fehlgeschlagen: {e}"),
+        )
+    })?;
+    let added = add_actions(&inst.core, &name)?;
+    Ok(Json(json!({ "copied": copied, "actions": added })))
+}
+
+/// Die zu den mitgelieferten Overlays passenden Actions (JavaScript-Fassung der C#-Skripte).
+const BUNDLED_ACTIONS: &str = include_str!("../../../scripts/areadox-overlays.json");
+
+fn actions_for(overlay: &str) -> &'static [&'static str] {
+    match overlay {
+        "alert-overlay" => &["Alerts speichern", "Alerts Chat"],
+        "shoutout-overlay" => &["Shoutout"],
+        "werbe-overlay" => &["Werbung speichern"],
+        _ => &[],
+    }
+}
+
+/// Legt die zum Overlay gehörenden Actions (und Befehle) an, falls es noch keine mit dem
+/// Namen gibt. Vorhandene, evtl. angepasste Actions bleiben unangetastet.
+fn add_actions(core: &CoreRef, overlay: &str) -> ApiResult<Vec<String>> {
+    let names = actions_for(overlay);
+    if names.is_empty() {
+        return Ok(vec![]);
+    }
+    let bundle: Value = serde_json::from_str(BUNDLED_ACTIONS)
+        .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let mut added = Vec::new();
+    for a in bundle["actions"].as_array().into_iter().flatten() {
+        let name = a["name"].as_str().unwrap_or_default();
+        if !names.contains(&name) || core.store.find_action(name).is_some() {
+            continue;
+        }
+        let action: sb_core::model::Action = serde_json::from_value(a.clone())
+            .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        if core.store.find_action(&action.id.to_string()).is_some() {
+            continue;
+        }
+        core.store.put_action(&action)?;
+        added.push(name.to_string());
+    }
+    for c in bundle["commands"].as_array().into_iter().flatten() {
+        let name = c["name"].as_str().unwrap_or_default();
+        if !names.contains(&name) {
+            continue;
+        }
+        let cmd: sb_core::model::Command = serde_json::from_value(c.clone())
+            .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        if core
+            .store
+            .commands()
+            .iter()
+            .any(|x| x.id == cmd.id || x.name == cmd.name)
+        {
+            continue;
+        }
+        core.store.put_command(&cmd)?;
+        added.push(format!("Befehl {name}"));
+    }
+    Ok(added)
+}

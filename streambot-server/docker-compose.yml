@@ -1,6 +1,8 @@
 services:
   streambot:
-    build: .
+    build:
+      context: ..                          # ganzes Repo, damit die Overlays ins Image kommen
+      dockerfile: streambot-server/Dockerfile
     container_name: streambot-server
     restart: unless-stopped
     ports:

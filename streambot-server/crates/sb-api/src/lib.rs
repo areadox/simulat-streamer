@@ -2,6 +2,7 @@
 //! Weboberfläche und HTTP-API.
 
 pub mod http;
+mod overlays;
 pub mod ws;
 
 use sb_host::Host;

@@ -22,6 +22,8 @@ pub struct Config {
     pub twitch_client_secret: String,
     /// Name, den der Server im WebSocket-„Hello“ meldet.
     pub instance_name: String,
+    /// Ordner mit mitgelieferten Overlays (Unterordner `*-overlay`).
+    pub bundled_dir: PathBuf,
 }
 
 fn env(name: &str, default: &str) -> String {
@@ -44,6 +46,7 @@ impl Config {
             twitch_client_id: env("TWITCH_CLIENT_ID", ""),
             twitch_client_secret: env("TWITCH_CLIENT_SECRET", ""),
             instance_name: env("STREAMBOT_NAME", "Streambot-Server"),
+            bundled_dir: PathBuf::from(env("STREAMBOT_BUNDLED_DIR", "..")),
         }
     }
 }

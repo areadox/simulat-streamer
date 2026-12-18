@@ -190,6 +190,12 @@ Alle Punkte unten sind umgesetzt. Abweichungen vom ursprünglichen Plan:
 
 Mehrere Streamer teilen sich einen Server (Crate `sb-host`): eigener Login, eigene Datenbank unter `data/users/<name>/`, eigener Dateiordner, eigene Twitch- und OBS-Verbindungen. Der WebSocket-Server ordnet Overlays über ihr WebSocket-Passwort (oder den Pfad `/u/<name>`) dem richtigen Benutzer zu. Eine bestehende Einzelbenutzer-Installation wird beim ersten Start zum Admin-Benutzer.
 
+### Zwischenschritt: Overlays direkt vom Server (erledigt, 18.12.2026)
+
+- Server liefert die Dateien jedes Benutzers unter `/o/<name>-<schlüssel>/…` aus und hängt Verbindungsdaten automatisch an.
+- Mitgelieferte Overlays mit einem Klick installieren (inkl. Actions), eigene Dateien und Ordner per Upload.
+- Tab „Overlays“ in der Weboberfläche mit kopierbaren OBS-Adressen.
+
 ### Etappe 3: Integrationen ausbauen
 
 - Restliche Twitch-Funktionen (Umfragen, Vorhersagen, Hype Train, Werbung, Moderation, Shared Chat)

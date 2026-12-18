@@ -1,0 +1,7 @@
+# gilt für den Build mit Kontext = Repo-Wurzel
+.git
+**/target
+streambot-server/data
+streambot-server/.env
+overlay-server/overlays
+chat-collection
