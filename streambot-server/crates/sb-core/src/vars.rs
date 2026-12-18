@@ -17,12 +17,13 @@ fn replace_delim(text: &str, delim: char, lookup: &dyn Fn(&str) -> Option<String
         let after = &rest[start + delim.len_utf8()..];
         if let Some(end) = after.find(delim) {
             let key = &after[..end];
-            if !key.is_empty() && key.chars().all(is_key_char) {
-                if let Some(v) = lookup(key) {
-                    out.push_str(&v);
-                    rest = &after[end + delim.len_utf8()..];
-                    continue;
-                }
+            if !key.is_empty()
+                && key.chars().all(is_key_char)
+                && let Some(v) = lookup(key)
+            {
+                out.push_str(&v);
+                rest = &after[end + delim.len_utf8()..];
+                continue;
             }
         }
         out.push(delim);
@@ -37,15 +38,23 @@ pub fn substitute(text: &str, args: &Args, store: &Store) -> String {
         return text.to_string();
     }
     let step = replace_delim(text, '%', &|k| args.get(k).map(value_to_text));
-    replace_delim(&step, '~', &|k| store.get_global(k, true).map(|v| value_to_text(&v)))
+    replace_delim(&step, '~', &|k| {
+        store.get_global(k, true).map(|v| value_to_text(&v))
+    })
 }
 
 /// Ersetzt Platzhalter in allen Texten eines JSON-Werts.
 pub fn substitute_value(v: &Value, args: &Args, store: &Store) -> Value {
     match v {
         Value::String(s) => Value::String(substitute(s, args, store)),
-        Value::Array(a) => Value::Array(a.iter().map(|x| substitute_value(x, args, store)).collect()),
-        Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), substitute_value(x, args, store))).collect()),
+        Value::Array(a) => {
+            Value::Array(a.iter().map(|x| substitute_value(x, args, store)).collect())
+        }
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .map(|(k, x)| (k.clone(), substitute_value(x, args, store)))
+                .collect(),
+        ),
         other => other.clone(),
     }
 }
@@ -58,11 +67,19 @@ mod tests {
     #[test]
     fn replaces_args_and_globals() {
         let store = Store::in_memory().unwrap();
-        store.set_global("zaehler", serde_json::json!(5), true).unwrap();
+        store
+            .set_global("zaehler", serde_json::json!(5), true)
+            .unwrap();
         let a = args! { "user" => "Areadox", "bits" => 100 };
-        assert_eq!(substitute("Danke %user% für %bits% Bits!", &a, &store), "Danke Areadox für 100 Bits!");
+        assert_eq!(
+            substitute("Danke %user% für %bits% Bits!", &a, &store),
+            "Danke Areadox für 100 Bits!"
+        );
         assert_eq!(substitute("Zähler: ~zaehler~", &a, &store), "Zähler: 5");
-        assert_eq!(substitute("100% sicher, %unbekannt% bleibt", &a, &store), "100% sicher, %unbekannt% bleibt");
+        assert_eq!(
+            substitute("100% sicher, %unbekannt% bleibt", &a, &store),
+            "100% sicher, %unbekannt% bleibt"
+        );
         assert_eq!(substitute("50%%user%", &a, &store), "50%Areadox");
     }
 }

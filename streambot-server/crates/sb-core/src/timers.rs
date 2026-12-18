@@ -11,7 +11,12 @@ fn next_due(t: &crate::model::Timer, from: DateTime<Utc>) -> Option<DateTime<Utc
     if let Some(expr) = t.cron.as_deref().filter(|c| !c.trim().is_empty()) {
         match cron::Schedule::from_str(expr) {
             // Cron in Ortszeit (Umgebungsvariable TZ), damit „jeden Tag um 20 Uhr“ stimmt
-            Ok(s) => return s.after(&from.with_timezone(&chrono::Local)).next().map(|d| d.with_timezone(&Utc)),
+            Ok(s) => {
+                return s
+                    .after(&from.with_timezone(&chrono::Local))
+                    .next()
+                    .map(|d| d.with_timezone(&Utc));
+            }
             Err(e) => {
                 tracing::warn!("Timer „{}“: ungültiger Cron-Ausdruck {expr}: {e}", t.name);
                 return None;

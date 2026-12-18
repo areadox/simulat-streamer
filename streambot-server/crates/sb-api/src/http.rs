@@ -44,20 +44,56 @@ fn not_found(what: &str) -> ApiError {
 
 pub fn router(core: CoreRef) -> Router {
     Router::new()
-        .route("/", get(|| async { ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], INDEX_HTML) }))
-        .route("/app.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], APP_JS) }))
-        .route("/style.css", get(|| async { ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], STYLE_CSS) }))
+        .route(
+            "/",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+                    INDEX_HTML,
+                )
+            }),
+        )
+        .route(
+            "/app.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    APP_JS,
+                )
+            }),
+        )
+        .route(
+            "/style.css",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/css; charset=utf-8")],
+                    STYLE_CSS,
+                )
+            }),
+        )
         .route("/favicon.ico", get(|| async { StatusCode::NO_CONTENT }))
         .route("/api/status", get(status))
         .route("/api/actions", get(list_actions).post(save_action))
-        .route("/api/actions/{id}", get(get_action).put(save_action_id).delete(delete_action))
+        .route(
+            "/api/actions/{id}",
+            get(get_action).put(save_action_id).delete(delete_action),
+        )
         .route("/api/actions/{id}/run", post(run_action))
         .route("/api/commands", get(list_commands).post(save_command))
-        .route("/api/commands/{id}", axum::routing::put(save_command_id).delete(delete_command))
+        .route(
+            "/api/commands/{id}",
+            axum::routing::put(save_command_id).delete(delete_command),
+        )
         .route("/api/timers", get(list_timers).post(save_timer))
-        .route("/api/timers/{id}", axum::routing::put(save_timer_id).delete(delete_timer))
+        .route(
+            "/api/timers/{id}",
+            axum::routing::put(save_timer_id).delete(delete_timer),
+        )
         .route("/api/globals", get(list_globals))
-        .route("/api/globals/{name}", axum::routing::put(set_global).delete(delete_global))
+        .route(
+            "/api/globals/{name}",
+            axum::routing::put(set_global).delete(delete_global),
+        )
         .route("/api/ops/{name}", post(call_op))
         .route("/api/events", get(events))
         .route("/api/export", get(export))
@@ -82,7 +118,12 @@ pub async fn start(core: CoreRef) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn auth(State(core): State<CoreRef>, headers: HeaderMap, req: Request, next: Next) -> Response {
+async fn auth(
+    State(core): State<CoreRef>,
+    headers: HeaderMap,
+    req: Request,
+    next: Next,
+) -> Response {
     let pw = &core.config.admin_password;
     if pw.is_empty() {
         return next.run(req).await;
@@ -99,7 +140,10 @@ async fn auth(State(core): State<CoreRef>, headers: HeaderMap, req: Request, nex
     } else {
         (
             StatusCode::UNAUTHORIZED,
-            [(header::WWW_AUTHENTICATE, "Basic realm=\"Streambot-Server\", charset=\"UTF-8\"")],
+            [(
+                header::WWW_AUTHENTICATE,
+                "Basic realm=\"Streambot-Server\", charset=\"UTF-8\"",
+            )],
             "Anmeldung nötig (Benutzer: admin)",
         )
             .into_response()
@@ -121,28 +165,53 @@ async fn list_actions(State(core): State<CoreRef>) -> Json<Value> {
     Json(json!(*core.store.actions()))
 }
 
-async fn get_action(State(core): State<CoreRef>, Path(id): Path<String>) -> ApiResult<Json<Action>> {
-    core.store.find_action(&id).map(Json).ok_or_else(|| not_found("Action"))
+async fn get_action(
+    State(core): State<CoreRef>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<Action>> {
+    core.store
+        .find_action(&id)
+        .map(Json)
+        .ok_or_else(|| not_found("Action"))
 }
 
-async fn save_action(State(core): State<CoreRef>, Json(a): Json<Action>) -> ApiResult<Json<Action>> {
+async fn save_action(
+    State(core): State<CoreRef>,
+    Json(a): Json<Action>,
+) -> ApiResult<Json<Action>> {
     if a.name.trim().is_empty() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "Name fehlt".into()));
     }
-    if core.store.actions().iter().any(|x| x.id != a.id && x.name.eq_ignore_ascii_case(&a.name)) {
-        return Err(ApiError(StatusCode::CONFLICT, format!("Es gibt schon eine Action „{}“", a.name)));
+    if core
+        .store
+        .actions()
+        .iter()
+        .any(|x| x.id != a.id && x.name.eq_ignore_ascii_case(&a.name))
+    {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            format!("Es gibt schon eine Action „{}“", a.name),
+        ));
     }
     core.store.put_action(&a)?;
     Ok(Json(a))
 }
 
-async fn save_action_id(State(core): State<CoreRef>, Path(id): Path<Uuid>, Json(mut a): Json<Action>) -> ApiResult<Json<Action>> {
+async fn save_action_id(
+    State(core): State<CoreRef>,
+    Path(id): Path<Uuid>,
+    Json(mut a): Json<Action>,
+) -> ApiResult<Json<Action>> {
     a.id = id;
     save_action(State(core), Json(a)).await
 }
 
 async fn delete_action(State(core): State<CoreRef>, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    if core.store.delete_action(id)? { Ok(StatusCode::NO_CONTENT) } else { Err(not_found("Action")) }
+    if core.store.delete_action(id)? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(not_found("Action"))
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -153,7 +222,11 @@ struct RunBody {
     wait: bool,
 }
 
-async fn run_action(State(core): State<CoreRef>, Path(id): Path<String>, body: Option<Json<RunBody>>) -> ApiResult<Json<Value>> {
+async fn run_action(
+    State(core): State<CoreRef>,
+    Path(id): Path<String>,
+    body: Option<Json<RunBody>>,
+) -> ApiResult<Json<Value>> {
     let body = body.map(|b| b.0).unwrap_or_default();
     let mut args = body.args;
     args.insert("__source".into(), json!("WebUi"));
@@ -166,21 +239,38 @@ async fn list_commands(State(core): State<CoreRef>) -> Json<Value> {
     Json(json!(*core.store.commands()))
 }
 
-async fn save_command(State(core): State<CoreRef>, Json(c): Json<Command>) -> ApiResult<Json<Command>> {
+async fn save_command(
+    State(core): State<CoreRef>,
+    Json(c): Json<Command>,
+) -> ApiResult<Json<Command>> {
     if c.name.trim().is_empty() || c.commands.iter().all(|x| x.trim().is_empty()) {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "Name und mindestens ein Befehl nötig".into()));
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "Name und mindestens ein Befehl nötig".into(),
+        ));
     }
     core.store.put_command(&c)?;
     Ok(Json(c))
 }
 
-async fn save_command_id(State(core): State<CoreRef>, Path(id): Path<Uuid>, Json(mut c): Json<Command>) -> ApiResult<Json<Command>> {
+async fn save_command_id(
+    State(core): State<CoreRef>,
+    Path(id): Path<Uuid>,
+    Json(mut c): Json<Command>,
+) -> ApiResult<Json<Command>> {
     c.id = id;
     save_command(State(core), Json(c)).await
 }
 
-async fn delete_command(State(core): State<CoreRef>, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    if core.store.delete_command(id)? { Ok(StatusCode::NO_CONTENT) } else { Err(not_found("Befehl")) }
+async fn delete_command(
+    State(core): State<CoreRef>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    if core.store.delete_command(id)? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(not_found("Befehl"))
+    }
 }
 
 // ---------- Timer ----------
@@ -196,13 +286,21 @@ async fn save_timer(State(core): State<CoreRef>, Json(t): Json<Timer>) -> ApiRes
     Ok(Json(t))
 }
 
-async fn save_timer_id(State(core): State<CoreRef>, Path(id): Path<Uuid>, Json(mut t): Json<Timer>) -> ApiResult<Json<Timer>> {
+async fn save_timer_id(
+    State(core): State<CoreRef>,
+    Path(id): Path<Uuid>,
+    Json(mut t): Json<Timer>,
+) -> ApiResult<Json<Timer>> {
     t.id = id;
     save_timer(State(core), Json(t)).await
 }
 
 async fn delete_timer(State(core): State<CoreRef>, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    if core.store.delete_timer(id)? { Ok(StatusCode::NO_CONTENT) } else { Err(not_found("Timer")) }
+    if core.store.delete_timer(id)? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(not_found("Timer"))
+    }
 }
 
 // ---------- Globale Variablen ----------
@@ -226,24 +324,38 @@ struct GlobalBody {
     persisted: bool,
 }
 
-async fn set_global(State(core): State<CoreRef>, Path(name): Path<String>, Json(b): Json<GlobalBody>) -> ApiResult<StatusCode> {
+async fn set_global(
+    State(core): State<CoreRef>,
+    Path(name): Path<String>,
+    Json(b): Json<GlobalBody>,
+) -> ApiResult<StatusCode> {
     core.store.set_global(&name, b.value, b.persisted)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn delete_global(State(core): State<CoreRef>, Path(name): Path<String>, Query(q): Query<PersistedQuery>) -> ApiResult<StatusCode> {
+async fn delete_global(
+    State(core): State<CoreRef>,
+    Path(name): Path<String>,
+    Query(q): Query<PersistedQuery>,
+) -> ApiResult<StatusCode> {
     core.store.unset_global(&name, q.persisted)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 // ---------- Modul-Funktionen ----------
-async fn call_op(State(core): State<CoreRef>, Path(name): Path<String>, body: Option<Json<Value>>) -> ApiResult<Json<Value>> {
+async fn call_op(
+    State(core): State<CoreRef>,
+    Path(name): Path<String>,
+    body: Option<Json<Value>>,
+) -> ApiResult<Json<Value>> {
     let params = body.map(|b| b.0).unwrap_or(Value::Null);
     Ok(Json(core.call_op(&name, params).await?))
 }
 
 // ---------- Live-Ereignisse ----------
-async fn events(State(core): State<CoreRef>) -> Sse<impl Stream<Item = Result<SseEvent, Infallible>>> {
+async fn events(
+    State(core): State<CoreRef>,
+) -> Sse<impl Stream<Item = Result<SseEvent, Infallible>>> {
     let stream = BroadcastStream::new(core.bus.subscribe()).filter_map(|ev| {
         let ev = ev.ok()?;
         let data = json!({
@@ -267,7 +379,10 @@ async fn export(State(core): State<CoreRef>) -> impl IntoResponse {
         "timers": *core.store.timers(),
     });
     (
-        [(header::CONTENT_DISPOSITION, "attachment; filename=\"streambot-export.json\"")],
+        [(
+            header::CONTENT_DISPOSITION,
+            "attachment; filename=\"streambot-export.json\"",
+        )],
         Json(data),
     )
 }
@@ -292,5 +407,7 @@ async fn import(State(core): State<CoreRef>, Json(b): Json<ImportBody>) -> ApiRe
     for t in &b.timers {
         core.store.put_timer(t)?;
     }
-    Ok(Json(json!({ "actions": b.actions.len(), "commands": b.commands.len(), "timers": b.timers.len() })))
+    Ok(Json(
+        json!({ "actions": b.actions.len(), "commands": b.commands.len(), "timers": b.timers.len() }),
+    ))
 }

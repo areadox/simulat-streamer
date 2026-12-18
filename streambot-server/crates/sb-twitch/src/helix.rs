@@ -8,7 +8,14 @@ use serde_json::{Value, json};
 
 impl Twitch {
     /// Helix-Aufruf. `path` ohne `/helix`, z. B. `/users`.
-    pub async fn helix(&self, role: Role, method: Method, path: &str, query: &[(&str, String)], body: Option<&Value>) -> Result<Value> {
+    pub async fn helix(
+        &self,
+        role: Role,
+        method: Method,
+        path: &str,
+        query: &[(&str, String)],
+        body: Option<&Value>,
+    ) -> Result<Value> {
         for attempt in 0..2 {
             let acc = self.token(role, attempt > 0).await?;
             let mut req = self
@@ -34,7 +41,11 @@ impl Twitch {
                     .unwrap_or(text);
                 bail!("Twitch {path}: {status} {msg}");
             }
-            return Ok(if text.is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap_or(Value::String(text)) });
+            return Ok(if text.is_empty() {
+                Value::Null
+            } else {
+                serde_json::from_str(&text).unwrap_or(Value::String(text))
+            });
         }
         unreachable!()
     }
@@ -47,7 +58,11 @@ impl Twitch {
 
     pub async fn send_message(&self, message: &str, as_bot: bool) -> Result<()> {
         let b = self.broadcaster_id()?;
-        let role = if as_bot && self.account(Role::Bot).is_some() { Role::Bot } else { Role::Broadcaster };
+        let role = if as_bot && self.account(Role::Bot).is_some() {
+            Role::Bot
+        } else {
+            Role::Broadcaster
+        };
         let sender = self.account(role).map(|a| a.user_id).unwrap_or_default();
         // Twitch erlaubt maximal 500 Zeichen
         let msg: String = message.chars().take(500).collect();
@@ -55,12 +70,21 @@ impl Twitch {
             return Ok(());
         }
         let res = self
-            .helix(role, Method::POST, "/chat/messages", &[], Some(&json!({ "broadcaster_id": b, "sender_id": sender, "message": msg })))
+            .helix(
+                role,
+                Method::POST,
+                "/chat/messages",
+                &[],
+                Some(&json!({ "broadcaster_id": b, "sender_id": sender, "message": msg })),
+            )
             .await?;
-        if let Some(d) = res["data"].get(0) {
-            if d["is_sent"] == json!(false) {
-                bail!("Nachricht nicht gesendet: {}", d["drop_reason"]["message"].as_str().unwrap_or("unbekannt"));
-            }
+        if let Some(d) = res["data"].get(0)
+            && d["is_sent"] == json!(false)
+        {
+            bail!(
+                "Nachricht nicht gesendet: {}",
+                d["drop_reason"]["message"].as_str().unwrap_or("unbekannt")
+            );
         }
         Ok(())
     }
@@ -70,16 +94,32 @@ impl Twitch {
         if login.is_empty() {
             return Ok(None);
         }
-        let res = self.helix(Role::Broadcaster, Method::GET, "/users", &[("login", login)], None).await?;
+        let res = self
+            .helix(
+                Role::Broadcaster,
+                Method::GET,
+                "/users",
+                &[("login", login)],
+                None,
+            )
+            .await?;
         Ok(res["data"].get(0).cloned())
     }
 
     /// Nutzerinfo im Stil von `TwitchGetExtendedUserInfoByLogin` (Streamer.bot).
     pub async fn extended_user_info(&self, login: &str) -> Result<Value> {
-        let Some(u) = self.user_by_login(login).await? else { return Ok(Value::Null) };
+        let Some(u) = self.user_by_login(login).await? else {
+            return Ok(Value::Null);
+        };
         let id = u["id"].as_str().unwrap_or_default().to_string();
         let ch = self
-            .helix(Role::Broadcaster, Method::GET, "/channels", &[("broadcaster_id", id.clone())], None)
+            .helix(
+                Role::Broadcaster,
+                Method::GET,
+                "/channels",
+                &[("broadcaster_id", id.clone())],
+                None,
+            )
             .await
             .ok()
             .and_then(|v| v["data"].get(0).cloned())
@@ -103,13 +143,20 @@ impl Twitch {
 
     pub async fn shoutout(&self, login: &str) -> Result<()> {
         let b = self.broadcaster_id()?;
-        let u = self.user_by_login(login).await?.ok_or_else(|| anyhow!("Kanal {login} nicht gefunden"))?;
+        let u = self
+            .user_by_login(login)
+            .await?
+            .ok_or_else(|| anyhow!("Kanal {login} nicht gefunden"))?;
         let to = u["id"].as_str().unwrap_or_default().to_string();
         self.helix(
             Role::Broadcaster,
             Method::POST,
             "/chat/shoutouts",
-            &[("from_broadcaster_id", b.clone()), ("to_broadcaster_id", to), ("moderator_id", b)],
+            &[
+                ("from_broadcaster_id", b.clone()),
+                ("to_broadcaster_id", to),
+                ("moderator_id", b),
+            ],
             None,
         )
         .await?;
@@ -122,8 +169,14 @@ impl Twitch {
         if let Some(c) = color.filter(|c| !c.is_empty()) {
             body["color"] = json!(c.to_lowercase());
         }
-        self.helix(Role::Broadcaster, Method::POST, "/chat/announcements", &[("broadcaster_id", b.clone()), ("moderator_id", b)], Some(&body))
-            .await?;
+        self.helix(
+            Role::Broadcaster,
+            Method::POST,
+            "/chat/announcements",
+            &[("broadcaster_id", b.clone()), ("moderator_id", b)],
+            Some(&body),
+        )
+        .await?;
         Ok(())
     }
 
@@ -134,11 +187,28 @@ impl Twitch {
             body["title"] = json!(t);
         }
         if let Some(g) = game.filter(|g| !g.is_empty()) {
-            let res = self.helix(Role::Broadcaster, Method::GET, "/games", &[("name", g.to_string())], None).await?;
-            let id = res["data"][0]["id"].as_str().ok_or_else(|| anyhow!("Spiel „{g}“ nicht gefunden"))?;
+            let res = self
+                .helix(
+                    Role::Broadcaster,
+                    Method::GET,
+                    "/games",
+                    &[("name", g.to_string())],
+                    None,
+                )
+                .await?;
+            let id = res["data"][0]["id"]
+                .as_str()
+                .ok_or_else(|| anyhow!("Spiel „{g}“ nicht gefunden"))?;
             body["game_id"] = json!(id);
         }
-        self.helix(Role::Broadcaster, Method::PATCH, "/channels", &[("broadcaster_id", b)], Some(&body)).await?;
+        self.helix(
+            Role::Broadcaster,
+            Method::PATCH,
+            "/channels",
+            &[("broadcaster_id", b)],
+            Some(&body),
+        )
+        .await?;
         Ok(())
     }
 }

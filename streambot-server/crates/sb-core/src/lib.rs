@@ -83,7 +83,9 @@ impl Core {
         Fut: Future<Output = Result<Value>> + Send + 'static,
     {
         let f: OpFn = Arc::new(move |c, v| Box::pin(f(c, v)));
-        self.ops.write().insert(name.to_string(), (f, description.to_string()));
+        self.ops
+            .write()
+            .insert(name.to_string(), (f, description.to_string()));
     }
 
     pub async fn call_op(self: &Arc<Self>, name: &str, params: Value) -> Result<Value> {
@@ -101,7 +103,10 @@ impl Core {
             .ops
             .read()
             .iter()
-            .map(|(n, (_, d))| OpInfo { name: n.clone(), description: d.clone() })
+            .map(|(n, (_, d))| OpInfo {
+                name: n.clone(),
+                description: d.clone(),
+            })
             .collect();
         v.sort_by(|a, b| a.name.cmp(&b.name));
         v
@@ -126,11 +131,13 @@ impl Core {
 
     /// Wie `CPH.WebsocketBroadcastJson`: schickt `General.Custom` an alle Abonnenten.
     pub fn broadcast_json(&self, json: &str) {
-        let data: Value = serde_json::from_str(json).unwrap_or_else(|_| Value::String(json.to_string()));
+        let data: Value =
+            serde_json::from_str(json).unwrap_or_else(|_| Value::String(json.to_string()));
         let args = match &data {
             Value::Object(m) => m.clone(),
             other => args! { "data" => other },
         };
-        self.bus.publish(Event::new("General", "Custom", args).with_data(data));
+        self.bus
+            .publish(Event::new("General", "Custom", args).with_data(data));
     }
 }

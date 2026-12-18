@@ -30,9 +30,20 @@ fn user_level(args: &Args) -> Permission {
 /// den Rest der Nachricht zurück.
 pub fn match_command(cmd: &Command, message: &str) -> Option<(String, String)> {
     let msg = message.trim();
-    let norm = |s: &str| if cmd.case_sensitive { s.to_string() } else { s.to_lowercase() };
+    let norm = |s: &str| {
+        if cmd.case_sensitive {
+            s.to_string()
+        } else {
+            s.to_lowercase()
+        }
+    };
     let nmsg = norm(msg);
-    for trig in cmd.commands.iter().map(|t| t.trim()).filter(|t| !t.is_empty()) {
+    for trig in cmd
+        .commands
+        .iter()
+        .map(|t| t.trim())
+        .filter(|t| !t.is_empty())
+    {
         let nt = norm(trig);
         match cmd.mode {
             CommandMode::Exact if nmsg == nt => return Some((trig.to_string(), String::new())),
@@ -44,7 +55,9 @@ pub fn match_command(cmd: &Command, message: &str) -> Option<(String, String)> {
                     return Some((trig.to_string(), msg[nt.len()..].trim().to_string()));
                 }
             }
-            CommandMode::Anywhere if nmsg.contains(&nt) => return Some((trig.to_string(), msg.to_string())),
+            CommandMode::Anywhere if nmsg.contains(&nt) => {
+                return Some((trig.to_string(), msg.to_string()));
+            }
             _ => {}
         }
     }
@@ -57,10 +70,17 @@ impl crate::Core {
             Some(Value::String(s)) => s.clone(),
             _ => return,
         };
-        let user = ev.args.get("userName").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+        let user = ev
+            .args
+            .get("userName")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_lowercase();
         let level = user_level(&ev.args);
         for cmd in self.store.commands().iter().filter(|c| c.enabled) {
-            let Some((used, rest)) = match_command(cmd, &message) else { continue };
+            let Some((used, rest)) = match_command(cmd, &message) else {
+                continue;
+            };
             if level < cmd.permission {
                 tracing::debug!("Befehl {} für {user} nicht erlaubt", cmd.name);
                 continue;
@@ -83,7 +103,8 @@ impl crate::Core {
                 args.insert(format!("inputEscaped{i}"), json!(w.replace('"', "\\\"")));
             }
             args.insert("inputCount".into(), json!(words.len()));
-            self.bus.publish(Event::new("Command", "Triggered", args).internal());
+            self.bus
+                .publish(Event::new("Command", "Triggered", args).internal());
         }
     }
 
@@ -94,7 +115,10 @@ impl crate::Core {
         let g_key = (cmd.id, None);
         let u_key = (cmd.id, Some(user.to_string()));
         let busy = |key: &(uuid::Uuid, Option<String>), secs: u64| {
-            secs > 0 && cds.get(key).is_some_and(|t| now.duration_since(*t) < Duration::from_secs(secs))
+            secs > 0
+                && cds
+                    .get(key)
+                    .is_some_and(|t| now.duration_since(*t) < Duration::from_secs(secs))
         };
         if busy(&g_key, cmd.global_cooldown) || busy(&u_key, cmd.user_cooldown) {
             return false;
@@ -110,13 +134,19 @@ mod tests {
     use super::*;
 
     fn cmd(mode: CommandMode) -> Command {
-        serde_json::from_value(json!({ "name": "SO", "commands": ["!so", "!shoutout"], "mode": mode })).unwrap()
+        serde_json::from_value(
+            json!({ "name": "SO", "commands": ["!so", "!shoutout"], "mode": mode }),
+        )
+        .unwrap()
     }
 
     #[test]
     fn matching() {
         let c = cmd(CommandMode::StartsWith);
-        assert_eq!(match_command(&c, "!so @Areadox"), Some(("!so".into(), "@Areadox".into())));
+        assert_eq!(
+            match_command(&c, "!so @Areadox"),
+            Some(("!so".into(), "@Areadox".into()))
+        );
         assert_eq!(match_command(&c, "!SO"), Some(("!so".into(), "".into())));
         assert_eq!(match_command(&c, "!soo x"), None);
         assert_eq!(match_command(&c, "hallo !so"), None);

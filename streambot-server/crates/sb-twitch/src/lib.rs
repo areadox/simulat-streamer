@@ -84,10 +84,14 @@ fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
         }
     });
     let t = tw.clone();
-    core.register_op("twitch.startLogin", "Anmeldung starten. {role: broadcaster|bot}", move |_, v| {
-        let t = t.clone();
-        async move { Ok(json!(t.start_login(Role::parse(&p(&v, "role"))?).await?)) }
-    });
+    core.register_op(
+        "twitch.startLogin",
+        "Anmeldung starten. {role: broadcaster|bot}",
+        move |_, v| {
+            let t = t.clone();
+            async move { Ok(json!(t.start_login(Role::parse(&p(&v, "role"))?).await?)) }
+        },
+    );
     let t = tw.clone();
     core.register_op("twitch.logout", "Konto trennen. {role}", move |_, v| {
         let t = t.clone();
@@ -101,60 +105,97 @@ fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
         }
     });
     let t = tw.clone();
-    core.register_op("twitch.sendMessage", "Chatnachricht senden. {message, bot?}", move |_, v| {
-        let t = t.clone();
-        async move {
-            let bot = v.get("bot").and_then(|b| b.as_bool()).unwrap_or(true);
-            t.send_message(&p(&v, "message"), bot).await?;
-            Ok(Value::Null)
-        }
-    });
+    core.register_op(
+        "twitch.sendMessage",
+        "Chatnachricht senden. {message, bot?}",
+        move |_, v| {
+            let t = t.clone();
+            async move {
+                let bot = v.get("bot").and_then(|b| b.as_bool()).unwrap_or(true);
+                t.send_message(&p(&v, "message"), bot).await?;
+                Ok(Value::Null)
+            }
+        },
+    );
     let t = tw.clone();
-    core.register_op("twitch.shoutout", "Offiziellen Shoutout geben. {login}", move |_, v| {
-        let t = t.clone();
-        async move {
-            t.shoutout(&p(&v, "login")).await?;
-            Ok(Value::Null)
-        }
-    });
+    core.register_op(
+        "twitch.shoutout",
+        "Offiziellen Shoutout geben. {login}",
+        move |_, v| {
+            let t = t.clone();
+            async move {
+                t.shoutout(&p(&v, "login")).await?;
+                Ok(Value::Null)
+            }
+        },
+    );
     let t = tw.clone();
-    core.register_op("twitch.getUserInfoByLogin", "Nutzer- und Kanalinfo. {login}", move |_, v| {
-        let t = t.clone();
-        async move { t.extended_user_info(&p(&v, "login")).await }
-    });
+    core.register_op(
+        "twitch.getUserInfoByLogin",
+        "Nutzer- und Kanalinfo. {login}",
+        move |_, v| {
+            let t = t.clone();
+            async move { t.extended_user_info(&p(&v, "login")).await }
+        },
+    );
     let t = tw.clone();
-    core.register_op("twitch.announce", "Ankündigung im Chat. {message, color?}", move |_, v| {
-        let t = t.clone();
-        async move {
-            let color = p(&v, "color");
-            t.announce(&p(&v, "message"), Some(&color)).await?;
-            Ok(Value::Null)
-        }
-    });
+    core.register_op(
+        "twitch.announce",
+        "Ankündigung im Chat. {message, color?}",
+        move |_, v| {
+            let t = t.clone();
+            async move {
+                let color = p(&v, "color");
+                t.announce(&p(&v, "message"), Some(&color)).await?;
+                Ok(Value::Null)
+            }
+        },
+    );
     let t = tw.clone();
-    core.register_op("twitch.updateChannel", "Titel/Spiel ändern. {title?, game?}", move |_, v| {
-        let t = t.clone();
-        async move {
-            let (title, game) = (p(&v, "title"), p(&v, "game"));
-            t.update_channel(Some(&title), Some(&game)).await?;
-            Ok(Value::Null)
-        }
-    });
+    core.register_op(
+        "twitch.updateChannel",
+        "Titel/Spiel ändern. {title?, game?}",
+        move |_, v| {
+            let t = t.clone();
+            async move {
+                let (title, game) = (p(&v, "title"), p(&v, "game"));
+                t.update_channel(Some(&title), Some(&game)).await?;
+                Ok(Value::Null)
+            }
+        },
+    );
     let t = tw.clone();
-    core.register_op("twitch.helix", "Beliebiger Helix-Aufruf. {method, path, query?, body?, bot?}", move |_, v| {
-        let t = t.clone();
-        async move {
-            let method: Method = p(&v, "method").to_uppercase().parse().unwrap_or(Method::GET);
-            let query: Vec<(String, String)> = v
-                .get("query")
-                .and_then(|q| q.as_object())
-                .map(|q| q.iter().map(|(k, x)| (k.clone(), value_to_text(x))).collect())
-                .unwrap_or_default();
-            let q: Vec<(&str, String)> = query.iter().map(|(k, x)| (k.as_str(), x.clone())).collect();
-            let role = if v.get("bot").and_then(|b| b.as_bool()).unwrap_or(false) { Role::Bot } else { Role::Broadcaster };
-            t.helix(role, method, &p(&v, "path"), &q, v.get("body")).await
-        }
-    });
+    core.register_op(
+        "twitch.helix",
+        "Beliebiger Helix-Aufruf. {method, path, query?, body?, bot?}",
+        move |_, v| {
+            let t = t.clone();
+            async move {
+                let method: Method = p(&v, "method")
+                    .to_uppercase()
+                    .parse()
+                    .unwrap_or(Method::GET);
+                let query: Vec<(String, String)> = v
+                    .get("query")
+                    .and_then(|q| q.as_object())
+                    .map(|q| {
+                        q.iter()
+                            .map(|(k, x)| (k.clone(), value_to_text(x)))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let q: Vec<(&str, String)> =
+                    query.iter().map(|(k, x)| (k.as_str(), x.clone())).collect();
+                let role = if v.get("bot").and_then(|b| b.as_bool()).unwrap_or(false) {
+                    Role::Bot
+                } else {
+                    Role::Broadcaster
+                };
+                t.helix(role, method, &p(&v, "path"), &q, v.get("body"))
+                    .await
+            }
+        },
+    );
     let t = tw.clone();
     core.register_op(
         "twitch.testEvent",

@@ -62,7 +62,9 @@ impl Store {
 
     fn load_kind<T: DeserializeOwned>(conn: &Connection, kind: &str) -> Result<Vec<T>> {
         let mut stmt = conn.prepare("SELECT id, data FROM documents WHERE kind = ?1")?;
-        let rows = stmt.query_map([kind], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        let rows = stmt.query_map([kind], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?;
         let mut out = Vec::new();
         for row in rows {
             let (id, data) = row?;
@@ -77,7 +79,7 @@ impl Store {
     fn reload(&self) -> Result<()> {
         let conn = self.db.lock();
         let mut actions: Vec<Action> = Self::load_kind(&conn, KIND_ACTION)?;
-        actions.sort_by(|a, b| (a.group.to_lowercase(), a.name.to_lowercase()).cmp(&(b.group.to_lowercase(), b.name.to_lowercase())));
+        actions.sort_by_key(|a| (a.group.to_lowercase(), a.name.to_lowercase()));
         let mut commands: Vec<Command> = Self::load_kind(&conn, KIND_COMMAND)?;
         commands.sort_by_key(|c| c.name.to_lowercase());
         let mut timers: Vec<Timer> = Self::load_kind(&conn, KIND_TIMER)?;
@@ -85,10 +87,14 @@ impl Store {
         let mut globals = BTreeMap::new();
         {
             let mut stmt = conn.prepare("SELECT name, value FROM globals")?;
-            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+            let rows =
+                stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
             for row in rows {
                 let (name, value) = row?;
-                globals.insert(name, serde_json::from_str(&value).unwrap_or(Value::String(value)));
+                globals.insert(
+                    name,
+                    serde_json::from_str(&value).unwrap_or(Value::String(value)),
+                );
             }
         }
         let mut cache = self.cache.write();
@@ -112,10 +118,10 @@ impl Store {
     }
 
     fn delete_doc(&self, kind: &str, id: Uuid) -> Result<bool> {
-        let n = self
-            .db
-            .lock()
-            .execute("DELETE FROM documents WHERE kind = ?1 AND id = ?2", params![kind, id.to_string()])?;
+        let n = self.db.lock().execute(
+            "DELETE FROM documents WHERE kind = ?1 AND id = ?2",
+            params![kind, id.to_string()],
+        )?;
         self.reload()?;
         Ok(n > 0)
     }
@@ -132,12 +138,15 @@ impl Store {
     /// Sucht eine Action nach ID oder Name (Name ohne Beachtung der Groß-/Kleinschreibung).
     pub fn find_action(&self, id_or_name: &str) -> Option<Action> {
         let actions = self.actions();
-        if let Ok(id) = Uuid::parse_str(id_or_name) {
-            if let Some(a) = actions.iter().find(|a| a.id == id) {
-                return Some(a.clone());
-            }
+        if let Ok(id) = Uuid::parse_str(id_or_name)
+            && let Some(a) = actions.iter().find(|a| a.id == id)
+        {
+            return Some(a.clone());
         }
-        actions.iter().find(|a| a.name.eq_ignore_ascii_case(id_or_name)).cloned()
+        actions
+            .iter()
+            .find(|a| a.name.eq_ignore_ascii_case(id_or_name))
+            .cloned()
     }
     pub fn put_action(&self, a: &Action) -> Result<()> {
         self.put_doc(KIND_ACTION, a.id, a)
@@ -171,7 +180,11 @@ impl Store {
     // ---------- Globale Variablen ----------
     pub fn get_global(&self, name: &str, persisted: bool) -> Option<Value> {
         let c = self.cache.read();
-        if persisted { c.globals.get(name).cloned() } else { c.temp_globals.get(name).cloned() }
+        if persisted {
+            c.globals.get(name).cloned()
+        } else {
+            c.temp_globals.get(name).cloned()
+        }
     }
 
     pub fn set_global(&self, name: &str, value: Value, persisted: bool) -> Result<()> {
@@ -183,14 +196,19 @@ impl Store {
             )?;
             self.cache.write().globals.insert(name.to_string(), value);
         } else {
-            self.cache.write().temp_globals.insert(name.to_string(), value);
+            self.cache
+                .write()
+                .temp_globals
+                .insert(name.to_string(), value);
         }
         Ok(())
     }
 
     pub fn unset_global(&self, name: &str, persisted: bool) -> Result<()> {
         if persisted {
-            self.db.lock().execute("DELETE FROM globals WHERE name = ?1", [name])?;
+            self.db
+                .lock()
+                .execute("DELETE FROM globals WHERE name = ?1", [name])?;
             self.cache.write().globals.remove(name);
         } else {
             self.cache.write().temp_globals.remove(name);
@@ -200,14 +218,20 @@ impl Store {
 
     pub fn globals(&self, persisted: bool) -> BTreeMap<String, Value> {
         let c = self.cache.read();
-        if persisted { c.globals.clone() } else { c.temp_globals.clone() }
+        if persisted {
+            c.globals.clone()
+        } else {
+            c.temp_globals.clone()
+        }
     }
 
     // ---------- Einstellungen (Tokens, OBS-Verbindung …) ----------
     pub fn setting<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
         let conn = self.db.lock();
         let raw: Option<String> = conn
-            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
+            .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
+                r.get(0)
+            })
             .optional()
             .ok()
             .flatten();
@@ -224,7 +248,9 @@ impl Store {
     }
 
     pub fn delete_setting(&self, key: &str) -> Result<()> {
-        self.db.lock().execute("DELETE FROM settings WHERE key = ?1", [key])?;
+        self.db
+            .lock()
+            .execute("DELETE FROM settings WHERE key = ?1", [key])?;
         Ok(())
     }
 }

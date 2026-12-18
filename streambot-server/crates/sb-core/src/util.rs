@@ -44,8 +44,14 @@ mod tests {
     #[test]
     fn safe_path_blocks_escape() {
         let root = Path::new("/data/files");
-        assert_eq!(safe_path(root, "a/b.txt").unwrap(), Path::new("/data/files/a/b.txt"));
-        assert_eq!(safe_path(root, "a\\b.txt").unwrap(), Path::new("/data/files/a/b.txt"));
+        assert_eq!(
+            safe_path(root, "a/b.txt").unwrap(),
+            Path::new("/data/files/a/b.txt")
+        );
+        assert_eq!(
+            safe_path(root, "a\\b.txt").unwrap(),
+            Path::new("/data/files/a/b.txt")
+        );
         assert!(safe_path(root, "../x").is_err());
         assert!(safe_path(root, "/etc/passwd").is_err());
         assert!(safe_path(root, "a/../../x").is_err());
@@ -54,6 +60,9 @@ mod tests {
     #[test]
     fn sha_matches_known_value() {
         // echo -n "abc" | sha256sum | xxd -r -p | base64
-        assert_eq!(sha256_b64("abc"), "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=");
+        assert_eq!(
+            sha256_b64("abc"),
+            "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+        );
     }
 }

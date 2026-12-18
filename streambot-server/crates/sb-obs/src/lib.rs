@@ -41,7 +41,12 @@ fn default_port() -> u16 {
 
 impl Default for ObsConfig {
     fn default() -> Self {
-        ObsConfig { enabled: false, host: default_host(), port: default_port(), password: String::new() }
+        ObsConfig {
+            enabled: false,
+            host: default_host(),
+            port: default_port(),
+            password: String::new(),
+        }
     }
 }
 
@@ -74,7 +79,11 @@ impl Obs {
 
     /// Beliebige OBS-Anfrage, z. B. `SetCurrentProgramScene` mit `{"sceneName": "Pause"}`.
     pub async fn request(&self, request_type: &str, data: Value) -> Result<Value> {
-        let tx = self.tx.lock().clone().ok_or_else(|| anyhow!("OBS ist nicht verbunden"))?;
+        let tx = self
+            .tx
+            .lock()
+            .clone()
+            .ok_or_else(|| anyhow!("OBS ist nicht verbunden"))?;
         let id = uuid::Uuid::new_v4().to_string();
         let (done_tx, done_rx) = oneshot::channel();
         self.pending.lock().insert(id.clone(), done_tx);
@@ -92,7 +101,11 @@ impl Obs {
         };
         let status = &resp["requestStatus"];
         if status["result"].as_bool() != Some(true) {
-            bail!("OBS {request_type}: {} ({})", status["comment"].as_str().unwrap_or("Fehler"), status["code"]);
+            bail!(
+                "OBS {request_type}: {} ({})",
+                status["comment"].as_str().unwrap_or("Fehler"),
+                status["code"]
+            );
         }
         Ok(resp.get("responseData").cloned().unwrap_or(Value::Null))
     }
@@ -120,7 +133,9 @@ impl Obs {
                 }
                 *me.tx.lock() = None;
                 me.pending.lock().clear();
-                me.core.bus.publish(Event::new("Obs", "Disconnected", args! {}));
+                me.core
+                    .bus
+                    .publish(Event::new("Obs", "Disconnected", args! {}));
                 if started.elapsed() > Duration::from_secs(60) {
                     backoff = 2;
                 }
@@ -132,9 +147,12 @@ impl Obs {
 
     async fn run(self: &Arc<Self>, cfg: &ObsConfig) -> Result<()> {
         let url = format!("ws://{}:{}", cfg.host, cfg.port);
-        let (ws, _) = tokio::time::timeout(Duration::from_secs(10), tokio_tungstenite::connect_async(&url))
-            .await
-            .map_err(|_| anyhow!("Zeitüberschreitung bei {url}"))??;
+        let (ws, _) = tokio::time::timeout(
+            Duration::from_secs(10),
+            tokio_tungstenite::connect_async(&url),
+        )
+        .await
+        .map_err(|_| anyhow!("Zeitüberschreitung bei {url}"))??;
         let (mut sink, mut stream) = ws.split();
 
         // Hello -> Identify -> Identified
@@ -148,9 +166,14 @@ impl Obs {
                 bail!("OBS verlangt ein Passwort");
             }
             let secret = sha256_b64(&(cfg.password.clone() + auth["salt"].as_str().unwrap_or("")));
-            identify["authentication"] = json!(sha256_b64(&(secret + auth["challenge"].as_str().unwrap_or(""))));
+            identify["authentication"] = json!(sha256_b64(
+                &(secret + auth["challenge"].as_str().unwrap_or(""))
+            ));
         }
-        sink.send(Message::Text(json!({ "op": 1, "d": identify }).to_string().into())).await?;
+        sink.send(Message::Text(
+            json!({ "op": 1, "d": identify }).to_string().into(),
+        ))
+        .await?;
         let identified = next_json(&mut stream).await?;
         if identified["op"] != 2 {
             bail!("Anmeldung bei OBS fehlgeschlagen (Passwort?)");
@@ -158,10 +181,18 @@ impl Obs {
 
         let (tx, mut rx) = mpsc::unbounded_channel::<String>();
         *self.tx.lock() = Some(tx);
-        let version = hello["d"]["obsWebSocketVersion"].as_str().unwrap_or("?").to_string();
-        self.set_state(true, &format!("verbunden mit {url} (obs-websocket {version})"));
+        let version = hello["d"]["obsWebSocketVersion"]
+            .as_str()
+            .unwrap_or("?")
+            .to_string();
+        self.set_state(
+            true,
+            &format!("verbunden mit {url} (obs-websocket {version})"),
+        );
         tracing::info!("OBS verbunden ({url})");
-        self.core.bus.publish(Event::new("Obs", "Connected", args! { "host" => cfg.host }));
+        self.core
+            .bus
+            .publish(Event::new("Obs", "Connected", args! { "host" => cfg.host }));
 
         loop {
             tokio::select! {
@@ -201,13 +232,25 @@ impl Obs {
         let bus = &self.core.bus;
         match typ.as_str() {
             "CurrentProgramSceneChanged" => {
-                bus.publish(Event::new("Obs", "SceneChanged", args! { "sceneName" => data["sceneName"], "scene" => data["sceneName"] }));
+                bus.publish(Event::new(
+                    "Obs",
+                    "SceneChanged",
+                    args! { "sceneName" => data["sceneName"], "scene" => data["sceneName"] },
+                ));
             }
             "StreamStateChanged" | "RecordStateChanged" => {
-                let what = if typ.starts_with("Stream") { "Streaming" } else { "Recording" };
+                let what = if typ.starts_with("Stream") {
+                    "Streaming"
+                } else {
+                    "Recording"
+                };
                 match data["outputState"].as_str().unwrap_or("") {
-                    "OBS_WEBSOCKET_OUTPUT_STARTED" => bus.publish(Event::new("Obs", &format!("{what}Started"), a.clone())),
-                    "OBS_WEBSOCKET_OUTPUT_STOPPED" => bus.publish(Event::new("Obs", &format!("{what}Stopped"), a.clone())),
+                    "OBS_WEBSOCKET_OUTPUT_STARTED" => {
+                        bus.publish(Event::new("Obs", &format!("{what}Started"), a.clone()))
+                    }
+                    "OBS_WEBSOCKET_OUTPUT_STOPPED" => {
+                        bus.publish(Event::new("Obs", &format!("{what}Stopped"), a.clone()))
+                    }
                     _ => {}
                 }
             }
@@ -268,53 +311,134 @@ fn register_ops(core: &CoreRef, obs: &Arc<Obs>) {
         o.publish_status();
         Ok(o.core.status().get("obs").cloned().unwrap_or(Value::Null))
     });
-    op!(core, obs, "obs.configure", "Verbindung einstellen. {enabled, host, port, password?}", |o, v| {
-        let mut cfg = o.config();
-        if let Some(e) = v.get("enabled").and_then(|x| x.as_bool()) {
-            cfg.enabled = e;
+    op!(
+        core,
+        obs,
+        "obs.configure",
+        "Verbindung einstellen. {enabled, host, port, password?}",
+        |o, v| {
+            let mut cfg = o.config();
+            if let Some(e) = v.get("enabled").and_then(|x| x.as_bool()) {
+                cfg.enabled = e;
+            }
+            if let Some(h) = v.get("host").and_then(|x| x.as_str()) {
+                cfg.host = h.trim().to_string();
+            }
+            if let Some(port) = v
+                .get("port")
+                .and_then(|x| x.as_u64().or_else(|| x.as_str()?.parse().ok()))
+            {
+                cfg.port = port as u16;
+            }
+            if let Some(pw) = v.get("password").and_then(|x| x.as_str()) {
+                cfg.password = pw.to_string();
+            }
+            o.core.store.set_setting(SETTINGS_KEY, &cfg)?;
+            o.restart.notify_one();
+            o.publish_status();
+            Ok(Value::Null)
         }
-        if let Some(h) = v.get("host").and_then(|x| x.as_str()) {
-            cfg.host = h.trim().to_string();
+    );
+    op!(
+        core,
+        obs,
+        "obs.request",
+        "Beliebige OBS-Anfrage. {requestType, requestData?}",
+        |o, v| {
+            o.request(
+                &p(&v, "requestType"),
+                v.get("requestData").cloned().unwrap_or(json!({})),
+            )
+            .await
         }
-        if let Some(port) = v.get("port").and_then(|x| x.as_u64().or_else(|| x.as_str()?.parse().ok())) {
-            cfg.port = port as u16;
+    );
+    op!(
+        core,
+        obs,
+        "obs.setScene",
+        "Szene wechseln. {scene}",
+        |o, v| {
+            o.request(
+                "SetCurrentProgramScene",
+                json!({ "sceneName": p(&v, "scene") }),
+            )
+            .await
         }
-        if let Some(pw) = v.get("password").and_then(|x| x.as_str()) {
-            cfg.password = pw.to_string();
+    );
+    op!(
+        core,
+        obs,
+        "obs.getCurrentScene",
+        "Aktuelle Szene",
+        |o, _v| {
+            let r = o.request("GetCurrentProgramScene", json!({})).await?;
+            Ok(r.get("currentProgramSceneName")
+                .or(r.get("sceneName"))
+                .cloned()
+                .unwrap_or(Value::Null))
         }
-        o.core.store.set_setting(SETTINGS_KEY, &cfg)?;
-        o.restart.notify_one();
-        o.publish_status();
-        Ok(Value::Null)
-    });
-    op!(core, obs, "obs.request", "Beliebige OBS-Anfrage. {requestType, requestData?}", |o, v| {
-        o.request(&p(&v, "requestType"), v.get("requestData").cloned().unwrap_or(json!({}))).await
-    });
-    op!(core, obs, "obs.setScene", "Szene wechseln. {scene}", |o, v| {
-        o.request("SetCurrentProgramScene", json!({ "sceneName": p(&v, "scene") })).await
-    });
-    op!(core, obs, "obs.getCurrentScene", "Aktuelle Szene", |o, _v| {
-        let r = o.request("GetCurrentProgramScene", json!({})).await?;
-        Ok(r.get("currentProgramSceneName").or(r.get("sceneName")).cloned().unwrap_or(Value::Null))
-    });
-    op!(core, obs, "obs.setSourceVisibility", "Quelle ein-/ausblenden. {scene, source, visible}", |o, v| {
-        let scene = p(&v, "scene");
-        let item = o.request("GetSceneItemId", json!({ "sceneName": scene, "sourceName": p(&v, "source") })).await?;
-        let visible = v.get("visible").and_then(|x| x.as_bool()).unwrap_or(true);
-        o.request("SetSceneItemEnabled", json!({ "sceneName": scene, "sceneItemId": item["sceneItemId"], "sceneItemEnabled": visible })).await
-    });
-    op!(core, obs, "obs.setFilterState", "Filter an/aus. {source, filter, enabled}", |o, v| {
-        let enabled = v.get("enabled").and_then(|x| x.as_bool()).unwrap_or(true);
-        o.request("SetSourceFilterEnabled", json!({ "sourceName": p(&v, "source"), "filterName": p(&v, "filter"), "filterEnabled": enabled })).await
-    });
-    op!(core, obs, "obs.setInputMute", "Audioquelle stumm. {input, muted}", |o, v| {
-        let muted = v.get("muted").and_then(|x| x.as_bool()).unwrap_or(true);
-        o.request("SetInputMute", json!({ "inputName": p(&v, "input"), "inputMuted": muted })).await
-    });
-    op!(core, obs, "obs.startStream", "Stream starten", |o, _v| o.request("StartStream", json!({})).await);
-    op!(core, obs, "obs.stopStream", "Stream beenden", |o, _v| o.request("StopStream", json!({})).await);
-    op!(core, obs, "obs.startRecording", "Aufnahme starten", |o, _v| o.request("StartRecord", json!({})).await);
-    op!(core, obs, "obs.stopRecording", "Aufnahme beenden", |o, _v| o.request("StopRecord", json!({})).await);
+    );
+    op!(
+        core,
+        obs,
+        "obs.setSourceVisibility",
+        "Quelle ein-/ausblenden. {scene, source, visible}",
+        |o, v| {
+            let scene = p(&v, "scene");
+            let item = o
+                .request(
+                    "GetSceneItemId",
+                    json!({ "sceneName": scene, "sourceName": p(&v, "source") }),
+                )
+                .await?;
+            let visible = v.get("visible").and_then(|x| x.as_bool()).unwrap_or(true);
+            o.request("SetSceneItemEnabled", json!({ "sceneName": scene, "sceneItemId": item["sceneItemId"], "sceneItemEnabled": visible })).await
+        }
+    );
+    op!(
+        core,
+        obs,
+        "obs.setFilterState",
+        "Filter an/aus. {source, filter, enabled}",
+        |o, v| {
+            let enabled = v.get("enabled").and_then(|x| x.as_bool()).unwrap_or(true);
+            o.request("SetSourceFilterEnabled", json!({ "sourceName": p(&v, "source"), "filterName": p(&v, "filter"), "filterEnabled": enabled })).await
+        }
+    );
+    op!(
+        core,
+        obs,
+        "obs.setInputMute",
+        "Audioquelle stumm. {input, muted}",
+        |o, v| {
+            let muted = v.get("muted").and_then(|x| x.as_bool()).unwrap_or(true);
+            o.request(
+                "SetInputMute",
+                json!({ "inputName": p(&v, "input"), "inputMuted": muted }),
+            )
+            .await
+        }
+    );
+    op!(core, obs, "obs.startStream", "Stream starten", |o, _v| o
+        .request("StartStream", json!({}))
+        .await);
+    op!(core, obs, "obs.stopStream", "Stream beenden", |o, _v| o
+        .request("StopStream", json!({}))
+        .await);
+    op!(
+        core,
+        obs,
+        "obs.startRecording",
+        "Aufnahme starten",
+        |o, _v| o.request("StartRecord", json!({})).await
+    );
+    op!(
+        core,
+        obs,
+        "obs.stopRecording",
+        "Aufnahme beenden",
+        |o, _v| o.request("StopRecord", json!({})).await
+    );
 }
 
 #[cfg(test)]
@@ -332,31 +456,57 @@ mod tests {
             let mut ws = tokio_tungstenite::accept_async(sock).await.unwrap();
             let (salt, challenge) = ("c2FsdA==", "Y2hhbGxlbmdl");
             ws.send(Message::Text(json!({ "op": 0, "d": { "obsWebSocketVersion": "5.5.0", "rpcVersion": 1, "authentication": { "salt": salt, "challenge": challenge } } }).to_string().into())).await.unwrap();
-            let ident: Value = serde_json::from_str(ws.next().await.unwrap().unwrap().to_text().unwrap()).unwrap();
+            let ident: Value =
+                serde_json::from_str(ws.next().await.unwrap().unwrap().to_text().unwrap()).unwrap();
             let expected = sha256_b64(&(sha256_b64(&format!("geheim{salt}")) + challenge));
             assert_eq!(ident["d"]["authentication"], json!(expected));
-            ws.send(Message::Text(json!({ "op": 2, "d": { "negotiatedRpcVersion": 1 } }).to_string().into())).await.unwrap();
+            ws.send(Message::Text(
+                json!({ "op": 2, "d": { "negotiatedRpcVersion": 1 } })
+                    .to_string()
+                    .into(),
+            ))
+            .await
+            .unwrap();
             while let Some(Ok(m)) = ws.next().await {
                 let req: Value = serde_json::from_str(m.to_text().unwrap()).unwrap();
                 assert_eq!(req["d"]["requestType"], json!("SetCurrentProgramScene"));
                 let resp = json!({ "op": 7, "d": { "requestType": "SetCurrentProgramScene", "requestId": req["d"]["requestId"], "requestStatus": { "result": true, "code": 100 } } });
-                ws.send(Message::Text(resp.to_string().into())).await.unwrap();
+                ws.send(Message::Text(resp.to_string().into()))
+                    .await
+                    .unwrap();
                 ws.send(Message::Text(json!({ "op": 5, "d": { "eventType": "CurrentProgramSceneChanged", "eventIntent": 4, "eventData": { "sceneName": "Pause" } } }).to_string().into())).await.unwrap();
             }
         });
 
         let core = Core::new(Config::from_env(), Store::in_memory().unwrap());
-        core.store.set_setting(SETTINGS_KEY, &ObsConfig { enabled: true, host: "127.0.0.1".into(), port, password: "geheim".into() }).unwrap();
+        core.store
+            .set_setting(
+                SETTINGS_KEY,
+                &ObsConfig {
+                    enabled: true,
+                    host: "127.0.0.1".into(),
+                    port,
+                    password: "geheim".into(),
+                },
+            )
+            .unwrap();
         let mut rx = core.bus.subscribe();
         let _obs = start(&core);
         for _ in 0..100 {
-            if core.call_op("obs.setScene", json!({ "scene": "Pause" })).await.is_ok() {
+            if core
+                .call_op("obs.setScene", json!({ "scene": "Pause" }))
+                .await
+                .is_ok()
+            {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         loop {
-            let ev = tokio::time::timeout(Duration::from_secs(5), rx.recv()).await.unwrap().unwrap();
+            let ev = tokio::time::timeout(Duration::from_secs(5), rx.recv())
+                .await
+                .unwrap()
+                .unwrap();
             if ev.name() == "Obs.SceneChanged" {
                 assert_eq!(ev.args["sceneName"], json!("Pause"));
                 break;

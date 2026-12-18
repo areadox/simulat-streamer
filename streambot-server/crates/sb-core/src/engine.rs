@@ -1,10 +1,10 @@
 //! Action-Engine: Trigger auswerten, Warteschlangen, Sub-Actions ausführen.
 
+use crate::CoreRef;
 use crate::event::{Args, Event};
 use crate::model::{Action, CompareOp, SubAction, SubActionEntry, Trigger};
 use crate::util::value_to_text;
 use crate::vars::{substitute, substitute_value};
-use crate::CoreRef;
 use anyhow::{Result, anyhow, bail};
 use rand::Rng;
 use serde_json::{Value, json};
@@ -62,7 +62,9 @@ fn trigger_matches(t: &Trigger, ev: &Event) -> bool {
         return false;
     }
     let (src, kind) = t.kind.split_once('.').unwrap_or((t.kind.as_str(), ""));
-    if !src.eq_ignore_ascii_case(&ev.source) || !(kind == "*" || kind.eq_ignore_ascii_case(&ev.kind)) {
+    if !src.eq_ignore_ascii_case(&ev.source)
+        || !(kind == "*" || kind.eq_ignore_ascii_case(&ev.kind))
+    {
         return false;
     }
     t.filter.iter().all(|(k, want)| {
@@ -92,7 +94,12 @@ impl crate::Core {
 
     /// Action über Name oder ID starten. Mit `wait` wird auf das Ende gewartet
     /// und die Argumente am Ende werden zurückgegeben.
-    pub async fn run_action(self: &Arc<Self>, id_or_name: &str, args: Args, wait: bool) -> Result<Option<Args>> {
+    pub async fn run_action(
+        self: &Arc<Self>,
+        id_or_name: &str,
+        args: Args,
+        wait: bool,
+    ) -> Result<Option<Args>> {
         let action = self
             .store
             .find_action(id_or_name)
@@ -100,7 +107,13 @@ impl crate::Core {
         self.run_action_inner(action, args, wait, 0).await
     }
 
-    async fn run_action_inner(self: &Arc<Self>, action: Action, args: Args, wait: bool, depth: u32) -> Result<Option<Args>> {
+    async fn run_action_inner(
+        self: &Arc<Self>,
+        action: Action,
+        args: Args,
+        wait: bool,
+        depth: u32,
+    ) -> Result<Option<Args>> {
         if depth > MAX_DEPTH {
             bail!("Zu viele verschachtelte Actions (Endlosschleife?)");
         }
@@ -115,8 +128,19 @@ impl crate::Core {
         Ok(None)
     }
 
-    fn enqueue(self: &Arc<Self>, action: Action, args: Args, depth: u32, done: Option<oneshot::Sender<Result<Args>>>) {
-        let job = Job { action, args, depth, done };
+    fn enqueue(
+        self: &Arc<Self>,
+        action: Action,
+        args: Args,
+        depth: u32,
+        done: Option<oneshot::Sender<Result<Args>>>,
+    ) {
+        let job = Job {
+            action,
+            args,
+            depth,
+            done,
+        };
         match job.action.queue.clone().filter(|q| !q.trim().is_empty()) {
             None => {
                 let core = self.clone();
@@ -152,12 +176,21 @@ impl crate::Core {
     }
 
     /// Führt eine Action aus und gibt die Argumente am Ende zurück.
-    pub async fn execute(self: &Arc<Self>, action: Action, mut args: Args, depth: u32) -> Result<Args> {
+    pub async fn execute(
+        self: &Arc<Self>,
+        action: Action,
+        mut args: Args,
+        depth: u32,
+    ) -> Result<Args> {
         args.insert("actionId".into(), json!(action.id));
         args.insert("actionName".into(), json!(action.name));
         args.insert("runningActionId".into(), json!(uuid::Uuid::new_v4()));
         tracing::info!("Action „{}“ startet", action.name);
-        let mut ctx = RunCtx { args, depth, action_name: action.name.clone() };
+        let mut ctx = RunCtx {
+            args,
+            depth,
+            action_name: action.name.clone(),
+        };
         self.run_list(&action.sub_actions, &mut ctx).await?;
         Ok(ctx.args)
     }
@@ -181,18 +214,32 @@ impl crate::Core {
     async fn run_one(self: &Arc<Self>, sa: &SubAction, ctx: &mut RunCtx) -> Result<Flow> {
         let s = |t: &str, ctx: &RunCtx| substitute(t, &ctx.args, &self.store);
         match sa {
-            SubAction::Delay { ms } => tokio::time::sleep(std::time::Duration::from_millis(*ms)).await,
+            SubAction::Delay { ms } => {
+                tokio::time::sleep(std::time::Duration::from_millis(*ms)).await
+            }
             SubAction::Comment { .. } => {}
-            SubAction::Log { message } => tracing::info!(target: "action", "[{}] {}", ctx.action_name, s(message, ctx)),
+            SubAction::Log { message } => {
+                tracing::info!(target: "action", "[{}] {}", ctx.action_name, s(message, ctx))
+            }
             SubAction::SetArgument { name, value } => {
                 let v = s(value, ctx);
                 ctx.args.insert(name.clone(), Value::String(v));
             }
-            SubAction::SetGlobal { name, value, persisted } => {
+            SubAction::SetGlobal {
+                name,
+                value,
+                persisted,
+            } => {
                 let v = s(value, ctx);
-                self.store.set_global(&s(name, ctx), Value::String(v), *persisted)?;
+                self.store
+                    .set_global(&s(name, ctx), Value::String(v), *persisted)?;
             }
-            SubAction::GetGlobal { name, into, persisted, default } => {
+            SubAction::GetGlobal {
+                name,
+                into,
+                persisted,
+                default,
+            } => {
                 let name = s(name, ctx);
                 let v = self
                     .store
@@ -207,21 +254,39 @@ impl crate::Core {
                     .store
                     .find_action(&target)
                     .ok_or_else(|| anyhow!("Action nicht gefunden: {target}"))?;
-                if let Some(out) = self.run_action_inner(a, ctx.args.clone(), *wait, ctx.depth + 1).await? {
+                if let Some(out) = self
+                    .run_action_inner(a, ctx.args.clone(), *wait, ctx.depth + 1)
+                    .await?
+                {
                     ctx.args = out;
                 }
             }
-            SubAction::If { left, op, right, then, otherwise } => {
+            SubAction::If {
+                left,
+                op,
+                right,
+                then,
+                otherwise,
+            } => {
                 let ok = compare(&s(left, ctx), *op, &s(right, ctx));
                 let branch = if ok { then } else { otherwise };
                 return self.run_list(branch, ctx).await;
             }
-            SubAction::While { left, op, right, body, max_iterations } => {
+            SubAction::While {
+                left,
+                op,
+                right,
+                body,
+                max_iterations,
+            } => {
                 let mut n = 0;
                 while compare(&s(left, ctx), *op, &s(right, ctx)) {
                     n += 1;
                     if n > *max_iterations {
-                        tracing::warn!("[{}] Schleife nach {max_iterations} Durchläufen abgebrochen", ctx.action_name);
+                        tracing::warn!(
+                            "[{}] Schleife nach {max_iterations} Durchläufen abgebrochen",
+                            ctx.action_name
+                        );
                         break;
                     }
                     match self.run_list(body, ctx).await? {
@@ -234,20 +299,40 @@ impl crate::Core {
             SubAction::Break => return Ok(Flow::Break),
             SubAction::LoopBreak => return Ok(Flow::LoopBreak),
             SubAction::RandomNumber { min, max, into } => {
-                let (lo, hi) = if min <= max { (*min, *max) } else { (*max, *min) };
+                let (lo, hi) = if min <= max {
+                    (*min, *max)
+                } else {
+                    (*max, *min)
+                };
                 let n = rand::rng().random_range(lo..=hi);
                 ctx.args.insert(into.clone(), json!(n));
             }
-            SubAction::FetchUrl { url, into, parse_json } => {
+            SubAction::FetchUrl {
+                url,
+                into,
+                parse_json,
+            } => {
                 let text = self.http.get(s(url, ctx)).send().await?.text().await?;
-                let v = if *parse_json { serde_json::from_str(&text).unwrap_or(Value::String(text)) } else { Value::String(text) };
+                let v = if *parse_json {
+                    serde_json::from_str(&text).unwrap_or(Value::String(text))
+                } else {
+                    Value::String(text)
+                };
                 ctx.args.insert(into.clone(), v);
             }
-            SubAction::ReadFile { path, into, random_line } => {
+            SubAction::ReadFile {
+                path,
+                into,
+                random_line,
+            } => {
                 let text = self.read_text(&s(path, ctx)).await?.unwrap_or_default();
                 let v = if *random_line {
                     let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
-                    if lines.is_empty() { String::new() } else { lines[rand::rng().random_range(0..lines.len())].to_string() }
+                    if lines.is_empty() {
+                        String::new()
+                    } else {
+                        lines[rand::rng().random_range(0..lines.len())].to_string()
+                    }
                 } else {
                     text
                 };
@@ -258,13 +343,22 @@ impl crate::Core {
                 if *append {
                     t.push('\n');
                 }
-                self.write_bytes(&s(path, ctx), t.as_bytes(), *append).await?;
+                self.write_bytes(&s(path, ctx), t.as_bytes(), *append)
+                    .await?;
             }
             SubAction::BroadcastJson { json } => self.broadcast_json(&s(json, ctx)),
             SubAction::Script { code, name } => {
-                let runner = self.script_runner().ok_or_else(|| anyhow!("Keine Skript-Unterstützung geladen"))?;
-                let label = if name.is_empty() { ctx.action_name.clone() } else { name.clone() };
-                let (go_on, args) = runner.run(self.clone(), &label, code, ctx.args.clone()).await?;
+                let runner = self
+                    .script_runner()
+                    .ok_or_else(|| anyhow!("Keine Skript-Unterstützung geladen"))?;
+                let label = if name.is_empty() {
+                    ctx.action_name.clone()
+                } else {
+                    name.clone()
+                };
+                let (go_on, args) = runner
+                    .run(self.clone(), &label, code, ctx.args.clone())
+                    .await?;
                 ctx.args = args;
                 if !go_on {
                     return Ok(Flow::Break);
@@ -283,7 +377,12 @@ impl crate::Core {
 }
 
 pub fn compare(left: &str, op: CompareOp, right: &str) -> bool {
-    let num = || Some((left.trim().parse::<f64>().ok()?, right.trim().parse::<f64>().ok()?));
+    let num = || {
+        Some((
+            left.trim().parse::<f64>().ok()?,
+            right.trim().parse::<f64>().ok()?,
+        ))
+    };
     let lc = left.to_lowercase();
     let rc = right.to_lowercase();
     match op {
@@ -328,73 +427,128 @@ fn str_param(p: &Value, key: &str) -> Result<String> {
 /// Eingebaute Funktionen, die Sub-Action `call`, Skripte und die API nutzen können.
 pub(crate) fn register_core_ops(core: &CoreRef) {
     crate::files::register_file_ops(core);
-    core.register_op("core.broadcastJson", "JSON an WebSocket-Clients senden (General.Custom). {json}", |c, p| async move {
-        let json = match p.get("json") {
-            Some(Value::String(s)) => s.clone(),
-            Some(other) => other.to_string(),
-            None => bail!("Parameter „json“ fehlt"),
-        };
-        c.broadcast_json(&json);
-        Ok(Value::Null)
-    });
-    core.register_op("core.log", "Ins Log schreiben. {message, level?}", |_, p| async move {
-        let msg = str_param(&p, "message")?;
-        match p.get("level").and_then(|l| l.as_str()).unwrap_or("info") {
-            "error" => tracing::error!(target: "action", "{msg}"),
-            "warn" => tracing::warn!(target: "action", "{msg}"),
-            "debug" | "verbose" => tracing::debug!(target: "action", "{msg}"),
-            _ => tracing::info!(target: "action", "{msg}"),
-        }
-        Ok(Value::Null)
-    });
-    core.register_op("core.runAction", "Action starten. {action, args?, wait?}", |c, p| async move {
-        let name = str_param(&p, "action")?;
-        let args = p.get("args").and_then(|a| a.as_object()).cloned().unwrap_or_default();
-        let wait = p.get("wait").and_then(|w| w.as_bool()).unwrap_or(false);
-        let out = c.run_action(&name, args, wait).await?;
-        Ok(out.map(Value::Object).unwrap_or(Value::Null))
-    });
-    core.register_op("core.getGlobal", "Globale Variable lesen. {name, persisted?}", |c, p| async move {
-        let persisted = p.get("persisted").and_then(|v| v.as_bool()).unwrap_or(true);
-        Ok(c.store.get_global(&str_param(&p, "name")?, persisted).unwrap_or(Value::Null))
-    });
-    core.register_op("core.setGlobal", "Globale Variable setzen. {name, value, persisted?}", |c, p| async move {
-        let persisted = p.get("persisted").and_then(|v| v.as_bool()).unwrap_or(true);
-        c.store.set_global(&str_param(&p, "name")?, p.get("value").cloned().unwrap_or(Value::Null), persisted)?;
-        Ok(Value::Null)
-    });
-    core.register_op("core.unsetGlobal", "Globale Variable löschen. {name, persisted?}", |c, p| async move {
-        let persisted = p.get("persisted").and_then(|v| v.as_bool()).unwrap_or(true);
-        c.store.unset_global(&str_param(&p, "name")?, persisted)?;
-        Ok(Value::Null)
-    });
-    core.register_op("core.emit", "Eigenes Ereignis auslösen (Custom Event Trigger). {source?, type, args?}", |c, p| async move {
-        let source = p.get("source").map(value_to_text).unwrap_or_else(|| "Custom".into());
-        let kind = str_param(&p, "type")?;
-        let args = p.get("args").and_then(|a| a.as_object()).cloned().unwrap_or_default();
-        c.bus.publish(Event::new(&source, &kind, args));
-        Ok(Value::Null)
-    });
-    core.register_op("core.fetchUrl", "URL abrufen. {url, method?, body?, headers?}", |c, p| async move {
-        let url = str_param(&p, "url")?;
-        let method = p.get("method").map(value_to_text).unwrap_or_else(|| "GET".into());
-        let mut req = c.http.request(method.parse().map_err(|_| anyhow!("Methode {method}"))?, url);
-        if let Some(Value::Object(h)) = p.get("headers") {
-            for (k, v) in h {
-                req = req.header(k, value_to_text(v));
-            }
-        }
-        if let Some(body) = p.get("body") {
-            req = match body {
-                Value::String(s) => req.body(s.clone()),
-                other => req.json(other),
+    core.register_op(
+        "core.broadcastJson",
+        "JSON an WebSocket-Clients senden (General.Custom). {json}",
+        |c, p| async move {
+            let json = match p.get("json") {
+                Some(Value::String(s)) => s.clone(),
+                Some(other) => other.to_string(),
+                None => bail!("Parameter „json“ fehlt"),
             };
-        }
-        let resp = req.send().await?;
-        let status = resp.status().as_u16();
-        let text = resp.text().await?;
-        Ok(json!({ "status": status, "body": text }))
-    });
+            c.broadcast_json(&json);
+            Ok(Value::Null)
+        },
+    );
+    core.register_op(
+        "core.log",
+        "Ins Log schreiben. {message, level?}",
+        |_, p| async move {
+            let msg = str_param(&p, "message")?;
+            match p.get("level").and_then(|l| l.as_str()).unwrap_or("info") {
+                "error" => tracing::error!(target: "action", "{msg}"),
+                "warn" => tracing::warn!(target: "action", "{msg}"),
+                "debug" | "verbose" => tracing::debug!(target: "action", "{msg}"),
+                _ => tracing::info!(target: "action", "{msg}"),
+            }
+            Ok(Value::Null)
+        },
+    );
+    core.register_op(
+        "core.runAction",
+        "Action starten. {action, args?, wait?}",
+        |c, p| async move {
+            let name = str_param(&p, "action")?;
+            let args = p
+                .get("args")
+                .and_then(|a| a.as_object())
+                .cloned()
+                .unwrap_or_default();
+            let wait = p.get("wait").and_then(|w| w.as_bool()).unwrap_or(false);
+            let out = c.run_action(&name, args, wait).await?;
+            Ok(out.map(Value::Object).unwrap_or(Value::Null))
+        },
+    );
+    core.register_op(
+        "core.getGlobal",
+        "Globale Variable lesen. {name, persisted?}",
+        |c, p| async move {
+            let persisted = p.get("persisted").and_then(|v| v.as_bool()).unwrap_or(true);
+            Ok(c.store
+                .get_global(&str_param(&p, "name")?, persisted)
+                .unwrap_or(Value::Null))
+        },
+    );
+    core.register_op(
+        "core.setGlobal",
+        "Globale Variable setzen. {name, value, persisted?}",
+        |c, p| async move {
+            let persisted = p.get("persisted").and_then(|v| v.as_bool()).unwrap_or(true);
+            c.store.set_global(
+                &str_param(&p, "name")?,
+                p.get("value").cloned().unwrap_or(Value::Null),
+                persisted,
+            )?;
+            Ok(Value::Null)
+        },
+    );
+    core.register_op(
+        "core.unsetGlobal",
+        "Globale Variable löschen. {name, persisted?}",
+        |c, p| async move {
+            let persisted = p.get("persisted").and_then(|v| v.as_bool()).unwrap_or(true);
+            c.store.unset_global(&str_param(&p, "name")?, persisted)?;
+            Ok(Value::Null)
+        },
+    );
+    core.register_op(
+        "core.emit",
+        "Eigenes Ereignis auslösen (Custom Event Trigger). {source?, type, args?}",
+        |c, p| async move {
+            let source = p
+                .get("source")
+                .map(value_to_text)
+                .unwrap_or_else(|| "Custom".into());
+            let kind = str_param(&p, "type")?;
+            let args = p
+                .get("args")
+                .and_then(|a| a.as_object())
+                .cloned()
+                .unwrap_or_default();
+            c.bus.publish(Event::new(&source, &kind, args));
+            Ok(Value::Null)
+        },
+    );
+    core.register_op(
+        "core.fetchUrl",
+        "URL abrufen. {url, method?, body?, headers?}",
+        |c, p| async move {
+            let url = str_param(&p, "url")?;
+            let method = p
+                .get("method")
+                .map(value_to_text)
+                .unwrap_or_else(|| "GET".into());
+            let mut req = c.http.request(
+                method.parse().map_err(|_| anyhow!("Methode {method}"))?,
+                url,
+            );
+            if let Some(Value::Object(h)) = p.get("headers") {
+                for (k, v) in h {
+                    req = req.header(k, value_to_text(v));
+                }
+            }
+            if let Some(body) = p.get("body") {
+                req = match body {
+                    Value::String(s) => req.body(s.clone()),
+                    other => req.json(other),
+                };
+            }
+            let resp = req.send().await?;
+            let status = resp.status().as_u16();
+            let text = resp.text().await?;
+            Ok(json!({ "status": status, "body": text }))
+        },
+    );
     core.register_op("core.wait", "Warten. {ms}", |_, p| async move {
         let ms = p.get("ms").and_then(|v| v.as_u64()).unwrap_or(0);
         tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
@@ -461,7 +615,8 @@ mod tests {
         .unwrap();
         core.store.put_action(&action).unwrap();
         spawn(core.clone());
-        core.bus.publish(Event::new("Twitch", "Follow", args! { "user" => "Neu" }));
+        core.bus
+            .publish(Event::new("Twitch", "Follow", args! { "user" => "Neu" }));
         for _ in 0..50 {
             if core.store.get_global("letzter", false).is_some() {
                 break;
@@ -475,8 +630,14 @@ mod tests {
     async fn files_stay_in_folder() {
         let core = test_core();
         core.write_bytes("a/b.txt", b"hallo", false).await.unwrap();
-        assert_eq!(core.read_text("a/b.txt").await.unwrap().as_deref(), Some("hallo"));
+        assert_eq!(
+            core.read_text("a/b.txt").await.unwrap().as_deref(),
+            Some("hallo")
+        );
         assert!(core.read_text("../geheim").await.is_err());
-        assert_eq!(core.list_files("a", &["txt".into()]).await.unwrap(), vec!["b.txt".to_string()]);
+        assert_eq!(
+            core.list_files("a", &["txt".into()]).await.unwrap(),
+            vec!["b.txt".to_string()]
+        );
     }
 }

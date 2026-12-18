@@ -20,7 +20,10 @@ pub struct JsRunner {
 
 impl Default for JsRunner {
     fn default() -> Self {
-        JsRunner { timeout: Duration::from_secs(60), memory_limit: 128 * 1024 * 1024 }
+        JsRunner {
+            timeout: Duration::from_secs(60),
+            memory_limit: 128 * 1024 * 1024,
+        }
     }
 }
 
@@ -30,7 +33,10 @@ impl ScriptRunner for JsRunner {
         let handle = tokio::runtime::Handle::current();
         let (name, code) = (name.to_string(), code.to_string());
         let (timeout, mem) = (self.timeout, self.memory_limit);
-        tokio::task::spawn_blocking(move || run_blocking(handle, core, &name, &code, args, timeout, mem)).await?
+        tokio::task::spawn_blocking(move || {
+            run_blocking(handle, core, &name, &code, args, timeout, mem)
+        })
+        .await?
     }
 }
 
@@ -123,7 +129,10 @@ mod tests {
                 CPH.WriteFile('t/x.txt', 'inhalt');
                 return CPH.ReadFile('t/x.txt') === 'inhalt';
             }"#;
-        let (ok, out) = JsRunner::default().run(c.clone(), "Test", code, args! { "user" => "Thomas" }).await.unwrap();
+        let (ok, out) = JsRunner::default()
+            .run(c.clone(), "Test", code, args! { "user" => "Thomas" })
+            .await
+            .unwrap();
         assert!(ok);
         assert_eq!(out["gruss"], json!("Hallo Thomas"));
         assert_eq!(c.store.get_global("zaehler", true), Some(json!(1)));
@@ -135,14 +144,32 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn errors_and_timeouts() {
         let c = core();
-        let e = JsRunner::default().run(c.clone(), "T", "throw new Error('kaputt')", Args::new()).await.unwrap_err();
+        let e = JsRunner::default()
+            .run(c.clone(), "T", "throw new Error('kaputt')", Args::new())
+            .await
+            .unwrap_err();
         assert!(e.to_string().contains("kaputt"), "{e}");
-        let e = JsRunner::default().run(c.clone(), "T", "CPH.SendMessage('x')", Args::new()).await.unwrap_err();
+        let e = JsRunner::default()
+            .run(c.clone(), "T", "CPH.SendMessage('x')", Args::new())
+            .await
+            .unwrap_err();
         assert!(e.to_string().contains("twitch.sendMessage"), "{e}");
-        let r = JsRunner { timeout: Duration::from_millis(200), ..Default::default() };
-        let e = r.run(c.clone(), "T", "while(true){}", Args::new()).await.unwrap_err();
-        assert!(e.to_string().contains("abgebrochen") || e.to_string().contains("interrupted"), "{e}");
-        let (ok, _) = JsRunner::default().run(c, "T", "function execute(){ return false; }", Args::new()).await.unwrap();
+        let r = JsRunner {
+            timeout: Duration::from_millis(200),
+            ..Default::default()
+        };
+        let e = r
+            .run(c.clone(), "T", "while(true){}", Args::new())
+            .await
+            .unwrap_err();
+        assert!(
+            e.to_string().contains("abgebrochen") || e.to_string().contains("interrupted"),
+            "{e}"
+        );
+        let (ok, _) = JsRunner::default()
+            .run(c, "T", "function execute(){ return false; }", Args::new())
+            .await
+            .unwrap();
         assert!(!ok);
     }
 }

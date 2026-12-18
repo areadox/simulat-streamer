@@ -26,7 +26,11 @@ impl Core {
         }
         if append {
             use tokio::io::AsyncWriteExt;
-            let mut f = tokio::fs::OpenOptions::new().create(true).append(true).open(&p).await?;
+            let mut f = tokio::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&p)
+                .await?;
             f.write_all(data).await?;
         } else {
             // erst in eine Temp-Datei, dann umbenennen: nie halb geschriebene Dateien
@@ -34,7 +38,9 @@ impl Core {
                 "{}.tmp",
                 p.extension().and_then(|e| e.to_str()).unwrap_or("")
             ));
-            tokio::fs::write(&tmp, data).await.with_context(|| format!("Datei {rel} schreiben"))?;
+            tokio::fs::write(&tmp, data)
+                .await
+                .with_context(|| format!("Datei {rel} schreiben"))?;
             tokio::fs::rename(&tmp, &p).await?;
         }
         Ok(())
@@ -55,7 +61,11 @@ impl Core {
             }
             let name = entry.file_name().to_string_lossy().to_string();
             let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
-            if extensions.is_empty() || extensions.iter().any(|e| e.trim_start_matches('.').eq_ignore_ascii_case(&ext)) {
+            if extensions.is_empty()
+                || extensions
+                    .iter()
+                    .any(|e| e.trim_start_matches('.').eq_ignore_ascii_case(&ext))
+            {
                 out.push(name);
             }
         }
@@ -83,71 +93,117 @@ fn p_str(p: &serde_json::Value, key: &str) -> Result<String> {
 pub(crate) fn register_file_ops(core: &crate::CoreRef) {
     use base64::Engine as _;
     use serde_json::{Value, json};
-    core.register_op("files.readText", "Textdatei lesen (null, wenn nicht vorhanden). {path}", |c, p| async move {
-        Ok(c.read_text(&p_str(&p, "path")?).await?.map(Value::String).unwrap_or(Value::Null))
-    });
-    core.register_op("files.writeText", "Textdatei schreiben. {path, text, append?}", |c, p| async move {
-        let append = p.get("append").and_then(|v| v.as_bool()).unwrap_or(false);
-        c.write_bytes(&p_str(&p, "path")?, p_str(&p, "text")?.as_bytes(), append).await?;
-        Ok(Value::Null)
-    });
-    core.register_op("files.writeBase64", "Binärdatei aus Base64 schreiben. {path, data, maxBytes?}", |c, p| async move {
-        let data = base64::engine::general_purpose::STANDARD
-            .decode(p_str(&p, "data")?.trim())
-            .map_err(|e| anyhow::anyhow!("Ungültige Base64-Daten: {e}"))?;
-        let max = p.get("maxBytes").and_then(|v| v.as_u64()).unwrap_or(50 * 1024 * 1024) as usize;
-        if data.len() > max {
-            anyhow::bail!("Datei zu groß (max. {} MB)", max / 1024 / 1024);
-        }
-        c.write_bytes(&p_str(&p, "path")?, &data, false).await?;
-        Ok(json!(data.len()))
-    });
-    core.register_op("files.list", "Dateien in einem Ordner auflisten. {path, extensions?}", |c, p| async move {
-        let exts: Vec<String> = p
-            .get("extensions")
-            .and_then(|v| v.as_array())
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
-            .unwrap_or_default();
-        Ok(json!(c.list_files(&p_str(&p, "path").unwrap_or_default(), &exts).await?))
-    });
-    core.register_op("files.listDirs", "Unterordner auflisten. {path}", |c, p| async move {
-        let dir = c.file_path(&p_str(&p, "path").unwrap_or_default())?;
-        let mut out = Vec::new();
-        if let Ok(mut rd) = tokio::fs::read_dir(&dir).await {
-            while let Some(e) = rd.next_entry().await? {
-                if e.file_type().await?.is_dir() {
-                    out.push(e.file_name().to_string_lossy().to_string());
+    core.register_op(
+        "files.readText",
+        "Textdatei lesen (null, wenn nicht vorhanden). {path}",
+        |c, p| async move {
+            Ok(c.read_text(&p_str(&p, "path")?)
+                .await?
+                .map(Value::String)
+                .unwrap_or(Value::Null))
+        },
+    );
+    core.register_op(
+        "files.writeText",
+        "Textdatei schreiben. {path, text, append?}",
+        |c, p| async move {
+            let append = p.get("append").and_then(|v| v.as_bool()).unwrap_or(false);
+            c.write_bytes(&p_str(&p, "path")?, p_str(&p, "text")?.as_bytes(), append)
+                .await?;
+            Ok(Value::Null)
+        },
+    );
+    core.register_op(
+        "files.writeBase64",
+        "Binärdatei aus Base64 schreiben. {path, data, maxBytes?}",
+        |c, p| async move {
+            let data = base64::engine::general_purpose::STANDARD
+                .decode(p_str(&p, "data")?.trim())
+                .map_err(|e| anyhow::anyhow!("Ungültige Base64-Daten: {e}"))?;
+            let max = p
+                .get("maxBytes")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(50 * 1024 * 1024) as usize;
+            if data.len() > max {
+                anyhow::bail!("Datei zu groß (max. {} MB)", max / 1024 / 1024);
+            }
+            c.write_bytes(&p_str(&p, "path")?, &data, false).await?;
+            Ok(json!(data.len()))
+        },
+    );
+    core.register_op(
+        "files.list",
+        "Dateien in einem Ordner auflisten. {path, extensions?}",
+        |c, p| async move {
+            let exts: Vec<String> = p
+                .get("extensions")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default();
+            Ok(json!(
+                c.list_files(&p_str(&p, "path").unwrap_or_default(), &exts)
+                    .await?
+            ))
+        },
+    );
+    core.register_op(
+        "files.listDirs",
+        "Unterordner auflisten. {path}",
+        |c, p| async move {
+            let dir = c.file_path(&p_str(&p, "path").unwrap_or_default())?;
+            let mut out = Vec::new();
+            if let Ok(mut rd) = tokio::fs::read_dir(&dir).await {
+                while let Some(e) = rd.next_entry().await? {
+                    if e.file_type().await?.is_dir() {
+                        out.push(e.file_name().to_string_lossy().to_string());
+                    }
                 }
             }
-        }
-        out.sort_by_key(|n| n.to_lowercase());
-        Ok(json!(out))
-    });
-    core.register_op("files.delete", "Einzelne Datei löschen (keine Ordner). {path}", |c, p| async move {
-        let f = c.file_path(&p_str(&p, "path")?)?;
-        match tokio::fs::metadata(&f).await {
-            Ok(m) if m.is_file() => {
-                tokio::fs::remove_file(&f).await?;
-                Ok(json!(true))
+            out.sort_by_key(|n| n.to_lowercase());
+            Ok(json!(out))
+        },
+    );
+    core.register_op(
+        "files.delete",
+        "Einzelne Datei löschen (keine Ordner). {path}",
+        |c, p| async move {
+            let f = c.file_path(&p_str(&p, "path")?)?;
+            match tokio::fs::metadata(&f).await {
+                Ok(m) if m.is_file() => {
+                    tokio::fs::remove_file(&f).await?;
+                    Ok(json!(true))
+                }
+                Ok(_) => anyhow::bail!("Nur Dateien können gelöscht werden"),
+                Err(_) => Ok(json!(false)),
             }
-            Ok(_) => anyhow::bail!("Nur Dateien können gelöscht werden"),
-            Err(_) => Ok(json!(false)),
-        }
-    });
-    core.register_op("files.move", "Datei oder Ordner umbenennen/verschieben. {from, to}", |c, p| async move {
-        let from = c.file_path(&p_str(&p, "from")?)?;
-        let to = c.file_path(&p_str(&p, "to")?)?;
-        if tokio::fs::metadata(&to).await.is_ok() {
-            anyhow::bail!("Ziel existiert schon");
-        }
-        if let Some(dir) = to.parent() {
-            tokio::fs::create_dir_all(dir).await?;
-        }
-        tokio::fs::rename(&from, &to).await?;
-        Ok(Value::Null)
-    });
-    core.register_op("files.exists", "Prüfen, ob Datei/Ordner existiert. {path} -> {file, dir}", |c, p| async move {
-        let (file, dir) = c.path_exists(&p_str(&p, "path")?).await?;
-        Ok(json!({ "file": file, "dir": dir }))
-    });
+        },
+    );
+    core.register_op(
+        "files.move",
+        "Datei oder Ordner umbenennen/verschieben. {from, to}",
+        |c, p| async move {
+            let from = c.file_path(&p_str(&p, "from")?)?;
+            let to = c.file_path(&p_str(&p, "to")?)?;
+            if tokio::fs::metadata(&to).await.is_ok() {
+                anyhow::bail!("Ziel existiert schon");
+            }
+            if let Some(dir) = to.parent() {
+                tokio::fs::create_dir_all(dir).await?;
+            }
+            tokio::fs::rename(&from, &to).await?;
+            Ok(Value::Null)
+        },
+    );
+    core.register_op(
+        "files.exists",
+        "Prüfen, ob Datei/Ordner existiert. {path} -> {file, dir}",
+        |c, p| async move {
+            let (file, dir) = c.path_exists(&p_str(&p, "path")?).await?;
+            Ok(json!({ "file": file, "dir": dir }))
+        },
+    );
 }

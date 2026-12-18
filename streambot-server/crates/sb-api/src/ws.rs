@@ -6,8 +6,8 @@
 //! `GetActiveViewers`, `GetCodeTriggers`, `ExecuteCodeTrigger` und die Credits-Anfragen.
 
 use axum::Router;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::response::Response;
 use futures_util::{SinkExt, StreamExt};
 use parking_lot::Mutex;
@@ -112,7 +112,10 @@ async fn handle(core: CoreRef, socket: WebSocket) {
         }
     });
 
-    let client = Arc::new(Mutex::new(Client { authenticated: core.config.ws_password.is_empty(), ..Default::default() }));
+    let client = Arc::new(Mutex::new(Client {
+        authenticated: core.config.ws_password.is_empty(),
+        ..Default::default()
+    }));
     let session = uuid::Uuid::new_v4().to_string();
     let salt = random_b64(32);
     let challenge = random_b64(32);
@@ -202,7 +205,11 @@ fn parse_subs(events: &Value) -> Vec<(String, Vec<String>)> {
                 .map(|(src, kinds)| {
                     let kinds = kinds
                         .as_array()
-                        .map(|a| a.iter().filter_map(|k| k.as_str().map(String::from)).collect())
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|k| k.as_str().map(String::from))
+                                .collect()
+                        })
                         .unwrap_or_default();
                     (src.clone(), kinds)
                 })
@@ -211,12 +218,20 @@ fn parse_subs(events: &Value) -> Vec<(String, Vec<String>)> {
         .unwrap_or_default()
 }
 
-async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value, expected_auth: &str) -> Value {
+async fn handle_request(
+    core: &CoreRef,
+    client: &Arc<Mutex<Client>>,
+    req: &Value,
+    expected_auth: &str,
+) -> Value {
     let id = req.get("id").cloned().unwrap_or(Value::Null);
     let request = req.get("request").and_then(|r| r.as_str()).unwrap_or("");
 
     if request == "Authenticate" {
-        let given = req.get("authentication").and_then(|a| a.as_str()).unwrap_or("");
+        let given = req
+            .get("authentication")
+            .and_then(|a| a.as_str())
+            .unwrap_or("");
         if expected_auth.is_empty() || given == expected_auth {
             client.lock().authenticated = true;
             return ok(&id, json!({}));
@@ -269,7 +284,11 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 .filter(|s| !s.is_empty())
                 .or_else(|| action.get("name").and_then(|v| v.as_str()))
                 .unwrap_or("");
-            let mut args: Args = req.get("args").and_then(|a| a.as_object()).cloned().unwrap_or_default();
+            let mut args: Args = req
+                .get("args")
+                .and_then(|a| a.as_object())
+                .cloned()
+                .unwrap_or_default();
             args.insert("__source".into(), json!("WebsocketServer"));
             match core.run_action(key, args, false).await {
                 Ok(_) => ok(&id, json!({})),
@@ -278,7 +297,10 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
         }
         "GetBroadcaster" => {
             let status = core.status();
-            let twitch = status.get("twitch").and_then(|t| t.get("broadcaster")).cloned();
+            let twitch = status
+                .get("twitch")
+                .and_then(|t| t.get("broadcaster"))
+                .cloned();
             let mut platforms = serde_json::Map::new();
             let (mut connected, mut disconnected) = (vec![], vec![]);
             match twitch {
@@ -289,7 +311,10 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 _ => disconnected.push("twitch"),
             }
             disconnected.extend(["youtube", "kick"]);
-            ok(&id, json!({ "platforms": platforms, "connected": connected, "disconnected": disconnected }))
+            ok(
+                &id,
+                json!({ "platforms": platforms, "connected": connected, "disconnected": disconnected }),
+            )
         }
         "GetCommands" => {
             let cmds: Vec<Value> = core
@@ -301,7 +326,10 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
             ok(&id, json!({ "count": cmds.len(), "commands": cmds }))
         }
         "GetGlobals" => {
-            let persisted = req.get("persisted").and_then(|v| v.as_bool()).unwrap_or(true);
+            let persisted = req
+                .get("persisted")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
             let vars: serde_json::Map<String, Value> = core
                 .store
                 .globals(persisted)
@@ -311,7 +339,10 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
             ok(&id, json!({ "count": vars.len(), "variables": vars }))
         }
         "GetGlobal" => {
-            let persisted = req.get("persisted").and_then(|v| v.as_bool()).unwrap_or(true);
+            let persisted = req
+                .get("persisted")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
             let name = req.get("variable").and_then(|v| v.as_str()).unwrap_or("");
             match core.store.get_global(name, persisted) {
                 Some(v) => ok(&id, json!({ "variable": { "name": name, "value": v } })),
@@ -319,12 +350,19 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
             }
         }
         "SendMessage" => {
-            let platform = req.get("platform").and_then(|v| v.as_str()).unwrap_or("twitch").to_lowercase();
+            let platform = req
+                .get("platform")
+                .and_then(|v| v.as_str())
+                .unwrap_or("twitch")
+                .to_lowercase();
             let params = json!({
                 "message": req.get("message").cloned().unwrap_or(Value::Null),
                 "bot": req.get("bot").and_then(|v| v.as_bool()).unwrap_or(false),
             });
-            match core.call_op(&format!("{platform}.sendMessage"), params).await {
+            match core
+                .call_op(&format!("{platform}.sendMessage"), params)
+                .await
+            {
                 Ok(_) => ok(&id, json!({})),
                 Err(e) => err(&id, e),
             }
@@ -332,10 +370,18 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
         "GetActiveViewers" => ok(&id, json!({ "count": 0, "viewers": [] })),
         "GetCodeTriggers" => ok(&id, json!({ "count": 0, "triggers": [] })),
         "ExecuteCodeTrigger" => {
-            let name = req.get("triggerName").and_then(|v| v.as_str()).unwrap_or("");
-            let mut args: Args = req.get("args").and_then(|a| a.as_object()).cloned().unwrap_or_default();
+            let name = req
+                .get("triggerName")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let mut args: Args = req
+                .get("args")
+                .and_then(|a| a.as_object())
+                .cloned()
+                .unwrap_or_default();
             args.insert("triggerName".into(), json!(name));
-            core.bus.publish(Event::new("Custom", "CodeTrigger", args).internal());
+            core.bus
+                .publish(Event::new("Custom", "CodeTrigger", args).internal());
             ok(&id, json!({}))
         }
         "GetCredits" | "TestCredits" => ok(&id, json!({ "credits": {} })),

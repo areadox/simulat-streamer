@@ -14,11 +14,27 @@ const DEFAULT_URL: &str = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_sec
 
 /// (Typ, Version, Bedingung mit `{b}` = Broadcaster-ID)
 const SUBSCRIPTIONS: &[(&str, &str, &str)] = &[
-    ("channel.chat.message", "1", r#"{"broadcaster_user_id":"{b}","user_id":"{b}"}"#),
-    ("channel.chat.notification", "1", r#"{"broadcaster_user_id":"{b}","user_id":"{b}"}"#),
-    ("channel.follow", "2", r#"{"broadcaster_user_id":"{b}","moderator_user_id":"{b}"}"#),
+    (
+        "channel.chat.message",
+        "1",
+        r#"{"broadcaster_user_id":"{b}","user_id":"{b}"}"#,
+    ),
+    (
+        "channel.chat.notification",
+        "1",
+        r#"{"broadcaster_user_id":"{b}","user_id":"{b}"}"#,
+    ),
+    (
+        "channel.follow",
+        "2",
+        r#"{"broadcaster_user_id":"{b}","moderator_user_id":"{b}"}"#,
+    ),
     ("channel.cheer", "1", r#"{"broadcaster_user_id":"{b}"}"#),
-    ("channel.channel_points_custom_reward_redemption.add", "1", r#"{"broadcaster_user_id":"{b}"}"#),
+    (
+        "channel.channel_points_custom_reward_redemption.add",
+        "1",
+        r#"{"broadcaster_user_id":"{b}"}"#,
+    ),
     ("stream.online", "1", r#"{"broadcaster_user_id":"{b}"}"#),
     ("stream.offline", "1", r#"{"broadcaster_user_id":"{b}"}"#),
 ];
@@ -74,7 +90,9 @@ impl Twitch {
                     .map_err(|_| anyhow!("keine Keepalive-Nachricht von Twitch"))?;
                 let text = match msg {
                     Some(Ok(Message::Text(t))) => t.to_string(),
-                    Some(Ok(Message::Close(c))) => bail!("Twitch hat die Verbindung geschlossen: {c:?}"),
+                    Some(Ok(Message::Close(c))) => {
+                        bail!("Twitch hat die Verbindung geschlossen: {c:?}")
+                    }
                     Some(Ok(_)) => continue,
                     Some(Err(e)) => return Err(e.into()),
                     None => bail!("Verbindung beendet"),
@@ -99,10 +117,15 @@ impl Twitch {
                         self.handle_notification(typ, &v["payload"]["event"]);
                     }
                     "session_reconnect" => {
-                        break v["payload"]["session"]["reconnect_url"].as_str().map(String::from);
+                        break v["payload"]["session"]["reconnect_url"]
+                            .as_str()
+                            .map(String::from);
                     }
                     "revocation" => {
-                        tracing::warn!("Twitch hat ein Abo widerrufen: {}", v["payload"]["subscription"]["type"]);
+                        tracing::warn!(
+                            "Twitch hat ein Abo widerrufen: {}",
+                            v["payload"]["subscription"]["type"]
+                        );
                     }
                     other => tracing::debug!("EventSub-Nachricht {other}"),
                 }
@@ -127,7 +150,16 @@ impl Twitch {
                 "type": typ, "version": version, "condition": condition,
                 "transport": { "method": "websocket", "session_id": session_id },
             });
-            match self.helix(Role::Broadcaster, Method::POST, "/eventsub/subscriptions", &[], Some(&body)).await {
+            match self
+                .helix(
+                    Role::Broadcaster,
+                    Method::POST,
+                    "/eventsub/subscriptions",
+                    &[],
+                    Some(&body),
+                )
+                .await
+            {
                 Ok(_) => ok += 1,
                 Err(e) => tracing::warn!("EventSub {typ} nicht möglich: {e:#}"),
             }
@@ -143,7 +175,11 @@ impl Twitch {
         }
         for ev in crate::mapping::map(typ, event) {
             let first = ev.kind == "ChatMessage"
-                && ev.args.get("userId").and_then(|v| v.as_str()).is_some_and(|id| self.first_words.lock().insert(id.to_string()));
+                && ev
+                    .args
+                    .get("userId")
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|id| self.first_words.lock().insert(id.to_string()));
             let first_ev = first.then(|| {
                 let mut f = ev.clone();
                 f.kind = "FirstWord".into();

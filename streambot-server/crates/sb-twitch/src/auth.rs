@@ -117,13 +117,25 @@ impl Twitch {
         if self.client_id.is_empty() {
             bail!("TWITCH_CLIENT_ID ist nicht gesetzt (siehe Anleitung)");
         }
-        let mut form = vec![("client_id", self.client_id.clone()), ("scopes", role.scopes().join(" "))];
+        let mut form = vec![
+            ("client_id", self.client_id.clone()),
+            ("scopes", role.scopes().join(" ")),
+        ];
         if !self.client_secret.is_empty() {
             form.push(("client_secret", self.client_secret.clone()));
         }
-        let resp = self.core.http.post("https://id.twitch.tv/oauth2/device").form(&form).send().await?;
+        let resp = self
+            .core
+            .http
+            .post("https://id.twitch.tv/oauth2/device")
+            .form(&form)
+            .send()
+            .await?;
         if !resp.status().is_success() {
-            bail!("Twitch lehnt die Anmeldung ab: {}", resp.text().await.unwrap_or_default());
+            bail!(
+                "Twitch lehnt die Anmeldung ab: {}",
+                resp.text().await.unwrap_or_default()
+            );
         }
         let d: DeviceResp = resp.json().await?;
         let pending = PendingLogin {
@@ -140,7 +152,9 @@ impl Twitch {
             let res = me.poll_device(role, d).await;
             *me.pending.lock() = None;
             match res {
-                Ok(acc) => tracing::info!("Twitch: als {} ({:?}) angemeldet", acc.display_name, role),
+                Ok(acc) => {
+                    tracing::info!("Twitch: als {} ({:?}) angemeldet", acc.display_name, role)
+                }
                 Err(e) => tracing::warn!("Twitch-Anmeldung abgebrochen: {e:#}"),
             }
             me.publish_status();
@@ -160,8 +174,17 @@ impl Twitch {
             let mut form = self.base_form();
             form.push(("scopes", scopes.clone()));
             form.push(("device_code", d.device_code.clone()));
-            form.push(("grant_type", "urn:ietf:params:oauth:grant-type:device_code".into()));
-            let resp = self.core.http.post("https://id.twitch.tv/oauth2/token").form(&form).send().await?;
+            form.push((
+                "grant_type",
+                "urn:ietf:params:oauth:grant-type:device_code".into(),
+            ));
+            let resp = self
+                .core
+                .http
+                .post("https://id.twitch.tv/oauth2/token")
+                .form(&form)
+                .send()
+                .await?;
             if resp.status().is_success() {
                 let t: TokenResp = resp.json().await?;
                 return self.finish_login(role, t).await;
@@ -233,7 +256,13 @@ impl Twitch {
         let mut form = self.base_form();
         form.push(("grant_type", "refresh_token".into()));
         form.push(("refresh_token", acc.refresh_token.clone()));
-        let resp = self.core.http.post("https://id.twitch.tv/oauth2/token").form(&form).send().await?;
+        let resp = self
+            .core
+            .http
+            .post("https://id.twitch.tv/oauth2/token")
+            .form(&form)
+            .send()
+            .await?;
         if !resp.status().is_success() {
             let text = resp.text().await.unwrap_or_default();
             tracing::warn!("Twitch-Token ({role:?}) konnte nicht erneuert werden: {text}");
@@ -262,7 +291,9 @@ impl Twitch {
             loop {
                 tick.tick().await;
                 for role in [Role::Broadcaster, Role::Bot] {
-                    let Some(acc) = me.account(role) else { continue };
+                    let Some(acc) = me.account(role) else {
+                        continue;
+                    };
                     let resp = me
                         .core
                         .http
@@ -270,10 +301,10 @@ impl Twitch {
                         .header("Authorization", format!("OAuth {}", acc.access_token))
                         .send()
                         .await;
-                    if let Ok(r) = resp {
-                        if r.status() == reqwest::StatusCode::UNAUTHORIZED {
-                            let _ = me.token(role, true).await;
-                        }
+                    if let Ok(r) = resp
+                        && r.status() == reqwest::StatusCode::UNAUTHORIZED
+                    {
+                        let _ = me.token(role, true).await;
                     }
                 }
             }

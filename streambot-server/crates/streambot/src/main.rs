@@ -18,7 +18,12 @@ async fn main() -> anyhow::Result<()> {
     let config = Config::from_env();
     std::fs::create_dir_all(&config.data_dir)?;
     std::fs::create_dir_all(&config.files_dir)?;
-    tracing::info!("Streambot-Server {} startet, Daten in {:?}, Dateien in {:?}", env!("CARGO_PKG_VERSION"), config.data_dir, config.files_dir);
+    tracing::info!(
+        "Streambot-Server {} startet, Daten in {:?}, Dateien in {:?}",
+        env!("CARGO_PKG_VERSION"),
+        config.data_dir,
+        config.files_dir
+    );
 
     let store = Store::open(&config.data_dir.join("streambot.db"))?;
     let core = Core::new(config, store);
@@ -38,7 +43,8 @@ async fn main() -> anyhow::Result<()> {
 async fn shutdown_signal() {
     #[cfg(unix)]
     {
-        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("SIGTERM");
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("SIGTERM");
         tokio::select! {
             _ = tokio::signal::ctrl_c() => {}
             _ = term.recv() => {}

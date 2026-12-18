@@ -23,9 +23,19 @@ fn user_obj(id: &Value, login: &Value, name: &Value) -> Value {
 
 fn base_user(e: &Value, prefix: &str) -> Args {
     let mut a = Args::new();
-    let anon = e[format!("{prefix}is_anonymous")].as_bool().unwrap_or(false) || e["is_anonymous"].as_bool().unwrap_or(false);
+    let anon = e[format!("{prefix}is_anonymous")]
+        .as_bool()
+        .unwrap_or(false)
+        || e["is_anonymous"].as_bool().unwrap_or(false);
     let name = e[format!("{prefix}user_name")].clone();
-    a.insert("user".into(), if anon || name.is_null() { json!("Anonymous") } else { name.clone() });
+    a.insert(
+        "user".into(),
+        if anon || name.is_null() {
+            json!("Anonymous")
+        } else {
+            name.clone()
+        },
+    );
     a.insert("userName".into(), e[format!("{prefix}user_login")].clone());
     a.insert("userId".into(), e[format!("{prefix}user_id")].clone());
     a.insert("anonymous".into(), json!(anon));
@@ -58,7 +68,10 @@ pub fn map(sub_type: &str, e: &Value) -> Vec<Event> {
             a.insert("rewardPrompt".into(), e["reward"]["prompt"].clone());
             a.insert("redemptionId".into(), e["id"].clone());
             a.insert("rawInput".into(), e["user_input"].clone());
-            a.insert("rawInputEscaped".into(), json!(s(&e["user_input"]).replace('"', "\\\"")));
+            a.insert(
+                "rawInputEscaped".into(),
+                json!(s(&e["user_input"]).replace('"', "\\\"")),
+            );
             vec![twitch("RewardRedemption", a, e)]
         }
         "stream.online" => {
@@ -76,7 +89,10 @@ pub fn map(sub_type: &str, e: &Value) -> Vec<Event> {
 fn twitch(kind: &str, args: Args, raw: &Value) -> Event {
     let mut data = args.clone();
     if let (Some(id), Some(login)) = (args.get("userId"), args.get("userName")) {
-        data.insert("user".into(), user_obj(id, login, args.get("user").unwrap_or(&Value::Null)));
+        data.insert(
+            "user".into(),
+            user_obj(id, login, args.get("user").unwrap_or(&Value::Null)),
+        );
     }
     if let Value::Object(r) = raw {
         // Rohdaten zusätzlich mitgeben (Overlays suchen z. B. nach sub_tier, is_prime)
@@ -97,7 +113,15 @@ fn chat_message(e: &Value) -> Event {
     let is_mod = has("moderator");
     let is_vip = has("vip");
     let is_sub = has("subscriber") || has("founder");
-    let role = if is_broadcaster { 4 } else if is_mod { 3 } else if is_vip { 2 } else { 1 };
+    let role = if is_broadcaster {
+        4
+    } else if is_mod {
+        3
+    } else if is_vip {
+        2
+    } else {
+        1
+    };
     let text = s(&e["message"]["text"]);
     let bits = e["cheer"]["bits"].as_i64().unwrap_or(0);
 
@@ -117,7 +141,10 @@ fn chat_message(e: &Value) -> Event {
     a.insert("bits".into(), json!(bits));
     a.insert("isReply".into(), json!(!e["reply"].is_null()));
     if !e["channel_points_custom_reward_id"].is_null() {
-        a.insert("rewardId".into(), e["channel_points_custom_reward_id"].clone());
+        a.insert(
+            "rewardId".into(),
+            e["channel_points_custom_reward_id"].clone(),
+        );
     }
 
     let user = json!({
@@ -154,7 +181,10 @@ fn chat_notification(e: &Value) -> Option<Event> {
             let d = &e["sub"];
             put_tier(&mut a, &mut extra, d);
             a.insert("monthsSubscribed".into(), d["duration_months"].clone());
-            a.insert("isMultiMonth".into(), json!(d["duration_months"].as_i64().unwrap_or(1) > 1));
+            a.insert(
+                "isMultiMonth".into(),
+                json!(d["duration_months"].as_i64().unwrap_or(1) > 1),
+            );
             "Sub"
         }
         "resub" => {
@@ -171,15 +201,28 @@ fn chat_notification(e: &Value) -> Option<Event> {
             let d = &e["sub_gift"];
             put_tier(&mut a, &mut extra, d);
             a.insert("recipientUser".into(), d["recipient_user_name"].clone());
-            a.insert("recipientDisplayName".into(), d["recipient_user_name"].clone());
-            a.insert("recipientUserName".into(), d["recipient_user_login"].clone());
+            a.insert(
+                "recipientDisplayName".into(),
+                d["recipient_user_name"].clone(),
+            );
+            a.insert(
+                "recipientUserName".into(),
+                d["recipient_user_login"].clone(),
+            );
             a.insert("recipientUserId".into(), d["recipient_user_id"].clone());
             a.insert("monthsGifted".into(), d["duration_months"].clone());
             a.insert("totalSubsGifted".into(), d["cumulative_total"].clone());
-            a.insert("fromSubBomb".into(), json!(!d["community_gift_id"].is_null()));
+            a.insert(
+                "fromSubBomb".into(),
+                json!(!d["community_gift_id"].is_null()),
+            );
             extra.insert(
                 "recipient".into(),
-                user_obj(&d["recipient_user_id"], &d["recipient_user_login"], &d["recipient_user_name"]),
+                user_obj(
+                    &d["recipient_user_id"],
+                    &d["recipient_user_login"],
+                    &d["recipient_user_name"],
+                ),
             );
             "GiftSub"
         }
@@ -218,7 +261,14 @@ fn chat_notification(e: &Value) -> Option<Event> {
 fn put_tier(a: &mut Args, extra: &mut Map<String, Value>, d: &Value) {
     let prime = d["is_prime"].as_bool().unwrap_or(false);
     let raw = s(&d["sub_tier"]);
-    a.insert("tier".into(), json!(if prime { "prime".to_string() } else { tier_text(&raw) }));
+    a.insert(
+        "tier".into(),
+        json!(if prime {
+            "prime".to_string()
+        } else {
+            tier_text(&raw)
+        }),
+    );
     a.insert("subTier".into(), json!(raw));
     a.insert("isPrime".into(), json!(prime));
     extra.insert("sub_tier".into(), json!(raw));
@@ -226,7 +276,13 @@ fn put_tier(a: &mut Args, extra: &mut Map<String, Value>, d: &Value) {
 }
 
 /// Beispiel-Daten für Test-Ereignisse (Weboberfläche, `twitch.testEvent`).
-pub fn sample(kind: &str, user: &str, amount: i64, recipient: &str, tier: &str) -> Option<(String, Value)> {
+pub fn sample(
+    kind: &str,
+    user: &str,
+    amount: i64,
+    recipient: &str,
+    tier: &str,
+) -> Option<(String, Value)> {
     let login = user.to_lowercase().replace(' ', "");
     let prime = tier.eq_ignore_ascii_case("prime");
     let tier = match tier {
@@ -241,22 +297,34 @@ pub fn sample(kind: &str, user: &str, amount: i64, recipient: &str, tier: &str) 
     let mut n = chatter;
     match kind.to_lowercase().as_str() {
         "follow" => {
-            return Some(("channel.follow".into(), json!({ "user_id": "999", "user_login": login, "user_name": user, "followed_at": chrono::Utc::now().to_rfc3339() })));
+            return Some((
+                "channel.follow".into(),
+                json!({ "user_id": "999", "user_login": login, "user_name": user, "followed_at": chrono::Utc::now().to_rfc3339() }),
+            ));
         }
         "cheer" => {
-            return Some(("channel.cheer".into(), json!({ "is_anonymous": false, "user_id": "999", "user_login": login, "user_name": user, "bits": amount.max(1), "message": format!("Cheer{} Test", amount.max(1)) })));
+            return Some((
+                "channel.cheer".into(),
+                json!({ "is_anonymous": false, "user_id": "999", "user_login": login, "user_name": user, "bits": amount.max(1), "message": format!("Cheer{} Test", amount.max(1)) }),
+            ));
         }
         "chatmessage" | "chat" => {
-            return Some(("channel.chat.message".into(), json!({
-                "broadcaster_user_id": "1", "chatter_user_id": "999", "chatter_user_login": login, "chatter_user_name": user,
-                "message_id": "test", "message": { "text": if recipient.is_empty() { "Hallo!" } else { recipient }, "fragments": [] }, "badges": [], "color": "#9147FF",
-            })));
+            return Some((
+                "channel.chat.message".into(),
+                json!({
+                    "broadcaster_user_id": "1", "chatter_user_id": "999", "chatter_user_login": login, "chatter_user_name": user,
+                    "message_id": "test", "message": { "text": if recipient.is_empty() { "Hallo!" } else { recipient }, "fragments": [] }, "badges": [], "color": "#9147FF",
+                }),
+            ));
         }
         "reward" | "rewardredemption" => {
-            return Some(("channel.channel_points_custom_reward_redemption.add".into(), json!({
-                "id": "test", "user_id": "999", "user_login": login, "user_name": user, "user_input": "",
-                "reward": { "id": "test", "title": if recipient.is_empty() { "Test-Belohnung" } else { recipient }, "cost": amount.max(1), "prompt": "" },
-            })));
+            return Some((
+                "channel.channel_points_custom_reward_redemption.add".into(),
+                json!({
+                    "id": "test", "user_id": "999", "user_login": login, "user_name": user, "user_input": "",
+                    "reward": { "id": "test", "title": if recipient.is_empty() { "Test-Belohnung" } else { recipient }, "cost": amount.max(1), "prompt": "" },
+                }),
+            ));
         }
         "sub" => {
             n["notice_type"] = json!("sub");
@@ -268,7 +336,11 @@ pub fn sample(kind: &str, user: &str, amount: i64, recipient: &str, tier: &str) 
         }
         "giftsub" => {
             n["notice_type"] = json!("sub_gift");
-            let r = if recipient.is_empty() { "Beschenkter" } else { recipient };
+            let r = if recipient.is_empty() {
+                "Beschenkter"
+            } else {
+                recipient
+            };
             n["sub_gift"] = json!({ "sub_tier": tier, "duration_months": 1, "cumulative_total": 1, "recipient_user_id": "998", "recipient_user_login": r.to_lowercase(), "recipient_user_name": r, "community_gift_id": null });
         }
         "giftbomb" => {
