@@ -1,6 +1,6 @@
 # Plan: Streambot-Server
 
-Stand: 17.12.2026 · Etappe 1 (Funktionsinventar und Architektur)
+Stand: 18.12.2026 · Etappe 1 abgeschlossen, Etappe 2 (erste Version) umgesetzt
 
 Dieses Dokument legt fest, **was** nachgebaut wird, **in welcher Reihenfolge** und **wie** der Server aufgebaut ist. Am Ende stehen offene Fragen, die vor dem ersten Code geklärt sein sollten.
 
@@ -168,7 +168,13 @@ Ersetzt das Windows-Fenster: Actions und Sub-Actions bearbeiten, Trigger zuordne
 
 ## 5. Etappen und Reihenfolge
 
-### Etappe 2: Kern plus erste Version (Ziel: die eigenen Overlays laufen)
+### Etappe 2: Kern plus erste Version (Ziel: die eigenen Overlays laufen) – umgesetzt
+
+Alle Punkte unten sind umgesetzt. Abweichungen vom ursprünglichen Plan:
+- Speicher mit `rusqlite` statt `sqlx` (einfacher, kein Async nötig).
+- Twitch und OBS ohne die Crates `twitch_api` und `obws`, sondern direkt über HTTP/WebSocket. Dafür gibt es `twitch.helix` und `obs.request` für alle Anfragen.
+- Weboberfläche zunächst ohne Svelte: einfaches HTML/JavaScript ohne Build-Schritt, Actions werden als JSON bearbeitet, Skripte in eigenen Feldern.
+- Die C#-Skripte der Overlays liegen als JavaScript in `scripts/` und lassen sich mit `scripts/areadox-overlays.json` importieren.
 
 1. Cargo-Workspace, Konfiguration, SQLite, Logging, Docker-Image
 2. Event-Bus und Action-Engine mit den wichtigsten Core-Sub-Actions: Delay, If/Else, Argumente, Globals, Log, Action ausführen, URL abrufen, Datei lesen/schreiben
@@ -198,8 +204,8 @@ Ersetzt das Windows-Fenster: Actions und Sub-Actions bearbeiten, Trigger zuordne
 ## 6. Offene Fragen
 
 1. **Name:** „Streambot-Server“ ist ein Arbeitsname. Einen eigenen Namen zu wählen ist sinnvoll, damit keine Verwechslung mit Streamer.bot entsteht.
-2. **Skriptsprache:** JavaScript (Vorschlag, passt zu den Overlays), Lua oder Rhai?
-3. **Weboberfläche:** Svelte (Vorschlag) oder komplett in Rust (z. B. Leptos)?
+2. ~~Skriptsprache~~: entschieden für JavaScript (QuickJS).
+3. **Weboberfläche:** für Etappe 3 einen grafischen Action-Editor bauen (Svelte oder weiter ohne Framework)?
 4. **Erste Plattform neben Twitch:** YouTube oder Kick zuerst?
 5. **Öffentliche Erreichbarkeit:** Soll der Server von außen erreichbar sein (für Webhooks), oder bleibt er nur im Heimnetz?
 6. **PC-Agent:** Wird er überhaupt gebraucht, oder reichen Sounds über OBS?

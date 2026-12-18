@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streambot-Server</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Streambot<span>-Server</span></h1>
+  <nav id="tabs">
+    <button data-tab="uebersicht" class="aktiv">Übersicht</button>
+    <button data-tab="actions">Actions</button>
+    <button data-tab="befehle">Befehle</button>
+    <button data-tab="timer">Timer</button>
+    <button data-tab="globals">Variablen</button>
+    <button data-tab="log">Live-Log</button>
+    <button data-tab="hilfe">Hilfe</button>
+  </nav>
+</header>
+
+<main>
+  <!-- Übersicht -->
+  <section id="uebersicht" class="tab aktiv">
+    <div class="karten">
+      <div class="karte" id="karte-twitch">
+        <h2>Twitch</h2>
+        <div id="twitch-status">…</div>
+      </div>
+      <div class="karte">
+        <h2>OBS</h2>
+        <div id="obs-status">…</div>
+        <form id="obs-form" class="formular">
+          <label><input type="checkbox" name="enabled"> verbinden</label>
+          <label>Adresse <input name="host" placeholder="192.168.0.20"></label>
+          <label>Port <input name="port" type="number" placeholder="4455"></label>
+          <label>Passwort <input name="password" type="password" placeholder="unverändert lassen"></label>
+          <button>Speichern</button>
+        </form>
+      </div>
+      <div class="karte">
+        <h2>WebSocket-Server</h2>
+        <div id="ws-status">…</div>
+        <p class="hinweis">Overlays verbinden sich mit <code id="ws-url"></code> – wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
+      </div>
+      <div class="karte">
+        <h2>Test-Ereignis</h2>
+        <form id="test-form" class="formular">
+          <label>Art
+            <select name="type">
+              <option>Follow</option><option>Sub</option><option>ReSub</option><option>GiftSub</option>
+              <option>GiftBomb</option><option>Cheer</option><option>Raid</option><option>Chat</option><option>Reward</option>
+            </select>
+          </label>
+          <label>Name <input name="user" placeholder="TestUser"></label>
+          <label>Anzahl <input name="amount" type="number" placeholder="1"></label>
+          <label>Empfänger / Text <input name="recipient" placeholder="nur Gift-Sub, Chat, Reward"></label>
+          <label>Stufe <select name="tier"><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option><option value="prime">Prime</option></select></label>
+          <button>Auslösen</button>
+        </form>
+      </div>
+      <div class="karte">
+        <h2>Sichern</h2>
+        <p>Actions, Befehle und Timer als Datei sichern oder einspielen.</p>
+        <div class="knoepfe">
+          <a class="knopf" href="api/export" download>Exportieren</a>
+          <label class="knopf">Importieren <input type="file" id="import-datei" accept=".json" hidden></label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Actions -->
+  <section id="actions" class="tab">
+    <div class="spalten">
+      <aside>
+        <button id="action-neu">+ Neue Action</button>
+        <input id="action-suche" placeholder="Suchen …">
+        <ul id="action-liste" class="liste"></ul>
+      </aside>
+      <div id="action-editor" class="editor leer">
+        <p>Links eine Action auswählen oder eine neue anlegen.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Befehle -->
+  <section id="befehle" class="tab">
+    <button id="befehl-neu">+ Neuer Befehl</button>
+    <table class="tabelle"><thead><tr><th>An</th><th>Name</th><th>Befehle</th><th>Rechte</th><th>Cooldown</th><th></th></tr></thead><tbody id="befehl-liste"></tbody></table>
+    <p class="hinweis">Ein Befehl löst den Trigger <code>Command.Triggered</code> aus. In der Action als Trigger eintragen: <code>{"type": "Command.Triggered", "filter": {"commandName": "Name des Befehls"}}</code></p>
+  </section>
+
+  <!-- Timer -->
+  <section id="timer" class="tab">
+    <button id="timer-neu">+ Neuer Timer</button>
+    <table class="tabelle"><thead><tr><th>An</th><th>Name</th><th>Abstand</th><th>Cron</th><th></th></tr></thead><tbody id="timer-liste"></tbody></table>
+    <p class="hinweis">Trigger in der Action: <code>{"type": "Timer.Elapsed", "filter": {"timerName": "Name des Timers"}}</code></p>
+  </section>
+
+  <!-- Variablen -->
+  <section id="globals" class="tab">
+    <div class="knoepfe">
+      <button id="global-neu">+ Neue Variable</button>
+      <label><input type="checkbox" id="global-temp"> nur flüchtige (nicht gespeicherte) zeigen</label>
+    </div>
+    <table class="tabelle"><thead><tr><th>Name</th><th>Wert</th><th></th></tr></thead><tbody id="global-liste"></tbody></table>
+  </section>
+
+  <!-- Live-Log -->
+  <section id="log" class="tab">
+    <div class="knoepfe">
+      <button id="log-leeren">Leeren</button>
+      <label><input type="checkbox" id="log-chat" checked> Chatnachrichten zeigen</label>
+      <label><input type="checkbox" id="log-obs"> OBS-Rohereignisse zeigen</label>
+    </div>
+    <ul id="log-liste" class="log"></ul>
+  </section>
+
+  <!-- Hilfe -->
+  <section id="hilfe" class="tab">
+    <div id="hilfe-inhalt"></div>
+  </section>
+</main>
+
+<dialog id="dialog"><form method="dialog" id="dialog-form"></form></dialog>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

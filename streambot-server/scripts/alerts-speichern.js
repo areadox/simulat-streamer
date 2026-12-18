@@ -1,0 +1,80 @@
+// Action „Alerts speichern“ für die Einstellseite des Alert-Overlays (alerts-einstellungen.html).
+// JavaScript-Fassung von alert-overlay/streamerbot-alerts-speichern.cs für den Streambot-Server.
+//
+// Liest und schreibt alerts.json, listet die Sounds, nimmt neue Sounds entgegen und kann einen
+// Test-Alert auslösen. Beim Speichern landen die Chatnachrichten als globale Variablen
+// alertChat_<art> – die liest die Action „Alerts Chat“.
+//
+// ORDNER ist relativ zum Dateiordner des Servers (STREAMBOT_FILES_DIR), z. B. „meinkanal/alert-overlay“.
+// Copyright (C) 2026 areadox – GPL-3.0-or-later
+
+const ORDNER = 'alert-overlay';
+const SOUNDORDNER = ORDNER + '/sounds';
+
+const ENDUNGEN = ['mp3', 'wav', 'ogg'];
+const TYPEN = ['follow', 'sub', 'resub', 'giftsub', 'giftbomb', 'cheer', 'raid'];
+const MAX_BYTES = 15 * 1024 * 1024;
+
+const arg = n => (args[n] === undefined || args[n] === null ? '' : String(args[n]));
+
+function soundName(name) {
+  name = (name || '').trim();
+  if (!name || name.length > 100 || name.startsWith('.') || name.includes('..') || !/^[\p{L}\p{N} ._-]+$/u.test(name))
+    throw new Error('Ungültiger Dateiname: ' + name);
+  const ext = name.split('.').pop().toLowerCase();
+  if (!ENDUNGEN.includes(ext)) throw new Error('Nur .mp3, .wav und .ogg erlaubt');
+  return name;
+}
+
+const sounds = () => CPH.ListFiles(SOUNDORDNER, ENDUNGEN);
+
+function execute() {
+  const antwort = { areadox: 'alerts-antwort', anfrage: arg('alertAnfrage'), ok: true };
+  try {
+    if (!CPH.DirectoryExists(ORDNER)) throw new Error('Ordner nicht gefunden: ' + ORDNER + ' – bitte im Skript anpassen');
+    const pfad = ORDNER + '/alerts.json';
+    switch (arg('alertModus')) {
+      case 'lesen':
+        antwort.json = CPH.ReadFile(pfad);
+        antwort.sounds = sounds();
+        break;
+      case 'sounds':
+        antwort.sounds = sounds();
+        break;
+      case 'speichern': {
+        const json = arg('alertJson').trim();
+        if (!json.startsWith('{') || !json.endsWith('}')) throw new Error('Ungültige Daten');
+        CPH.WriteFile(pfad, json + '\n');
+        for (const typ of TYPEN)
+          if (('alertChat_' + typ) in args) CPH.SetGlobalVar('alertChat_' + typ, arg('alertChat_' + typ), true);
+        break;
+      }
+      case 'sound': {
+        const name = soundName(arg('alertDatei'));
+        CPH.WriteFileBase64(SOUNDORDNER + '/' + name, arg('alertDaten'), MAX_BYTES);
+        antwort.datei = name;
+        antwort.sounds = sounds();
+        break;
+      }
+      case 'test': {
+        const typ = arg('alertTyp');
+        if (!TYPEN.includes(typ)) throw new Error('Unbekannte Alert-Art: ' + typ);
+        const t = { areadox: 'alert', test: true, type: typ, user: arg('alertName') || 'TestUser' };
+        const anzahl = parseInt(arg('alertAnzahl'), 10);
+        if (!isNaN(anzahl)) t.amount = anzahl;
+        if (arg('alertEmpfaenger')) t.recipient = arg('alertEmpfaenger');
+        if (arg('alertStufe')) t.tier = arg('alertStufe');
+        CPH.WebsocketBroadcastJson(JSON.stringify(t));
+        break;
+      }
+      default:
+        throw new Error('Unbekannter Modus: ' + arg('alertModus'));
+    }
+  } catch (e) {
+    antwort.ok = false;
+    antwort.fehler = String(e.message || e);
+    for (const k of ['json', 'sounds', 'datei']) delete antwort[k];
+  }
+  CPH.WebsocketBroadcastJson(JSON.stringify(antwort));
+  return true;
+}

@@ -1,0 +1,174 @@
+//! Twitch-Anbindung: Anmeldung, EventSub (Ereignisse), Helix (Aktionen).
+
+pub mod auth;
+pub mod eventsub;
+pub mod helix;
+pub mod mapping;
+
+use auth::{Account, PendingLogin, Role};
+use parking_lot::{Mutex, RwLock};
+use reqwest::Method;
+use sb_core::CoreRef;
+use sb_core::util::value_to_text;
+use serde_json::{Value, json};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+pub struct Twitch {
+    pub core: CoreRef,
+    pub client_id: String,
+    pub client_secret: String,
+    accounts: RwLock<HashMap<Role, Option<Account>>>,
+    pending: Mutex<Option<PendingLogin>>,
+    refresh_lock: tokio::sync::Mutex<()>,
+    restart_eventsub: tokio::sync::Notify,
+    eventsub_connected: Mutex<bool>,
+    /// Nutzer, die seit Stream-Start schon geschrieben haben (für `FirstWord`)
+    first_words: Mutex<HashSet<String>>,
+}
+
+impl Twitch {
+    pub fn publish_status(&self) {
+        let acc = |r| self.account(r).map(|a| a.public());
+        self.core.set_status(
+            "twitch",
+            json!({
+                "configured": !self.client_id.is_empty(),
+                "broadcaster": acc(Role::Broadcaster),
+                "bot": acc(Role::Bot),
+                "eventsub": *self.eventsub_connected.lock(),
+                "pendingLogin": *self.pending.lock(),
+            }),
+        );
+    }
+}
+
+fn p(v: &Value, k: &str) -> String {
+    v.get(k).map(value_to_text).unwrap_or_default()
+}
+
+/// Twitch-Modul starten und seine Funktionen anmelden.
+pub fn start(core: &CoreRef) -> Arc<Twitch> {
+    let mut accounts = HashMap::new();
+    for role in [Role::Broadcaster, Role::Bot] {
+        accounts.insert(role, core.store.setting::<Account>(role.key()));
+    }
+    let tw = Arc::new(Twitch {
+        core: core.clone(),
+        client_id: core.config.twitch_client_id.clone(),
+        client_secret: core.config.twitch_client_secret.clone(),
+        accounts: RwLock::new(accounts),
+        pending: Mutex::new(None),
+        refresh_lock: tokio::sync::Mutex::new(()),
+        restart_eventsub: tokio::sync::Notify::new(),
+        eventsub_connected: Mutex::new(false),
+        first_words: Mutex::new(HashSet::new()),
+    });
+    tw.publish_status();
+    if tw.client_id.is_empty() {
+        tracing::warn!("Twitch: TWITCH_CLIENT_ID fehlt – Twitch ist ausgeschaltet");
+    }
+    register_ops(core, &tw);
+    tw.spawn_eventsub();
+    tw.spawn_validator();
+    tw
+}
+
+fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
+    let t = tw.clone();
+    core.register_op("twitch.status", "Verbindungsstatus", move |c, _| {
+        let t = t.clone();
+        async move {
+            t.publish_status();
+            Ok(c.status().get("twitch").cloned().unwrap_or(Value::Null))
+        }
+    });
+    let t = tw.clone();
+    core.register_op("twitch.startLogin", "Anmeldung starten. {role: broadcaster|bot}", move |_, v| {
+        let t = t.clone();
+        async move { Ok(json!(t.start_login(Role::parse(&p(&v, "role"))?).await?)) }
+    });
+    let t = tw.clone();
+    core.register_op("twitch.logout", "Konto trennen. {role}", move |_, v| {
+        let t = t.clone();
+        async move {
+            let role = Role::parse(&p(&v, "role"))?;
+            t.save_account(role, None)?;
+            if role == Role::Broadcaster {
+                t.restart_eventsub.notify_one();
+            }
+            Ok(Value::Null)
+        }
+    });
+    let t = tw.clone();
+    core.register_op("twitch.sendMessage", "Chatnachricht senden. {message, bot?}", move |_, v| {
+        let t = t.clone();
+        async move {
+            let bot = v.get("bot").and_then(|b| b.as_bool()).unwrap_or(true);
+            t.send_message(&p(&v, "message"), bot).await?;
+            Ok(Value::Null)
+        }
+    });
+    let t = tw.clone();
+    core.register_op("twitch.shoutout", "Offiziellen Shoutout geben. {login}", move |_, v| {
+        let t = t.clone();
+        async move {
+            t.shoutout(&p(&v, "login")).await?;
+            Ok(Value::Null)
+        }
+    });
+    let t = tw.clone();
+    core.register_op("twitch.getUserInfoByLogin", "Nutzer- und Kanalinfo. {login}", move |_, v| {
+        let t = t.clone();
+        async move { t.extended_user_info(&p(&v, "login")).await }
+    });
+    let t = tw.clone();
+    core.register_op("twitch.announce", "Ankündigung im Chat. {message, color?}", move |_, v| {
+        let t = t.clone();
+        async move {
+            let color = p(&v, "color");
+            t.announce(&p(&v, "message"), Some(&color)).await?;
+            Ok(Value::Null)
+        }
+    });
+    let t = tw.clone();
+    core.register_op("twitch.updateChannel", "Titel/Spiel ändern. {title?, game?}", move |_, v| {
+        let t = t.clone();
+        async move {
+            let (title, game) = (p(&v, "title"), p(&v, "game"));
+            t.update_channel(Some(&title), Some(&game)).await?;
+            Ok(Value::Null)
+        }
+    });
+    let t = tw.clone();
+    core.register_op("twitch.helix", "Beliebiger Helix-Aufruf. {method, path, query?, body?, bot?}", move |_, v| {
+        let t = t.clone();
+        async move {
+            let method: Method = p(&v, "method").to_uppercase().parse().unwrap_or(Method::GET);
+            let query: Vec<(String, String)> = v
+                .get("query")
+                .and_then(|q| q.as_object())
+                .map(|q| q.iter().map(|(k, x)| (k.clone(), value_to_text(x))).collect())
+                .unwrap_or_default();
+            let q: Vec<(&str, String)> = query.iter().map(|(k, x)| (k.as_str(), x.clone())).collect();
+            let role = if v.get("bot").and_then(|b| b.as_bool()).unwrap_or(false) { Role::Bot } else { Role::Broadcaster };
+            t.helix(role, method, &p(&v, "path"), &q, v.get("body")).await
+        }
+    });
+    let t = tw.clone();
+    core.register_op(
+        "twitch.testEvent",
+        "Test-Ereignis auslösen. {type: Follow|Sub|ReSub|GiftSub|GiftBomb|Cheer|Raid|Chat|Reward, user?, amount?, recipient?, tier?}",
+        move |_, v| {
+            let t = t.clone();
+            async move {
+                let user = Some(p(&v, "user")).filter(|u| !u.is_empty()).unwrap_or_else(|| "TestUser".into());
+                let amount = v.get("amount").and_then(|a| a.as_i64().or_else(|| a.as_str()?.parse().ok())).unwrap_or(1);
+                let (typ, ev) = mapping::sample(&p(&v, "type"), &user, amount, &p(&v, "recipient"), &p(&v, "tier"))
+                    .ok_or_else(|| anyhow::anyhow!("Unbekannter Test-Typ {}", p(&v, "type")))?;
+                t.handle_notification(&typ, &ev);
+                Ok(Value::Null)
+            }
+        },
+    );
+}
