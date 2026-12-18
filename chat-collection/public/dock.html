@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat Collection</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🎁%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:10px;background:#1f1e24;color:#e8e6ef;font:13px/1.4 "Segoe UI",Arial,sans-serif}
+h2{font-size:13px;margin:0;color:#ffd46b;letter-spacing:.5px;text-transform:uppercase}
+details{background:#2a2930;border-radius:6px;margin-bottom:8px}
+summary{cursor:pointer;padding:8px 10px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"▸";color:#888}
+details[open] summary::after{content:"▾"}
+.box{padding:0 10px 10px}
+.top{background:#2a2930;border-radius:6px;padding:10px;margin-bottom:8px}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0}
+.row label{flex:1;color:#bbb}
+input[type=text],input[type=number],input[type=password]{background:#18171c;border:1px solid #444;color:#eee;border-radius:4px;padding:5px 6px;width:100%}
+input[type=number]{width:70px}
+.field{margin:6px 0}
+.field span{display:block;color:#bbb;margin-bottom:2px}
+button{white-space:nowrap;background:#3b3946;color:#eee;border:0;border-radius:4px;padding:6px 10px;cursor:pointer;font:inherit}
+button:hover{background:#4a4858}
+button.main{background:#851b32;color:#ffe4a0;font-weight:bold;width:100%;padding:9px;font-size:14px}
+button.main:hover{background:#a12443}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-right:6px}
+.ok .dot{background:#47d16c}.warn .dot{background:#e5b33b}.bad .dot{background:#e5484d}
+.muted{color:#999;font-size:12px}
+#preview{max-width:80px;max-height:80px;display:none;border-radius:4px;background:#18171c}
+table{width:100%;border-collapse:collapse}
+td,th{padding:4px 3px;text-align:left;border-bottom:1px solid #35343c}
+th{color:#999;font-weight:normal;font-size:12px}
+tr.user{cursor:pointer}tr.user:hover td{background:#33323b}
+td.n{text-align:right;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:4px;margin-top:6px}
+.card{background:#18171c;border-radius:4px;padding:4px 6px;font-size:12px;border-left:3px solid #555}
+.card.missing{opacity:.35}
+#log{max-height:160px;overflow:auto;font-size:12px;color:#bbb}
+#log div{padding:2px 0;border-bottom:1px solid #33323b}
+.hint{font-size:12px;color:#999;margin:4px 0}
+a{color:#9ec5ff}
+a.helpBtn{background:#3b3946;color:#eee;border-radius:4px;padding:6px 10px;text-decoration:none;white-space:nowrap}a.helpBtn:hover{background:#4a4858}
+body.app #dockHelp{display:none}
+
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-top:8px;max-height:420px;overflow:auto}
+.item{background:#18171c;border-radius:6px;padding:6px;text-align:center;cursor:pointer;border-bottom:3px solid #555;font-size:12px;line-height:1.2}
+.item:hover{background:#2f2e36}
+.thumb{width:64px;height:64px;margin:0 auto 4px;display:flex;align-items:center;justify-content:center;font-size:34px;border-radius:6px;background:#121116;overflow:hidden}
+.thumb img{max-width:100%;max-height:100%}
+.thumb.big{width:110px;height:110px;font-size:60px;margin:0}
+
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:8px 0;color:#bbb}
+.checks label{display:flex;gap:6px;align-items:center}
+.ftab td,.ftab th{padding:3px 4px}.ftab input[type=number]{width:70px}.ftab input[type=color]{width:60px}
+.fname{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.val{width:44px;text-align:right;color:#bbb}
+input[type=range]{flex:1;max-width:180px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+h3{font-size:12px;color:#ffd46b;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.5px}
+.tier{background:#18171c;border-radius:6px;padding:8px;margin:6px 0;border-left:5px solid #888}
+.tier .row{margin:0 0 6px}
+.tier textarea{width:100%;min-height:54px;background:#121116;border:1px solid #444;color:#eee;border-radius:4px;padding:5px;font-size:12px;line-height:1.35;font-family:inherit;resize:vertical}
+.tier input[type=text]{flex:1}
+.tier .pct{width:52px;text-align:right;color:#bbb}
+input[type=color]{width:100%;height:28px;background:#18171c;border:1px solid #444;border-radius:4px;padding:1px}
+select{background:#18171c;border:1px solid #444;color:#eee;border-radius:4px;padding:7px 4px;max-width:130px}
+button.save{background:#2f6d3f}button.save:hover{background:#3a8650}
+body.app #gameDetails{grid-column:span 1}
+@media (max-width:420px){.g2{grid-template-columns:1fr}}
+
+#appHead,#obsBox,#quitBtn{display:none}
+body.app{padding:16px 18px;font-size:14px}
+body.app #appHead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+body.app #appHead h1{margin:0;font-size:22px;color:#ffd46b;flex:1}
+body.app #obsBox,body.app #quitBtn{display:block}
+body.app #cols{display:grid;grid-template-columns:minmax(300px,1fr) minmax(300px,1fr);gap:0 12px;align-items:start}
+body.app #log{max-height:320px}
+.url{display:flex;gap:6px;margin:6px 0}.url input{flex:1;font-family:Consolas,monospace}
+@media (max-width:700px){body.app #cols{display:block}}
+</style>
+</head>
+<body>
+<div id="appHead"><h1 id="gameTitle">🎁 Chat Collection</h1><span class="muted" id="ver"></span><a class="helpBtn" href="/hilfe?von=/app">❓ Hilfe</a><button id="quitBtn">Beenden</button></div>
+<div id="cols"><div>
+
+<div class="top">
+  <div class="row" id="chatStatus"><span><span class="dot"></span><span id="chatText">…</span></span></div>
+  <div class="row" id="ovStatus"><span><span class="dot"></span><span id="ovText">…</span></span></div>
+  <div class="row"><button class="main" id="testBtn">🎁 Test-Ziehung</button><select id="testTier" title="Seltenheit für die Test-Ziehung"></select></div>
+  <div class="row" id="dockHelp"><a class="helpBtn" style="flex:1;text-align:center" href="/hilfe?von=/dock">❓ Hilfe</a></div>
+  <div class="row"><button id="clearBtn" style="flex:1" title="Bricht die laufende Animation ab und entfernt die Karte">✖ Karte entfernen</button><button id="reloadOv" title="Lädt die Browserquelle in OBS neu">⟳ Overlay neu laden</button></div>
+</div>
+
+<details id="obsBox" open>
+  <summary><h2>OBS einrichten</h2></summary>
+  <div class="box">
+    <div class="field"><span>Browserquelle (1920 x 1080), nur einmal verwenden</span><div class="url"><input type="text" readonly id="urlOverlay"><button data-copy="urlOverlay">Kopieren</button></div></div>
+    <div class="field"><span>Dock (Docks &gt; Benutzerdefinierte Browser-Docks)</span><div class="url"><input type="text" readonly id="urlDock"><button data-copy="urlDock">Kopieren</button></div></div>
+    <div class="hint">Dieses Fenster offen lassen, solange du streamst. Schließen beendet das Programm. Daten: <span id="dataDir"></span></div>
+  </div>
+</details>
+
+<details id="setDetails">
+  <summary><h2>Einstellungen</h2></summary>
+  <div class="box">
+    <div class="field"><span>Twitch-Kanal</span><input type="text" id="channel" placeholder="deinkanal"></div>
+    <div class="row"><label for="port">Port <span class="muted">(Standard 3456)</span></label><input type="number" id="port" min="1024" max="65535"></div>
+    <div class="row" id="portNote" style="display:none"><span class="muted" style="flex:1">Neuer Port gilt nach dem Neustart. OBS-Adressen danach anpassen.</span><button id="restartBtn">Jetzt neu starten</button></div>
+    <div class="row"><label for="cooldown">Cooldown pro Zuschauer (Min.)</label><input type="number" id="cooldown" min="0"></div>
+    <div class="row"><label for="duration">Anzeigedauer (Sek.)</label><input type="number" id="duration" min="2"></div>
+    <div class="row"><label for="bcNoCd">Streamer ohne Cooldown</label><input type="checkbox" id="bcNoCd"></div>
+    <div class="row"><label for="sound">Töne im Overlay</label><input type="checkbox" id="sound"><input type="range" id="volume" min="0" max="100" style="width:110px" title="Lautstärke"></div>
+    <div class="row"><button id="saveBtn">Speichern</button><button id="resetCd">Cooldowns zurücksetzen</button></div>
+  </div>
+</details>
+
+<details id="animDetails">
+  <summary><h2>Animation</h2></summary>
+  <div class="box" id="animBox">
+    <div class="hint">Änderungen gelten sofort. Mit „Vorschau“ siehst du sie im Overlay.</div>
+    <div class="field"><span>Box</span><select id="aBox" style="max-width:none;width:100%"><option value="truhe">Truhe (eingebaut)</option><option value="bild">Eigene Truhe (Bild oder Video)</option><option value="keine">Keine Box (nur Karte)</option></select></div>
+    <div class="tier" id="aCustom" style="border-left-color:#ffd46b">
+      <div class="row"><label>1. Warten/Rütteln <span class="muted">(läuft in Schleife)</span></label><span class="muted fname" id="aIdleName">–</span><button id="aIdleBtn">Wählen …</button><button id="aIdleRm">✕</button></div>
+      <div class="row"><label>2. Öffnen <span class="muted">(spielt einmal, optional)</span></label><span class="muted fname" id="aOpenName">–</span><button id="aOpenBtn">Wählen …</button><button id="aOpenRm">✕</button></div>
+      <input type="file" id="aIdleFile" accept="video/webm,video/mp4,image/*" style="display:none"><input type="file" id="aOpenFile" accept="video/webm,video/mp4,image/*" style="display:none">
+      <div class="row"><label>Karte erscheint nach (Sek., 0 = am Ende vom Öffnen-Clip)</label><input type="number" id="aReveal" min="0" max="30" step="0.1"></div>
+      <div class="checks"><label><input type="checkbox" data-k="shakeCustom"> Zusätzlich rütteln</label><label><input type="checkbox" data-k="boxSound"> Ton aus den Videos</label></div>
+      <div class="hint">Am besten: WebM-Video mit transparentem Hintergrund (VP9 mit Alphakanal), quadratisch, z. B. 720 x 720. Geht auch: animiertes GIF, PNG/APNG, WEBP oder MP4 (ohne Transparenz). Bis 50 MB.</div>
+    </div>
+    <div class="field"><span>Text über der Box ({user} = Zuschauer, leer = kein Text)</span><input type="text" id="aIntro"></div>
+    <div class="row"><label>Größe</label><input type="range" id="aScale" min="20" max="300" step="5"><span class="val" id="aScaleV"></span></div>
+    <div class="row"><label>Position waagerecht</label><input type="range" id="aPosX" min="0" max="100"><span class="val" id="aPosXV"></span></div>
+    <div class="row"><label>Position senkrecht</label><input type="range" id="aPosY" min="0" max="100"><span class="val" id="aPosYV"></span></div>
+    <div class="row"><label>Einflug der Box (ms)</label><input type="number" id="aDrop" min="0" max="5000" step="50"></div>
+    <div class="row"><label>Rütteln (Sek.)</label><input type="number" id="aShake" min="0" max="10" step="0.1"></div>
+    <div class="row"><label>Konfetti</label><input type="range" id="aConf" min="0" max="300" step="10"><span class="val" id="aConfV"></span></div>
+    <div class="row"><label>Abgang der Karte</label><select id="aExit"><option value="fade">Ausblenden</option><option value="up">Nach oben</option><option value="down">Nach unten</option><option value="left">Nach links</option><option value="right">Nach rechts</option><option value="shrink">Schrumpfen</option><option value="spin">Wegdrehen</option></select></div>
+    <div class="row"><label>Dauer des Abgangs (ms)</label><input type="number" id="aExitMs" min="0" max="5000" step="50"></div>
+    <div class="row"><label>Pause zwischen Ziehungen (ms)</label><input type="number" id="aGap" min="0" max="10000" step="100"></div>
+    <div class="checks">
+      <label><input type="checkbox" data-k="cardBg"> Kartenhintergrund anzeigen</label>
+      <label><input type="checkbox" data-k="rarityScaling"> Seltene Stufen länger und größer</label>
+      <label><input type="checkbox" data-k="roulette"> Farbwechsel beim Rütteln</label>
+      <label><input type="checkbox" data-k="flash"> Lichtblitz</label>
+      <label><input type="checkbox" data-k="rays"> Lichtstrahlen</label>
+      <label><input type="checkbox" data-k="ring"> Druckwelle</label>
+      <label><input type="checkbox" data-k="screenShake"> Bild wackelt (sehr selten)</label>
+      <label><input type="checkbox" data-k="sparkle"> Glitzer (selten und Shiny)</label>
+      <label><input type="checkbox" data-k="flip"> Karte umdrehen</label>
+      <label><input type="checkbox" data-k="float"> Karte schwebt</label>
+    </div>
+    <div class="row"><button class="main" id="aPreview" style="font-size:13px;padding:7px">▶ Vorschau</button><button id="aReset">Standard</button><span class="muted" id="aMsg"></span></div>
+  </div>
+</details>
+
+<details id="fontDetails">
+  <summary><h2>Schriften</h2></summary>
+  <div class="box" id="fontBox">
+    <div class="field"><span>Schriftart (auf dem PC installiert)</span><input type="text" data-a="fontFamily" list="fontList" placeholder="z. B. Segoe UI"></div>
+    <datalist id="fontList"><option>Segoe UI</option><option>Segoe UI Black</option><option>Arial</option><option>Arial Black</option><option>Impact</option><option>Verdana</option><option>Tahoma</option><option>Trebuchet MS</option><option>Georgia</option><option>Times New Roman</option><option>Comic Sans MS</option><option>Consolas</option><option>Courier New</option><option>Bahnschrift</option><option>Calibri</option><option>Cambria</option><option>Candara</option><option>Corbel</option><option>Franklin Gothic Medium</option><option>Gabriola</option><option>Ink Free</option><option>Lucida Console</option><option>Palatino Linotype</option><option>Segoe Print</option><option>Segoe Script</option><option>Sylfaen</option></datalist>
+    <div class="row"><label>Eigene Schriftdatei <span class="muted">(TTF, OTF, WOFF; hat Vorrang)</span></label><span class="muted fname" id="fFileName">–</span><button id="fFileBtn">Wählen …</button><button id="fFileRm">✕</button></div>
+    <input type="file" id="fFile" accept=".ttf,.otf,.woff,.woff2" style="display:none">
+    <div class="checks"><label><input type="checkbox" data-a="fontBold"> Alles fett</label><label><input type="checkbox" data-a="rarityUpper"> Seltenheit in GROSSBUCHSTABEN</label></div>
+    <div class="row"><label>Schatten/Kontur</label><select data-a="textShadow"><option value="0">aus</option><option value="1">leicht</option><option value="2">normal</option><option value="3">stark</option></select></div>
+    <table class="ftab">
+      <tr><th>Text</th><th>Größe (px)</th><th>Farbe</th></tr>
+      <tr><td>Text über der Box</td><td><input type="number" data-a="introSize" min="6" max="200"></td><td><input type="color" data-a="introColor"></td></tr>
+      <tr><td>… Zuschauername darin</td><td></td><td><input type="color" data-a="introUserColor"></td></tr>
+      <tr><td>Seltenheit</td><td><input type="number" data-a="raritySize" min="6" max="200"></td><td class="muted">Farbe der Stufe</td></tr>
+      <tr><td>Name des Items</td><td><input type="number" data-a="nameSize" min="6" max="200"></td><td><input type="color" data-a="nameColor"></td></tr>
+      <tr><td>Zuschauer auf der Karte</td><td><input type="number" data-a="viewerSize" min="6" max="200"></td><td><input type="color" data-a="viewerColor"></td></tr>
+      <tr><td>Neu-Hinweis</td><td><input type="number" data-a="newSize" min="6" max="200"></td><td></td></tr>
+      <tr><td>Shiny-Hinweis</td><td><input type="number" data-a="shinySize" min="6" max="200"></td><td></td></tr>
+    </table>
+    <div class="row"><button class="main" id="fPreview" style="font-size:13px;padding:7px">▶ Vorschau</button><span class="muted" id="fMsg"></span></div>
+  </div>
+</details>
+
+<details>
+  <summary><h2>Antworten im Chat (optional)</h2></summary>
+  <div class="box">
+    <div class="hint">Ohne Token liest das Programm den Chat nur mit. Mit Token antwortet es im Chat (Ergebnis, Cooldown und der Sammlungs-Befehl).</div>
+    <div class="field"><span>Konto-Name (Bot oder dein Kanal)</span><input type="text" id="botUser"></div>
+    <div class="field"><span>OAuth-Token <span id="tokState" class="muted"></span></span><input type="password" id="botToken" placeholder="oauth:…" autocomplete="off"></div>
+    <div class="row"><label for="chatReplies">Antworten aktiv</label><input type="checkbox" id="chatReplies"></div>
+    <div class="row"><button id="saveBot">Speichern</button><button id="clearTok">Token löschen</button></div>
+  </div>
+</details>
+
+</div><div>
+<details id="itemDetails">
+  <summary><h2 id="itemTitle">Sammelitems</h2></summary>
+  <div class="box">
+    <div class="row"><input type="text" id="itemSearch" placeholder="Suchen …"><select id="itemTierFilter"></select><button class="save" id="itemNew">+ Neu</button></div>
+    <div id="itemEditor" class="tier" style="display:none">
+      <div class="row" style="align-items:flex-start;gap:10px">
+        <div class="thumb big" id="ieThumb"></div>
+        <div style="flex:1">
+          <div class="field"><span>Name</span><input type="text" id="ieName" maxlength="60"></div>
+          <div class="field"><span>Seltenheit</span><select id="ieTier" style="max-width:none;width:100%"></select></div>
+          <div class="row"><button id="ieImgBtn">Bild wählen …</button><button id="ieImgRm">Bild entfernen</button></div>
+          <input type="file" id="ieFile" accept="image/*" style="display:none">
+        </div>
+      </div>
+      <div class="row"><button class="save" id="ieSave">Speichern</button><button id="ieCancel">Abbrechen</button><span style="flex:1"></span><button id="ieDelete">Löschen</button></div>
+      <div class="muted" id="ieMsg"></div>
+    </div>
+    <div class="items" id="itemGrid"></div>
+    <div class="hint">Ohne eigenes Bild wird das Symbol aus „Spiel“ gezeigt.</div>
+  </div>
+</details>
+
+<details id="gameDetails">
+  <summary><h2>Spiel</h2></summary>
+  <div class="box" id="gameBox">
+    <div class="g2">
+      <div class="field"><span>Name des Spiels</span><input type="text" id="gName"></div>
+      <div class="field"><span>Ein Gegenstand heißt</span><input type="text" id="gWord" placeholder="z. B. Eumel, Karte, Ente"></div>
+      <div class="field"><span>Chat-Befehl zum Ziehen</span><input type="text" id="gTrigger"></div>
+      <div class="field"><span>Chat-Befehl für die Sammlung (leer = aus)</span><input type="text" id="gColTrigger"></div>
+      <div class="field"><span>Symbol ohne Bild</span><input type="text" id="gSymbol" maxlength="8"></div>
+      <div class="field"><span>Shiny-Chance in %</span><input type="number" id="gShiny" min="0" max="100" step="0.1" style="width:100%"></div>
+      <div class="field"><span>Bezeichnung für Shiny</span><input type="text" id="gShinyLabel"></div>
+      <div class="field"><span>Hinweis bei neuem Gegenstand (leer = aus)</span><input type="text" id="gNewLabel"></div>
+      <div class="field"><span>Farbe der Box und Karte</span><input type="color" id="gAccent"></div>
+      <div class="field"><span>Schriftfarbe</span><input type="color" id="gText"></div>
+    </div>
+    <h3>Seltenheiten und Gegenstände</h3>
+    <div class="hint">Gewicht = wie oft diese Stufe gezogen wird, im Verhältnis zu den anderen. Gegenstände durch Komma oder Zeilenumbruch trennen. Oben = häufig, unten = selten (die Animation wird nach unten hin größer).</div>
+    <div id="tiers"></div>
+    <div class="row"><button id="addTier">+ Seltenheit</button><span class="muted" id="tierSum"></span></div>
+    <h3>Chat-Antworten</h3>
+    <div class="hint">Platzhalter: {user} {item} {rarity} {shiny} {unique} {total} {minutes} {draws} {shinies} {word} {trigger} {shinyLabel}</div>
+    <div class="field"><span>Nach dem Ziehen</span><input type="text" id="tDrawn"></div>
+    <div class="field"><span>Zusatz, wenn neu</span><input type="text" id="tNewItem"></div>
+    <div class="field"><span>Cooldown</span><input type="text" id="tCooldown"></div>
+    <div class="field"><span>Sammlung</span><input type="text" id="tCollection"></div>
+    <div class="field"><span>Sammlung leer</span><input type="text" id="tEmpty"></div>
+    <div class="row" style="flex-wrap:wrap"><button class="save" id="saveGame">Spiel speichern</button><button id="exportGame">Exportieren</button><button id="importGame">Importieren</button><button id="presetGame">Eumel-Vorlage laden</button><span class="muted" id="gameMsg"></span></div>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+  </div>
+</details>
+
+<details id="colDetails" open>
+  <summary><h2>Sammlungen</h2></summary>
+  <div class="box">
+    <div id="colView"></div>
+  </div>
+</details>
+
+<details open>
+  <summary><h2>Verlauf</h2></summary>
+  <div class="box"><div id="log"></div></div>
+</details>
+
+</div></div>
+<script>
+const $ = id => document.getElementById(id);
+let cfg = {}, itemCount = 0, preset = null;
+const isApp = location.pathname === '/app';
+if (isApp) { document.body.classList.add('app'); $('setDetails').open = true; $('itemDetails').open = true; $('animDetails').open = true; $('fontDetails').open = true; }
+$('urlOverlay').value = location.origin + '/overlay';
+$('urlDock').value = location.origin + '/dock';
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+  const i = $(b.dataset.copy); i.select(); navigator.clipboard?.writeText(i.value).catch(() => document.execCommand('copy'));
+  b.textContent = 'Kopiert ✓'; setTimeout(() => b.textContent = 'Kopieren', 1500);
+});
+$('quitBtn').onclick = async () => {
+  if (!confirm((cfg.game?.name || 'Programm') + ' beenden? Overlay und Dock funktionieren dann nicht mehr.')) return;
+  await api('/api/quit', {}).catch(() => {});
+  document.body.innerHTML = '<p style="padding:20px">Programm beendet. Du kannst das Fenster schließen.</p>';
+  setTimeout(() => window.close(), 800);
+};
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function fillConfig(c) {
+  cfg = c;
+  if (c.anim) fillAnim(c.anim);
+  if (c.game) { applyGameToUi(c.game); if (!gameDirty) fillGame(c.game); }
+  if (document.activeElement?.closest('#setDetails') == null) {
+    $('channel').value = c.channel || '';
+    $('sound').checked = c.sound !== false; $('volume').value = c.volume ?? 60;
+    $('port').value = c.port;
+    $('cooldown').value = c.cooldown;
+    $('duration').value = c.duration;
+    $('bcNoCd').checked = !!c.broadcasterNoCooldown;
+  }
+  $('portNote').style.display = c.port !== c.activePort ? 'flex' : 'none';
+  $('botUser').value = c.botUser || '';
+  $('chatReplies').checked = !!c.chatReplies;
+  $('ver').textContent = 'Version ' + (c.version || '');
+  $('dataDir').textContent = c.dataDir || '';
+  $('tokState').textContent = c.hasToken ? '(gespeichert)' : '(keins)';
+}
+
+function setStatus(s) {
+  const ok = /^verbunden/.test(s.chat), bad = /fehlgeschlagen|kein Kanal/.test(s.chat);
+  $('chatStatus').className = 'row ' + (ok ? 'ok' : bad ? 'bad' : 'warn');
+  $('chatText').textContent = 'Chat: ' + s.chat + (ok ? (s.canReply ? ' · antwortet' : ' · nur lesen') : '');
+  $('ovStatus').className = 'row ' + (s.overlays > 0 ? 'ok' : 'warn');
+  $('ovText').textContent = s.overlays > 0 ? `Overlay aktiv (${s.overlays})` + (s.overlays > 1 ? ' · mehrere offen!' : '') : 'Overlay nicht geöffnet';
+  if (!s.channel) $('setDetails').open = true;
+}
+
+function addLog(e) {
+  const d = document.createElement('div');
+  d.textContent = new Date(e.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + '  ' + e.text;
+  $('log').prepend(d);
+  while ($('log').children.length > 100) $('log').lastChild.remove();
+}
+
+async function loadCollection() {
+  const j = await api('/api/collection');
+  if (!j.users.length) { $('colView').innerHTML = '<div class="muted">Noch niemand hat gezogen.</div>'; return; }
+  $('colView').innerHTML = `<table><tr><th>Zuschauer</th><th class="n">${esc(cfg.game?.itemWord || 'Stück')}</th><th class="n">Züge</th><th class="n">✨</th></tr>` +
+    j.users.map(u => `<tr class="user" data-login="${esc(u.login)}"><td>${esc(u.name)}</td><td class="n">${u.unique}/${j.itemCount}</td><td class="n">${u.total}</td><td class="n">${u.shinies}</td></tr>`).join('') + '</table>';
+  $('colView').querySelectorAll('tr.user').forEach(tr => tr.onclick = () => showUser(tr.dataset.login));
+}
+async function showUser(login) {
+  const u = await api('/api/user?login=' + encodeURIComponent(login));
+  $('colView').innerHTML = `<div class="row"><button id="back">← Zurück</button><b>${esc(u.name)}</b><span class="muted">${u.cards.filter(c => c.count).length}/${u.cards.length}</span></div><div class="grid">` +
+    u.cards.map(c => `<div class="card${c.count ? '' : ' missing'}" style="border-left-color:${c.color}" title="${esc(c.rarity)}">${esc(c.name)}${c.count ? ` ×${c.count}` : ''}${c.shiny ? ' ✨' : ''}</div>`).join('') + '</div>';
+  $('back').onclick = loadCollection;
+}
+if ($('colDetails').open) loadCollection();
+$('colDetails').addEventListener('toggle', () => { if ($('colDetails').open) loadCollection(); });
+
+
+// ------------------------------------------------ Spiel-Editor
+let editTiers = [];
+function renderTiers() {
+  const sum = editTiers.reduce((a, t) => a + (Number(t.weight) || 0), 0) || 1;
+  $('tiers').innerHTML = '';
+  editTiers.forEach((t, i) => {
+    const d = document.createElement('div'); d.className = 'tier'; d.style.borderLeftColor = t.color;
+    d.innerHTML = `<div class="row"><input type="color" class="c" style="width:38px"><input type="text" class="n" placeholder="Name der Seltenheit">
+      <input type="number" class="w" min="0" step="0.1" title="Gewicht"><span class="pct">${((Number(t.weight) || 0) / sum * 100).toFixed(1)} %</span>
+      <button class="up" title="nach oben">↑</button><button class="dn" title="nach unten">↓</button><button class="rm" title="entfernen">✕</button></div>
+      <textarea class="it" placeholder="Gegenstand 1, Gegenstand 2, …"></textarea>`;
+    d.querySelector('.c').value = t.color; d.querySelector('.n').value = t.name; d.querySelector('.w').value = t.weight;
+    d.querySelector('.it').value = t.items.join(', ');
+    d.querySelector('.c').oninput = e => { t.color = e.target.value; d.style.borderLeftColor = t.color; };
+    d.querySelector('.n').oninput = e => t.name = e.target.value;
+    d.querySelector('.w').onchange = e => { t.weight = e.target.value; renderTiers(); };
+    d.querySelector('.it').oninput = e => t.items = e.target.value.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+    d.querySelector('.up').onclick = () => { if (i) { [editTiers[i - 1], editTiers[i]] = [editTiers[i], editTiers[i - 1]]; renderTiers(); } };
+    d.querySelector('.dn').onclick = () => { if (i < editTiers.length - 1) { [editTiers[i + 1], editTiers[i]] = [editTiers[i], editTiers[i + 1]]; renderTiers(); } };
+    d.querySelector('.rm').onclick = () => { if (editTiers.length > 1 && confirm(`Seltenheit „${t.name}“ entfernen?`)) { editTiers.splice(i, 1); renderTiers(); } };
+    $('tiers').append(d);
+  });
+  const n = editTiers.reduce((a, t) => a + t.items.length, 0);
+  $('tierSum').textContent = `${editTiers.length} Seltenheiten, ${n} Gegenstände`;
+}
+function fillGame(g) {
+  $('gName').value = g.name; $('gWord').value = g.itemWord; $('gTrigger').value = g.trigger; $('gColTrigger').value = g.collectionTrigger || '';
+  $('gSymbol').value = g.symbol; $('gShiny').value = g.shinyChance; $('gShinyLabel').value = g.shinyLabel; $('gNewLabel').value = g.newLabel;
+  $('gAccent').value = g.accent; $('gText').value = g.textColor;
+  $('tDrawn').value = g.texts.drawn; $('tNewItem').value = g.texts.newItem; $('tCooldown').value = g.texts.cooldown;
+  $('tCollection').value = g.texts.collection; $('tEmpty').value = g.texts.empty;
+  editTiers = JSON.parse(JSON.stringify(g.tiers)); renderTiers();
+}
+function readGame() {
+  return { name: $('gName').value, itemWord: $('gWord').value, trigger: $('gTrigger').value, collectionTrigger: $('gColTrigger').value,
+    symbol: $('gSymbol').value, shinyChance: $('gShiny').value, shinyLabel: $('gShinyLabel').value, newLabel: $('gNewLabel').value,
+    accent: $('gAccent').value, textColor: $('gText').value, tiers: editTiers,
+    texts: { drawn: $('tDrawn').value, newItem: $('tNewItem').value, cooldown: $('tCooldown').value, collection: $('tCollection').value, empty: $('tEmpty').value } };
+}
+function applyGameToUi(g) {
+  $('gameTitle').textContent = '🎁 ' + g.name;
+  const cur = $('testTier').value;
+  $('testTier').innerHTML = '<option value="">zufällig</option>' + g.tiers.map((t, i) => `<option value="${i}">${esc(t.name)}</option>`).join('') + `<option value="shiny">${esc(g.shinyLabel)}</option>`;
+  $('testTier').value = cur;
+}
+let gameDirty = false;
+$('gameBox').addEventListener('input', () => { gameDirty = true; $('gameMsg').textContent = 'nicht gespeichert'; });
+$('gameBox').addEventListener('click', e => { if (e.target.matches('.up,.dn,.rm,#addTier')) { gameDirty = true; $('gameMsg').textContent = 'nicht gespeichert'; } });
+$('addTier').onclick = () => { editTiers.push({ name: 'Neue Stufe', weight: 1, color: '#ffffff', items: [] }); renderTiers(); };
+$('saveGame').onclick = async () => {
+  if (!editTiers.some(t => t.items.length && Number(t.weight) > 0)) { alert('Mindestens eine Seltenheit braucht Gewicht und Gegenstände.'); return; }
+  const empty = editTiers.filter(t => !t.items.length || !(Number(t.weight) > 0));
+  if (empty.length && !confirm(`${empty.length} Seltenheit(en) ohne Gegenstände oder Gewicht werden weggelassen. Weiter?`)) return;
+  try { const r = await api('/api/game', { game: readGame() }); gameDirty = false; fillGame(r.config.game); $('gameMsg').textContent = 'gespeichert ✓'; }
+  catch (e) { alert(e.message); }
+};
+$('presetGame').onclick = async () => {
+  if (!confirm('Alle Spiel-Einstellungen durch die Eumel-Vorlage ersetzen? Die Sammlungen der Zuschauer bleiben erhalten.')) return;
+  const r = await api('/api/game', { preset: 'eumel' }); gameDirty = false; fillGame(r.config.game); $('gameMsg').textContent = 'Vorlage geladen ✓';
+};
+$('exportGame').onclick = () => {
+  const blob = new Blob([JSON.stringify(readGame(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = ($('gName').value || 'spiel').replace(/[^\wäöüÄÖÜß-]+/g, '_') + '.json'; a.click();
+};
+$('importGame').onclick = () => $('importFile').click();
+$('importFile').onchange = async () => {
+  const f = $('importFile').files[0]; if (!f) return;
+  try { fillGame({ ...cfg.game, ...JSON.parse(await f.text()) }); gameDirty = true; $('gameMsg').textContent = 'importiert, bitte speichern'; }
+  catch { alert('Die Datei ist kein gültiges Spiel.'); }
+  $('importFile').value = '';
+};
+
+// ------------------------------------------------ Gegenstände einzeln bearbeiten
+let items = [], itemTiers = [], ieOld = null, iePending = null, ieRemoveImg = false;
+function thumbHtml(img, color) {
+  return img ? `<img src="${esc(img)}?t=${Date.now()}" alt="">` : `<span style="color:${esc(color)}">${esc(cfg.game?.symbol || '✦')}</span>`;
+}
+async function loadItems() {
+  const j = await api('/api/items');
+  items = j.items; itemTiers = j.tiers;
+  const cur = $('itemTierFilter').value;
+  $('itemTierFilter').innerHTML = '<option value="">alle Seltenheiten</option>' + itemTiers.map(t => `<option value="${t.index}">${esc(t.name)}</option>`).join('');
+  $('itemTierFilter').value = itemTiers.some(t => String(t.index) === cur) ? cur : '';
+  $('ieTier').innerHTML = itemTiers.map(t => `<option value="${t.index}">${esc(t.name)}</option>`).join('');
+  renderItems();
+}
+function renderItems() {
+  const q = $('itemSearch').value.trim().toLowerCase(), tf = $('itemTierFilter').value;
+  const list = items.filter(i => (!q || i.name.toLowerCase().includes(q)) && (tf === '' || String(i.tier) === tf));
+  $('itemGrid').innerHTML = list.map(i => `<div class="item" data-name="${esc(i.name)}" style="border-bottom-color:${esc(i.color)}">
+    <div class="thumb">${thumbHtml(i.image, i.color)}</div>${esc(i.name)}<div style="color:${esc(i.color)};font-size:11px">${esc(i.rarity)}</div></div>`).join('')
+    || '<div class="muted">Nichts gefunden.</div>';
+  $('itemGrid').querySelectorAll('.item').forEach(d => d.onclick = () => openItem(items.find(i => i.name === d.dataset.name)));
+}
+function setIeThumb(src, color) { $('ieThumb').innerHTML = src ? `<img src="${esc(src)}" alt="">` : `<span style="color:${esc(color)}">${esc(cfg.game?.symbol || '✦')}</span>`; }
+function openItem(it) {
+  ieOld = it ? it.name : null; iePending = null; ieRemoveImg = false;
+  $('itemEditor').style.display = 'block';
+  $('ieName').value = it ? it.name : '';
+  $('ieTier').value = it ? it.tier : ($('itemTierFilter').value || 0);
+  $('ieDelete').style.display = it ? '' : 'none';
+  $('ieMsg').textContent = it ? '' : 'Neuer ' + (cfg.game?.itemWord || 'Gegenstand');
+  const col = () => (itemTiers[$('ieTier').value] || {}).color || '#ddd';
+  setIeThumb(it && it.image ? it.image + '?t=' + Date.now() : '', col());
+  $('ieTier').onchange = () => { if (!$('ieThumb').querySelector('img')) setIeThumb('', col()); };
+  $('itemEditor').scrollIntoView({ block: 'nearest' });
+  $('ieName').focus();
+}
+$('itemNew').onclick = () => openItem(null);
+$('ieCancel').onclick = () => { $('itemEditor').style.display = 'none'; };
+$('ieImgBtn').onclick = () => $('ieFile').click();
+$('ieFile').onchange = () => {
+  const f = $('ieFile').files[0]; if (!f) return;
+  if (f.size > 6 * 1024 * 1024) { alert('Bild ist größer als 6 MB.'); return; }
+  const rd = new FileReader();
+  rd.onload = () => { iePending = rd.result; ieRemoveImg = false; setIeThumb(rd.result); $('ieFile').value = ''; };
+  rd.readAsDataURL(f);
+};
+$('ieImgRm').onclick = () => { iePending = null; ieRemoveImg = true; setIeThumb('', (itemTiers[$('ieTier').value] || {}).color); };
+$('ieSave').onclick = async () => {
+  try {
+    await api('/api/item', { oldName: ieOld, name: $('ieName').value, tier: Number($('ieTier').value), dataUrl: iePending, removeImage: ieRemoveImg });
+    $('itemEditor').style.display = 'none';
+  } catch (e) { $('ieMsg').textContent = e.message; }
+};
+$('ieDelete').onclick = async () => {
+  if (!confirm(`„${ieOld}“ löschen? Zuschauer, die ihn schon haben, behalten ihn in der Datei, er zählt aber nicht mehr mit.`)) return;
+  try { await api('/api/item-delete', { name: ieOld }); $('itemEditor').style.display = 'none'; } catch (e) { $('ieMsg').textContent = e.message; }
+};
+$('itemSearch').oninput = renderItems;
+$('itemTierFilter').onchange = renderItems;
+
+// ------------------------------------------------ Animation
+let animSaveTimer = null, animEditing = false;
+function fillAnim(a) {
+  if (animEditing) return;
+  $('aBox').value = a.box; $('aIntro').value = a.introText; $('aScale').value = a.scale; $('aPosX').value = a.posX; $('aPosY').value = a.posY;
+  $('aDrop').value = a.dropMs; $('aShake').value = a.shakeSec; $('aConf').value = a.confetti; $('aExit').value = a.exitStyle;
+  $('aExitMs').value = a.exitMs; $('aGap').value = a.gapMs;
+  document.querySelectorAll('#animBox [data-k]').forEach(c => c.checked = !!a[c.dataset.k]);
+  document.querySelectorAll('[data-a]').forEach(c => { if (c.type === 'checkbox') c.checked = !!a[c.dataset.a]; else c.value = a[c.dataset.a]; });
+  $('fFileName').textContent = a.fontUrl ? 'eigene Datei' : '–';
+  $('aReveal').value = a.revealAt;
+  const nm = u => u ? decodeURIComponent(u.split('/').pop()).replace(/^_box_oeffnen|^_box/, 'Datei') : '–';
+  $('aIdleName').textContent = nm(a.boxUrl); $('aOpenName').textContent = nm(a.boxOpenUrl);
+  animLabels();
+}
+function animLabels() {
+  $('aScaleV').textContent = $('aScale').value + ' %'; $('aPosXV').textContent = $('aPosX').value + ' %';
+  $('aPosYV').textContent = $('aPosY').value + ' %'; $('aConfV').textContent = $('aConf').value + ' %';
+  $('aCustom').style.display = $('aBox').value === 'bild' ? 'block' : 'none';
+}
+function readAnim() {
+  const a = { box: $('aBox').value, introText: $('aIntro').value, scale: $('aScale').value, posX: $('aPosX').value, posY: $('aPosY').value,
+    dropMs: $('aDrop').value, shakeSec: $('aShake').value, confetti: $('aConf').value, exitStyle: $('aExit').value,
+    exitMs: $('aExitMs').value, gapMs: $('aGap').value, revealAt: $('aReveal').value };
+  document.querySelectorAll('#animBox [data-k]').forEach(c => a[c.dataset.k] = c.checked);
+  document.querySelectorAll('[data-a]').forEach(c => a[c.dataset.a] = c.type === 'checkbox' ? c.checked : c.value);
+  return a;
+}
+async function saveAnim(extra = {}) {
+  try { await api('/api/anim', { anim: readAnim(), quiet: true, ...extra }); $('aMsg').textContent = 'gespeichert ✓'; }
+  catch (e) { $('aMsg').textContent = e.message; }
+}
+$('animBox').addEventListener('input', e => {
+  if (e.target.type === 'file') return;
+  animEditing = true; animLabels(); $('aMsg').textContent = '…';
+  clearTimeout(animSaveTimer); animSaveTimer = setTimeout(async () => { await saveAnim(); animEditing = false; }, 350);
+});
+$('fontBox').addEventListener('input', e => {
+  if (e.target.type === 'file') return;
+  animEditing = true; $('fMsg').textContent = '…';
+  clearTimeout(animSaveTimer); animSaveTimer = setTimeout(async () => { await saveAnim(); $('fMsg').textContent = $('aMsg').textContent; animEditing = false; }, 350);
+});
+$('fontBox').addEventListener('change', e => { if (e.target.tagName === 'SELECT' || e.target.type === 'checkbox') $('fontBox').dispatchEvent(new Event('input')); });
+$('fPreview').onclick = () => api('/api/test', { tier: $('testTier').value }).catch(e => alert(e.message));
+$('fFileBtn').onclick = () => $('fFile').click();
+$('fFile').onchange = () => {
+  const f = $('fFile').files[0]; if (!f) return;
+  if (f.size > 20 * 1024 * 1024) { alert('Die Schriftdatei ist größer als 20 MB.'); return; }
+  const rd = new FileReader();
+  rd.onload = async () => { animEditing = false; await saveAnim({ fontDataUrl: rd.result, fontName: f.name }); $('fFile').value = ''; $('fMsg').textContent = $('aMsg').textContent; };
+  rd.readAsDataURL(f);
+};
+$('fFileRm').onclick = () => { animEditing = false; saveAnim({ removeFont: true }); };
+$('animBox').addEventListener('change', e => { if (e.target.tagName === 'SELECT' || e.target.type === 'checkbox') $('animBox').dispatchEvent(new Event('input')); });
+$('aPreview').onclick = () => api('/api/test', { tier: $('testTier').value }).catch(e => alert(e.message));
+$('aReset').onclick = async () => { if (!confirm('Animation auf Standard zurücksetzen?')) return; animEditing = false; const r = await api('/api/anim', { reset: true }); fillAnim(r.config.anim); };
+function boxUpload(inp, key) {
+  const f = inp.files[0]; if (!f) return;
+  if (f.size > 50 * 1024 * 1024) { alert('Die Datei ist größer als 50 MB.'); inp.value = ''; return; }
+  $('aMsg').textContent = 'lade hoch …';
+  const rd = new FileReader();
+  rd.onload = async () => { animEditing = false; $('aBox').value = 'bild'; await saveAnim({ [key]: rd.result }); inp.value = ''; };
+  rd.readAsDataURL(f);
+}
+$('aIdleBtn').onclick = () => $('aIdleFile').click();
+$('aOpenBtn').onclick = () => $('aOpenFile').click();
+$('aIdleFile').onchange = () => boxUpload($('aIdleFile'), 'boxDataUrl');
+$('aOpenFile').onchange = () => boxUpload($('aOpenFile'), 'boxOpenDataUrl');
+$('aIdleRm').onclick = () => { animEditing = false; saveAnim({ removeBox: true }); };
+$('aOpenRm').onclick = () => { animEditing = false; saveAnim({ removeBoxOpen: true }); };
+$('clearBtn').onclick = () => api('/api/clear', {});
+$('reloadOv').onclick = () => api('/api/reload-overlay', {});
+
+$('testBtn').onclick = () => api('/api/test', { tier: $('testTier').value }).catch(e => alert(e.message));
+$('saveBtn').onclick = async () => {
+  let r;
+  try { r = await api('/api/settings', { port: $('port').value, channel: $('channel').value, sound: $('sound').checked, volume: $('volume').value, cooldown: $('cooldown').value, duration: $('duration').value, broadcasterNoCooldown: $('bcNoCd').checked }); } catch (e) { alert(e.message); return; }
+  document.activeElement.blur(); fillConfig(r.config);
+};
+$('restartBtn').onclick = async () => {
+  const r = await api('/api/restart', {}).catch(() => ({}));
+  if (!r.managed) { document.body.innerHTML = '<p style="padding:20px">Bitte das Programm neu starten.</p>'; return; }
+  document.body.innerHTML = '<p style="padding:20px">Programm startet neu …</p>';
+};
+$('resetCd').onclick = () => api('/api/reset-cooldowns', {});
+$('saveBot').onclick = async () => {
+  const r = await api('/api/settings', { botUser: $('botUser').value, botToken: $('botToken').value, chatReplies: $('chatReplies').checked });
+  $('botToken').value = ''; fillConfig(r.config);
+};
+$('clearTok').onclick = async () => { const r = await api('/api/settings', { clearToken: true }); fillConfig(r.config); };
+
+(async () => {
+  const s = await api('/api/state');
+  itemCount = s.itemCount; preset = s.preset;
+  fillConfig(s.config); setStatus(s.status);
+  s.log.forEach(addLog);
+  loadItems().catch(() => {});
+  const es = new EventSource(isApp ? '/events?rolle=gui' : '/events');
+  es.addEventListener('status', e => setStatus(JSON.parse(e.data)));
+  es.addEventListener('config', e => fillConfig(JSON.parse(e.data)));
+  es.addEventListener('items', () => loadItems().catch(() => {}));
+  es.addEventListener('log', e => addLog(JSON.parse(e.data)));
+  es.addEventListener('draw', () => { if ($('colDetails').open && $('colView').querySelector('table')) loadCollection(); });
+  es.onerror = () => { $('chatStatus').className = 'row bad'; $('chatText').textContent = 'Programm nicht erreichbar'; };
+})();
+</script>
+</body>
+</html>

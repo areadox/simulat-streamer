@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat Collection – Hilfe</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1f1e24;color:#e8e6ef;font:14px/1.55 "Segoe UI",Arial,sans-serif}
+header{position:sticky;top:0;background:#26252c;border-bottom:1px solid #35343c;padding:10px 18px;display:flex;gap:12px;align-items:center;z-index:2}
+header h1{margin:0;font-size:18px;color:#ffd46b;flex:1}
+header a,header button{background:#3b3946;color:#eee;border:0;border-radius:4px;padding:6px 10px;font:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
+#q{background:#18171c;border:1px solid #444;color:#eee;border-radius:4px;padding:6px 8px;width:220px}
+.wrap{display:flex;max-width:1150px;margin:0 auto}
+nav{width:240px;flex:0 0 240px;padding:14px 10px 30px 18px;position:sticky;top:50px;align-self:flex-start;max-height:calc(100vh - 50px);overflow:auto}
+nav a{display:block;color:#bbb;text-decoration:none;padding:3px 6px;border-radius:4px;font-size:13px}
+nav a:hover{background:#2f2e36;color:#fff}
+main{flex:1;padding:10px 22px 60px;min-width:0}
+section{background:#2a2930;border-radius:8px;padding:4px 18px 12px;margin:12px 0}
+h2{color:#ffd46b;font-size:17px;margin:14px 0 6px}
+h3{color:#ffe4a0;font-size:14px;margin:14px 0 4px}
+code,kbd{background:#18171c;border:1px solid #3a3940;border-radius:4px;padding:0 5px;font-family:Consolas,monospace;font-size:12.5px}
+table{border-collapse:collapse;width:100%;margin:6px 0}
+td,th{border-bottom:1px solid #3a3940;padding:5px 6px;text-align:left;vertical-align:top}
+th{color:#999;font-weight:normal}
+.tip{border-left:4px solid #47d16c;background:#23322a;padding:6px 10px;border-radius:4px;margin:8px 0}
+.warn{border-left:4px solid #e5b33b;background:#3a3222;padding:6px 10px;border-radius:4px;margin:8px 0}
+ul,ol{padding-left:22px;margin:6px 0}
+.hidden{display:none}
+@media (max-width:700px){nav{display:none}main{padding:8px}#q{width:120px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>❓ Chat Collection – Hilfe</h1>
+  <input id="q" type="search" placeholder="Hilfe durchsuchen …">
+  <a href="#" id="back">← Zurück</a>
+</header>
+<div class="wrap">
+<nav id="toc"></nav>
+<main id="main">
+
+<section id="ueberblick"><h2>Was ist Chat Collection?</h2>
+<p>Ein Sammelspiel für deinen Twitch-Chat. Zuschauer tippen einen Befehl (z. B. <code>!eumel</code>) und ziehen ein zufälliges Sammelitem. Seltene Items kommen seltener, manche sind „Shiny“. Jede Ziehung erscheint als Animation in OBS und landet in der Sammlung des Zuschauers.</p>
+<p>Es gibt zwei Ausgaben mit denselben Funktionen:</p>
+<ul>
+<li><b>Programm</b> (<code>ChatCollection-x.zip</code>): eigenständig, mit eigenem Fenster.</li>
+<li><b>OBS-Plugin</b> (<code>ChatCollection-OBS-Plugin-x.zip</code>): startet und endet mit OBS, Menüeinträge unter <i>Werkzeuge</i>.</li>
+</ul>
+<p>Nutze nur eine der beiden gleichzeitig.</p>
+</section>
+
+<section id="installation"><h2>Installation</h2>
+<h3>Programm</h3>
+<ol>
+<li>Zip in einen festen Ordner entpacken (z. B. <code>Dokumente\ChatCollection</code>).</li>
+<li><code>ChatCollection.exe</code> starten. Warnt Windows („Der Computer wurde geschützt“): <i>Weitere Informationen</i> → <i>Trotzdem ausführen</i>.</li>
+<li>Beim allerersten Start lädt das Fenster einmalig den Baustein WebView2 von Microsoft (ca. 2 MB).</li>
+</ol>
+<p>Fenster schließen oder <i>Beenden</i> beendet das Programm. Nochmal starten, während es läuft, holt das Fenster nach vorne.</p>
+<h3>OBS-Plugin</h3>
+<ol>
+<li>OBS schließen.</li>
+<li><code>Installieren.cmd</code> doppelklicken und die Admin-Abfrage bestätigen.</li>
+<li>OBS starten. Unter <i>Werkzeuge</i> stehen jetzt die Chat-Collection-Einträge, das Dock „Chat Collection“ wird automatisch angelegt (ggf. OBS einmal neu starten).</li>
+</ol>
+<div class="tip">Das Plugin braucht <b>OBS 33 oder neuer</b> (Windows, 64 Bit). <code>Installieren.cmd</code> prüft die Version und bricht bei älteren OBS ab. Das eigenständige Programm läuft mit jeder OBS-Version.</div>
+<p>Das Plugin liegt am neuen Plugin-Ort von OBS: <code>C:\ProgramData\obs-studio\plugins\chat-collection</code>. Zeigt OBS in der Plugin-Übersicht „Veraltet“ an, liegt noch eine alte Version im OBS-Programmordner. <code>Installieren.cmd</code> räumt sie automatisch weg. Deinstallieren: den Ordner oben löschen.</p>
+</section>
+
+<section id="obs"><h2>OBS einrichten</h2>
+<table>
+<tr><th>Was</th><th>Adresse</th><th>Hinweis</th></tr>
+<tr><td>Browserquelle (Overlay)</td><td><code>http://127.0.0.1:3456/overlay</code></td><td>Breite 1920, Höhe 1080. „Audio über OBS steuern“ anhaken, damit die Töne über OBS laufen.</td></tr>
+<tr><td>Dock</td><td><code>http://127.0.0.1:3456/dock</code></td><td>Docks → Benutzerdefinierte Browser-Docks.</td></tr>
+</table>
+<p>Die Adressen stehen auch im Programm unter <i>OBS einrichten</i> mit Kopieren-Knopf. Beim Plugin legt <i>Werkzeuge → Chat Collection: Overlay-Quelle einfügen</i> die Quelle automatisch in der aktuellen Szene an.</p>
+<div class="warn">Nur <b>eine</b> Overlay-Quelle verwenden. Sonst läuft jede Animation doppelt (die Statusanzeige warnt dann „mehrere offen“).</div>
+</section>
+
+<section id="twitch"><h2>Twitch verbinden</h2>
+<ol>
+<li><i>Einstellungen</i> → <i>Twitch-Kanal</i>: deinen Kanalnamen eintragen (ohne #), <i>Speichern</i>.</li>
+<li>Oben zeigt ein grüner Punkt „Chat: verbunden mit #kanal“.</li>
+</ol>
+<p>Ohne weitere Angaben liest das Programm den Chat nur mit, ganz ohne Anmeldung. Damit es auch im Chat antwortet, siehe <a href="#chatantworten">Chat-Antworten einrichten</a>.</p>
+</section>
+
+<section id="chatantworten"><h2>Chat-Antworten einrichten</h2>
+<p>Mit Antworten schreibt das Programm selbst in deinen Chat, zum Beispiel:</p>
+<ul>
+<li>das Ergebnis einer Ziehung (und ob das Item neu ist),</li>
+<li>„noch X Minuten warten“, wenn ein Zuschauer im Cooldown ist,</li>
+<li>die Sammlung eines Zuschauers beim Sammlungs-Befehl (<code>!eumels</code>).</li>
+</ul>
+<p>Dafür braucht es ein Twitch-Konto, das schreibt, und ein <b>Token</b> (eine Art Schlüssel, der statt des Passworts benutzt wird). Dein Passwort gibst du nie ins Programm ein.</p>
+
+<h3>1. Konto wählen</h3>
+<ul>
+<li><b>Dein eigener Kanal</b>: am einfachsten. Die Antworten stehen dann unter deinem Namen im Chat.</li>
+<li><b>Eigenes Bot-Konto</b> (z. B. <code>eumelbot</code>): wirkt sauberer. Lege bei Twitch ein zweites Konto an und mache es in deinem Chat zum Moderator (<code>/mod eumelbot</code>), damit es nicht vom Slow-Modus oder Spamschutz gebremst wird.</li>
+</ul>
+
+<h3>2. Token holen</h3>
+<p>Das Token muss die Rechte <code>chat:read</code> und <code>chat:edit</code> haben. Wichtig: dabei mit <b>dem Konto angemeldet sein, das schreiben soll</b> (beim Bot also im Browser vorher als Bot einloggen, am besten in einem privaten Fenster).</p>
+<p><b>Einfacher Weg:</b> Einen Token-Generator für Twitch-Chat-Bots benutzen, z. B. <code>twitchtokengenerator.com</code>. Dort „Bot Chat Token“ bzw. die Rechte <code>chat:read</code> und <code>chat:edit</code> wählen, bei Twitch bestätigen und den <b>Access Token</b> kopieren. Das ist ein Dienst von Dritten, nicht von Twitch.</p>
+<p><b>Weg über Twitch selbst</b> (etwas mehr Arbeit):</p>
+<ol>
+<li>Auf <code>dev.twitch.tv/console</code> mit deinem Konto anmelden, <i>Anwendung registrieren</i>. Name beliebig, OAuth-Umleitungs-URL <code>http://localhost</code>, Kategorie „Chat Bot“, Client-Typ „Öffentlich“. Twitch verlangt dafür eine aktive Zwei-Faktor-Anmeldung auf deinem Konto.</li>
+<li>Die angezeigte <b>Client-ID</b> kopieren.</li>
+<li>Im Browser (angemeldet als das schreibende Konto) diese Adresse öffnen, <code>DEINE_CLIENT_ID</code> ersetzen:<br>
+<code style="word-break:break-all">https://id.twitch.tv/oauth2/authorize?response_type=token&amp;client_id=DEINE_CLIENT_ID&amp;redirect_uri=http://localhost&amp;scope=chat:read+chat:edit</code></li>
+<li>Bei Twitch auf <i>Autorisieren</i> klicken. Der Browser landet auf einer Fehlerseite, das ist normal. In der Adresszeile steht <code>#access_token=abc123…&amp;scope=…</code>. Der Teil zwischen <code>access_token=</code> und dem nächsten <code>&amp;</code> ist dein Token.</li>
+</ol>
+
+<h3>3. Im Programm eintragen</h3>
+<ol>
+<li>Abschnitt <i>Antworten im Chat (optional)</i> aufklappen.</li>
+<li><b>Konto-Name</b>: der Twitch-Login des schreibenden Kontos (klein geschrieben, ohne @).</li>
+<li><b>OAuth-Token</b>: das Token einfügen. Mit oder ohne <code>oauth:</code> davor, beides geht.</li>
+<li><b>Antworten aktiv</b> anhaken und <b>Speichern</b> drücken.</li>
+</ol>
+<p>Oben steht danach „Chat: verbunden mit #kanal · <b>antwortet</b>“. Steht dort „· nur lesen“, fehlt Konto-Name, Token oder der Haken. Zum Testen selbst <code>!eumel</code> in deinen Chat tippen. Die <b>🎁 Test-Ziehung</b> schreibt absichtlich nichts in den Chat.</p>
+
+<h3>Texte anpassen</h3>
+<p>Was im Chat steht, stellst du unter <a href="#spiel">Spiel</a> → <i>Chat-Antworten</i> ein (mit Platzhaltern wie <code>{user}</code> und <code>{item}</code>). Den Sammlungs-Befehl kannst du dort ändern oder leeren, dann ist er aus.</p>
+
+<h3>Sicherheit</h3>
+<ul>
+<li>Das Token ist wie ein Passwort für den Chat. Nicht zeigen, nicht im Stream einblenden.</li>
+<li>Es wird nur auf deinem PC in <code>daten\einstellungen.json</code> gespeichert und nur an Twitch geschickt. Im Programm wird es nie wieder angezeigt.</li>
+<li><b>Token löschen</b> entfernt es aus dem Programm. Ganz ungültig machst du es bei Twitch unter <i>Einstellungen → Verbindungen</i> (dort die App trennen).</li>
+<li>Tokens laufen irgendwann ab. Dann erscheint „Anmeldung fehlgeschlagen“: einfach ein neues Token holen und eintragen.</li>
+</ul>
+</section>
+
+<section id="befehle"><h2>Chat-Befehle</h2>
+<table>
+<tr><th>Befehl</th><th>Wirkung</th></tr>
+<tr><td><code>!eumel</code></td><td>Zieht ein Sammelitem (Befehl unter <i>Spiel</i> änderbar).</td></tr>
+<tr><td><code>!eumels</code></td><td>Zeigt die eigene Sammlung im Chat (nur mit Token; unter <i>Spiel</i> änderbar oder abschaltbar).</td></tr>
+</table>
+<p>Cooldown gilt pro Zuschauer. Du als Streamer hast keinen Cooldown (abschaltbar).</p>
+</section>
+
+<section id="bedienung"><h2>Obere Leiste</h2>
+<ul>
+<li><b>Chat / Overlay</b>: Statuspunkte. Grün = alles verbunden.</li>
+<li><b>🎁 Test-Ziehung</b>: zeigt eine Ziehung im Overlay, ohne zu speichern. Daneben die Seltenheit wählen (oder Shiny), um jede Stufe zu sehen.</li>
+<li><b>✖ Karte entfernen</b>: bricht die laufende Animation sofort ab und leert die Quelle.</li>
+<li><b>⟳ Overlay neu laden</b>: lädt die Browserquelle in OBS neu (z. B. nach einem Update).</li>
+</ul>
+</section>
+
+<section id="einstellungen"><h2>Einstellungen</h2>
+<table>
+<tr><td>Port</td><td>Standard 3456. Nach Änderung <i>Jetzt neu starten</i> und die Adressen in OBS anpassen.</td></tr>
+<tr><td>Twitch-Kanal</td><td>Siehe <a href="#twitch">Twitch verbinden</a>.</td></tr>
+<tr><td>Cooldown</td><td>Minuten, bis derselbe Zuschauer wieder ziehen darf.</td></tr>
+<tr><td>Anzeigedauer</td><td>Sekunden, die die Karte stehen bleibt.</td></tr>
+<tr><td>Streamer ohne Cooldown</td><td>Du kannst beliebig oft ziehen.</td></tr>
+<tr><td>Töne im Overlay</td><td>Eingebaute Effekttöne an/aus und Lautstärke.</td></tr>
+<tr><td>Cooldowns zurücksetzen</td><td>Alle Zuschauer dürfen sofort wieder ziehen.</td></tr>
+</table>
+</section>
+
+<section id="animation"><h2>Animation</h2>
+<p>Alle Änderungen gelten sofort, <b>▶ Vorschau</b> spielt eine Test-Ziehung ab.</p>
+<table>
+<tr><td>Box</td><td>Eingebaute Truhe, eigene Truhe (siehe unten) oder keine Box (nur Karte).</td></tr>
+<tr><td>Text über der Box</td><td><code>{user}</code> wird durch den Zuschauernamen ersetzt. Leer = kein Text.</td></tr>
+<tr><td>Größe, Position</td><td>Größe und Lage der ganzen Animation in der Quelle (in %).</td></tr>
+<tr><td>Einflug, Rütteln</td><td>Dauer, bis die Box landet, und wie lange sie wackelt.</td></tr>
+<tr><td>Konfetti</td><td>Menge in %, 0 = aus.</td></tr>
+<tr><td>Abgang der Karte</td><td>Ausblenden, nach oben/unten/links/rechts, schrumpfen, wegdrehen, und die Dauer.</td></tr>
+<tr><td>Pause zwischen Ziehungen</td><td>Wartezeit, wenn mehrere Ziehungen in der Warteschlange sind.</td></tr>
+<tr><td>Schalter</td><td>Kartenhintergrund, seltene Stufen länger/größer, Farbwechsel, Lichtblitz, Lichtstrahlen, Druckwelle, Bild wackelt, Glitzer, Karte umdrehen, Karte schwebt.</td></tr>
+</table>
+</section>
+
+<section id="truhe"><h2>Eigene Truhe</h2>
+<p><i>Animation → Box → Eigene Truhe (Bild oder Video)</i>:</p>
+<ol>
+<li><b>Warten/Rütteln</b>: läuft in Schleife, solange die Truhe wackelt.</li>
+<li><b>Öffnen</b> (optional): spielt einmal. Danach erscheint die Karte, oder schon nach x Sekunden (<i>Karte erscheint nach</i>).</li>
+</ol>
+<p><b>Bestes Format:</b> WebM mit transparentem Hintergrund (VP9 + Alphakanal), quadratisch, z. B. 720 × 720. Export z. B. aus After Effects, Blender oder DaVinci Resolve, oder aus einer PNG-Bildfolge mit ffmpeg:</p>
+<p><code>ffmpeg -i truhe_%04d.png -c:v libvpx-vp9 -pix_fmt yuva420p truhe.webm</code></p>
+<p>Ebenfalls möglich: GIF, PNG/APNG, WEBP, MP4 (ohne Transparenz). Bis 50 MB. „Zusätzlich rütteln“ ausschalten, wenn dein Clip das Wackeln schon enthält. „Ton aus den Videos“ spielt den Ton deiner Clips ab.</p>
+</section>
+
+<section id="schriften"><h2>Schriften</h2>
+<ul>
+<li><b>Schriftart</b>: Name einer auf dem PC installierten Schrift (Vorschläge erscheinen beim Tippen).</li>
+<li><b>Eigene Schriftdatei</b> (TTF, OTF, WOFF): hat Vorrang vor der Schriftart.</li>
+<li><b>Größe und Farbe</b> je Text. Die Größe ist ein Höchstwert: Passt ein Text nicht, wird er automatisch verkleinert.</li>
+<li>Alles fett, Seltenheit in Großbuchstaben, Schatten in vier Stufen.</li>
+</ul>
+</section>
+
+<section id="items"><h2>Sammelitems</h2>
+<ul>
+<li>Alle Items als Kacheln; oben suchen oder nach Seltenheit filtern.</li>
+<li>Kachel anklicken: Name, Seltenheit und Bild ändern oder löschen.</li>
+<li><b>+ Neu</b>: neues Item anlegen.</li>
+<li>Umbenennen übernimmt die Sammlungen der Zuschauer. Gelöschte Items zählen nicht mehr mit.</li>
+<li>Ohne eigenes Bild wird das Symbol aus <i>Spiel</i> gezeigt.</li>
+</ul>
+</section>
+
+<section id="spiel"><h2>Spiel</h2>
+<table>
+<tr><td>Name des Spiels</td><td>Steht oben im Programm.</td></tr>
+<tr><td>Ein Gegenstand heißt</td><td>Wort für die Chat-Texte (z. B. „Eumel“).</td></tr>
+<tr><td>Befehle</td><td>Befehl zum Ziehen und für die Sammlung (leer = aus).</td></tr>
+<tr><td>Symbol</td><td>Wird gezeigt, wenn ein Item kein Bild hat.</td></tr>
+<tr><td>Shiny-Chance</td><td>In Prozent, unabhängig von der Seltenheit.</td></tr>
+<tr><td>Farben</td><td>Farbe der eingebauten Truhe und der Karte.</td></tr>
+</table>
+<h3>Seltenheiten</h3>
+<p>Jede Stufe hat Name, Farbe, <b>Gewicht</b> und ihre Items. Das Gewicht ist ein Verhältnis: Bei 45/25/15/10/4/1 kommt die erste Stufe in 45 % der Ziehungen. Die Prozente stehen daneben. Oben = häufig, unten = selten; nach unten hin wird die Animation größer.</p>
+<h3>Chat-Antworten und Platzhalter</h3>
+<table>
+<tr><td><code>{user}</code></td><td>Zuschauer</td><td><code>{item}</code></td><td>gezogenes Item</td></tr>
+<tr><td><code>{rarity}</code></td><td>Seltenheit</td><td><code>{shiny}</code></td><td>Shiny-Text, falls Shiny</td></tr>
+<tr><td><code>{unique}</code></td><td>verschiedene Items des Zuschauers</td><td><code>{total}</code></td><td>Items im Spiel</td></tr>
+<tr><td><code>{minutes}</code></td><td>restlicher Cooldown</td><td><code>{draws}</code></td><td>Ziehungen gesamt</td></tr>
+<tr><td><code>{shinies}</code></td><td>Anzahl Shinys</td><td><code>{word}</code>, <code>{trigger}</code></td><td>Wort, Befehl</td></tr>
+</table>
+<p><b>Exportieren/Importieren</b> speichert ein komplettes Spiel als .json-Datei. <b>Eumel-Vorlage laden</b> stellt das ursprüngliche Eumel-Spiel wieder her (Sammlungen bleiben).</p>
+</section>
+
+<section id="sammlungen"><h2>Sammlungen</h2>
+<p>Rangliste aller Zuschauer nach Anzahl verschiedener Items. Ein Klick auf einen Namen zeigt seine komplette Sammlung, fehlende Items sind ausgegraut.</p>
+</section>
+
+<section id="daten"><h2>Daten, Sicherung, Update</h2>
+<table>
+<tr><th></th><th>Programm</th><th>Plugin</th></tr>
+<tr><td>Datenordner</td><td><code>daten</code> neben ChatCollection.exe</td><td><code>%APPDATA%\ChatCollection\daten</code></td></tr>
+</table>
+<ul>
+<li><code>einstellungen.json</code>: alle Einstellungen, <code>sammlung.json</code>: alle Sammlungen, <code>bilder\</code>: Bilder, Truhen-Clips, Schrift, <code>protokoll.txt</code>: Verlauf und Fehler.</li>
+<li><b>Sicherung</b>: den Ordner <code>daten</code> ab und zu kopieren.</li>
+<li><b>Update Programm</b>: Programm beenden, neue Dateien über den alten Ordner kopieren. <code>daten</code> bleibt.</li>
+<li><b>Update Plugin</b>: OBS schließen, <code>Installieren.cmd</code> der neuen Version ausführen. Die alte Version wird ersetzt, deine Daten bleiben.</li>
+<li><b>Umzug Programm → Plugin</b>: Ordner <code>daten</code> nach <code>%APPDATA%\ChatCollection</code> kopieren.</li>
+</ul>
+</section>
+
+<section id="probleme"><h2>Probleme lösen</h2>
+<h3>Chat: nicht verbunden</h3>
+<p>Kanalnamen prüfen (ohne #, ohne Link). Mit Token: „Anmeldung fehlgeschlagen“ heißt Konto-Name und Token passen nicht zusammen oder das Token ist abgelaufen. Siehe <a href="#chatantworten">Chat-Antworten einrichten</a>.</p>
+<h3>Keine Antworten im Chat</h3>
+<p>Steht oben „· nur lesen“? Dann Konto-Name, Token und den Haken <i>Antworten aktiv</i> prüfen. Test-Ziehungen antworten nie im Chat. Schreibt der Bot nichts, obwohl „antwortet“ dasteht: Bot zum Moderator machen (Slow-Modus, „nur Follower“, Spamschutz) und prüfen, ob der Bot im Kanal gebannt oder getimeoutet ist.</p>
+<h3>Overlay nicht geöffnet</h3>
+<p>Browserquelle mit der richtigen Adresse und dem richtigen Port anlegen; die Quelle muss in einer Szene sein. Nach Port-Änderung die Adresse in OBS anpassen.</p>
+<h3>Karte bleibt stehen / Animation hängt</h3>
+<p><b>✖ Karte entfernen</b> drücken, danach <b>⟳ Overlay neu laden</b>. In der Browserquelle „Quelle herunterfahren, wenn nicht sichtbar“ ausschalten.</p>
+<h3>Animation läuft doppelt</h3>
+<p>Es gibt zwei Overlay-Quellen (auch in anderen Szenen als Kopie). Eine entfernen oder als „Verweis“ einfügen.</p>
+<h3>Kein Ton</h3>
+<p>In der Browserquelle „Audio über OBS steuern“ anhaken und im Audiomixer prüfen. Im Programm <i>Töne im Overlay</i> und bei Videos <i>Ton aus den Videos</i>.</p>
+<h3>Port ist belegt</h3>
+<p>Ein anderes Programm nutzt 3456, oder Chat Collection läuft schon (Programm und Plugin gleichzeitig?). Port unter <i>Einstellungen</i> ändern.</p>
+<h3>Programmfenster bleibt leer</h3>
+<p>Beim ersten Start braucht das Fenster Internet für den WebView2-Baustein. Über den Knopf im Fenster lässt sich die Oberfläche auch im Browser öffnen.</p>
+<h3>Plugin erscheint nicht in OBS</h3>
+<p>OBS-Version prüfen (30 oder neuer). In <i>Hilfe → Protokolldateien</i> nach „chat-collection“ suchen.</p>
+</section>
+
+<p class="muted" id="ver" style="color:#888"></p>
+</main>
+</div>
+<script>
+// Inhaltsverzeichnis
+const toc = document.getElementById('toc');
+document.querySelectorAll('main section').forEach(s => {
+  const a = document.createElement('a'); a.href = '#' + s.id; a.textContent = s.querySelector('h2').textContent; toc.append(a);
+});
+// Suche
+document.getElementById('q').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('hidden', !!q && !s.textContent.toLowerCase().includes(q)));
+});
+// Zurück: in die Oberfläche, aus der die Hilfe geöffnet wurde
+const from = new URLSearchParams(location.search).get('von') || '/app';
+document.getElementById('back').href = from.startsWith('/') ? from : '/app';
+// aktueller Port und Version
+const port = location.port || '3456';
+document.querySelectorAll('code').forEach(c => { c.textContent = c.textContent.replace('127.0.0.1:3456', '127.0.0.1:' + port); });
+fetch('/api/state').then(r => r.json()).then(s => { document.getElementById('ver').textContent = 'Chat Collection Version ' + s.version; }).catch(() => {});
+</script>
+</body>
+</html>

@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Chat Collection Overlay</title>
+<style>
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;margin:0}
+body{background:transparent;font-family:"Segoe UI",Arial,sans-serif;color:var(--text);
+  --accent:#851b32;--accentL:#a14a5b;--accentD:#490f1b;--text:#ffe4a0;--glow:#ffffff;--rar:#dddddd;--rarMix:#b06d77;--cx:50%;--cy:52%;--sc:1}
+#scene{position:absolute;left:0;top:0;width:100%;height:100%;display:none;perspective:1400px}
+#scene.on{display:block}
+#fx{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#flash{position:absolute;left:0;top:0;width:100%;height:100%;background:radial-gradient(circle at var(--cx) var(--cy),#fff,#fff0 70%);opacity:0;z-index:6;pointer-events:none}
+/* Bühne: Mittelpunkt der Animation, Position und Größe einstellbar */
+#stage{position:absolute;left:var(--cx);top:var(--cy);width:0;height:0;transform:scale(var(--sc));transform-style:preserve-3d}
+
+/* Lichtstrahlen hinter Box/Karte */
+#raysWrap{position:absolute;left:-700px;top:-700px;width:1400px;height:1400px;opacity:0}
+#rays{position:absolute;left:0;top:0;width:100%;height:100%;
+  background:repeating-conic-gradient(from 0deg,var(--rar) 0deg 6deg,transparent 6deg 18deg);
+  -webkit-mask:radial-gradient(circle,#000 0,#0008 30%,transparent 62%);mask:radial-gradient(circle,#000 0,#0008 30%,transparent 62%);
+  filter:blur(2px)}
+#halo{position:absolute;left:-450px;top:-450px;width:900px;height:900px;border-radius:50%;opacity:0;
+  background:radial-gradient(circle,var(--glow) 0,transparent 60%);filter:blur(10px)}
+#ring{position:absolute;left:-100px;top:-100px;width:200px;height:200px;border-radius:50%;
+  border:10px solid var(--rar);opacity:0;box-shadow:0 0 40px var(--rar)}
+
+#who{position:absolute;left:-800px;width:1600px;bottom:330px;text-align:center;font-size:34px;font-weight:700;opacity:0;
+  text-shadow:0 3px 10px #000a,0 0 2px #000}
+#who b{color:#fff}
+
+/* Box */
+#boxWrap{position:absolute;left:-150px;top:-125px;width:300px;height:250px;z-index:3}
+#box{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:50% 100%}
+.boxMedia{position:absolute;left:-30px;top:-60px;width:360px;height:330px;object-fit:contain;filter:drop-shadow(0 0 20px var(--glow))}
+#box.img .bbody,#box.img #lid,#box.img #seam{display:none}
+.bbody{position:absolute;left:0;right:0;bottom:0;height:170px;border-radius:14px;
+  background:linear-gradient(180deg,var(--accentL),var(--accent) 45%,var(--accentD));
+  box-shadow:inset 0 -14px 0 #0004,inset 0 4px 0 #fff3,0 18px 30px #0007}
+.bbody::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:46px;margin-left:-23px;
+  background:linear-gradient(90deg,#c99b3b,#ffe08a 45%,#b8862c)}
+.lock{position:absolute;left:50%;top:-14px;width:54px;height:62px;margin-left:-27px;border-radius:10px;z-index:2;
+  background:linear-gradient(180deg,#ffe9a8,#d4a440);box-shadow:0 3px 0 #8a6420,0 0 18px var(--glow)}
+.lock::after{content:"";position:absolute;left:50%;top:22px;width:12px;height:20px;margin-left:-6px;border-radius:6px;background:#5b3c10}
+#lid{position:absolute;left:-10px;right:-10px;top:0;height:92px;border-radius:18px 18px 8px 8px;transform-origin:50% 100%;z-index:1;
+  background:linear-gradient(180deg,var(--accentL),var(--accent) 70%);
+  box-shadow:inset 0 -10px 0 #0004,inset 0 4px 0 #fff4,0 6px 12px #0006}
+#lid::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:46px;margin-left:-23px;background:linear-gradient(90deg,#c99b3b,#ffe08a 45%,#b8862c)}
+#seam{position:absolute;left:4px;right:4px;top:86px;height:10px;border-radius:5px;background:var(--glow);
+  box-shadow:0 0 18px 6px var(--glow),0 0 60px 20px var(--glow);opacity:0;z-index:2}
+
+/* Karte */
+#cardWrap{position:absolute;left:-190px;top:-270px;width:380px;height:540px;z-index:4;opacity:0;transform-style:preserve-3d}
+#card{position:absolute;left:0;top:0;width:100%;height:100%;transform-style:preserve-3d}
+.face{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:22px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.back{transform:rotateY(180deg);border:8px solid var(--rar);
+  background:repeating-linear-gradient(45deg,var(--accent) 0 18px,var(--accentD) 18px 36px);
+  display:flex;align-items:center;justify-content:center;font-size:120px;color:var(--rar);text-shadow:0 0 20px var(--rar)}
+.front{border:8px solid var(--rar);box-shadow:0 0 50px var(--rar),0 20px 40px #0009;
+  background:radial-gradient(ellipse at 50% 35%,var(--rarMix) 0,var(--accentD) 75%);
+  display:flex;flex-direction:column;align-items:center;padding:22px 20px 18px;text-align:center}
+#rarity{font-weight:800;letter-spacing:5px;font-size:20px;text-transform:uppercase;color:var(--rar);text-shadow:0 0 10px var(--rar),0 2px 3px #000}
+#art{flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0}
+#figure{max-width:300px;max-height:290px;display:none;filter:drop-shadow(0 8px 14px #0008)}
+#fallback{font-size:150px;line-height:1;color:var(--rar);text-shadow:0 0 30px var(--rar)}
+#name{font-size:34px;margin:6px 0 2px;line-height:1.1;color:var(--text);text-shadow:0 2px 6px #000}
+#viewer{font-size:21px;opacity:.9}
+#isnew{position:absolute;top:70px;right:-46px;transform:rotate(35deg);background:#e5484d;color:#fff;font-weight:800;
+  font-size:15px;letter-spacing:1px;padding:6px 52px;box-shadow:0 3px 8px #0008;display:none}
+#holo{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none;mix-blend-mode:color-dodge;opacity:.55;
+  background:linear-gradient(115deg,transparent 20%,#ff77bf66 35%,#68baff88 45%,#71e58b66 55%,#ffd15a66 65%,transparent 80%);
+  background-size:300% 100%;animation:holo 2.2s linear infinite}
+#scene.shiny #holo{display:block}
+#shinyTag{display:none;font-weight:800;font-size:18px;color:#fff;text-shadow:0 0 10px #fff,0 0 20px #ffd15a}
+
+/* ohne Kartenhintergrund: nur Bild und Text */
+#scene.nobg .front{background:none;border-color:transparent;box-shadow:none}
+#scene.nobg .back{visibility:hidden}
+#scene.nobg #holo{display:none}
+#scene.nobg #figure{max-width:420px;max-height:340px}
+#scene.nobg #name{font-size:42px}
+#scene.nobg #name,#scene.nobg #viewer,#scene.nobg #rarity{text-shadow:0 2px 6px #000,0 0 3px #000}
+
+/* Texte passen sich an: zu große Schrift wird automatisch verkleinert */
+#name,#viewer,#rarity,#shinyTag{width:100%;line-height:1.15;overflow-wrap:normal;word-break:normal;flex:0 0 auto}
+#who{line-height:1.15}
+#art{flex:1 1 auto;min-height:0}
+#figure{max-height:min(290px,100%)}
+#scene.nobg .front{overflow:visible}
+#scene.nobg #name,#scene.nobg #viewer,#scene.nobg #rarity,#scene.nobg #shinyTag{width:760px}
+@keyframes holo{from{background-position:100% 0}to{background-position:-200% 0}}
+</style>
+</head>
+<body>
+<div id="scene">
+ <div id="stage">
+  <div id="halo"></div>
+  <div id="raysWrap"><div id="rays"></div></div>
+  <div id="ring"></div>
+  <div id="who"></div>
+  <div id="boxWrap"><div id="box"><div id="boxMedia"></div><div id="lid"></div><div id="seam"></div><div class="bbody"><div class="lock"></div></div></div></div>
+  <div id="cardWrap"><div id="card">
+    <div class="face back" id="backSym">✦</div>
+    <div class="face front">
+      <div id="rarity"></div>
+      <div id="shinyTag"></div>
+      <div id="art"><img id="figure" alt=""><div id="fallback">✦</div></div>
+      <div id="name"></div>
+      <div id="viewer"></div>
+      <div id="isnew"></div>
+      <div id="holo"></div>
+    </div>
+  </div></div>
+ </div>
+  <canvas id="fx"></canvas>
+  <div id="flash"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const rand = (a, b) => a + Math.random() * (b - a);
+const root = document.body.style;
+let game = null, settings = { sound: true, volume: 60 };
+let A = { scale: 100, posX: 50, posY: 52 };
+const queue = [];
+// Farben mischen (t = Anteil von b), statt CSS color-mix, damit es auch in älteren OBS-Versionen läuft
+function mix(a, b, t) {
+  const h = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
+  const A = h(a), B = h(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+let busy = false;
+
+// ------------------------------------------------ Partikel
+const cv = $('fx'), ctx = cv.getContext('2d');
+let parts = [], fxRun = false;
+function resize() { cv.width = innerWidth; cv.height = innerHeight; }
+addEventListener('resize', resize); resize();
+function center() { return { x: innerWidth * A.posX / 100, y: innerHeight * A.posY / 100 }; }
+const SC = () => A.scale / 100 * innerWidth / 1920;
+function burst(n, colors, power = 1, opts = {}) {
+  const c = center();
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), v = rand(4, 16) * power * SC();
+    parts.push({ x: c.x + rand(-40, 40), y: c.y + (opts.y || 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v - rand(2, 8) * power,
+      g: opts.g ?? 0.28, life: rand(60, 130), age: 0, size: rand(3, 9), col: colors[i % colors.length],
+      kind: Math.random() < 0.55 ? 'star' : 'conf', rot: rand(0, 6), vr: rand(-0.3, 0.3) });
+  }
+  if (!fxRun) { fxRun = true; setTimeout(tick, 16); }
+}
+function sparkle(n, col) {
+  const c = center();
+  for (let i = 0; i < n; i++) parts.push({ x: c.x + rand(-210, 210) * SC(), y: c.y + rand(-290, 290) * SC(), vx: 0, vy: rand(-0.6, -0.1), g: 0,
+    life: rand(30, 60), age: 0, size: rand(2, 6), col, kind: 'star', rot: 0, vr: 0.1 });
+  if (!fxRun) { fxRun = true; setTimeout(tick, 16); }
+}
+function star(x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.35 : r; const a = i * Math.PI / 4; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fill();
+}
+function tick() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  parts = parts.filter(p => p.age < p.life);
+  for (const p of parts) {
+    p.age++; p.vx *= 0.985; p.vy = p.vy * 0.985 + p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+    const a = 1 - p.age / p.life;
+    ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = p.col;
+    if (p.kind === 'star') { ctx.shadowColor = p.col; ctx.shadowBlur = 12; star(p.x, p.y, p.size * SC() * (0.6 + a * 0.6)); }
+    else { ctx.shadowBlur = 0; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.size, -p.size / 2.5, p.size * 2, p.size / 1.25); ctx.restore(); }
+  }
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  if (parts.length) setTimeout(tick, 16); else { fxRun = false; ctx.clearRect(0, 0, cv.width, cv.height); }
+}
+
+// ------------------------------------------------ Töne (synthetisch, ohne Dateien)
+let ac = null;
+function audio() {
+  if (!settings.sound) return null;
+  try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); } catch { return null; }
+  return ac;
+}
+function tone(freq, t0, dur, type = 'sine', vol = 0.2, slide = 0) {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0, v = vol * settings.volume / 100;
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(v, 0.0002), t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(t0, dur, vol = 0.25, hp = 400) {
+  const a = audio(); if (!a) return;
+  const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol * settings.volume / 100;
+  s.buffer = buf; s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime + t0);
+}
+const sfx = {
+  land() { tone(110, 0, 0.25, 'sine', 0.35, 0.5); noise(0, 0.12, 0.12, 200); },
+  rattle(k) { tone(rand(160, 240) + k * 120, 0, 0.06, 'square', 0.05); },
+  open(k) { noise(0, 0.5 + k * 0.6, 0.3, 300); tone(220, 0, 0.6, 'sawtooth', 0.08, 3); },
+  reveal(k, shiny) {
+    const base = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568];
+    const n = 3 + Math.round(k * 3);
+    for (let i = 0; i < n; i++) tone(base[i], i * 0.09, 0.5 + k * 0.6, 'triangle', 0.13);
+    if (k > 0.7) tone(base[0] / 2, 0, 1.6, 'sine', 0.16);
+    if (shiny) for (let i = 0; i < 6; i++) tone(2093 + i * 180, 0.5 + i * 0.06, 0.25, 'sine', 0.05);
+  },
+};
+
+// ------------------------------------------------ Ablauf einer Ziehung
+// Alle Animationen werden gemerkt und am Ende abgebrochen; gewartet wird über setTimeout,
+// weil OBS requestAnimationFrame/animation.finished in Browserquellen drosseln kann.
+let running = [];
+let playId = 0;          // jede Ziehung bekommt eine Nummer; "Overlay leeren" bricht die laufende ab
+function anim(el, frames, ms, easing = 'ease-out', extra = {}) {
+  try { running.push(el.animate(frames, { duration: Math.max(1, ms), easing, fill: 'forwards', ...extra })); } catch (e) { console.error(e); }
+  if (extra.iterations === Infinity) return Promise.resolve();
+  return wait(ms + (extra.delay || 0));
+}
+function isVideo(url) { return /\.(webm|mp4)(\?|$)/i.test(url); }
+function mediaEl(url, loop) {
+  const v = isVideo(url);
+  const el = document.createElement(v ? 'video' : 'img');
+  el.className = 'boxMedia';
+  if (v) { el.muted = !A.boxSound || !settings.sound; el.loop = loop; el.playsInline = true; el.preload = 'auto'; el.volume = Math.min(1, settings.volume / 100); }
+  el.src = url;
+  return el;
+}
+// spielt ein Video ab; das Promise ist erfüllt, wenn es zu Ende ist (Bilder/GIFs: nach 1,2 s)
+function playMedia(el, once) {
+  if (el.tagName !== 'VIDEO') return wait(1200);
+  try { el.currentTime = 0; } catch {}
+  const p = el.play(); if (p && p.catch) p.catch(() => { el.muted = true; el.play().catch(() => {}); });
+  if (!once) return Promise.resolve();
+  return new Promise(res => {
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    el.addEventListener('ended', fin, { once: true });
+    el.addEventListener('error', fin, { once: true });
+    const limit = () => setTimeout(fin, (isFinite(el.duration) && el.duration > 0 ? el.duration : 8) * 1000 + 500);
+    if (el.readyState >= 1) limit(); else el.addEventListener('loadedmetadata', limit, { once: true });
+    setTimeout(fin, 15000);
+  });
+}
+function resetScene() {
+  $('boxMedia').querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} });
+  running.forEach(a => { try { a.cancel(); } catch {} });
+  running = [];
+  parts = []; ctx.clearRect(0, 0, cv.width, cv.height);
+  for (const id of ['who', 'halo', 'raysWrap', 'ring', 'flash', 'cardWrap', 'boxWrap', 'seam', 'box', 'lid', 'card', 'isnew', 'scene'])
+    $(id).style.transform = '';
+  $('cardWrap').style.opacity = 0;
+  $('scene').className = '';
+  $('scene').style.display = 'none';   // doppelt hält besser: Klasse UND Inline-Stil
+}
+function shakeLoop(el, ms, k, myId, noMove, onStep) {
+  return new Promise(res => {
+    const t0 = performance.now(); let lastRattle = 0;
+    const iv = setInterval(() => {
+      const now = performance.now();
+      const p = Math.min(1, (now - t0) / ms);
+      if (myId !== playId) { clearInterval(iv); return res(); }
+      const amp = (2 + 14 * p * p) * (0.6 + k * 0.8);
+      if (!noMove) {
+        el.style.transform = `translate(${rand(-amp, amp)}px,${rand(-amp * 0.4, amp * 0.2)}px) rotate(${rand(-amp, amp) * 0.35}deg) scale(${1 + p * 0.06})`;
+        if (now - lastRattle > 140 - 90 * p) { lastRattle = now; sfx.rattle(k); }
+      }
+      onStep && onStep(p);
+      if (p >= 1) { clearInterval(iv); el.style.transform = ''; res(); }
+    }, 30);
+  });
+}
+function fillText(t, vars) { return String(t || '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)); }
+
+const EXITS = {
+  fade:   [{ opacity: 1 }, { opacity: 0 }],
+  up:     [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-700px) rotate(-8deg)', opacity: 0 }],
+  down:   [{ transform: 'none', opacity: 1 }, { transform: 'translateY(900px) rotate(8deg)', opacity: 0 }],
+  shrink: [{ transform: 'none', opacity: 1 }, { transform: 'scale(.1)', opacity: 0 }],
+  spin:   [{ transform: 'none', opacity: 1 }, { transform: 'rotateY(720deg) scale(.2)', opacity: 0 }],
+  left:   [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-1400px) rotate(-20deg)', opacity: 0 }],
+  right:  [{ transform: 'none', opacity: 1 }, { transform: 'translateX(1400px) rotate(20deg)', opacity: 0 }],
+};
+
+async function play(c, myId) {
+  const alive = () => myId === playId;
+  // Intensität: 0 = häufigste, 1 = seltenste Stufe (wenn "Seltenere Stufen größer" aus ist: mittlere Stufe für alle)
+  const kTier = c.tierCount > 1 ? c.tier / (c.tierCount - 1) : 0;
+  const k = A.rarityScaling ? kTier : 0.4;
+  const tierColors = (game?.tiers || []).map(t => t.color);
+  const scene = $('scene');
+  resetScene();
+  root.setProperty('--rar', c.color); root.setProperty('--glow', '#ffffff');
+  root.setProperty('--rarMix', mix(c.color, game?.accent || '#851b32', 0.65));
+  scene.className = 'on' + (c.shiny && A.sparkle ? ' shiny' : '') + (A.cardBg ? '' : ' nobg');
+  scene.style.display = 'block';
+  const intro = fillText(A.introText, { user: '\u0000', word: game?.itemWord || '' });
+  $('who').innerHTML = '';
+  intro.split('\u0000').forEach((part, i) => {
+    if (i) { const b = document.createElement('b'); b.textContent = c.viewer; $('who').append(b); }
+    $('who').append(document.createTextNode(part));
+  });
+  $('cardWrap').style.opacity = 0; $('boxWrap').style.opacity = 1;
+  // eigene Truhe: Bild oder Video zum Warten/Rütteln und optional ein Öffnen-Clip
+  const custom = A.box === 'bild' && !!(A.boxUrl || A.boxOpenUrl);
+  $('box').className = custom ? 'img' : '';
+  $('boxMedia').innerHTML = '';
+  let idleEl = null, openEl = null;
+  if (custom) {
+    if (A.boxUrl) { idleEl = mediaEl(A.boxUrl, true); $('boxMedia').append(idleEl); playMedia(idleEl); }
+    if (A.boxOpenUrl) { openEl = mediaEl(A.boxOpenUrl, false); if (idleEl) openEl.style.visibility = 'hidden'; $('boxMedia').append(openEl); }
+  }
+
+  // Karte vorbereiten
+  $('rarity').textContent = c.rarity;
+  $('shinyTag').textContent = game?.shinyLabel || '✨ Shiny';
+  $('shinyTag').style.display = c.shiny ? 'block' : 'none';
+  $('name').textContent = c.name;
+  $('viewer').textContent = c.viewer;
+  $('isnew').textContent = game?.newLabel || '';
+  $('isnew').style.display = c.isNew && game?.newLabel ? 'block' : 'none';
+  const url = c.image || '';
+  $('figure').style.display = url ? 'block' : 'none';
+  $('fallback').style.display = url ? 'none' : 'block';
+  $('figure').onerror = () => { $('figure').style.display = 'none'; $('fallback').style.display = 'block'; };
+  if (url) $('figure').src = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+
+  try { await Promise.race([document.fonts.ready, wait(600)]); } catch {}
+  fitAll();
+  if (A.introText) anim($('who'), [{ opacity: 0, transform: 'translateY(-20px)' }, { opacity: 1, transform: 'none' }], 400);
+
+  if (A.box !== 'keine') {
+    // 1) Box fällt herein
+    $('boxWrap').style.display = 'block';
+    await anim($('box'), [
+      { transform: 'translateY(-1000px) rotate(-8deg)' },
+      { transform: 'translateY(0) rotate(2deg) scaleY(.86) scaleX(1.08)', offset: 0.7 },
+      { transform: 'translateY(-30px) rotate(-1deg)', offset: 0.85 },
+      { transform: 'none' }], A.dropMs, 'cubic-bezier(.5,0,.6,1)');
+    if (!alive()) return;
+    sfx.land();
+    running.forEach(a => { if (a.effect && a.effect.target === $('box')) try { a.cancel(); } catch {} });
+    anim($('halo'), [{ opacity: 0 }, { opacity: 0.35 }], 600);
+
+    // 2) Rütteln; das Licht aus der Fuge wechselt die Farben und bleibt auf der gezogenen Seltenheit stehen
+    const shakeMs = A.shakeSec * 1000 * (A.rarityScaling ? 1 + kTier * 1.1 : 1);
+    let lastSwap = 0, ci = 0;
+    $('seam').style.opacity = 1;
+    if (shakeMs > 0) await shakeLoop($('box'), shakeMs, k, myId, custom && !A.shakeCustom, p => {
+      const now = performance.now();
+      const interval = 60 + p * p * 380;
+      if (!A.roulette || p > 0.82) root.setProperty('--glow', A.roulette ? c.color : '#ffffff');
+      else if (now - lastSwap > interval && tierColors.length) { lastSwap = now; ci = (ci + 1) % tierColors.length; root.setProperty('--glow', tierColors[ci]); }
+      $('seam').style.opacity = 0.4 + p * 0.6;
+      $('halo').style.opacity = 0.3 + p * 0.5;
+    });
+    if (!alive()) return;
+  } else {
+    $('boxWrap').style.display = 'none';
+    await wait(A.introText ? 900 : 50);
+    if (!alive()) return;
+  }
+  root.setProperty('--glow', c.color);
+
+  // 3) Aufspringen
+  if (A.introText) anim($('who'), [{ opacity: 1 }, { opacity: 0 }], 300);
+  if (custom && openEl) {
+    // Öffnen-Clip abspielen, Karte erscheint an seinem Ende (oder nach "revealAt" Sekunden)
+    if (idleEl) idleEl.style.visibility = 'hidden';
+    openEl.style.visibility = 'visible';
+    const ended = playMedia(openEl, true);
+    await (A.revealAt > 0 ? wait(A.revealAt * 1000) : ended);
+    if (!alive()) return;
+  }
+  sfx.open(k);
+  if (A.flash) anim($('flash'), [{ opacity: 0 }, { opacity: 0.55 + k * 0.45, offset: 0.15 }, { opacity: 0 }], 700 + k * 500, 'ease-out');
+  if (A.box !== 'keine') {
+    if (custom && openEl) anim($('box'), [{ opacity: 1 }, { opacity: 0 }], 700, 'ease-in', { delay: 300 });
+    else if (custom) anim($('box'), [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], 500);
+    else anim($('lid'), [{ transform: 'none' }, { transform: 'translate(160px,-520px) rotate(70deg)', opacity: 0 }], 800, 'cubic-bezier(.2,.7,.4,1)');
+    anim($('seam'), [{ opacity: 1 }, { opacity: 0 }], 300);
+    anim($('boxWrap'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(60px) scale(.9)' }], 600, 'ease-in', { delay: 200 });
+  }
+  if (A.ring) anim($('ring'), [{ opacity: 0.9, transform: 'scale(.3)' }, { opacity: 0, transform: `scale(${6 + k * 6})` }], 900 + k * 300);
+  if (A.rays) {
+    anim($('raysWrap'), [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 0.5 + k * 0.4, transform: 'scale(1)' }], 900);
+    anim($('rays'), [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], 30000 - k * 16000, 'linear', { iterations: Infinity, fill: 'none' });
+  }
+  anim($('halo'), [{ opacity: 0.6 }, { opacity: A.rays ? 0.35 : 0.2 }], 600);
+  const conf = A.confetti / 100;
+  if (conf > 0) burst(Math.round((40 + k * 240) * conf), [c.color, '#ffffff', c.color, game?.textColor || '#ffe4a0'], 0.8 + k * 0.7);
+  if (k >= 0.75 && A.screenShake) {
+    const sc = A.scale / 100 * innerWidth / 1920;
+    anim($('stage'), Array.from({ length: 10 }, (_, i) => ({ transform: `scale(${sc})` + (i === 9 ? '' : ` translate(${rand(-18, 18) * k}px,${rand(-12, 12) * k}px)`) })), 600, 'linear', { fill: 'none' });
+  }
+  if (k >= 0.75 && conf > 0) setTimeout(() => { if (alive()) burst(Math.round((80 + k * 120) * conf), [c.color, '#ffffff'], 1.3, { g: 0.12 }); }, 350);
+
+  // 4) Karte erscheint
+  await wait(250);
+  if (!alive()) return;
+  sfx.reveal(k, c.shiny);
+  $('cardWrap').style.opacity = 1;
+  anim($('cardWrap'), [
+    { transform: 'translateY(120px) scale(.15)', opacity: 0 },
+    { transform: 'translateY(-30px) scale(1.06)', opacity: 1, offset: 0.7 },
+    { transform: 'none', opacity: 1 }], 800, 'cubic-bezier(.2,.8,.3,1.1)');
+  if (A.flip) await anim($('card'), [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(-12deg)', offset: 0.8 }, { transform: 'rotateY(0deg)' }],
+    1000 + k * 400, 'cubic-bezier(.3,.6,.3,1)');
+  else await wait(800);
+  if (!alive()) return;
+  if (c.isNew && game?.newLabel) anim($('isnew'), [{ transform: 'rotate(35deg) scale(3)', opacity: 0 }, { transform: 'rotate(35deg) scale(1)', opacity: 1 }], 350, 'cubic-bezier(.3,1.6,.6,1)');
+  if (A.float) anim($('card'), [{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }], 1600, 'ease-in-out', { iterations: Infinity, direction: 'alternate', fill: 'none' });
+
+  // 5) Anzeigen
+  const hold = Math.max(1, Number(c.duration) || 8) * 1000;
+  const t0 = performance.now();
+  while (performance.now() - t0 < hold) {
+    if (!alive()) return;
+    if (A.sparkle && (c.shiny || k >= 0.5)) sparkle(c.shiny ? 4 : 2, c.shiny ? '#ffffff' : c.color);
+    await wait(120);
+  }
+
+  // 6) Abgang: Karte verschwindet
+  anim($('raysWrap'), [{ opacity: 0.7 }, { opacity: 0 }], A.exitMs);
+  anim($('halo'), [{ opacity: 0.4 }, { opacity: 0 }], A.exitMs);
+  await anim($('cardWrap'), EXITS[A.exitStyle] || EXITS.fade, A.exitMs, 'ease-in');
+}
+
+async function run() {
+  if (busy) return;
+  busy = true;
+  try {
+    while (queue.length) {
+      const c = queue.shift();
+      const myId = ++playId;
+      const maxMs = 2000 + A.dropMs + A.shakeSec * 2100 + 4000 + (A.box === 'bild' && A.boxOpenUrl ? 16000 : 0) + Math.max(1, Number(c.duration) || 8) * 1000 + A.exitMs;
+      let timer;
+      // Sicherheitsnetz: nach spätestens maxMs wird die Quelle auf jeden Fall geleert
+      await Promise.race([play(c, myId).catch(e => console.error(e)), new Promise(r => { timer = setTimeout(r, maxMs); })]);
+      clearTimeout(timer);
+      resetScene();
+      if (A.gapMs > 0) await wait(A.gapMs);
+    }
+  } finally { busy = false; resetScene(); }
+}
+function clearOverlay() {
+  queue.length = 0;
+  playId++;
+  resetScene();
+}
+
+const ANIM_DEFAULTS = { fontFamily: 'Segoe UI', fontUrl: '', fontBold: false, introSize: 34, raritySize: 20, nameSize: 34, viewerSize: 21, newSize: 15, shinySize: 18, introColor: '#ffe4a0', introUserColor: '#ffffff', nameColor: '#ffe4a0', viewerColor: '#ffe4a0', textShadow: 2, rarityUpper: true, box: 'truhe', boxUrl: '', boxOpenUrl: '', shakeCustom: true, revealAt: 0, boxSound: true, introText: '{user} öffnet eine Box …', scale: 100, posX: 50, posY: 52,
+  dropMs: 750, shakeSec: 1.3, rarityScaling: true, cardBg: true, roulette: true, flash: true, rays: true, ring: true, confetti: 100,
+  screenShake: true, sparkle: true, flip: true, float: true, exitStyle: 'fade', exitMs: 500, gapMs: 300 };
+function applyFonts() {
+  // Schriften: per eigenem Stylesheet, damit es die Grundwerte überschreibt
+  const sh = [ 'none', '0 1px 3px #000a', '0 3px 10px #000a,0 0 2px #000', '0 3px 12px #000,0 0 4px #000,0 0 2px #000' ][A.textShadow] || 'none';
+  const fam = A.fontUrl ? '"CCEigeneSchrift"' : `"${A.fontFamily}"`;
+  let css = A.fontUrl ? `@font-face{font-family:"CCEigeneSchrift";src:url("${A.fontUrl}?v=${encodeURIComponent(A.fontUrl)}")}` : '';
+  css += `#stage,#stage *{font-family:${fam},"Segoe UI",Arial,sans-serif}`;
+  if (A.fontBold) css += '#stage #name,#stage #viewer,#stage #who{font-weight:800}';
+  css += `#scene #who{font-size:${A.introSize}px;color:${A.introColor};text-shadow:${sh}}#scene #who b{color:${A.introUserColor}}`;
+  css += `#scene #rarity{font-size:${A.raritySize}px;text-transform:${A.rarityUpper ? 'uppercase' : 'none'};letter-spacing:${A.rarityUpper ? 5 : 1}px}`;
+  css += `#scene #name{font-size:${A.nameSize}px;color:${A.nameColor};text-shadow:${sh}}`;
+  css += `#scene.nobg #name{font-size:${Math.round(A.nameSize * 1.2)}px}`;
+  css += `#scene #viewer{font-size:${A.viewerSize}px;color:${A.viewerColor};text-shadow:${sh}}`;
+  css += `#scene #isnew{font-size:${A.newSize}px}#scene #shinyTag{font-size:${A.shinySize}px}`;
+  let st = $('fontStyle');
+  if (!st) { st = document.createElement('style'); st.id = 'fontStyle'; document.head.append(st); }
+  if (st.textContent !== css) st.textContent = css;
+}
+// verkleinert die Schrift eines Elements, bis es in die Breite und in maxLines Zeilen passt
+function fitText(el, base, maxLines) {
+  if (!el || !el.textContent) return;
+  let size = base;
+  el.style.fontSize = size + 'px';
+  const tooBig = () => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > size * 1.15 * maxLines + 4;
+  for (let i = 0; i < 200 && size > 8 && tooBig(); i++) { size -= 1; el.style.fontSize = size + 'px'; }
+}
+function fitAll() {
+  fitText($('who'), A.introSize, 2);
+  fitText($('rarity'), A.raritySize, 1);
+  fitText($('shinyTag'), A.shinySize, 1);
+  fitText($('name'), $('scene').classList.contains('nobg') ? Math.round(A.nameSize * 1.2) : A.nameSize, 2);
+  fitText($('viewer'), A.viewerSize, 1);
+}
+function applyConfig(cfg) {
+  game = cfg.game; settings = { sound: cfg.sound !== false, volume: cfg.volume ?? 60 };
+  A = { ...ANIM_DEFAULTS, ...(cfg.anim || {}) };
+  root.setProperty('--accent', game.accent);
+  root.setProperty('--accentL', mix(game.accent, '#ffffff', 0.3));
+  root.setProperty('--accentD', mix(game.accent, '#000000', 0.45));
+  root.setProperty('--text', game.textColor);
+  root.setProperty('--cx', A.posX + '%');
+  root.setProperty('--cy', A.posY + '%');
+  root.setProperty('--sc', String(A.scale / 100 * innerWidth / 1920));
+  $('fallback').textContent = game.symbol || '✦';
+  $('backSym').textContent = game.symbol || '✦';
+  applyFonts();
+}
+let lastCfg = null;
+addEventListener('resize', () => { if (lastCfg) applyConfig(lastCfg); });
+
+A = { ...ANIM_DEFAULTS };
+fetch('/api/state').then(r => r.json()).then(s => { lastCfg = s.config; applyConfig(s.config); }).catch(() => {});
+const es = new EventSource('/events?rolle=overlay');
+es.addEventListener('config', e => { lastCfg = JSON.parse(e.data); applyConfig(lastCfg); });
+es.addEventListener('draw', e => { queue.push(JSON.parse(e.data)); run(); });
+es.addEventListener('clear', () => clearOverlay());
+es.addEventListener('reload', () => location.reload());
+</script>
+</body>
+</html>

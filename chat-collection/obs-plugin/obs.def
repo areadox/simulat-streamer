@@ -1,0 +1,22 @@
+LIBRARY obs.dll
+EXPORTS
+blog
+bfree
+bzalloc
+bmalloc
+obs_find_module_file
+obs_data_create
+obs_data_set_string
+obs_data_set_int
+obs_data_set_bool
+obs_data_release
+obs_get_source_by_name
+obs_source_create
+obs_source_update
+obs_source_release
+obs_scene_from_source
+obs_scene_find_source
+obs_scene_add
+config_get_string
+config_set_string
+config_save_safe
