@@ -348,6 +348,10 @@ impl crate::Core {
                     .await?;
             }
             SubAction::BroadcastJson { json } => self.broadcast_json(&s(json, ctx)),
+            SubAction::PlaySound { file, volume, wait } => {
+                self.play_sound(&s(file, ctx), volume.unwrap_or(1.0), *wait, 120.0)
+                    .await?;
+            }
             SubAction::Script { code, name } => {
                 let runner = self
                     .script_runner()
@@ -428,6 +432,7 @@ fn str_param(p: &Value, key: &str) -> Result<String> {
 /// Eingebaute Funktionen, die Sub-Action `call`, Skripte und die API nutzen können.
 pub(crate) fn register_core_ops(core: &CoreRef) {
     crate::files::register_file_ops(core);
+    crate::sound::register_sound_ops(core);
     core.register_op(
         "core.broadcastJson",
         "JSON an WebSocket-Clients senden (General.Custom). {json}",

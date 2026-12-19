@@ -6,6 +6,11 @@ use anyhow::{Result, anyhow, bail};
 use reqwest::Method;
 use serde_json::{Value, json};
 
+/// Basis-Adresse der Helix-API. `TWITCH_HELIX_URL` nur für Tests mit einem Nachbau.
+fn helix_base() -> String {
+    std::env::var("TWITCH_HELIX_URL").unwrap_or_else(|_| "https://api.twitch.tv/helix".into())
+}
+
 impl Twitch {
     /// Helix-Aufruf. `path` ohne `/helix`, z. B. `/users`.
     pub async fn helix(
@@ -21,7 +26,7 @@ impl Twitch {
             let mut req = self
                 .core
                 .http
-                .request(method.clone(), format!("https://api.twitch.tv/helix{path}"))
+                .request(method.clone(), format!("{}{path}", helix_base()))
                 .header("Client-Id", &self.client_id)
                 .bearer_auth(&acc.access_token)
                 .query(query);

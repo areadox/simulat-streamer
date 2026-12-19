@@ -12,7 +12,12 @@ use tokio_tungstenite::tungstenite::Message;
 
 const DEFAULT_URL: &str = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30";
 
-/// (Typ, Version, Bedingung mit `{b}` = Broadcaster-ID)
+const B: &str = r#"{"broadcaster_user_id":"{b}"}"#;
+const BM: &str = r#"{"broadcaster_user_id":"{b}","moderator_user_id":"{b}"}"#;
+const BU: &str = r#"{"broadcaster_user_id":"{b}","user_id":"{b}"}"#;
+
+/// (Typ, Version(en), Bedingung mit `{b}` = Broadcaster-ID).
+/// Mehrere Versionen mit Komma: die erste, die Twitch annimmt, gilt.
 const SUBSCRIPTIONS: &[(&str, &str, &str)] = &[
     (
         "channel.chat.message",
@@ -37,6 +42,33 @@ const SUBSCRIPTIONS: &[(&str, &str, &str)] = &[
     ),
     ("stream.online", "1", r#"{"broadcaster_user_id":"{b}"}"#),
     ("stream.offline", "1", r#"{"broadcaster_user_id":"{b}"}"#),
+    ("channel.update", "2", B),
+    ("channel.poll.begin", "1", B),
+    ("channel.poll.progress", "1", B),
+    ("channel.poll.end", "1", B),
+    ("channel.prediction.begin", "1", B),
+    ("channel.prediction.progress", "1", B),
+    ("channel.prediction.lock", "1", B),
+    ("channel.prediction.end", "1", B),
+    ("channel.hype_train.begin", "2,1", B),
+    ("channel.hype_train.progress", "2,1", B),
+    ("channel.hype_train.end", "2,1", B),
+    ("channel.ad_break.begin", "1", B),
+    ("channel.goal.begin", "1", B),
+    ("channel.goal.progress", "1", B),
+    ("channel.goal.end", "1", B),
+    ("channel.ban", "1", B),
+    ("channel.unban", "1", B),
+    ("channel.moderator.add", "1", B),
+    ("channel.moderator.remove", "1", B),
+    ("channel.vip.add", "1", B),
+    ("channel.vip.remove", "1", B),
+    ("channel.shoutout.create", "1", BM),
+    ("channel.shoutout.receive", "1", BM),
+    ("channel.chat.message_delete", "1", BU),
+    ("channel.chat.clear", "1", BU),
+    ("channel.chat.clear_user_messages", "1", BU),
+    ("channel.subscription.end", "1", B),
 ];
 
 impl Twitch {
@@ -144,27 +176,43 @@ impl Twitch {
     async fn create_subscriptions(&self, session_id: &str) -> Result<()> {
         let b = self.broadcaster_id()?;
         let mut ok = 0;
-        for (typ, version, cond) in SUBSCRIPTIONS {
+        let mut failed = Vec::new();
+        for (typ, versions, cond) in SUBSCRIPTIONS {
             let condition: Value = serde_json::from_str(&cond.replace("{b}", &b))?;
-            let body = json!({
-                "type": typ, "version": version, "condition": condition,
-                "transport": { "method": "websocket", "session_id": session_id },
-            });
-            match self
-                .helix(
-                    Role::Broadcaster,
-                    Method::POST,
-                    "/eventsub/subscriptions",
-                    &[],
-                    Some(&body),
-                )
-                .await
-            {
-                Ok(_) => ok += 1,
-                Err(e) => tracing::warn!("EventSub {typ} nicht möglich: {e:#}"),
+            let mut last_err = None;
+            for version in versions.split(',') {
+                let body = json!({
+                    "type": typ, "version": version, "condition": condition,
+                    "transport": { "method": "websocket", "session_id": session_id },
+                });
+                match self
+                    .helix(
+                        Role::Broadcaster,
+                        Method::POST,
+                        "/eventsub/subscriptions",
+                        &[],
+                        Some(&body),
+                    )
+                    .await
+                {
+                    Ok(_) => {
+                        last_err = None;
+                        break;
+                    }
+                    Err(e) => last_err = Some(e),
+                }
+            }
+            match last_err {
+                None => ok += 1,
+                Some(e) => {
+                    tracing::warn!("EventSub {typ} nicht möglich: {e:#}");
+                    failed.push(typ.to_string());
+                }
             }
         }
         tracing::info!("Twitch EventSub: {ok}/{} Abos aktiv", SUBSCRIPTIONS.len());
+        *self.eventsub_failed.lock() = failed;
+        self.publish_status();
         Ok(())
     }
 
@@ -173,7 +221,25 @@ impl Twitch {
         if typ == "stream.online" {
             self.first_words.lock().clear();
         }
-        for ev in crate::mapping::map(typ, event) {
+        let mut events = crate::mapping::map(typ, event);
+        // Hype Train: eigenes Ereignis, wenn eine neue Stufe erreicht wird
+        if typ.starts_with("channel.hype_train.") {
+            let level = event["level"].as_i64().unwrap_or(0);
+            let mut last = self.hype_level.lock();
+            let up = typ == "channel.hype_train.progress" && level > *last && *last > 0;
+            *last = if typ == "channel.hype_train.end" {
+                0
+            } else {
+                level.max(1)
+            };
+            if up && let Some(first) = events.first() {
+                let mut ev = first.clone();
+                ev.kind = "HypeTrainLevelUp".into();
+                ev.args.insert("prevLevel".into(), json!(level - 1));
+                events.push(ev);
+            }
+        }
+        for ev in events {
             let first = ev.kind == "ChatMessage"
                 && ev
                     .args

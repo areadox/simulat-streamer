@@ -80,6 +80,9 @@ async function ladeStatus() {
       const titel = rolle === 'broadcaster' ? 'Kanal' : 'Bot-Konto';
       h += `<p><b>${titel}:</b> ${a ? esc(a.name) + ` <button data-logout="${rolle}" class="gefahr">trennen</button>` : `nicht verbunden <button data-login="${rolle}">anmelden</button>`}</p>`;
     }
+    if (tw.broadcaster && (tw.missingScopes || []).length) {
+      h += `<p class="fehler">Für neue Funktionen (Umfragen, Moderation, Werbung …) fehlen Twitch-Berechtigungen. <button data-login="broadcaster">Kanal neu anmelden</button></p>`;
+    }
     const p = tw.pendingLogin;
     if (p) {
       h += `<div class="karte"><p>Öffne <a href="${esc(p.verificationUri)}" target="_blank">${esc(p.verificationUri)}</a> und gib diesen Code ein (als ${p.role === 'bot' ? 'Bot-Konto' : 'Kanal'} angemeldet):</p>
@@ -264,6 +267,14 @@ const VORLAGEN = {
   'Andere Action starten': { type: 'runAction', action: 'Name', wait: false },
   'Shoutout': { type: 'call', op: 'twitch.shoutout', params: { login: '%input0%' } },
   'Log': { type: 'log', message: '%user% hat %command% benutzt' },
+  'Sound abspielen': { type: 'playSound', file: 'beispiel.mp3', volume: 0.8, wait: false },
+  'Umfrage starten': { type: 'call', op: 'twitch.createPoll', params: { title: 'Was spielen wir?', choices: 'Minecraft|Valorant|Just Chatting', duration: 120 } },
+  'Vorhersage starten': { type: 'call', op: 'twitch.createPrediction', params: { title: 'Schaffen wir den Boss?', outcomes: 'Ja|Nein', duration: 120 } },
+  'Timeout': { type: 'call', op: 'twitch.timeout', params: { user: '%input0%', duration: 600, reason: 'Bitte freundlich bleiben' } },
+  'Clip erstellen': { type: 'call', op: 'twitch.createClip', params: {}, into: 'clip' },
+  'Werbung schalten': { type: 'call', op: 'twitch.runAd', params: { length: 90 } },
+  'Stream-Marker': { type: 'call', op: 'twitch.createMarker', params: { description: '%rawInput%' } },
+  'Chat-Modus (Emote-only)': { type: 'call', op: 'twitch.chatSettings', params: { emoteOnly: true } },
 };
 
 function vorlageWaehlen() {
@@ -426,6 +437,7 @@ function ladeHilfe() {
     ['fetchUrl', 'URL abrufen', '{"type":"fetchUrl","url":"https://…","into":"antwort","parseJson":true}'],
     ['readFile / writeFile', 'Datei im Dateiordner', '{"type":"readFile","path":"zitate.txt","randomLine":true,"into":"zitat"}'],
     ['broadcastJson', 'JSON an Overlays (General.Custom)', '{"type":"broadcastJson","json":"{…}"}'],
+    ['playSound', 'Sound über das Sound-Overlay (Dateiname aus sound-overlay/sounds, Pfad oder URL)', '{"type":"playSound","file":"tada.mp3","volume":0.8,"wait":true}'],
     ['script', 'JavaScript mit CPH-Objekt', '{"type":"script","code":"function execute(){ … return true; }"}'],
     ['call', 'Funktion eines Moduls (siehe unten)', '{"type":"call","op":"twitch.sendMessage","params":{"message":"Hi %user%"}}'],
   ];

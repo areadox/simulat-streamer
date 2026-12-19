@@ -9,6 +9,7 @@ Kleine Helfer für Twitch-Streams mit OBS und Streamer.bot von [Areadox Gaming](
 | [`werbe-overlay`](werbe-overlay) | Werbe-Einblendungen für GitHub, Discord, Website & Co. – automatisch im Wechsel oder per Chatbefehl, mit Einstellseite und Live-Vorschau |
 | [`chat-collection`](chat-collection) | Sammelspiel für den Twitch-Chat (z. B. `!eumel`) mit Truhen-Animation in OBS, als eigenes Programm oder OBS-Plugin, ohne Streamer.bot |
 | [`overlay-server`](overlay-server) | Webserver fürs Heimnetz (Caddy + Samba in Docker), der deine HTML-Overlays für OBS ausliefert; Dateien einfach per Netzwerkfreigabe hochladen |
+| [`sound-overlay`](sound-overlay) | Spielt Sounds aus Actions des Streambot-Servers als Browserquelle in OBS ab |
 | [`streambot-server`](streambot-server) | Erste Version: eigener Nachbau von Streamer.bot in Rust, der ohne Windows als Server läuft (z. B. in einer Linux-VM), mit Weboberfläche und Streamer.bot-kompatiblem WebSocket für die Overlays |
 
 Jeder Ordner hat eine eigene Anleitung.

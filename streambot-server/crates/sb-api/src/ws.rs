@@ -26,7 +26,13 @@ pub fn known_events() -> Value {
     json!({
         "General": ["Custom"],
         "Twitch": ["ChatMessage", "FirstWord", "Follow", "Sub", "ReSub", "GiftSub", "GiftBomb", "Cheer", "Raid",
-                   "RewardRedemption", "StreamOnline", "StreamOffline", "Announcement", "PrimePaidUpgrade", "GiftPaidUpgrade", "PayItForward"],
+                   "RewardRedemption", "StreamOnline", "StreamOffline", "StreamUpdate", "Announcement", "PrimePaidUpgrade", "GiftPaidUpgrade", "PayItForward",
+                   "PollCreated", "PollUpdated", "PollCompleted", "PollTerminated", "PollArchived",
+                   "PredictionCreated", "PredictionUpdated", "PredictionLocked", "PredictionCompleted", "PredictionCanceled",
+                   "HypeTrainStart", "HypeTrainUpdate", "HypeTrainLevelUp", "HypeTrainEnd", "AdRun",
+                   "GoalBegin", "GoalProgress", "GoalEnd", "UserBanned", "UserTimedOut", "UserUnbanned",
+                   "ModeratorAdded", "ModeratorRemoved", "VipAdded", "VipRemoved", "ShoutoutCreated", "ShoutoutReceived",
+                   "ChatMessageDeleted", "ChatCleared", "ChatUserCleared", "SubscriptionEnded"],
         "Obs": ["Connected", "Disconnected", "SceneChanged", "StreamingStarted", "StreamingStopped", "RecordingStarted", "RecordingStopped", "Event"],
         "Custom": ["CodeTrigger"]
     })
