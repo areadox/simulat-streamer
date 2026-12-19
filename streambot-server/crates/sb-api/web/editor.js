@@ -70,6 +70,60 @@ const ActionEditor = (() => {
     for (const x of ['Command.Triggered', 'Timer.Elapsed', 'Custom.CodeTrigger', 'Twitch.*', 'Obs.*']) if (!l.includes(x)) l.push(x);
     return l;
   }
+  // Ereignisse mit deutschen Namen, in Bereichen für den Auswahldialog
+  const BEREICHE = [
+    ['Befehle & Timer', { 'Command.Triggered': 'Chatbefehl (!befehl)', 'Timer.Elapsed': 'Timer abgelaufen' }],
+    ['Twitch: Chat', { 'Twitch.ChatMessage': 'Chatnachricht', 'Twitch.FirstWord': 'Erste Nachricht im Stream', 'Twitch.Announcement': 'Ankündigung',
+      'Twitch.ChatMessageDeleted': 'Nachricht gelöscht', 'Twitch.ChatCleared': 'Chat geleert', 'Twitch.ChatUserCleared': 'Nachrichten eines Nutzers gelöscht' }],
+    ['Twitch: Unterstützung', { 'Twitch.Follow': 'Follow', 'Twitch.Sub': 'Sub', 'Twitch.ReSub': 'Resub', 'Twitch.GiftSub': 'Gift-Sub', 'Twitch.GiftBomb': 'Gift-Bomb (mehrere Gift-Subs)',
+      'Twitch.Cheer': 'Bits (Cheer)', 'Twitch.Raid': 'Raid', 'Twitch.RewardRedemption': 'Kanalpunkte-Belohnung', 'Twitch.PrimePaidUpgrade': 'Prime → bezahltes Abo',
+      'Twitch.GiftPaidUpgrade': 'Geschenktes → bezahltes Abo', 'Twitch.PayItForward': 'Pay it forward', 'Twitch.SubscriptionEnded': 'Abo beendet' }],
+    ['Twitch: Stream & Kanal', { 'Twitch.StreamOnline': 'Stream startet', 'Twitch.StreamOffline': 'Stream endet', 'Twitch.StreamUpdate': 'Titel/Kategorie geändert',
+      'Twitch.AdRun': 'Werbepause', 'Twitch.ShoutoutCreated': 'Shoutout gegeben', 'Twitch.ShoutoutReceived': 'Shoutout bekommen' }],
+    ['Twitch: Umfragen & Vorhersagen', { 'Twitch.PollCreated': 'Umfrage gestartet', 'Twitch.PollUpdated': 'Umfrage: neue Stimmen', 'Twitch.PollCompleted': 'Umfrage beendet',
+      'Twitch.PollTerminated': 'Umfrage abgebrochen', 'Twitch.PollArchived': 'Umfrage archiviert', 'Twitch.PredictionCreated': 'Vorhersage gestartet',
+      'Twitch.PredictionUpdated': 'Vorhersage: neue Tipps', 'Twitch.PredictionLocked': 'Vorhersage gesperrt', 'Twitch.PredictionCompleted': 'Vorhersage aufgelöst',
+      'Twitch.PredictionCanceled': 'Vorhersage abgebrochen' }],
+    ['Twitch: Hype Train & Ziele', { 'Twitch.HypeTrainStart': 'Hype Train startet', 'Twitch.HypeTrainUpdate': 'Hype Train: Fortschritt', 'Twitch.HypeTrainLevelUp': 'Hype Train: neue Stufe',
+      'Twitch.HypeTrainEnd': 'Hype Train endet', 'Twitch.GoalBegin': 'Ziel gestartet', 'Twitch.GoalProgress': 'Ziel: Fortschritt', 'Twitch.GoalEnd': 'Ziel beendet' }],
+    ['Twitch: Moderation', { 'Twitch.UserBanned': 'Nutzer gebannt', 'Twitch.UserTimedOut': 'Nutzer im Timeout', 'Twitch.UserUnbanned': 'Bann aufgehoben',
+      'Twitch.ModeratorAdded': 'Moderator ernannt', 'Twitch.ModeratorRemoved': 'Moderator entfernt', 'Twitch.VipAdded': 'VIP vergeben', 'Twitch.VipRemoved': 'VIP entzogen' }],
+    ['OBS', { 'Obs.Connected': 'OBS verbunden', 'Obs.Disconnected': 'OBS getrennt', 'Obs.SceneChanged': 'Szene gewechselt', 'Obs.StreamingStarted': 'Stream gestartet (OBS)',
+      'Obs.StreamingStopped': 'Stream gestoppt (OBS)', 'Obs.RecordingStarted': 'Aufnahme gestartet', 'Obs.RecordingStopped': 'Aufnahme gestoppt', 'Obs.Event': 'beliebiges OBS-Ereignis' }],
+    ['Sonstiges', { 'Custom.CodeTrigger': 'Code-Trigger (aus Skript oder Overlay)', 'General.Custom': 'JSON an Overlays gesendet', 'Twitch.*': 'alle Twitch-Ereignisse', 'Obs.*': 'alle OBS-Ereignisse' }],
+  ];
+  const NAMEN = Object.assign({}, ...BEREICHE.map(([, l]) => l));
+  const triggerName = typ => NAMEN[typ] ? `${typ.split('.')[0] === 'Command' || typ.split('.')[0] === 'Timer' ? '' : typ.split('.')[0].replace('Obs', 'OBS').replace('Custom', 'Eigen').replace('General', 'Allgemein') + ': '}${NAMEN[typ]}` : typ;
+
+  // Auswahldialog für Trigger; ruft fertig(typ) auf
+  function triggerWahl(aktuell, fertig) {
+    const d = $('#dialog'), f = $('#dialog-form');
+    // Ereignisse, die der Server kennt, aber hier (noch) keinen Namen haben
+    const rest = ereignisse().filter(e => !NAMEN[e]);
+    const bereiche = rest.length ? [...BEREICHE, ['Weitere', Object.fromEntries(rest.map(e => [e, e]))]] : BEREICHE;
+    f.innerHTML = `<h2>Trigger wählen</h2>
+      <input id="ae-tsuche" placeholder="Suchen … (z. B. Follow, Umfrage, Szene)" style="width:100%">
+      <div id="ae-tliste">${bereiche.map(([b, l]) => `<div class="ae-wahl" data-bereich><div class="hinweis">${esc(b)}</div>${Object.entries(l).map(([typ, name]) =>
+        `<button value="${esc(typ)}" class="${typ === aktuell ? 'primaer' : ''}" title="${esc(typ)}" data-such="${esc((typ + ' ' + name + ' ' + b).toLowerCase())}">${esc(name)}</button>`).join('')}</div>`).join('')}</div>
+      <div class="ae-wahl"><div class="hinweis">Eigenes Ereignis (Quelle.Art)</div><input id="ae-teigen" placeholder="z. B. Twitch.Follow" value="${esc(NAMEN[aktuell] ? '' : aktuell || '')}"><button value="__eigen">Übernehmen</button></div>
+      <div class="knoepfe" style="margin-top:12px"><button value="">Abbrechen</button></div>`;
+    const suche = $('#ae-tsuche');
+    suche.oninput = () => {
+      const q = suche.value.trim().toLowerCase();
+      f.querySelectorAll('#ae-tliste [data-such]').forEach(b => { b.hidden = q && !b.dataset.such.includes(q); });
+      f.querySelectorAll('#ae-tliste [data-bereich]').forEach(g => { g.hidden = ![...g.querySelectorAll('button')].some(b => !b.hidden); });
+    };
+    suche.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = f.querySelector('#ae-tliste button:not([hidden])'); if (b) { d.close(b.value); } } };
+    $('#ae-teigen').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); d.close('__eigen'); } };
+    d.onclose = () => {
+      let v = d.returnValue || '';
+      if (v === '__eigen') v = ($('#ae-teigen').value || '').trim();
+      if (v) fertig(v);
+    };
+    d.showModal();
+    setTimeout(() => suche.focus(), 0);
+  }
+
   const FILTER_VORSCHLAG = {
     'Command.Triggered': 'commandName', 'Timer.Elapsed': 'timerName', 'Twitch.RewardRedemption': 'rewardName',
     'Custom.CodeTrigger': 'triggerName', 'Obs.SceneChanged': 'sceneName',
@@ -88,7 +142,6 @@ const ActionEditor = (() => {
       </div>
       <datalist id="ae-gruppen">${[...new Set(actions.map(x => x.group).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
       <datalist id="ae-sounds">${sounds.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
-      <datalist id="ae-ereignisse">${ereignisse().map(e => `<option value="${esc(e)}">`).join('')}</datalist>
       ${jsonModus ? jsonHtml() : grafischHtml()}
       <div class="knoepfe">
         <button class="primaer" id="a-speichern">Speichern</button>
@@ -121,7 +174,8 @@ const ActionEditor = (() => {
     return `<div class="ae-karte ${t.enabled === false ? 'aus' : ''}" data-trigger="${i}">
       <div class="ae-kopf">
         <input type="checkbox" data-t="enabled" ${t.enabled === false ? '' : 'checked'} title="an/aus">
-        <input data-t="type" value="${esc(t.type)}" list="ae-ereignisse" class="ae-ereignis" placeholder="z. B. Twitch.Follow">
+        <button data-ae="trigger-wahl" class="ae-ereignis" title="Trigger ändern">${esc(triggerName(t.type) || 'Trigger wählen …')}</button>
+        <code class="hinweis">${esc(t.type)}</code>
         <span style="flex:1"></span>
         <button data-ae="filter-neu" title="Nur auslösen, wenn ein Argument passt">+ Filter</button>
         <button data-ae="trigger-weg" class="gefahr" title="Trigger entfernen">✕</button>
@@ -265,9 +319,6 @@ const ActionEditor = (() => {
     ed.querySelectorAll('[data-trigger]').forEach(karte => {
       const t = a.triggers[Number(karte.dataset.trigger)];
       karte.querySelector('[data-t="enabled"]').onchange = e => { t.enabled = e.target.checked; karte.classList.toggle('aus', !t.enabled); };
-      const typ = karte.querySelector('[data-t="type"]');
-      typ.oninput = () => { t.type = typ.value.trim(); };
-      typ.onchange = () => { t.type = typ.value.trim(); zeichne(); };
       karte.querySelectorAll('[data-filter]').forEach(zeile => {
         const [kEl, vEl] = zeile.querySelectorAll('input');
         const setze = () => {
@@ -292,7 +343,11 @@ const ActionEditor = (() => {
     const was = b.dataset.ae;
     const karte = b.closest('[data-sub]');
     const tk = b.closest('[data-trigger]');
-    if (was === 'trigger-neu') { (a.triggers ||= []).push({ id: neueId(), enabled: true, type: 'Twitch.Follow' }); return zeichne(); }
+    if (was === 'trigger-neu') return triggerWahl('', typ => { (a.triggers ||= []).push({ id: neueId(), enabled: true, type: typ }); zeichne(); });
+    if (was === 'trigger-wahl') {
+      const t = a.triggers[Number(tk.dataset.trigger)];
+      return triggerWahl(t.type, typ => { if (typ !== t.type) { t.type = typ; t.filter = {}; } zeichne(); });
+    }
     if (was === 'trigger-weg') { a.triggers.splice(Number(tk.dataset.trigger), 1); return zeichne(); }
     if (was === 'filter-neu') {
       const t = a.triggers[Number(tk.dataset.trigger)];
