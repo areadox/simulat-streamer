@@ -12,6 +12,8 @@ pub struct Config {
     pub ws_port: u16,
     /// Port der Weboberfläche und HTTP-API.
     pub http_port: u16,
+    /// Port nur für eingehende Webhooks (Ko-fi). Darf ins Internet freigegeben werden.
+    pub webhook_port: u16,
     /// Passwort für den WebSocket-Server (leer = ohne Anmeldung).
     pub ws_password: String,
     /// Passwort für die Weboberfläche (Benutzer `admin`, leer = ohne Login).
@@ -41,6 +43,9 @@ impl Config {
             files_dir,
             ws_port: env("STREAMBOT_WS_PORT", "8080").parse().unwrap_or(8080),
             http_port: env("STREAMBOT_HTTP_PORT", "8091").parse().unwrap_or(8091),
+            webhook_port: env("STREAMBOT_WEBHOOK_PORT", "8092")
+                .parse()
+                .unwrap_or(8092),
             ws_password: env("STREAMBOT_WS_PASSWORD", ""),
             admin_password: env("STREAMBOT_ADMIN_PASSWORD", ""),
             twitch_client_id: env("TWITCH_CLIENT_ID", ""),

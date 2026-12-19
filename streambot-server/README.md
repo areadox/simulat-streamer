@@ -17,6 +17,7 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 | Timer | Abstand in Sekunden oder Cron-Ausdruck |
 | Twitch | Anmeldung per Code (ohne Browser auf dem Server), Kanal- und Bot-Konto, Chat lesen und schreiben, Follow, Sub, Resub, Gift-Sub, Gift-Bomb, Bits, Raid, Kanalpunkte, Stream online/offline, First Words, Kanal-Update, Umfragen, Vorhersagen, Hype Train (mit Stufenaufstieg), Werbepausen, Ziele, Bann/Timeout, Mods und VIPs, Shoutouts (gegeben/bekommen), gelöschte Nachrichten. Aktionen: Chat, Shoutout, Ankündigung, Titel/Spiel, Umfrage und Vorhersage starten/beenden, Bann/Timeout/Entbannen, Nachricht löschen, Chat leeren, Chat-Modi, VIP/Mod vergeben, Werbung, Clip, Marker, Raid, beliebige Helix-Aufrufe |
 | Community | Zuschauerpunkte (Chat, Zuschauzeit, Boni für Follow/Sub/Bits/Raid) mit Bestenliste und `!punkte`/`!top`, Zitate mit `!zitat` (Suche, `add`, `del`), Nutzergruppen, Discord-Webhooks und automatische Live-Meldung |
+| Spenden | StreamElements (Tips), Streamlabs (Spenden) und Ko-fi (Spenden, Mitgliedschaften, Shop) als Trigger mit Streamer.bot-Argumenten, Alert „Spende“ im Alert-Overlay |
 | Sounds | Über das [Sound-Overlay](../sound-overlay) als Browserquelle in OBS, auch „warten bis fertig“ |
 | OBS | OBS WebSocket 5: Szene, Quellen, Filter, Ton, Stream/Aufnahme und jede andere Anfrage; Ereignisse wie Szenenwechsel |
 | WebSocket-Server | Streamer.bot-kompatibel mit Passwort: `Authenticate`, `Subscribe`, `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`, `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`, `ExecuteCodeTrigger` |
@@ -96,6 +97,16 @@ Alles im Tab **Community**:
 - **Nutzergruppen:** z. B. „Stammzuschauer“. Abfragen mit `CPH.UserInGroup(user, "Stammzuschauer")` oder `groups.has`.
 
 Die Zuschauzeit nutzt die Chatterliste von Twitch. Dafür braucht der Kanal die Berechtigung `moderator:read:chatters` (ist dabei); ohne sie zählt, wer in den letzten 15 Minuten geschrieben hat.
+
+### 8. Spenden (StreamElements, Streamlabs, Ko-fi)
+
+Unter *Übersicht → Spenden → Einrichten*:
+
+- **StreamElements:** JWT-Token aus dem Dashboard (Profilbild → Channel → *Show secrets*) einfügen.
+- **Streamlabs:** *Socket API Token* aus *Einstellungen → API-Einstellungen → API Tokens* einfügen.
+- **Ko-fi:** *Verification Token* aus Ko-fi (*Settings → More → API*) einfügen. Ko-fi schickt Webhooks, dafür muss **nur** der Port `8092` aus dem Internet erreichbar sein (Cloudflare Tunnel oder Portfreigabe). Dort gibt es ausschließlich die Adresse `/kofi/<geheimer-pfad>`, die Weboberfläche bleibt im Heimnetz. Die vollständige Adresse für Ko-fi ist `https://<deine-adresse>/kofi/<geheimer-pfad>`; den Pfad zeigt der Dialog.
+
+StreamElements und Streamlabs verbindet der Server selbst nach draußen, dafür muss nichts freigegeben werden. Spenden erscheinen im Alert-Overlay als Alert „Spende“ (nach *Overlays → alert-overlay → Aktualisieren*). Details stehen im Hilfe-Wiki unter *Spenden*.
 
 ### Twitch-Berechtigungen nach einem Update
 

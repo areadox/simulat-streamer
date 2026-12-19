@@ -34,7 +34,10 @@ pub fn known_events() -> Value {
                    "ModeratorAdded", "ModeratorRemoved", "VipAdded", "VipRemoved", "ShoutoutCreated", "ShoutoutReceived",
                    "ChatMessageDeleted", "ChatCleared", "ChatUserCleared", "SubscriptionEnded"],
         "Obs": ["Connected", "Disconnected", "SceneChanged", "StreamingStarted", "StreamingStopped", "RecordingStarted", "RecordingStopped", "Event"],
-        "Custom": ["CodeTrigger"]
+        "Custom": ["CodeTrigger"],
+        "StreamElements": ["Tip"],
+        "Streamlabs": ["Donation"],
+        "Kofi": ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"]
     })
 }
 

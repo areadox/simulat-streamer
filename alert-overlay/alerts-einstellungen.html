@@ -203,6 +203,7 @@ const ARTEN = [
   ['giftbomb', 'Gift-Bomb'],
   ['cheer',    'Bits (Cheer)'],
   ['raid',     'Raid'],
+  ['spende',   'Spende'],
 ];
 const STANDARD_ALERTS = {
   follow:   { aktiv: true, titel: 'NEW FOLLOWER DETECTED', system: 'NEURAL_LINK', status: 'IDENTITY DECRYPTED', kanjiLinks: '接続', kanjiRechts: '新規', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'pink', dauer: 7, sound: 'synth:follow', text: 'JOINED THE AREADOX NETWORK', chat: 'Willkommen im Netzwerk, @{name}! Danke fürs Folgen 💜' },
@@ -212,6 +213,7 @@ const STANDARD_ALERTS = {
   giftbomb: { aktiv: true, titel: 'GIFT BOMB INCOMING', system: 'MASS_DEPLOY', status: 'IDENTITY DECRYPTED', kanjiLinks: '爆弾', kanjiRechts: '贈物', kopf: 'pink', kopftext: 'schwarz', rahmen: 'lila', dauer: 10, sound: 'synth:big', text: 'WIRFT {anzahl} SUBS INS NETZWERK', gross: true, stufe: true, chat: '@{name} wirft {anzahl} Subs ins Netzwerk – vielen Dank! 💣' },
   cheer:    { aktiv: true, titel: 'BITS RECEIVED', system: 'EDDIES_TRANSFER', status: 'IDENTITY DECRYPTED', kanjiLinks: '送金', kanjiRechts: '電子', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'gelb', dauer: 7.5, sound: 'synth:cheer', text: 'SENDET {anzahl} BITS', chat: 'Danke für {anzahl} Bits, @{name}! ⚡' },
   raid:     { aktiv: true, titel: 'RAID INCOMING', system: 'PERIMETER_BREACH', status: 'IDENTITY DECRYPTED', kanjiLinks: '襲撃', kanjiRechts: '警報', kopf: 'pink', kopftext: 'schwarz', rahmen: 'pink', dauer: 10, sound: 'synth:big', text: 'STÜRMT REIN MIT {anzahl} RUNNERN', gross: true, chat: 'Raid-Alarm! @{name} stürmt mit {anzahl} Runnern rein – willkommen alle! Schaut auch mal bei @{name} vorbei 💜' },
+  spende:   { aktiv: true, titel: 'DONATION RECEIVED', system: 'CREDCHIP_TRANSFER', status: 'IDENTITY DECRYPTED', kanjiLinks: '寄付', kanjiRechts: '感謝', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'cyan', dauer: 9, sound: 'synth:cheer', text: 'SPENDET {anzahl}', nachricht: true, chat: 'Vielen Dank für {anzahl}, @{name}! 💛' },
 };
 const STANDARD_CFG = { lautstaerke: 0.8, soundordner: 'sounds/', abstand: 130, alerts: STANDARD_ALERTS };
 
@@ -224,11 +226,12 @@ const DEMO = {
   giftbomb: { user: 'Arasaka_Exec', amount: 10, tier: '1' },
   cheer:    { user: 'WortgewandtPro', amount: 500 },
   raid:     { user: 'NetwatchAgent', amount: 42 },
+  spende:   { user: 'Corpo_Sponsor', amount: '10,00 €', nachricht: 'Weiter so, Choom!' },
 };
 // welche Testfelder bei welcher Art Sinn ergeben
 const TESTFELDER = {
   follow: [], sub: ['stufe'], resub: ['anzahl', 'stufe'], giftsub: ['empf', 'stufe'],
-  giftbomb: ['anzahl', 'stufe'], cheer: ['anzahl'], raid: ['anzahl'],
+  giftbomb: ['anzahl', 'stufe'], cheer: ['anzahl'], raid: ['anzahl'], spende: ['anzahl'],
 };
 
 const ALLGEMEIN_FELDER = [
@@ -242,7 +245,7 @@ const SYNTHS = [['synth:follow', 'Synth: Follow'], ['synth:sub', 'Synth: Sub'], 
 const ALERT_FELDER = [
   { k: 'aktiv', l: 'Aktiv (wird angezeigt)', t: 'check', breit: true },
   { k: 'titel', l: 'Kopfbalken', t: 'text', breit: true },
-  { k: 'text', l: 'Gelbe Zeile', t: 'text', breit: true, tip: 'Platzhalter: {anzahl} (Monate, Bits, Subs, Zuschauer) · {empfaenger} · {name}' },
+  { k: 'text', l: 'Gelbe Zeile', t: 'text', breit: true, tip: 'Platzhalter: {anzahl} (Monate, Bits, Subs, Zuschauer, Spendenbetrag) · {empfaenger} · {name} · {nachricht} (Spende)' },
   { k: 'textOhne', l: 'Gelbe Zeile, wenn ein Platzhalter-Wert fehlt', t: 'text', breit: true, tip: 'leer = „?“ statt des fehlenden Werts' },
   { k: 'chat', l: 'Chatnachricht', t: 'text', breit: true, tip: 'schreibt der Bot über die Action „Alerts Chat“ · leer = keine Nachricht · Platzhalter: {name} {anzahl} {empfaenger} {stufe}' },
   { k: 'system', l: 'System-Zeile links', t: 'text', tip: 'z. B. NEURAL_LINK' },
@@ -257,6 +260,7 @@ const ALERT_FELDER = [
   { k: 'lautstaerke', l: 'Eigene Lautstärke', t: 'number', min: 0, max: 1, step: 0.05, tip: 'nur für Sounddateien · leer = allgemein' },
   { k: 'gross', l: 'Großer Auftritt (Wackeln, schnelles Leuchten)', t: 'check', breit: true, standard: false },
   { k: 'stufe', l: 'Sub-Stufe anzeigen (// TIER 1, // PRIME GAMING)', t: 'check', breit: true, standard: false, nur: ['sub', 'resub', 'giftsub', 'giftbomb'] },
+  { k: 'nachricht', l: 'Nachricht des Spenders anzeigen', t: 'check', breit: true, standard: false, nur: ['spende'] },
 ];
 
 const FARBEN = { cyan: '#05d9e8', pink: '#ff2a6d', gelb: '#f9f002', lila: '#b026ff' };
@@ -701,7 +705,9 @@ function setzeTestdaten() {
 function testdaten() {
   const f = TESTFELDER[sel];
   const d = { user: $('tName').value.trim() || 'TestUser' };
-  if (f.includes('anzahl') && $('tAnzahl').value !== '') d.amount = parseInt($('tAnzahl').value, 10);
+  if (f.includes('anzahl') && $('tAnzahl').value !== '') d.amount = sel === 'spende'
+    ? Number($('tAnzahl').value).toFixed(2).replace('.', ',') + ' €' : parseInt($('tAnzahl').value, 10);
+  if (sel === 'spende') d.nachricht = DEMO.spende.nachricht;
   if (f.includes('empf') && $('tEmpf').value.trim()) d.recipient = $('tEmpf').value.trim();
   if (f.includes('stufe')) d.tier = $('tStufe').value;
   return d;

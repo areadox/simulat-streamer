@@ -506,7 +506,8 @@ fn actions_for(overlay: &str) -> &'static [&'static str] {
 }
 
 /// Legt die zum Overlay gehörenden Actions (und Befehle) an, falls es noch keine mit dem
-/// Namen gibt. Vorhandene, evtl. angepasste Actions bleiben unangetastet.
+/// Namen gibt. Vorhandene, evtl. angepasste Actions bleiben unangetastet; nur bei unseren
+/// eigenen (gleiche ID) kommen neue Trigger dazu.
 fn add_actions(core: &CoreRef, overlay: &str) -> ApiResult<Vec<String>> {
     let names = actions_for(overlay);
     if names.is_empty() {
@@ -517,11 +518,35 @@ fn add_actions(core: &CoreRef, overlay: &str) -> ApiResult<Vec<String>> {
     let mut added = Vec::new();
     for a in bundle["actions"].as_array().into_iter().flatten() {
         let name = a["name"].as_str().unwrap_or_default();
-        if !names.contains(&name) || core.store.find_action(name).is_some() {
+        if !names.contains(&name) {
             continue;
         }
         let action: sb_core::model::Action = serde_json::from_value(a.clone())
             .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        if let Some(mut vorhanden) = core.store.find_action(name) {
+            // unsere eigene Action (gleiche ID): neue Trigger einer neueren Version ergänzen,
+            // sonst nichts anfassen
+            if vorhanden.id == action.id {
+                let neu: Vec<_> = action
+                    .triggers
+                    .iter()
+                    .filter(|t| {
+                        !vorhanden
+                            .triggers
+                            .iter()
+                            .any(|x| x.id == t.id || x.kind == t.kind)
+                    })
+                    .cloned()
+                    .collect();
+                if !neu.is_empty() {
+                    let n = neu.len();
+                    vorhanden.triggers.extend(neu);
+                    core.store.put_action(&vorhanden)?;
+                    added.push(format!("{name} (+{n} Trigger)"));
+                }
+            }
+            continue;
+        }
         if core.store.find_action(&action.id.to_string()).is_some() {
             continue;
         }

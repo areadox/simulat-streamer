@@ -31,7 +31,7 @@ const ActionEditor = (() => {
     script: { titel: 'Skript (JavaScript)', gruppe: 'Skript', felder: [['name', 'Name', 'text', ''], ['code', 'Code', 'code', 'function execute() {\n  CPH.LogInfo("Hallo " + args.user);\n  return true;\n}']] },
     call: { titel: 'Funktion aufrufen', gruppe: 'Funktionen', felder: [] },
   };
-  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', sound: 'Sound', points: 'Punkte', quotes: 'Zitate', discord: 'Discord', groups: 'Nutzergruppen', files: 'Dateien', core: 'Allgemein' };
+  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', sound: 'Sound', points: 'Punkte', quotes: 'Zitate', discord: 'Discord', groups: 'Nutzergruppen', donations: 'Spenden', files: 'Dateien', core: 'Allgemein' };
   const BOOL_PARAMS = new Set(['wait', 'bot', 'visible', 'enabled', 'archive', 'persisted', 'append', 'muted', 'emoteOnly', 'subscriberOnly', 'uniqueChat', 'overwrite']);
 
   let a = null;          // Action, die bearbeitet wird (Kopie)
@@ -39,7 +39,7 @@ const ActionEditor = (() => {
   let befehle = [], timer = [], sounds = [];
 
   const neueId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
-  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive)$/.test(o.name));
+  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive|donations\..*)$/.test(o.name));
 
   // Parameter aus der Beschreibung „… {title, choices?: …, duration? (Sek.)}“
   function opParams(name) {
@@ -88,12 +88,14 @@ const ActionEditor = (() => {
       'Twitch.HypeTrainEnd': 'Hype Train endet', 'Twitch.GoalBegin': 'Ziel gestartet', 'Twitch.GoalProgress': 'Ziel: Fortschritt', 'Twitch.GoalEnd': 'Ziel beendet' }],
     ['Twitch: Moderation', { 'Twitch.UserBanned': 'Nutzer gebannt', 'Twitch.UserTimedOut': 'Nutzer im Timeout', 'Twitch.UserUnbanned': 'Bann aufgehoben',
       'Twitch.ModeratorAdded': 'Moderator ernannt', 'Twitch.ModeratorRemoved': 'Moderator entfernt', 'Twitch.VipAdded': 'VIP vergeben', 'Twitch.VipRemoved': 'VIP entzogen' }],
+    ['Spenden', { 'StreamElements.Tip': 'StreamElements: Tip', 'Streamlabs.Donation': 'Streamlabs: Spende', 'Kofi.Donation': 'Ko-fi: Spende',
+      'Kofi.Subscription': 'Ko-fi: neue Mitgliedschaft', 'Kofi.Resubscription': 'Ko-fi: Mitgliedschaft verlängert', 'Kofi.ShopOrder': 'Ko-fi: Shop-Bestellung', 'Kofi.Commission': 'Ko-fi: Auftrag' }],
     ['OBS', { 'Obs.Connected': 'OBS verbunden', 'Obs.Disconnected': 'OBS getrennt', 'Obs.SceneChanged': 'Szene gewechselt', 'Obs.StreamingStarted': 'Stream gestartet (OBS)',
       'Obs.StreamingStopped': 'Stream gestoppt (OBS)', 'Obs.RecordingStarted': 'Aufnahme gestartet', 'Obs.RecordingStopped': 'Aufnahme gestoppt', 'Obs.Event': 'beliebiges OBS-Ereignis' }],
     ['Sonstiges', { 'Custom.CodeTrigger': 'Code-Trigger (aus Skript oder Overlay)', 'General.Custom': 'JSON an Overlays gesendet', 'Twitch.*': 'alle Twitch-Ereignisse', 'Obs.*': 'alle OBS-Ereignisse' }],
   ];
   const NAMEN = Object.assign({}, ...BEREICHE.map(([, l]) => l));
-  const triggerName = typ => NAMEN[typ] ? `${typ.split('.')[0] === 'Command' || typ.split('.')[0] === 'Timer' ? '' : typ.split('.')[0].replace('Obs', 'OBS').replace('Custom', 'Eigen').replace('General', 'Allgemein') + ': '}${NAMEN[typ]}` : typ;
+  const triggerName = typ => NAMEN[typ] ? `${['Command', 'Timer'].includes(typ.split('.')[0]) || NAMEN[typ].includes(':') ? '' : typ.split('.')[0].replace('Obs', 'OBS').replace('Custom', 'Eigen').replace('General', 'Allgemein') + ': '}${NAMEN[typ]}` : typ;
 
   // Auswahldialog für Trigger; ruft fertig(typ) auf
   function triggerWahl(aktuell, fertig) {

@@ -19,7 +19,7 @@
       ?test=1                     → spielt nacheinander alle Alert-Arten als Test ab
       ?sound=0                    → Alert-Sounds aus
       ?debug=1                    → Verbindungsstatus unten links + Rohdaten in der Konsole
-      ?off=follow,cheer           → einzelne Alert-Arten abschalten
+      ?off=follow,cheer           → einzelne Alert-Arten abschalten (follow, sub, resub, giftsub, giftbomb, cheer, raid, spende)
       ?einstellungen=andere.json  → andere Einstellungsdatei (Standard: alerts.json)
   */
 
@@ -294,6 +294,11 @@
         aktiv: true, titel: 'RAID INCOMING', system: 'PERIMETER_BREACH', status: 'IDENTITY DECRYPTED',
         kanjiLinks: '襲撃', kanjiRechts: '警報', kopf: 'pink', kopftext: 'schwarz', rahmen: 'pink',
         dauer: 10, sound: 'synth:big', text: 'STÜRMT REIN MIT {anzahl} RUNNERN', gross: true
+      },
+      spende: {
+        aktiv: true, titel: 'DONATION RECEIVED', system: 'CREDCHIP_TRANSFER', status: 'IDENTITY DECRYPTED',
+        kanjiLinks: '寄付', kanjiRechts: '感謝', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'cyan',
+        dauer: 9, sound: 'synth:cheer', text: 'SPENDET {anzahl}', nachricht: true
       }
     }
   };
@@ -306,7 +311,8 @@
     giftsub:  { user: 'Glitch_Queen_2077', recipient: 'NightCityRunner', tier: 1 },
     giftbomb: { user: 'Arasaka_Exec', amount: 10, tier: 1 },
     cheer:    { user: 'WortgewandtPro', amount: 500 },
-    raid:     { user: 'NetwatchAgent', amount: 42 }
+    raid:     { user: 'NetwatchAgent', amount: 42 },
+    spende:   { user: 'Corpo_Sponsor', amount: '10,00 €', nachricht: 'Weiter so, Choom!' }
   };
 
   let CFG = STANDARD;
@@ -345,14 +351,15 @@
 
   // Text mit Platzhaltern füllen
   function fuelle(t, a) {
-    const werte = { anzahl: a.amount, empfaenger: a.recipient, name: a.user };
+    const werte = { anzahl: a.amount, empfaenger: a.recipient, name: a.user, nachricht: a.nachricht };
     let vorlage = String(t.text || '');
-    const fehlt = [...vorlage.matchAll(/\{(anzahl|empfaenger|name)\}/g)].some(m => werte[m[1]] == null || werte[m[1]] === '');
+    const fehlt = [...vorlage.matchAll(/\{(anzahl|empfaenger|name|nachricht)\}/g)].some(m => werte[m[1]] == null || werte[m[1]] === '');
     if (fehlt && t.textOhne) vorlage = String(t.textOhne);
     return esc(vorlage)
       .replace(/\{anzahl\}/g,     '<span class="num">' + esc(a.amount != null ? a.amount : '?') + '</span>')
       .replace(/\{empfaenger\}/g, esc(String(a.recipient || '?').toUpperCase()))
-      .replace(/\{name\}/g,       esc(String(a.user || '').toUpperCase()));
+      .replace(/\{name\}/g,       esc(String(a.user || '').toUpperCase()))
+      .replace(/\{nachricht\}/g,  esc(String(a.nachricht || '')));
   }
 
   const alertEl  = document.getElementById('alert');
@@ -429,7 +436,8 @@
     document.getElementById('kL').textContent = t.kanjiLinks || '';
     document.getElementById('kR').textContent = t.kanjiRechts || '';
     document.getElementById('aMsg').innerHTML = fuelle(t, a);
-    document.getElementById('aExtra').textContent = t.stufe ? tierText(a.tier) : '';
+    document.getElementById('aExtra').textContent = t.stufe ? tierText(a.tier)
+      : (t.nachricht && a.nachricht ? '// „' + String(a.nachricht).slice(0, 90) + '“' : '');
     hexEl.textContent = hex(4);
 
     const name = String(a.user);
@@ -617,6 +625,24 @@
     }
   }
 
+  // Spenden: StreamElements.Tip, Streamlabs.Donation, Kofi.Donation/Subscription/Resubscription/ShopOrder
+  function betrag(n, w) {
+    const x = Number(String(n).replace(',', '.'));
+    if (isNaN(x)) return String(n);
+    const z = x.toFixed(2).replace('.', ',');
+    const sym = { EUR: '€', USD: '$', GBP: '£' }[String(w || '').toUpperCase()];
+    return sym ? z + ' ' + sym : (w ? z + ' ' + w : z);
+  }
+  function handleSpende(d) {
+    const tip = d.donation || {};
+    const user = d.user || d.tipUsername || d.donationFrom || d.from || d.from_name || (tip.user && tip.user.username) || d.name;
+    const roh = d.tipAmount ?? d.donationAmount ?? d.amount ?? tip.amount;
+    const waehrung = d.currency || d.tipCurrency || d.donationCurrency || tip.currency;
+    const amount = d.formattedAmount || d.donationFormattedAmount || (roh != null ? betrag(roh, waehrung) : null);
+    const nachricht = d.tipMessage || d.donationMessage || d.message || tip.message || '';
+    enqueue({ type: 'spende', user, amount, nachricht: typeof nachricht === 'string' ? nachricht : '' });
+  }
+
   // Test-Nachrichten aus Streamer.bot (CPH.WebsocketBroadcastJson) – egal wie verpackt
   function findTest(obj, depth) {
     if (depth > 5 || obj == null) return null;
@@ -688,6 +714,9 @@
         id: 'areadox-alerts',
         events: {
           Twitch: ['Follow', 'Sub', 'ReSub', 'GiftSub', 'GiftBomb', 'Cheer', 'Raid'],
+          StreamElements: ['Tip'],
+          Streamlabs: ['Donation'],
+          Kofi: ['Donation', 'Subscription', 'Resubscription', 'ShopOrder'],
           General: ['Custom']
         }
       }));
@@ -729,6 +758,10 @@
         handleTwitch(ev.type, payload.data || {});
         return;
       }
+      if (ev && ['StreamElements', 'Streamlabs', 'Kofi'].includes(ev.source)) {
+        handleSpende(payload.data || {});
+        return;
+      }
 
       const t = findTest(payload, 0);
       if (t) {
@@ -737,7 +770,8 @@
           type: String(t.type || 'follow').toLowerCase(),
           user: t.user || 'TestUser',
           recipient: t.recipient || null,
-          amount: t.amount ? parseInt(t.amount, 10) : null,
+          amount: t.amount ? (String(t.type).toLowerCase() === 'spende' ? betrag(t.amount, t.currency || 'EUR') : parseInt(t.amount, 10)) : null,
+          nachricht: t.nachricht || t.message || '',
           tier: t.tier === 'prime' ? 'prime' : (t.tier ? parseInt(t.tier, 10) : null),
           test: !!t.test
         });
@@ -782,7 +816,7 @@
   }
 
   // Für manuelle Tests in der Browser-Konsole: testAlert('raid', 'Name', 42)
-  window.testAlert = (type, user, amount, recipient) => enqueue({ type, user, amount, recipient, tier: 1, test: true });
+  window.testAlert = (type, user, amount, recipient) => enqueue({ type, user, amount: type === 'spende' ? betrag(amount, 'EUR') : amount, recipient, tier: 1, test: true });
   window.testFollow = (n) => enqueue({ type: 'follow', user: n || 'TestUser', test: true });
 </script>
 </body>
