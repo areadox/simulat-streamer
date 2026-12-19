@@ -88,13 +88,10 @@ pub async fn serve(
             .unwrap_or_else(|| "127.0.0.1".into());
         let mut extra = format!("host={}&port={}", enc(&req_host), host.config.ws_port);
         let pw = inst.user.read().ws_password.clone();
+        // Der Pfad /u/<name> ordnet die Verbindung dem Benutzer zu, auch ohne Passwort
+        extra.push_str(&format!("&endpoint=/u/{}", enc(&inst.name())));
         if !pw.is_empty() {
             extra.push_str(&format!("&passwort={}", enc(&pw)));
-        } else if host.instances().len() > 1 {
-            extra.push_str(&format!(
-                "&endpoint={}",
-                enc(&format!("/u/{}", inst.name()))
-            ));
         }
         let sep = if q.is_empty() {
             String::new()

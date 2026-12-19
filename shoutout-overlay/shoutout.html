@@ -102,8 +102,8 @@ if (p.get("lautstaerke")) CONFIG.lautstaerke = Number(p.get("lautstaerke"));
 if (p.has("szene")) CONFIG.szene = p.get("szene");
 if (p.get("text"))  CONFIG.titel = p.get("text");
 if (p.get("aktion")) CONFIG.aktion = p.get("aktion");
-if (p.get("host") || p.get("port"))
-  CONFIG.streamerbot = "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + "/";
+if (p.get("host") || p.get("port") || p.get("endpoint"))
+  CONFIG.streamerbot = "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + (p.get("endpoint") || "/");
 const PASSWORT = p.get("passwort") || p.get("password") || "";
 if (/^[0-9a-f]{6}$/i.test(p.get("farbe") || "")) document.documentElement.style.setProperty("--akzent", "#" + p.get("farbe"));
 const POSITION = { oben: "flex-start", mitte: "center", unten: "flex-end" }[p.get("position") || "mitte"] || "center";
