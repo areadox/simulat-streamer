@@ -62,7 +62,8 @@ input[type=range]{flex:1;max-width:180px}
 h3{font-size:12px;color:#ffd46b;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.5px}
 .tier{background:#18171c;border-radius:6px;padding:8px;margin:6px 0;border-left:5px solid #888}
 .tier .row{margin:0 0 6px}
-.tier textarea{width:100%;min-height:54px;background:#121116;border:1px solid #444;color:#eee;border-radius:4px;padding:5px;font-size:12px;line-height:1.35;font-family:inherit;resize:vertical}
+.tier .its{display:flex;gap:8px;align-items:center;font-size:12px;color:#bbb}
+.tier .its .names{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#888}
 .tier input[type=text]{flex:1}
 .tier .pct{width:52px;text-align:right;color:#bbb}
 input[type=color]{width:100%;height:28px;background:#18171c;border:1px solid #444;border-radius:4px;padding:1px}
@@ -228,8 +229,8 @@ body.app #log{max-height:320px}
       <div class="field"><span>Farbe der Box und Karte</span><input type="color" id="gAccent"></div>
       <div class="field"><span>Schriftfarbe</span><input type="color" id="gText"></div>
     </div>
-    <h3>Seltenheiten und Gegenstände</h3>
-    <div class="hint">Gewicht = wie oft diese Stufe gezogen wird, im Verhältnis zu den anderen. Gegenstände durch Komma oder Zeilenumbruch trennen. Oben = häufig, unten = selten (die Animation wird nach unten hin größer).</div>
+    <h3>Seltenheiten</h3>
+    <div class="hint">Gewicht = wie oft diese Stufe gezogen wird, im Verhältnis zu den anderen. Oben = häufig, unten = selten (die Animation wird nach unten hin größer). Welche Items zu einer Seltenheit gehören, stellst du bei jedem Item unter <b>Sammelitems</b> ein. Seltenheiten ohne Items werden nicht gezogen.</div>
     <div id="tiers"></div>
     <div class="row"><button id="addTier">+ Seltenheit</button><span class="muted" id="tierSum"></span></div>
     <h3>Chat-Antworten</h3>
@@ -338,41 +339,54 @@ $('colDetails').addEventListener('toggle', () => { if ($('colDetails').open) loa
 
 // ------------------------------------------------ Spiel-Editor
 let editTiers = [];
+// Items einer Stufe: gespeicherte Stufen (from) zählen live aus der Item-Liste, importierte bringen ihre Items mit
+function tierItems(t) { return Number.isInteger(t.from) ? items.filter(i => i.tier === t.from).map(i => i.name) : (t.items || []); }
 function renderTiers() {
-  const sum = editTiers.reduce((a, t) => a + (Number(t.weight) || 0), 0) || 1;
+  const sum = editTiers.reduce((a, t) => a + (tierItems(t).length ? Number(t.weight) || 0 : 0), 0) || 1;
   $('tiers').innerHTML = '';
   editTiers.forEach((t, i) => {
     const d = document.createElement('div'); d.className = 'tier'; d.style.borderLeftColor = t.color;
     d.innerHTML = `<div class="row"><input type="color" class="c" style="width:38px"><input type="text" class="n" placeholder="Name der Seltenheit">
-      <input type="number" class="w" min="0" step="0.1" title="Gewicht"><span class="pct">${((Number(t.weight) || 0) / sum * 100).toFixed(1)} %</span>
+      <input type="number" class="w" min="0" step="0.1" title="Gewicht"><span class="pct">${tierItems(t).length ? ((Number(t.weight) || 0) / sum * 100).toFixed(1) + ' %' : '–'}</span>
       <button class="up" title="nach oben">↑</button><button class="dn" title="nach unten">↓</button><button class="rm" title="entfernen">✕</button></div>
-      <textarea class="it" placeholder="Gegenstand 1, Gegenstand 2, …"></textarea>`;
+      <div class="its"><span class="cnt"></span><span class="names"></span><button class="show">Items anzeigen</button></div>`;
+    const its = tierItems(t);
+    d.querySelector('.cnt').textContent = its.length ? `${its.length} ${its.length === 1 ? 'Item' : 'Items'}` : 'noch keine Items';
+    d.querySelector('.names').textContent = its.join(', ');
+    d.querySelector('.names').title = its.join(', ');
+    const show = d.querySelector('.show');
+    if (!Number.isInteger(t.from)) { show.disabled = true; show.title = 'Erst das Spiel speichern, dann kannst du Items zuordnen.'; }
+    show.onclick = () => { $('itemTierFilter').value = String(t.from); renderItems(); $('itemDetails').open = true; $('itemDetails').scrollIntoView({ behavior: 'smooth' }); };
     d.querySelector('.c').value = t.color; d.querySelector('.n').value = t.name; d.querySelector('.w').value = t.weight;
-    d.querySelector('.it').value = t.items.join(', ');
     d.querySelector('.c').oninput = e => { t.color = e.target.value; d.style.borderLeftColor = t.color; };
     d.querySelector('.n').oninput = e => t.name = e.target.value;
     d.querySelector('.w').onchange = e => { t.weight = e.target.value; renderTiers(); };
-    d.querySelector('.it').oninput = e => t.items = e.target.value.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
     d.querySelector('.up').onclick = () => { if (i) { [editTiers[i - 1], editTiers[i]] = [editTiers[i], editTiers[i - 1]]; renderTiers(); } };
     d.querySelector('.dn').onclick = () => { if (i < editTiers.length - 1) { [editTiers[i + 1], editTiers[i]] = [editTiers[i], editTiers[i + 1]]; renderTiers(); } };
-    d.querySelector('.rm').onclick = () => { if (editTiers.length > 1 && confirm(`Seltenheit „${t.name}“ entfernen?`)) { editTiers.splice(i, 1); renderTiers(); } };
+    d.querySelector('.rm').onclick = () => {
+      if (editTiers.length <= 1) return;
+      if (its.length) { alert(`„${t.name}“ hat noch ${its.length === 1 ? "ein Item" : its.length + " Items"}. Ordne sie zuerst unter Sammelitems einer anderen Seltenheit zu oder lösche sie.`); return; }
+      if (confirm(`Seltenheit „${t.name}“ entfernen?`)) { editTiers.splice(i, 1); renderTiers(); gameDirty = true; $('gameMsg').textContent = 'nicht gespeichert'; }
+    };
     $('tiers').append(d);
   });
-  const n = editTiers.reduce((a, t) => a + t.items.length, 0);
+  const n = editTiers.reduce((a, t) => a + tierItems(t).length, 0);
   $('tierSum').textContent = `${editTiers.length} Seltenheiten, ${n} Gegenstände`;
 }
-function fillGame(g) {
+function fillGame(g, imported) {
   $('gName').value = g.name; $('gWord').value = g.itemWord; $('gTrigger').value = g.trigger; $('gColTrigger').value = g.collectionTrigger || '';
   $('gSymbol').value = g.symbol; $('gShiny').value = g.shinyChance; $('gShinyLabel').value = g.shinyLabel; $('gNewLabel').value = g.newLabel;
   $('gAccent').value = g.accent; $('gText').value = g.textColor;
   $('tDrawn').value = g.texts.drawn; $('tNewItem').value = g.texts.newItem; $('tCooldown').value = g.texts.cooldown;
   $('tCollection').value = g.texts.collection; $('tEmpty').value = g.texts.empty;
-  editTiers = JSON.parse(JSON.stringify(g.tiers)); renderTiers();
+  editTiers = g.tiers.map((t, i) => (imported ? { name: t.name, weight: t.weight, color: t.color, items: Array.isArray(t.items) ? t.items : [] }
+                                               : { name: t.name, weight: t.weight, color: t.color, from: i })); renderTiers();
 }
 function readGame() {
   return { name: $('gName').value, itemWord: $('gWord').value, trigger: $('gTrigger').value, collectionTrigger: $('gColTrigger').value,
     symbol: $('gSymbol').value, shinyChance: $('gShiny').value, shinyLabel: $('gShinyLabel').value, newLabel: $('gNewLabel').value,
-    accent: $('gAccent').value, textColor: $('gText').value, tiers: editTiers,
+    accent: $('gAccent').value, textColor: $('gText').value,
+    tiers: editTiers.map(t => (Number.isInteger(t.from) ? { name: t.name, weight: t.weight, color: t.color, from: t.from } : { name: t.name, weight: t.weight, color: t.color, items: t.items || [] })),
     texts: { drawn: $('tDrawn').value, newItem: $('tNewItem').value, cooldown: $('tCooldown').value, collection: $('tCollection').value, empty: $('tEmpty').value } };
 }
 function applyGameToUi(g) {
@@ -386,10 +400,8 @@ $('gameBox').addEventListener('input', () => { gameDirty = true; $('gameMsg').te
 $('gameBox').addEventListener('click', e => { if (e.target.matches('.up,.dn,.rm,#addTier')) { gameDirty = true; $('gameMsg').textContent = 'nicht gespeichert'; } });
 $('addTier').onclick = () => { editTiers.push({ name: 'Neue Stufe', weight: 1, color: '#ffffff', items: [] }); renderTiers(); };
 $('saveGame').onclick = async () => {
-  if (!editTiers.some(t => t.items.length && Number(t.weight) > 0)) { alert('Mindestens eine Seltenheit braucht Gewicht und Gegenstände.'); return; }
-  const empty = editTiers.filter(t => !t.items.length || !(Number(t.weight) > 0));
-  if (empty.length && !confirm(`${empty.length} Seltenheit(en) ohne Gegenstände oder Gewicht werden weggelassen. Weiter?`)) return;
-  try { const r = await api('/api/game', { game: readGame() }); gameDirty = false; fillGame(r.config.game); $('gameMsg').textContent = 'gespeichert ✓'; }
+  if (!editTiers.some(t => tierItems(t).length && Number(t.weight) > 0)) { alert('Mindestens eine Seltenheit braucht Gewicht und Items.'); return; }
+  try { const r = await api('/api/game', { game: readGame() }); gameDirty = false; await loadItems(); fillGame(r.config.game); $('gameMsg').textContent = 'gespeichert ✓'; }
   catch (e) { alert(e.message); }
 };
 $('presetGame').onclick = async () => {
@@ -397,14 +409,15 @@ $('presetGame').onclick = async () => {
   const r = await api('/api/game', { preset: 'eumel' }); gameDirty = false; fillGame(r.config.game); $('gameMsg').textContent = 'Vorlage geladen ✓';
 };
 $('exportGame').onclick = () => {
-  const blob = new Blob([JSON.stringify(readGame(), null, 2)], { type: 'application/json' });
+  const g = readGame(); g.tiers = editTiers.map(t => ({ name: t.name, weight: t.weight, color: t.color, items: tierItems(t) }));
+  const blob = new Blob([JSON.stringify(g, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = ($('gName').value || 'spiel').replace(/[^\wäöüÄÖÜß-]+/g, '_') + '.json'; a.click();
 };
 $('importGame').onclick = () => $('importFile').click();
 $('importFile').onchange = async () => {
   const f = $('importFile').files[0]; if (!f) return;
-  try { fillGame({ ...cfg.game, ...JSON.parse(await f.text()) }); gameDirty = true; $('gameMsg').textContent = 'importiert, bitte speichern'; }
+  try { fillGame({ ...cfg.game, ...JSON.parse(await f.text()) }, true); gameDirty = true; $('gameMsg').textContent = 'importiert, bitte speichern'; }
   catch { alert('Die Datei ist kein gültiges Spiel.'); }
   $('importFile').value = '';
 };
@@ -422,6 +435,7 @@ async function loadItems() {
   $('itemTierFilter').value = itemTiers.some(t => String(t.index) === cur) ? cur : '';
   $('ieTier').innerHTML = itemTiers.map(t => `<option value="${t.index}">${esc(t.name)}</option>`).join('');
   renderItems();
+  if (editTiers.length) renderTiers();
 }
 function renderItems() {
   const q = $('itemSearch').value.trim().toLowerCase(), tf = $('itemTierFilter').value;

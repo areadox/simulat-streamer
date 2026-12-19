@@ -8,7 +8,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const VERSION = '0.0.10';
+const VERSION = '0.0.11';
 process.title = 'Chat Collection';
 
 // ---------------------------------------------------------------- Pfade
@@ -69,19 +69,21 @@ const EUMEL_PRESET = {
   },
 };
 
-function cleanGame(g) {
+function cleanGame(g, current) {
   const p = EUMEL_PRESET;
   const str = (v, d, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : d);
   const color = (v, d) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : d);
   g = g && typeof g === 'object' ? g : {};
-  let tiers = Array.isArray(g.tiers) ? g.tiers.map(t => ({
-    name: str(t && t.name, 'Stufe', 40),
-    weight: Math.max(0, Number(t && t.weight) || 0),
-    color: color(t && t.color, '#dddddd'),
-    items: [...new Set((Array.isArray(t && t.items) ? t.items : String((t && t.items) || '').split(/[,\n]/))
-      .map(s => String(s).trim().slice(0, 60)).filter(Boolean))],
-  })).filter(t => t.items.length && t.weight > 0) : [];
-  if (!tiers.length) tiers = JSON.parse(JSON.stringify(p.tiers));
+  // Items werden im Spiel-Editor nicht bearbeitet: Stufen mit "from" behalten die Items der bisherigen Stufe.
+  const seen = new Set();
+  let tiers = Array.isArray(g.tiers) ? g.tiers.slice(0, 50).map(t => {
+    const from = current && Number.isInteger(t && t.from) ? current.tiers[t.from] : null;
+    const raw = from ? from.items : (Array.isArray(t && t.items) ? t.items : String((t && t.items) || '').split(/[,\n]/));
+    const items = [...new Set(raw.map(s => String(s).trim().slice(0, 60)).filter(Boolean))].filter(n => !seen.has(n));
+    items.forEach(n => seen.add(n));
+    return { name: str(t && t.name, 'Stufe', 40), weight: Math.max(0, Number(t && t.weight) || 0), color: color(t && t.color, '#dddddd'), items };
+  }) : [];
+  if (!tiers.some(t => t.items.length && t.weight > 0)) tiers = JSON.parse(JSON.stringify(p.tiers));
   const texts = {};
   for (const k of Object.keys(p.texts)) texts[k] = typeof g.texts?.[k] === 'string' ? g.texts[k].slice(0, 300) : p.texts[k];
   const trig = v => str(v, '', 30).split(/\s+/)[0];
@@ -107,11 +109,13 @@ function allItems() {
 
 function draw(forceTier) {
   const tiers = config.game.tiers;
-  const sum = tiers.reduce((a, t) => a + t.weight, 0);
+  const w = t => (t.items.length ? t.weight : 0);
+  const sum = tiers.reduce((a, t) => a + w(t), 0);
+  if (!(sum > 0)) return null;
   let n = Math.random() * sum;
-  let idx = tiers.findIndex(t => (n -= t.weight) < 0);
-  if (idx < 0) idx = tiers.length - 1;
-  if (Number.isInteger(forceTier) && tiers[forceTier]) idx = forceTier;
+  let idx = tiers.findIndex(t => w(t) > 0 && (n -= w(t)) < 0);
+  if (idx < 0) idx = tiers.map(w).findLastIndex(x => x > 0);
+  if (Number.isInteger(forceTier) && tiers[forceTier] && tiers[forceTier].items.length) idx = forceTier;
   const t = tiers[idx];
   const name = t.items[Math.floor(Math.random() * t.items.length)];
   return { name, rarity: t.name, color: t.color, tier: idx, tierCount: tiers.length,
@@ -315,9 +319,8 @@ function upsertItem(body) {
 function deleteItem(name) {
   const f = findItem(name);
   if (!f) return;
-  if (f.t.items.length === 1 && config.game.tiers.length === 1) throw new Error('Der letzte Gegenstand kann nicht gelöscht werden.');
+  if (allItems().length === 1) throw new Error('Der letzte Gegenstand kann nicht gelöscht werden.');
   f.t.items.splice(f.i, 1);
-  config.game.tiers = config.game.tiers.filter(t => t.items.length);
   const img = ownImageFile(name);
   if (img) { try { fs.unlinkSync(path.join(IMG_DIR, img)); } catch {} }
 }
@@ -373,6 +376,7 @@ const cooldowns = new Map(); // login -> Zeitpunkt der letzten Ziehung
 
 function performDraw(login, displayName, { test = false, tier } = {}) {
   const card = draw(tier);
+  if (!card) { addLog('Keine Ziehung möglich: keine Seltenheit mit Gewicht und Items.'); return { error: 'Keine Seltenheit hat Gewicht und Items.' }; }
   let info = { isNew: false, unique: 0 };
   if (!test) info = addToCollection(login, displayName, card);
   const g = config.game;
@@ -732,7 +736,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/game') {
       const body = await readBody(req, 512 * 1024);
-      config.game = cleanGame(body.preset === 'eumel' ? EUMEL_PRESET : body.game);
+      config.game = cleanGame(body.preset === 'eumel' ? EUMEL_PRESET : body.game, config.game);
       saveConfig();
       broadcast('items', {});
       addLog(`Spiel gespeichert: ${config.game.name} (${allItems().length} Gegenstände, ${config.game.tiers.length} Seltenheiten).`);
