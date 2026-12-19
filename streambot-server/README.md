@@ -11,11 +11,12 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 | Bereich | Umfang |
 |---|---|
 | Actions | Trigger, Sub-Actions, Warteschlangen, Platzhalter `%argument%` und `~globaleVariable~` |
-| Sub-Actions | Warten, Log, Argument setzen, globale Variablen, Action starten, Wenn/Sonst, Schleife, Abbruch, Zufallszahl, URL abrufen, Datei lesen/schreiben, JSON an Overlays, Skript, jede Modul-Funktion über `call` |
-| Skripte | JavaScript statt C#, mit `CPH`-Objekt (`SendMessage`, `WebsocketBroadcastJson`, `GetGlobalVar` …) |
+| Sub-Actions | Warten, Log, Argument setzen, globale Variablen, Action starten, Wenn/Sonst, Schleife, Abbruch, Zufallszahl, URL abrufen, Datei lesen/schreiben, JSON an Overlays, Sound abspielen, Skript, jede Modul-Funktion über `call` |
+| Skripte | JavaScript statt C#, mit `CPH`-Objekt (`SendMessage`, `WebsocketBroadcastJson`, `GetGlobalVar`, `PlaySound`, `TwitchPollCreate`, `TwitchTimeoutUser` …) |
 | Befehle | `!befehl` mit Aliasen, Rechten (Alle bis Nur Kanal) und Cooldowns |
 | Timer | Abstand in Sekunden oder Cron-Ausdruck |
-| Twitch | Anmeldung per Code (ohne Browser auf dem Server), Kanal- und Bot-Konto, Chat lesen und schreiben, Follow, Sub, Resub, Gift-Sub, Gift-Bomb, Bits, Raid, Kanalpunkte, Stream online/offline, First Words, Shoutout, Ankündigung, Titel/Spiel, beliebige Helix-Aufrufe |
+| Twitch | Anmeldung per Code (ohne Browser auf dem Server), Kanal- und Bot-Konto, Chat lesen und schreiben, Follow, Sub, Resub, Gift-Sub, Gift-Bomb, Bits, Raid, Kanalpunkte, Stream online/offline, First Words, Kanal-Update, Umfragen, Vorhersagen, Hype Train (mit Stufenaufstieg), Werbepausen, Ziele, Bann/Timeout, Mods und VIPs, Shoutouts (gegeben/bekommen), gelöschte Nachrichten. Aktionen: Chat, Shoutout, Ankündigung, Titel/Spiel, Umfrage und Vorhersage starten/beenden, Bann/Timeout/Entbannen, Nachricht löschen, Chat leeren, Chat-Modi, VIP/Mod vergeben, Werbung, Clip, Marker, Raid, beliebige Helix-Aufrufe |
+| Sounds | Über das [Sound-Overlay](../sound-overlay) als Browserquelle in OBS, auch „warten bis fertig“ |
 | OBS | OBS WebSocket 5: Szene, Quellen, Filter, Ton, Stream/Aufnahme und jede andere Anfrage; Ereignisse wie Szenenwechsel |
 | WebSocket-Server | Streamer.bot-kompatibel mit Passwort: `Authenticate`, `Subscribe`, `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`, `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`, `ExecuteCodeTrigger` |
 | Mehrere Benutzer | Eigener Login je Streamer, Admins verwalten Benutzer; Daten, Twitch, OBS, Actions und Dateien sind pro Benutzer getrennt |
@@ -75,6 +76,18 @@ Die Adressen sehen so aus: `http://<server-ip>:8091/o/<name>-<schlüssel>/alert-
 Die mitgelieferten Overlays werden beim Docker-Build aus diesem Repo ins Image kopiert (`STREAMBOT_BUNDLED_DIR`, im Image `/app/overlays`). Nach einem `git pull` und `docker compose up --build -d` sind neue Versionen verfügbar.
 
 Der alte Weg geht weiterhin: Overlays über einen anderen Webserver (z. B. den `overlay-server` aus diesem Repo) und `?host=<server-ip>&port=8080&passwort=…` an die URL hängen. Die Actions gibt es dann über *Übersicht → Importieren* mit [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
+
+### 6. Sounds
+
+1. Im Tab **Overlays** das `sound-overlay` installieren und seine Adresse in OBS als Browserquelle einfügen, dort **„Audio über OBS steuern“** einschalten.
+2. Sounds in den Ordner `sound-overlay/sounds` hochladen (Upload-Feld, Ordner `sound-overlay/sounds`).
+3. In einer Action die Sub-Action *Sound abspielen* nutzen: `{"type": "playSound", "file": "tada.mp3", "volume": 0.8, "wait": true}`, im Skript `CPH.PlaySound("tada.mp3", 0.8, true)`.
+
+Mehr dazu im [README des Sound-Overlays](../sound-overlay/README.md).
+
+### Twitch-Berechtigungen nach einem Update
+
+Neue Funktionen brauchen manchmal weitere Twitch-Berechtigungen. Dann zeigt die Übersicht einen Hinweis mit dem Knopf **Kanal neu anmelden**. Einmal neu anmelden, fertig; Actions und Einstellungen bleiben erhalten.
 
 ## Von Streamer.bot umsteigen
 

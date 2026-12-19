@@ -185,6 +185,15 @@ pub enum SubAction {
     },
     /// JSON an alle WebSocket-Clients schicken, die `General.Custom` abonniert haben.
     BroadcastJson { json: String },
+    /// Sound über das Sound-Overlay abspielen (Dateiname aus `sound-overlay/sounds`,
+    /// Pfad im Dateiordner oder URL). Mit `wait` geht es erst nach dem Sound weiter.
+    PlaySound {
+        file: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        volume: Option<f64>,
+        #[serde(default)]
+        wait: bool,
+    },
     /// Skript (JavaScript) mit `CPH`-Objekt ausführen.
     Script {
         code: String,

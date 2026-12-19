@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod eventsub;
 pub mod helix;
+pub mod manage;
 pub mod mapping;
 
 use auth::{Account, PendingLogin, Role};
@@ -23,6 +24,10 @@ pub struct Twitch {
     refresh_lock: tokio::sync::Mutex<()>,
     restart_eventsub: tokio::sync::Notify,
     eventsub_connected: Mutex<bool>,
+    /// EventSub-Abos, die Twitch abgelehnt hat (meist fehlende Berechtigung)
+    eventsub_failed: Mutex<Vec<String>>,
+    /// letzte bekannte Hype-Train-Stufe (für `HypeTrainLevelUp`)
+    hype_level: Mutex<i64>,
     /// Nutzer, die seit Stream-Start schon geschrieben haben (für `FirstWord`)
     first_words: Mutex<HashSet<String>>,
 }
@@ -30,6 +35,16 @@ pub struct Twitch {
 impl Twitch {
     pub fn publish_status(&self) {
         let acc = |r| self.account(r).map(|a| a.public());
+        let missing: Vec<&str> = self
+            .account(Role::Broadcaster)
+            .map(|a| {
+                auth::BROADCASTER_SCOPES
+                    .iter()
+                    .copied()
+                    .filter(|s| !a.scopes.iter().any(|x| x == s))
+                    .collect()
+            })
+            .unwrap_or_default();
         self.core.set_status(
             "twitch",
             json!({
@@ -37,6 +52,8 @@ impl Twitch {
                 "broadcaster": acc(Role::Broadcaster),
                 "bot": acc(Role::Bot),
                 "eventsub": *self.eventsub_connected.lock(),
+                "eventsubFailed": *self.eventsub_failed.lock(),
+                "missingScopes": missing,
                 "pendingLogin": *self.pending.lock(),
             }),
         );
@@ -62,6 +79,8 @@ pub fn start(core: &CoreRef) -> Arc<Twitch> {
         refresh_lock: tokio::sync::Mutex::new(()),
         restart_eventsub: tokio::sync::Notify::new(),
         eventsub_connected: Mutex::new(false),
+        eventsub_failed: Mutex::new(Vec::new()),
+        hype_level: Mutex::new(0),
         first_words: Mutex::new(HashSet::new()),
     });
     tw.publish_status();
@@ -69,6 +88,7 @@ pub fn start(core: &CoreRef) -> Arc<Twitch> {
         tracing::warn!("Twitch: TWITCH_CLIENT_ID fehlt – Twitch ist ausgeschaltet");
     }
     register_ops(core, &tw);
+    manage::register_ops(core, &tw);
     tw.spawn_eventsub();
     tw.spawn_validator();
     tw
@@ -199,7 +219,7 @@ fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
     let t = tw.clone();
     core.register_op(
         "twitch.testEvent",
-        "Test-Ereignis auslösen. {type: Follow|Sub|ReSub|GiftSub|GiftBomb|Cheer|Raid|Chat|Reward, user?, amount?, recipient?, tier?}",
+        "Test-Ereignis auslösen. {type: Follow|Sub|ReSub|GiftSub|GiftBomb|Cheer|Raid|Chat|Reward|PollCreated|Poll|Prediction|PredictionCompleted|HypeTrain|AdRun|Timeout|Ban|ShoutoutReceived, user?, amount?, recipient?, tier?}",
         move |_, v| {
             let t = t.clone();
             async move {

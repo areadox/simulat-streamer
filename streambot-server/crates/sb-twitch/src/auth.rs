@@ -21,9 +21,22 @@ pub const BROADCASTER_SCOPES: &[&str] = &[
     "channel:read:redemptions",
     "channel:manage:broadcast",
     "channel:read:polls",
+    "channel:manage:polls",
     "channel:read:predictions",
+    "channel:manage:predictions",
     "channel:read:hype_train",
     "channel:read:ads",
+    "channel:edit:commercial",
+    "channel:read:goals",
+    "channel:moderate",
+    "moderation:read",
+    "moderator:manage:banned_users",
+    "moderator:manage:chat_messages",
+    "moderator:manage:chat_settings",
+    "channel:manage:vips",
+    "channel:manage:moderators",
+    "channel:manage:raids",
+    "clips:edit",
 ];
 
 pub const BOT_SCOPES: &[&str] = &["user:read:chat", "user:write:chat", "user:bot"];

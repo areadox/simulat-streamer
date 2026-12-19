@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Sound-Overlay</title>
+<!--
+  Sound-Overlay für den Streambot-Server (und Streamer.bot-kompatible Server).
+  In OBS als Browserquelle anlegen (Größe egal, z. B. 300×100) und
+  „Audio über OBS steuern“ einschalten, dann ist der Sound im Mixer regelbar.
+
+  Spielt Sounds, wenn eine Action „Sound abspielen“ (playSound) oder CPH.PlaySound(...) aufruft.
+  Parameter:
+    ?host=…&port=…&passwort=…   Verbindung (beim Streambot-Server automatisch)
+    ?endpoint=/u/<name>         nur bei mehreren Benutzern ohne WebSocket-Passwort
+    ?modus=nacheinander         Sounds warten aufeinander (Standard: gleichzeitig)
+    ?lautstaerke=0.8            Grundlautstärke 0–1 (wird mit der Lautstärke der Action multipliziert)
+    ?debug=1                    Status und letzte Sounds anzeigen
+-->
+<style>
+  html, body { margin: 0; background: transparent; color: #e6e8ef; font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
+  #status { position: fixed; left: 8px; top: 8px; padding: 6px 10px; border-radius: 6px; background: #0d0f17cc; border: 1px solid #2a3047; display: none; }
+  #status.ok { border-color: #36d399; }
+  #status.zeigen { display: block; }
+  #liste { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: #8b91a7; }
+  #start { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #0d0f17ee; }
+  #start button { font: inherit; font-size: 16px; padding: 12px 20px; border-radius: 8px; border: 1px solid #00e5ff; background: #161a26; color: #e6e8ef; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="status"><span id="statustext">verbinde …</span><ul id="liste"></ul></div>
+<div id="start"><button id="startknopf">🔊 Sounds in diesem Browser erlauben</button></div>
+<script>
+(function () {
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  const HOST = params.get('host') || '127.0.0.1';
+  const PORT = params.get('port') || '8080';
+  const ENDPOINT = params.get('endpoint') || '/';
+  const PASSWORT = params.get('passwort') || params.get('password') || '';
+  const NACHEINANDER = (params.get('modus') || '').startsWith('nach');
+  const GRUND = Math.min(1, Math.max(0, Number(params.get('lautstaerke') || 1)));
+  const IN_OBS = !!window.obsstudio;
+  const DEBUG = params.get('debug') === '1' || !IN_OBS;
+  // Dateipfade sind relativ zum Dateiordner, das Overlay liegt in <dateiordner>/sound-overlay/
+  const BASIS = new URL(params.get('basis') || '../', location.href);
+
+  const statusEl = document.getElementById('status');
+  const statusText = document.getElementById('statustext');
+  const liste = document.getElementById('liste');
+  if (DEBUG) statusEl.classList.add('zeigen');
+  function setStatus(text, ok) {
+    statusText.textContent = 'SOUND // ' + text;
+    statusEl.classList.toggle('ok', !!ok);
+  }
+  function merke(text) {
+    if (!DEBUG) return;
+    const li = document.createElement('li');
+    li.textContent = new Date().toLocaleTimeString() + '  ' + text;
+    liste.prepend(li);
+    while (liste.children.length > 8) liste.lastChild.remove();
+  }
+
+  // Außerhalb von OBS braucht der Browser einen Klick, bevor er Töne abspielt
+  if (!IN_OBS) {
+    const start = document.getElementById('start');
+    const probe = new Audio();
+    probe.muted = true;
+    probe.play().catch(() => {
+      start.style.display = 'flex';
+      document.getElementById('startknopf').onclick = () => { start.style.display = 'none'; };
+    });
+  }
+
+  function sha256(bytes) {
+    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+    const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+    const dv = new DataView(m.buffer);
+    dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+    const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+    for (let o = 0; o < n; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+        const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+        w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+        const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+    }
+    const out = new Uint8Array(32);
+    H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+    return out;
+  }
+  const utf8 = s => new TextEncoder().encode(s);
+  const b64 = u => btoa(String.fromCharCode(...u));
+
+  let ws = null;
+  const send = obj => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+  const melde = (triggerName, args) => send({ request: 'ExecuteCodeTrigger', id: 'sound-' + Date.now(), triggerName, args });
+
+  // ── Abspielen ──
+  const laufend = new Set();
+  const warteschlange = [];
+  let spieltGerade = false;
+
+  function url(file) {
+    if (/^https?:\/\//i.test(file)) return file;
+    return new URL(file.split('/').map(encodeURIComponent).join('/'), BASIS).href;
+  }
+
+  function spiele(job) {
+    return new Promise(fertig => {
+      const a = new Audio(url(job.file));
+      a.volume = Math.min(1, Math.max(0, (job.volume == null ? 1 : Number(job.volume)) * GRUND));
+      laufend.add(a);
+      let gemeldet = false;
+      const ende = grund => {
+        if (gemeldet) return;
+        gemeldet = true;
+        laufend.delete(a);
+        melde('streambot.soundEnded', { id: job.id, file: job.file, reason: grund });
+        fertig();
+      };
+      a.addEventListener('ended', () => ende('ended'));
+      a.addEventListener('error', () => { merke('FEHLER ' + job.file); ende('error'); });
+      a.addEventListener('pause', () => { if (!a.ended && a.dataset.stop) ende('stopped'); });
+      a.play().then(() => {
+        merke('▶ ' + job.file);
+        const dauer = isFinite(a.duration) ? a.duration : 0;
+        melde('streambot.soundStarted', { id: job.id, file: job.file, duration: dauer });
+      }).catch(e => { merke('blockiert: ' + job.file + ' (' + e.name + ')'); ende('blocked'); });
+    });
+  }
+
+  async function weiter() {
+    if (spieltGerade) return;
+    spieltGerade = true;
+    while (warteschlange.length) await spiele(warteschlange.shift());
+    spieltGerade = false;
+  }
+
+  function stoppeAlle() {
+    warteschlange.length = 0;
+    for (const a of [...laufend]) { a.dataset.stop = '1'; a.pause(); }
+    merke('■ alle gestoppt');
+  }
+
+  function verarbeite(d) {
+    if (!d || d.streambot !== 'sound') return;
+    if (d.action === 'stop') return stoppeAlle();
+    if (d.action !== 'play' || !d.file) return;
+    if (NACHEINANDER) { warteschlange.push(d); weiter(); }
+    else spiele(d);
+  }
+
+  // ── WebSocket ──
+  let retry = 1000;
+  function connect() {
+    let abonniert = false;
+    try { ws = new WebSocket('ws://' + HOST + ':' + PORT + ENDPOINT); }
+    catch (e) { setStatus('FEHLER', false); return setTimeout(connect, retry); }
+    const abo = () => {
+      if (abonniert || ws.readyState !== 1) return;
+      abonniert = true;
+      send({ request: 'Subscribe', id: 'sound-abo', events: { General: ['Custom'] } });
+      setStatus('ONLINE ' + HOST + ':' + PORT, true);
+    };
+    ws.onopen = () => { retry = 1000; setStatus('verbunden, melde an …', true); setTimeout(abo, 1500); };
+    ws.onmessage = msg => {
+      let m;
+      try { m = JSON.parse(msg.data); } catch { return; }
+      if (m.request === 'Hello') {
+        if (m.authentication) {
+          const { salt, challenge } = m.authentication;
+          const secret = b64(sha256(utf8(PASSWORT + salt)));
+          send({ request: 'Authenticate', id: 'sound-auth', authentication: b64(sha256(utf8(secret + challenge))) });
+        } else abo();
+        return;
+      }
+      if (m.id === 'sound-auth') {
+        if (m.status === 'ok') abo(); else setStatus('PASSWORT FALSCH – ?passwort=… angeben', false);
+        return;
+      }
+      if (m.event && m.event.source === 'General' && m.event.type === 'Custom') verarbeite(m.data);
+    };
+    ws.onclose = () => {
+      setStatus('GETRENNT – neuer Versuch …', false);
+      setTimeout(connect, retry);
+      retry = Math.min(retry * 2, 15000);
+    };
+    ws.onerror = () => { try { ws.close(); } catch {} };
+  }
+  connect();
+})();
+</script>
+</body>
+</html>

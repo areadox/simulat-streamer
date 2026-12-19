@@ -198,9 +198,9 @@ Mehrere Streamer teilen sich einen Server (Crate `sb-host`): eigener Login, eige
 
 ### Etappe 3: Integrationen ausbauen
 
-- Restliche Twitch-Funktionen (Umfragen, Vorhersagen, Hype Train, Werbung, Moderation, Shared Chat)
+- ~~Restliche Twitch-Funktionen (Umfragen, Vorhersagen, Hype Train, Werbung, Moderation)~~ erledigt 19.12.2026; offen: Shared Chat, Kanalpunkte-Belohnungen verwalten
 - YouTube, Kick
-- Sounds über die Audio-Browserquelle, Punkte, Zitate, Nutzergruppen, Action Queues komplett
+- ~~Sounds über die Audio-Browserquelle~~ erledigt 19.12.2026 (sound-overlay); offen: Punkte, Zitate, Nutzergruppen, Action Queues komplett
 - Discord-Webhooks, StreamElements, Streamlabs, Ko-fi
 - HTTP- und UDP-Server, WebSocket-Clients
 
