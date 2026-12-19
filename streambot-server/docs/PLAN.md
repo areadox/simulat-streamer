@@ -200,8 +200,8 @@ Mehrere Streamer teilen sich einen Server (Crate `sb-host`): eigener Login, eige
 
 - ~~Restliche Twitch-Funktionen (Umfragen, Vorhersagen, Hype Train, Werbung, Moderation)~~ erledigt 19.12.2026; offen: Shared Chat, Kanalpunkte-Belohnungen verwalten
 - YouTube, Kick
-- ~~Sounds über die Audio-Browserquelle~~ erledigt 19.12.2026 (sound-overlay); offen: Punkte, Zitate, Nutzergruppen, Action Queues komplett
-- Discord-Webhooks, StreamElements, Streamlabs, Ko-fi
+- ~~Sounds über die Audio-Browserquelle~~ erledigt 19.12.2026 (sound-overlay); Punkte, Zitate, Nutzergruppen erledigt 19.12.2026 (Crate sb-community, Tab „Community“); offen: Action Queues komplett
+- ~~Discord-Webhooks~~ erledigt 19.12.2026 (inkl. Live-Meldung); offen: StreamElements, Streamlabs, Ko-fi
 - HTTP- und UDP-Server, WebSocket-Clients
 
 ### Etappe 4: Kompatibilität und Rest

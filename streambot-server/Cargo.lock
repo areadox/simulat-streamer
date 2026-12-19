@@ -1529,6 +1529,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-community"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "parking_lot",
+ "sb-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "sb-core"
 version = "0.1.0"
 dependencies = [
@@ -1557,6 +1571,7 @@ dependencies = [
  "chrono",
  "parking_lot",
  "rusqlite",
+ "sb-community",
  "sb-core",
  "sb-obs",
  "sb-script",

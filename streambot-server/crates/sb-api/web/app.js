@@ -198,6 +198,11 @@ const VORLAGEN = {
   'Clip erstellen': { type: 'call', op: 'twitch.createClip', params: {}, into: 'clip' },
   'Werbung schalten': { type: 'call', op: 'twitch.runAd', params: { length: 90 } },
   'Stream-Marker': { type: 'call', op: 'twitch.createMarker', params: { description: '%rawInput%' } },
+  'Punkte geben': { type: 'call', op: 'points.add', params: { user: '%userName%', amount: 100 } },
+  'Punkte abfragen': { type: 'call', op: 'points.get', params: { user: '%userName%' }, into: 'punkteInfo' },
+  'Zufälliges Zitat holen (in %zitat%)': { type: 'call', op: 'quotes.format', params: {}, into: 'zitat' },
+  'Discord-Nachricht': { type: 'call', op: 'discord.send', params: { webhook: '', content: '%user% hat gerade etwas Tolles gemacht!' } },
+  'Nutzer in Gruppe aufnehmen': { type: 'call', op: 'groups.add', params: { group: 'Stammzuschauer', user: '%userName%' } },
   'Chat-Modus (Emote-only)': { type: 'call', op: 'twitch.chatSettings', params: { emoteOnly: true } },
 };
 
@@ -361,7 +366,7 @@ function ladeHilfe() {
     <h2 style="margin-top:20px">Funktionen für <code>call</code> und <code>CPH.Call()</code></h2>
     <table>${status.ops.map(o => `<tr><td><code>${esc(o.name)}</code></td><td>${esc(o.description)}</td></tr>`).join('')}</table>
     <h2 style="margin-top:20px">Skripte</h2>
-    <p>Skripte sind JavaScript. Argumente stehen in <code>args</code>, das <code>CPH</code>-Objekt kennt u. a. <code>SendMessage</code>, <code>WebsocketBroadcastJson</code>, <code>GetGlobalVar</code>, <code>SetGlobalVar</code>, <code>SetArgument</code>, <code>RunAction</code>, <code>TwitchSendShoutoutByLogin</code>, <code>TwitchGetExtendedUserInfoByLogin</code>, <code>ObsSetScene</code>, <code>ReadFile</code>, <code>WriteFile</code>, <code>ListFiles</code>, <code>LogInfo</code> und <code>Call(funktion, parameter)</code>. <code>return false</code> in <code>execute()</code> beendet die Action.</p>`;
+    <p>Skripte sind JavaScript. Argumente stehen in <code>args</code>, das <code>CPH</code>-Objekt kennt u. a. <code>SendMessage</code>, <code>WebsocketBroadcastJson</code>, <code>GetGlobalVar</code>, <code>SetGlobalVar</code>, <code>SetArgument</code>, <code>RunAction</code>, <code>TwitchSendShoutoutByLogin</code>, <code>TwitchGetExtendedUserInfoByLogin</code>, <code>ObsSetScene</code>, <code>GetPoints</code>, <code>AddPoints</code>, <code>GetRandomQuote</code>, <code>AddQuote</code>, <code>UserInGroup</code>, <code>AddUserToGroup</code>, <code>DiscordPostTextToWebhook</code>, <code>ReadFile</code>, <code>WriteFile</code>, <code>ListFiles</code>, <code>LogInfo</code> und <code>Call(funktion, parameter)</code>. <code>return false</code> in <code>execute()</code> beendet die Action.</p>`;
 }
 
 // ---------- Overlays ----------
@@ -527,7 +532,220 @@ const benutzerBearbeiten = versuch(async u => {
 });
 $('#benutzer-neu').onclick = () => benutzerBearbeiten(null);
 
-const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, timer: ladeTimer, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); ladeHilfe(); } };
+// ---------- Community: Punkte, Zitate, Discord, Nutzergruppen ----------
+let community = null;
+const ROLLEN = [[1, 'Alle'], [2, 'VIPs'], [3, 'Moderatoren'], [4, 'Nur Kanal']];
+const datum = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('de-DE'); };
+const dauer = min => min >= 60 ? `${Math.floor(min / 60)} Std. ${min % 60} Min.` : `${min} Min.`;
+let cteil = 'punkte';
+
+document.querySelectorAll('[data-cteil]').forEach(b => b.onclick = () => {
+  cteil = b.dataset.cteil;
+  document.querySelectorAll('[data-cteil], .cteil').forEach(x => x.classList.remove('aktiv'));
+  b.classList.add('aktiv');
+  $('#cteil-' + cteil).classList.add('aktiv');
+  versuch(ladeCommunity)();
+});
+
+async function ladeCommunity() {
+  community = await op('community.config');
+  ({ punkte: ladePunkte, zitate: ladeZitate, discord: ladeDiscord, gruppen: ladeGruppen })[cteil]();
+}
+async function communitySpeichern(teil, werte) {
+  community = await op('community.setConfig', { [teil]: werte });
+  toast('Gespeichert');
+}
+
+// Punkte
+async function ladePunkte() {
+  const pc = community.points;
+  $('#punkte-info').innerHTML = pc.enabled
+    ? `Zuschauer sammeln <b>${esc(pc.name)}</b>${pc.onlyLive ? ' während des Streams' : ''}: ${pc.perMessage} pro Nachricht, ${pc.perInterval} alle ${pc.intervalMinutes} Min. Dabeisein. Chat: <code>${esc(pc.commandPoints)}</code>, <code>${esc(pc.commandTop)}</code>`
+    : 'Punkte sind ausgeschaltet. Unter „Einstellungen“ einschalten.';
+  const liste = await op('points.top', { count: 200, sort: $('#punkte-sort').value, search: $('#punkte-suche').value });
+  $('#punkte-liste').innerHTML = liste.length ? liste.map((v, i) => `<tr>
+      <td>${i + 1}</td><td>${esc(v.display || v.login)}${v.display && v.display.toLowerCase() !== v.login ? ` <small class="hinweis">${esc(v.login)}</small>` : ''}</td>
+      <td><b>${v.points}</b></td><td>${dauer(v.minutes)}</td><td>${v.messages}</td><td>${datum(v.lastSeen)}</td>
+      <td class="knoepfe" style="margin:0;flex-wrap:nowrap"><button data-pset="${esc(v.login)}" data-p="${v.points}">Ändern</button><button data-pdel="${esc(v.login)}" class="gefahr">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="7" class="hinweis">Noch keine Zuschauer. Sie erscheinen, sobald jemand im Chat schreibt.</td></tr>';
+  $('#punkte-liste').querySelectorAll('[data-pset]').forEach(b => b.onclick = versuch(async () => {
+    const r = await formDialog('Punkte von ' + b.dataset.pset, [{ name: 'amount', type: 'number', label: community.points.name }], { amount: Number(b.dataset.p) });
+    if (!r) return;
+    await op('points.set', { user: b.dataset.pset, amount: r.amount }); ladePunkte();
+  }));
+  $('#punkte-liste').querySelectorAll('[data-pdel]').forEach(b => b.onclick = versuch(async () => {
+    if (!confirm(b.dataset.pdel + ' aus der Liste löschen?')) return;
+    await op('points.delete', { user: b.dataset.pdel }); ladePunkte();
+  }));
+}
+let suchTimer;
+$('#punkte-suche').oninput = () => { clearTimeout(suchTimer); suchTimer = setTimeout(versuch(ladePunkte), 250); };
+$('#punkte-sort').onchange = versuch(ladePunkte);
+$('#punkte-reset').onclick = versuch(async () => {
+  if (!confirm('Wirklich die Punkte ALLER Zuschauer auf 0 setzen? Zuschauzeit und Nachrichten bleiben.')) return;
+  const n = await op('points.reset'); toast(`${n} Zuschauer zurückgesetzt`); ladePunkte();
+});
+$('#punkte-geben').onclick = versuch(async () => {
+  const r = await formDialog('Punkte geben', [
+    { name: 'user', label: 'Zuschauer (Login-Name)' },
+    { name: 'amount', type: 'number', label: 'Wie viele (negativ = abziehen)' },
+  ], { amount: 100 });
+  if (!r || !r.user.trim()) return;
+  const v = await op('points.add', { user: r.user, amount: r.amount });
+  toast(`${v.display || v.login} hat jetzt ${v.points}`); ladePunkte();
+});
+$('#punkte-einst').onclick = versuch(async () => {
+  const pc = community.points;
+  const r = await formDialog('Punkte: Einstellungen', [
+    { name: 'enabled', type: 'checkbox', label: 'Punkte sammeln' },
+    { name: 'name', label: 'Name der Punkte (z. B. Punkte, Kekse, Taler)' },
+    { name: 'onlyLive', type: 'checkbox', label: 'Nur während des Streams sammeln' },
+    { name: 'perMessage', type: 'number', label: 'Punkte pro Chatnachricht' },
+    { name: 'messageCooldown', type: 'number', label: 'Sekunden, bis eine Nachricht wieder zählt' },
+    { name: 'perInterval', type: 'number', label: 'Punkte fürs Zuschauen' },
+    { name: 'intervalMinutes', type: 'number', label: '… alle wie viele Minuten' },
+    { name: 'activeMinutes', type: 'number', label: 'Falls Twitch keine Zuschauerliste liefert: als anwesend gilt, wer in den letzten X Minuten geschrieben hat' },
+    { name: 'bonusFollow', type: 'number', label: 'Bonus für Follow' },
+    { name: 'bonusSub', type: 'number', label: 'Bonus für Abo / Resub' },
+    { name: 'bonusGiftSub', type: 'number', label: 'Bonus pro verschenktem Abo' },
+    { name: 'bonusCheerPer100', type: 'number', label: 'Bonus pro 100 Bits' },
+    { name: 'bonusRaid', type: 'number', label: 'Bonus für Raid (an den Raider)' },
+    { name: 'commandPoints', label: 'Chatbefehl für eigene Punkte (leer = aus)' },
+    { name: 'replyPoints', label: 'Antwort ({user} {punkte} {name} {platz} {stunden})' },
+    { name: 'commandTop', label: 'Chatbefehl für die Bestenliste (leer = aus)' },
+    { name: 'topCount', type: 'number', label: 'Plätze in der Bestenliste' },
+    { name: 'replyTop', label: 'Antwort ({anzahl} {liste} {name})' },
+  ], pc);
+  if (!r) return;
+  await communitySpeichern('points', r); ladePunkte();
+});
+
+// Zitate
+async function ladeZitate() {
+  const qc = community.quotes;
+  $('#zitat-info').innerHTML = qc.enabled
+    ? `Chat: <code>${esc(qc.command)}</code> (zufällig), <code>${esc(qc.command)} 5</code>, <code>${esc(qc.command)} Suchwort</code>, <code>${esc(qc.command)} add Text - Person</code>, <code>${esc(qc.command)} del 5</code> (hinzufügen/löschen ab: ${ROLLEN.find(x => x[0] === qc.editRole)?.[1] || '?'})`
+    : 'Der Chatbefehl für Zitate ist ausgeschaltet.';
+  const q = $('#zitat-suche').value.toLowerCase();
+  const liste = (await op('quotes.list')).filter(z => !q || (z.text + ' ' + z.author + ' ' + z.game).toLowerCase().includes(q));
+  $('#zitat-liste').innerHTML = liste.length ? liste.map(z => `<tr><td>${z.id}</td><td>${esc(z.text)}</td><td>${esc(z.author)}</td><td>${esc(z.game)}</td><td>${datum(z.created)}</td>
+      <td class="knoepfe" style="margin:0;flex-wrap:nowrap"><button data-zed="${z.id}">Ändern</button><button data-zdel="${z.id}" class="gefahr">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="hinweis">Noch keine Zitate.</td></tr>';
+  $('#zitat-liste').querySelectorAll('[data-zed]').forEach(b => b.onclick = versuch(async () => {
+    const z = liste.find(x => x.id === Number(b.dataset.zed));
+    const r = await formDialog('Zitat #' + z.id, ZITAT_FELDER, z);
+    if (!r) return;
+    await op('quotes.update', { id: z.id, ...r }); ladeZitate();
+  }));
+  $('#zitat-liste').querySelectorAll('[data-zdel]').forEach(b => b.onclick = versuch(async () => {
+    if (!confirm('Zitat #' + b.dataset.zdel + ' löschen?')) return;
+    await op('quotes.delete', { id: Number(b.dataset.zdel) }); ladeZitate();
+  }));
+}
+const ZITAT_FELDER = [
+  { name: 'text', type: 'textarea', label: 'Text' },
+  { name: 'author', label: 'Wer hat es gesagt? (leer = du)' },
+  { name: 'game', label: 'Spiel / Kategorie (optional)' },
+];
+$('#zitat-suche').oninput = versuch(ladeZitate);
+$('#zitat-neu').onclick = versuch(async () => {
+  const r = await formDialog('Neues Zitat', ZITAT_FELDER, {});
+  if (!r) return;
+  const z = await op('quotes.add', r); toast('Zitat #' + z.id + ' gespeichert'); ladeZitate();
+});
+$('#zitat-einst').onclick = versuch(async () => {
+  const r = await formDialog('Zitate: Einstellungen', [
+    { name: 'enabled', type: 'checkbox', label: 'Chatbefehl einschalten' },
+    { name: 'command', label: 'Chatbefehl' },
+    { name: 'editRole', type: 'select', label: 'Wer darf Zitate hinzufügen und löschen?', options: ROLLEN.map(([k, v]) => [String(k), v]) },
+    { name: 'cooldown', type: 'number', label: 'Cooldown in Sekunden' },
+    { name: 'replyQuote', label: 'Antwort ({id} {text} {autor} {datum} {spiel})' },
+    { name: 'replyAdded', label: 'Antwort beim Hinzufügen ({id} {text})' },
+  ], { ...community.quotes, editRole: String(community.quotes.editRole) });
+  if (!r) return;
+  r.editRole = Number(r.editRole);
+  await communitySpeichern('quotes', r); ladeZitate();
+});
+
+// Discord
+function ladeDiscord() {
+  const d = community.discord;
+  $('#hook-liste').innerHTML = d.webhooks.length ? d.webhooks.map((h, i) => `<tr><td>${esc(h.name)}</td><td><small class="hinweis">${esc(h.url.replace(/\/[^/]{20,}$/, '/…'))}</small></td>
+      <td class="knoepfe" style="margin:0;flex-wrap:nowrap"><button data-htest="${i}">Test</button><button data-hed="${i}">Ändern</button><button data-hdel="${i}" class="gefahr">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="3" class="hinweis">Noch kein Webhook eingetragen.</td></tr>';
+  $('#hook-liste').querySelectorAll('[data-htest]').forEach(b => b.onclick = versuch(async () => {
+    await op('discord.send', { webhook: d.webhooks[b.dataset.htest].name, content: 'Test vom Streambot-Server ✔' }); toast('Testnachricht gesendet');
+  }));
+  $('#hook-liste').querySelectorAll('[data-hed]').forEach(b => b.onclick = versuch(() => webhookBearbeiten(Number(b.dataset.hed))));
+  $('#hook-liste').querySelectorAll('[data-hdel]').forEach(b => b.onclick = versuch(async () => {
+    if (!confirm('Webhook „' + d.webhooks[b.dataset.hdel].name + '“ entfernen?')) return;
+    await communitySpeichern('discord', { webhooks: d.webhooks.filter((_, i) => i !== Number(b.dataset.hdel)) }); ladeDiscord();
+  }));
+  const f = $('#live-form');
+  f.enabled.checked = d.live.enabled;
+  f.embed.checked = d.live.embed;
+  f.message.value = d.live.message;
+  f.webhook.innerHTML = '<option value="">(erster Webhook)</option>' + d.webhooks.map(h => `<option ${h.name === d.live.webhook ? 'selected' : ''}>${esc(h.name)}</option>`).join('');
+}
+async function webhookBearbeiten(i) {
+  const hooks = [...community.discord.webhooks];
+  const r = await formDialog(i === null ? 'Webhook hinzufügen' : 'Webhook ändern', [
+    { name: 'name', label: 'Name (frei wählbar, z. B. „Ankündigungen“)' },
+    { name: 'url', label: 'Webhook-URL aus Discord', placeholder: 'https://discord.com/api/webhooks/…' },
+  ], i === null ? { name: hooks.length ? '' : 'Ankündigungen' } : hooks[i]);
+  if (!r) return;
+  if (!r.name.trim() || !/^https:\/\/(\w+\.)?discord(app)?\.com\/api\/webhooks\//.test(r.url.trim())) throw new Error('Bitte Name und eine Discord-Webhook-URL angeben');
+  const h = { name: r.name.trim(), url: r.url.trim() };
+  if (i === null) hooks.push(h); else hooks[i] = h;
+  await communitySpeichern('discord', { webhooks: hooks }); ladeDiscord();
+}
+$('#hook-neu').onclick = versuch(() => webhookBearbeiten(null));
+$('#live-form').onsubmit = versuch(async e => {
+  e.preventDefault();
+  const f = e.target;
+  await communitySpeichern('discord', { live: { enabled: f.enabled.checked, embed: f.embed.checked, message: f.message.value, webhook: f.webhook.value } });
+});
+$('#live-test').onclick = versuch(async () => {
+  if (!community.discord.webhooks.length) throw new Error('Zuerst einen Webhook hinzufügen');
+  await op('discord.testLive'); toast('Live-Meldung gesendet');
+});
+
+// Nutzergruppen
+let aktuelleGruppe = null;
+async function ladeGruppen() {
+  const gruppen = await op('groups.list');
+  if (aktuelleGruppe && !gruppen.some(g => g.name === aktuelleGruppe)) gruppen.push({ name: aktuelleGruppe, count: 0 });
+  $('#gruppe-liste').innerHTML = gruppen.length ? gruppen.map(g => `<li data-g="${esc(g.name)}" class="${g.name === aktuelleGruppe ? 'aktiv' : ''}"><span>${esc(g.name)}</span><span class="hinweis">${g.count}</span></li>`).join('')
+    : '<li class="hinweis">Noch keine Gruppen</li>';
+  $('#gruppe-liste').querySelectorAll('[data-g]').forEach(li => li.onclick = versuch(() => { aktuelleGruppe = li.dataset.g; ladeGruppen(); }));
+  const box = $('#gruppe-inhalt');
+  if (!aktuelleGruppe) { box.className = 'editor leer'; box.innerHTML = '<p>Links eine Gruppe auswählen oder eine neue anlegen.</p>'; return; }
+  const mitglieder = await op('groups.members', { group: aktuelleGruppe });
+  box.className = 'editor';
+  box.innerHTML = `<h2>${esc(aktuelleGruppe)}</h2>
+    <form id="gruppe-add" class="knoepfe"><input name="user" placeholder="Login-Name (mehrere mit Komma)"><button class="primaer">Hinzufügen</button>
+      <button type="button" id="gruppe-del" class="gefahr">Gruppe löschen</button></form>
+    <ul class="liste">${mitglieder.map(m => `<li><span>${esc(m)}</span><button data-mdel="${esc(m)}" class="gefahr">✕</button></li>`).join('') || '<li class="hinweis">Noch niemand in dieser Gruppe</li>'}</ul>`;
+  $('#gruppe-add').onsubmit = versuch(async e => {
+    e.preventDefault();
+    for (const u of e.target.user.value.split(/[,\s]+/).filter(Boolean)) await op('groups.add', { group: aktuelleGruppe, user: u });
+    ladeGruppen();
+  });
+  $('#gruppe-del').onclick = versuch(async () => {
+    if (!confirm('Gruppe „' + aktuelleGruppe + '“ mit allen Mitgliedern löschen?')) return;
+    await op('groups.delete', { group: aktuelleGruppe }); aktuelleGruppe = null; ladeGruppen();
+  });
+  box.querySelectorAll('[data-mdel]').forEach(b => b.onclick = versuch(async () => {
+    await op('groups.remove', { group: aktuelleGruppe, user: b.dataset.mdel }); ladeGruppen();
+  }));
+}
+$('#gruppe-neu').onclick = versuch(async () => {
+  const r = await formDialog('Neue Gruppe', [{ name: 'name', label: 'Name der Gruppe (z. B. Stammzuschauer)' }], {});
+  if (!r || !r.name.trim()) return;
+  aktuelleGruppe = r.name.trim(); ladeGruppen();
+});
+
+const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); ladeHilfe(); } };
 
 versuch(async () => { await ladeIch(); await ladeStatus(); })();
 startLog();

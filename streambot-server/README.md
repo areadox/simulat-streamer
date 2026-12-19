@@ -16,6 +16,7 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 | Befehle | `!befehl` mit Aliasen, Rechten (Alle bis Nur Kanal) und Cooldowns |
 | Timer | Abstand in Sekunden oder Cron-Ausdruck |
 | Twitch | Anmeldung per Code (ohne Browser auf dem Server), Kanal- und Bot-Konto, Chat lesen und schreiben, Follow, Sub, Resub, Gift-Sub, Gift-Bomb, Bits, Raid, Kanalpunkte, Stream online/offline, First Words, Kanal-Update, Umfragen, Vorhersagen, Hype Train (mit Stufenaufstieg), Werbepausen, Ziele, Bann/Timeout, Mods und VIPs, Shoutouts (gegeben/bekommen), gelöschte Nachrichten. Aktionen: Chat, Shoutout, Ankündigung, Titel/Spiel, Umfrage und Vorhersage starten/beenden, Bann/Timeout/Entbannen, Nachricht löschen, Chat leeren, Chat-Modi, VIP/Mod vergeben, Werbung, Clip, Marker, Raid, beliebige Helix-Aufrufe |
+| Community | Zuschauerpunkte (Chat, Zuschauzeit, Boni für Follow/Sub/Bits/Raid) mit Bestenliste und `!punkte`/`!top`, Zitate mit `!zitat` (Suche, `add`, `del`), Nutzergruppen, Discord-Webhooks und automatische Live-Meldung |
 | Sounds | Über das [Sound-Overlay](../sound-overlay) als Browserquelle in OBS, auch „warten bis fertig“ |
 | OBS | OBS WebSocket 5: Szene, Quellen, Filter, Ton, Stream/Aufnahme und jede andere Anfrage; Ereignisse wie Szenenwechsel |
 | WebSocket-Server | Streamer.bot-kompatibel mit Passwort: `Authenticate`, `Subscribe`, `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`, `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`, `ExecuteCodeTrigger` |
@@ -84,6 +85,17 @@ Der alte Weg geht weiterhin: Overlays über einen anderen Webserver (z. B. den `
 3. In einer Action die Sub-Action *Sound abspielen* nutzen: `{"type": "playSound", "file": "tada.mp3", "volume": 0.8, "wait": true}`, im Skript `CPH.PlaySound("tada.mp3", 0.8, true)`.
 
 Mehr dazu im [README des Sound-Overlays](../sound-overlay/README.md).
+
+### 7. Punkte, Zitate, Discord, Nutzergruppen
+
+Alles im Tab **Community**:
+
+- **Punkte:** laufen sofort (Standard: 1 pro Nachricht, 5 alle 5 Minuten fürs Zuschauen, nur während des Streams). Unter *Einstellungen* lassen sich Name („Kekse“), Mengen, Boni und die Chatbefehle `!punkte` und `!top` ändern. In der Liste kann man Punkte ändern, Zuschauer löschen oder alles auf 0 setzen. In Actions: `CPH.GetPoints(user)`, `CPH.AddPoints(user, 100)`, `CPH.RemovePoints(…)` oder die Funktionen `points.*`.
+- **Zitate:** `!zitat` (zufällig), `!zitat 5`, `!zitat Suchwort`, `!zitat add Text - Person`, `!zitat del 5`. Wer hinzufügen/löschen darf, steht in den Einstellungen (Standard: Moderatoren).
+- **Discord:** In Discord *Kanal bearbeiten → Integrationen → Webhooks → Neuer Webhook*, URL kopieren und hier mit einem Namen eintragen. Die **Live-Meldung** schickt beim Streamstart automatisch Text plus Karte mit Titel, Spiel und Vorschaubild (höchstens einmal in 30 Minuten). In Actions: Funktion `discord.send` mit `webhook` = Name, oder `CPH.DiscordPostTextToWebhook("Name", "Text")`.
+- **Nutzergruppen:** z. B. „Stammzuschauer“. Abfragen mit `CPH.UserInGroup(user, "Stammzuschauer")` oder `groups.has`.
+
+Die Zuschauzeit nutzt die Chatterliste von Twitch. Dafür braucht der Kanal die Berechtigung `moderator:read:chatters` (ist dabei); ohne sie zählt, wer in den letzten 15 Minuten geschrieben hat.
 
 ### Twitch-Berechtigungen nach einem Update
 

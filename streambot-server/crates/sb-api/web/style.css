@@ -105,3 +105,10 @@ textarea.ae-code[rows="14"] { min-height: 280px; }
 .ae-neu { justify-self: start; font-size: 13px; padding: 4px 10px; border-style: dashed; }
 .ae-wahl { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; }
 .ae-wahl .hinweis { width: 100%; }
+.unternav { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.unternav button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); }
+.unternav button.aktiv { color: var(--text); border-bottom-color: var(--accent); }
+.cteil { display: none; }
+.cteil.aktiv { display: block; }
+.cteil h3 { color: var(--accent); font-size: 15px; margin: 18px 0 6px; }
+#live-form { max-width: 620px; }
