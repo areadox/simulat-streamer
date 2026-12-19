@@ -5,15 +5,20 @@ use crate::event::{Args, Event};
 use crate::model::{Action, CompareOp, SubAction, SubActionEntry, Trigger};
 use crate::util::value_to_text;
 use crate::vars::{substitute, substitute_value};
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use parking_lot::Mutex;
 use rand::Rng;
+use serde::Serialize;
 use serde_json::{Value, json};
+use std::collections::VecDeque;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
-use tokio::sync::{mpsc, oneshot};
+use std::time::Instant;
+use tokio::sync::{Notify, mpsc, oneshot};
 
 const MAX_DEPTH: u32 = 16;
+const HISTORY: usize = 300;
 
 /// Auftrag für eine Warteschlange.
 pub struct Job {
@@ -21,6 +26,45 @@ pub struct Job {
     args: Args,
     depth: u32,
     done: Option<oneshot::Sender<Result<Args>>>,
+    /// Nummer in der Warteschlange und Stand von „leeren“ beim Einreihen
+    nr: u64,
+    epoch: u64,
+}
+
+/// Zustand einer Warteschlange (für Anzeige und Steuerung).
+#[derive(Default)]
+pub struct QueueInfo {
+    waiting: VecDeque<(u64, String)>,
+    running: Option<(String, Instant)>,
+    paused: bool,
+    done: u64,
+    epoch: u64,
+    next_nr: u64,
+}
+
+pub struct QueueHandle {
+    tx: mpsc::UnboundedSender<Job>,
+    info: Arc<Mutex<QueueInfo>>,
+    resume: Arc<Notify>,
+}
+
+/// Ein Lauf einer Action (Verlauf).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunRecord {
+    pub action: String,
+    pub action_id: String,
+    /// auslösendes Ereignis, z. B. `Twitch.Follow`, sonst „manuell“
+    pub source: String,
+    pub user: String,
+    pub queue: String,
+    pub started: String,
+    pub duration_ms: u64,
+    pub ok: bool,
+    /// false = mit „Action beenden“ oder `return false` vorzeitig beendet
+    pub completed: bool,
+    pub error: String,
+    pub depth: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,33 +180,173 @@ impl crate::Core {
         depth: u32,
         done: Option<oneshot::Sender<Result<Args>>>,
     ) {
-        let job = Job {
+        let mut job = Job {
             action,
             args,
             depth,
             done,
+            nr: 0,
+            epoch: 0,
         };
-        match job.action.queue.clone().filter(|q| !q.trim().is_empty()) {
+        match job
+            .action
+            .queue
+            .clone()
+            .map(|q| q.trim().to_string())
+            .filter(|q| !q.is_empty())
+        {
             None => {
                 let core = self.clone();
                 tokio::spawn(async move { core.run_job(job).await });
             }
             Some(q) => {
                 let mut queues = self.queues.lock();
-                let tx = queues.entry(q.clone()).or_insert_with(|| {
-                    let (tx, mut rx) = mpsc::unbounded_channel::<Job>();
-                    let core = self.clone();
-                    self.spawn_task(async move {
-                        while let Some(job) = rx.recv().await {
-                            core.run_job(job).await;
-                        }
-                    });
-                    tracing::info!("Warteschlange „{q}“ gestartet");
-                    tx
-                });
-                let _ = tx.send(job);
+                let h = self.queue_handle(&mut queues, &q);
+                {
+                    let mut info = h.info.lock();
+                    info.next_nr += 1;
+                    job.nr = info.next_nr;
+                    job.epoch = info.epoch;
+                    info.waiting.push_back((job.nr, job.action.name.clone()));
+                }
+                let _ = h.tx.send(job);
             }
         }
+    }
+
+    /// Warteschlange holen oder anlegen (mit eigener Aufgabe, die die Jobs nacheinander abarbeitet).
+    fn queue_handle<'a>(
+        self: &Arc<Self>,
+        queues: &'a mut std::collections::HashMap<String, QueueHandle>,
+        q: &str,
+    ) -> &'a QueueHandle {
+        queues.entry(q.to_string()).or_insert_with(|| {
+            let (tx, mut rx) = mpsc::unbounded_channel::<Job>();
+            let info = Arc::new(Mutex::new(QueueInfo::default()));
+            let resume = Arc::new(Notify::new());
+            let core = self.clone();
+            let (i2, r2) = (info.clone(), resume.clone());
+            self.spawn_task(async move {
+                while let Some(job) = rx.recv().await {
+                    // pausiert: warten, bis es weitergeht
+                    loop {
+                        let n = r2.notified();
+                        if !i2.lock().paused {
+                            break;
+                        }
+                        n.await;
+                    }
+                    let skip = {
+                        let mut info = i2.lock();
+                        info.waiting.retain(|(nr, _)| *nr != job.nr);
+                        let skip = job.epoch < info.epoch;
+                        if !skip {
+                            info.running = Some((job.action.name.clone(), Instant::now()));
+                        }
+                        skip
+                    };
+                    if skip {
+                        if let Some(done) = job.done {
+                            let _ = done.send(Err(anyhow!("Warteschlange wurde geleert")));
+                        }
+                        continue;
+                    }
+                    core.run_job(job).await;
+                    let mut info = i2.lock();
+                    info.running = None;
+                    info.done += 1;
+                }
+            });
+            tracing::info!("Warteschlange „{q}“ gestartet");
+            QueueHandle { tx, info, resume }
+        })
+    }
+
+    /// Alle Warteschlangen (auch die, die in Actions eingetragen, aber noch nie gelaufen sind).
+    pub fn queues_status(&self) -> Value {
+        let mut names: std::collections::BTreeSet<String> = self
+            .store
+            .actions()
+            .iter()
+            .filter_map(|a| a.queue.as_ref().map(|q| q.trim().to_string()))
+            .filter(|q| !q.is_empty())
+            .collect();
+        let queues = self.queues.lock();
+        names.extend(queues.keys().cloned());
+        let list: Vec<Value> = names
+            .into_iter()
+            .map(|n| {
+                let actions: Vec<String> = self
+                    .store
+                    .actions()
+                    .iter()
+                    .filter(|a| a.queue.as_deref().map(str::trim) == Some(n.as_str()))
+                    .map(|a| a.name.clone())
+                    .collect();
+                match queues.get(&n) {
+                    Some(h) => {
+                        let i = h.info.lock();
+                        json!({ "name": n, "actions": actions, "paused": i.paused, "done": i.done,
+                            "waiting": i.waiting.iter().map(|(_, a)| a.clone()).collect::<Vec<_>>(),
+                            "running": i.running.as_ref().map(|(a, t)| json!({ "action": a, "seconds": t.elapsed().as_secs() })) })
+                    }
+                    None => json!({ "name": n, "actions": actions, "paused": false, "done": 0, "waiting": [], "running": null }),
+                }
+            })
+            .collect();
+        Value::Array(list)
+    }
+
+    /// Warteschlange pausieren (`None` = alle).
+    pub fn queue_pause(self: &Arc<Self>, name: Option<&str>, paused: bool) -> usize {
+        let mut queues = self.queues.lock();
+        let names: Vec<String> = match name {
+            Some(n) => vec![n.trim().to_string()],
+            None => {
+                let mut v: Vec<String> = queues.keys().cloned().collect();
+                for a in self.store.actions().iter() {
+                    if let Some(q) = a
+                        .queue
+                        .as_ref()
+                        .map(|q| q.trim().to_string())
+                        .filter(|q| !q.is_empty())
+                        && !v.contains(&q)
+                    {
+                        v.push(q);
+                    }
+                }
+                v
+            }
+        };
+        for n in &names {
+            let h = self.queue_handle(&mut queues, n);
+            h.info.lock().paused = paused;
+            if !paused {
+                h.resume.notify_waiters();
+            }
+        }
+        names.len()
+    }
+
+    /// Wartende Aufträge einer Warteschlange verwerfen (die laufende Action läuft zu Ende).
+    pub fn queue_clear(&self, name: &str) -> usize {
+        let queues = self.queues.lock();
+        let Some(h) = queues.get(name.trim()) else {
+            return 0;
+        };
+        let mut i = h.info.lock();
+        let n = i.waiting.len();
+        i.epoch += 1;
+        i.waiting.clear();
+        n
+    }
+
+    pub fn history(&self) -> Vec<RunRecord> {
+        self.history.lock().iter().cloned().collect()
+    }
+
+    pub fn history_clear(&self) {
+        self.history.lock().clear();
     }
 
     async fn run_job(self: &Arc<Self>, job: Job) {
@@ -187,12 +371,43 @@ impl crate::Core {
         args.insert("actionName".into(), json!(action.name));
         args.insert("runningActionId".into(), json!(uuid::Uuid::new_v4()));
         tracing::info!("Action „{}“ startet", action.name);
+        let text = |k: &str| args.get(k).map(value_to_text).unwrap_or_default();
+        let mut rec = RunRecord {
+            action: action.name.clone(),
+            action_id: action.id.to_string(),
+            source: Some(text("__source"))
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "manuell".into()),
+            user: text("user"),
+            queue: action.queue.clone().unwrap_or_default(),
+            started: chrono::Utc::now().to_rfc3339(),
+            duration_ms: 0,
+            ok: true,
+            completed: true,
+            error: String::new(),
+            depth,
+        };
+        let t0 = Instant::now();
         let mut ctx = RunCtx {
             args,
             depth,
             action_name: action.name.clone(),
         };
-        self.run_list(&action.sub_actions, &mut ctx).await?;
+        let res = self.run_list(&action.sub_actions, &mut ctx).await;
+        rec.duration_ms = t0.elapsed().as_millis() as u64;
+        match &res {
+            Ok(flow) => rec.completed = *flow == Flow::Continue,
+            Err(e) => {
+                rec.ok = false;
+                rec.error = format!("{e:#}");
+            }
+        }
+        {
+            let mut h = self.history.lock();
+            h.push_front(rec);
+            h.truncate(HISTORY);
+        }
+        res?;
         Ok(ctx.args)
     }
 
@@ -202,8 +417,10 @@ impl crate::Core {
         ctx: &'a mut RunCtx,
     ) -> Pin<Box<dyn Future<Output = Result<Flow>> + Send + 'a>> {
         Box::pin(async move {
-            for entry in list.iter().filter(|e| e.enabled) {
-                let flow = self.run_one(&entry.action, ctx).await?;
+            for (i, entry) in list.iter().enumerate().filter(|(_, e)| e.enabled) {
+                let flow = self.run_one(&entry.action, ctx).await.with_context(|| {
+                    format!("Schritt {} ({})", i + 1, step_label(&entry.action))
+                })?;
                 if flow != Flow::Continue {
                     return Ok(flow);
                 }
@@ -369,6 +586,14 @@ impl crate::Core {
                     return Ok(Flow::Break);
                 }
             }
+            SubAction::Random { body } => {
+                let on: Vec<&SubActionEntry> = body.iter().filter(|e| e.enabled).collect();
+                if !on.is_empty() {
+                    let pick = on[rand::rng().random_range(0..on.len())];
+                    let one = std::slice::from_ref(pick);
+                    return self.run_list(one, ctx).await;
+                }
+            }
             SubAction::Call { op, params, into } => {
                 let p = substitute_value(params, &ctx.args, &self.store);
                 let res = self.call_op(op, p).await?;
@@ -403,7 +628,15 @@ pub fn compare(left: &str, op: CompareOp, right: &str) -> bool {
         CompareOp::LessOrEqual => num().map(|(a, b)| a <= b).unwrap_or(false),
         CompareOp::IsEmpty => left.trim().is_empty(),
         CompareOp::IsNotEmpty => !left.trim().is_empty(),
-        CompareOp::Regex => simple_regex(left, right),
+        CompareOp::Regex => match regex::RegexBuilder::new(right)
+            .case_insensitive(true)
+            .size_limit(1 << 20)
+            .build()
+        {
+            Ok(re) => re.is_match(left),
+            // kein gültiger regulärer Ausdruck: einfache Platzhalter * und ?
+            Err(_) => simple_regex(left, right),
+        },
     }
 }
 
@@ -423,6 +656,32 @@ fn simple_regex(text: &str, pattern: &str) -> bool {
     m(&t, &p)
 }
 
+/// Kurzname eines Schritts für Fehlermeldungen, z. B. „Funktion twitch.sendMessage“.
+fn step_label(sa: &SubAction) -> String {
+    match sa {
+        SubAction::Call { op, .. } => format!("Funktion {op}"),
+        SubAction::Script { name, .. } if !name.is_empty() => format!("Skript {name}"),
+        SubAction::Script { .. } => "Skript".into(),
+        SubAction::RunAction { action, .. } => format!("Action {action}"),
+        other => serde_json::to_value(other)
+            .ok()
+            .and_then(|v| v.get("type").and_then(|t| t.as_str()).map(String::from))
+            .unwrap_or_else(|| "?".into()),
+    }
+}
+
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().unwrap_or(0.0) != 0.0,
+        Value::String(s) => matches!(
+            s.trim().to_lowercase().as_str(),
+            "true" | "1" | "ja" | "an" | "on" | "yes"
+        ),
+        _ => false,
+    }
+}
+
 fn str_param(p: &Value, key: &str) -> Result<String> {
     p.get(key)
         .map(value_to_text)
@@ -433,6 +692,144 @@ fn str_param(p: &Value, key: &str) -> Result<String> {
 pub(crate) fn register_core_ops(core: &CoreRef) {
     crate::files::register_file_ops(core);
     crate::sound::register_sound_ops(core);
+    core.register_op(
+        "core.setActionEnabled",
+        "Action ein- oder ausschalten. {action, enabled}",
+        |c, p| async move {
+            let name = str_param(&p, "action")?;
+            let mut a = c
+                .store
+                .find_action(&name)
+                .ok_or_else(|| anyhow!("Action nicht gefunden: {name}"))?;
+            a.enabled = p.get("enabled").map(truthy).unwrap_or(true);
+            c.store.put_action(&a)?;
+            Ok(json!(a.enabled))
+        },
+    );
+    core.register_op(
+        "core.setCommandEnabled",
+        "Chatbefehl ein- oder ausschalten. {command (Name, ID oder !befehl), enabled}",
+        |c, p| async move {
+            let name = str_param(&p, "command")?;
+            let mut cmd = c
+                .store
+                .commands()
+                .iter()
+                .find(|x| {
+                    x.id.to_string() == name
+                        || x.name.eq_ignore_ascii_case(&name)
+                        || x.commands.iter().any(|k| k.eq_ignore_ascii_case(&name))
+                })
+                .cloned()
+                .ok_or_else(|| anyhow!("Befehl nicht gefunden: {name}"))?;
+            cmd.enabled = p.get("enabled").map(truthy).unwrap_or(true);
+            c.store.put_command(&cmd)?;
+            Ok(json!(cmd.enabled))
+        },
+    );
+    core.register_op(
+        "core.setTimerEnabled",
+        "Timer ein- oder ausschalten. {timer, enabled}",
+        |c, p| async move {
+            let name = str_param(&p, "timer")?;
+            let mut t = c
+                .store
+                .timers()
+                .iter()
+                .find(|x| x.id.to_string() == name || x.name.eq_ignore_ascii_case(&name))
+                .cloned()
+                .ok_or_else(|| anyhow!("Timer nicht gefunden: {name}"))?;
+            t.enabled = p.get("enabled").map(truthy).unwrap_or(true);
+            c.store.put_timer(&t)?;
+            Ok(json!(t.enabled))
+        },
+    );
+    core.register_op(
+        "core.actionExists",
+        "Gibt es diese Action? {action}",
+        |c, p| async move {
+            Ok(json!(
+                c.store.find_action(&str_param(&p, "action")?).is_some()
+            ))
+        },
+    );
+    core.register_op(
+        "core.queues",
+        "Warteschlangen mit laufender und wartenden Actions.",
+        |c, _| async move { Ok(c.queues_status()) },
+    );
+    core.register_op(
+        "core.queuePause",
+        "Warteschlange anhalten (wartende Actions bleiben stehen). {queue? (leer = alle)}",
+        |c, p| async move {
+            let q = p
+                .get("queue")
+                .map(value_to_text)
+                .filter(|q| !q.trim().is_empty());
+            Ok(json!(c.queue_pause(q.as_deref(), true)))
+        },
+    );
+    core.register_op(
+        "core.queueResume",
+        "Angehaltene Warteschlange fortsetzen. {queue? (leer = alle), clear?}",
+        |c, p| async move {
+            let q = p
+                .get("queue")
+                .map(value_to_text)
+                .filter(|q| !q.trim().is_empty());
+            if p.get("clear").map(truthy).unwrap_or(false)
+                && let Some(q) = &q
+            {
+                c.queue_clear(q);
+            }
+            Ok(json!(c.queue_pause(q.as_deref(), false)))
+        },
+    );
+    core.register_op(
+        "core.queueClear",
+        "Wartende Actions einer Warteschlange verwerfen. {queue}",
+        |c, p| async move { Ok(json!(c.queue_clear(&str_param(&p, "queue")?))) },
+    );
+    core.register_op(
+        "core.history",
+        "Letzte Action-Läufe. {limit?, action?, errors? (nur Fehler)}",
+        |c, p| async move {
+            let limit = p.get("limit").and_then(|v| v.as_u64()).unwrap_or(100) as usize;
+            let action = p
+                .get("action")
+                .map(value_to_text)
+                .unwrap_or_default()
+                .to_lowercase();
+            let errors = p.get("errors").map(truthy).unwrap_or(false);
+            let list: Vec<RunRecord> = c
+                .history()
+                .into_iter()
+                .filter(|r| {
+                    action.is_empty() || r.action.to_lowercase() == action || r.action_id == action
+                })
+                .filter(|r| !errors || !r.ok)
+                .take(limit)
+                .collect();
+            Ok(json!(list))
+        },
+    );
+    core.register_op("core.historyClear", "Verlauf leeren.", |c, _| async move {
+        c.history_clear();
+        Ok(Value::Null)
+    });
+    core.register_op(
+        "core.backupNow",
+        "Sicherung der Datenbank jetzt anlegen.",
+        |c, _| async move {
+            let name = c.backup_now().await?;
+            Ok(json!(name))
+        },
+    );
+    core.register_op(
+        "core.backups",
+        "Vorhandene automatische Sicherungen.",
+        |c, _| async move { Ok(json!(c.list_backups())) },
+    );
     core.register_op(
         "core.broadcastJson",
         "JSON an WebSocket-Clients senden (General.Custom). {json}",

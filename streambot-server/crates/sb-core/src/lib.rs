@@ -52,7 +52,9 @@ pub struct Core {
     pub http: reqwest::Client,
     ops: RwLock<HashMap<String, (OpFn, String)>>,
     script: OnceLock<Arc<dyn ScriptRunner>>,
-    queues: Mutex<HashMap<String, tokio::sync::mpsc::UnboundedSender<engine::Job>>>,
+    queues: Mutex<HashMap<String, engine::QueueHandle>>,
+    /// letzte Action-Läufe (für den Verlauf in der Oberfläche)
+    history: Mutex<std::collections::VecDeque<engine::RunRecord>>,
     cooldowns: Mutex<HashMap<(uuid::Uuid, Option<String>), std::time::Instant>>,
     status: RwLock<BTreeMap<String, Value>>,
     stop: tokio::sync::watch::Sender<bool>,
@@ -72,6 +74,7 @@ impl Core {
             ops: RwLock::new(HashMap::new()),
             script: OnceLock::new(),
             queues: Mutex::new(HashMap::new()),
+            history: Mutex::new(std::collections::VecDeque::new()),
             cooldowns: Mutex::new(HashMap::new()),
             status: RwLock::new(BTreeMap::new()),
             stop: tokio::sync::watch::channel(false).0,
@@ -154,6 +157,75 @@ impl Core {
 
     pub fn status(&self) -> BTreeMap<String, Value> {
         self.status.read().clone()
+    }
+
+    fn backup_dir(&self) -> std::path::PathBuf {
+        self.config.data_dir.join("backups")
+    }
+
+    /// Sicherung der Datenbank als `backups/streambot-JJJJ-MM-TT.db` (eine pro Tag, 7 Tage).
+    pub async fn backup_now(self: &Arc<Self>) -> Result<String> {
+        let dir = self.backup_dir();
+        std::fs::create_dir_all(&dir)?;
+        let name = format!("streambot-{}.db", chrono::Local::now().format("%Y-%m-%d"));
+        let core = self.clone();
+        let path = dir.join(&name);
+        tokio::task::spawn_blocking(move || core.store.backup_to(&path)).await??;
+        // alte Sicherungen aufräumen
+        let mut alle = self.list_backups();
+        alle.sort_by(|a, b| b["name"].as_str().cmp(&a["name"].as_str()));
+        for alt in alle.iter().skip(7) {
+            if let Some(n) = alt["name"].as_str() {
+                let _ = std::fs::remove_file(dir.join(n));
+            }
+        }
+        tracing::info!("Sicherung {name} angelegt");
+        Ok(name)
+    }
+
+    pub fn list_backups(&self) -> Vec<Value> {
+        let mut v: Vec<Value> = std::fs::read_dir(self.backup_dir())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().to_string();
+                if !(name.starts_with("streambot-") && name.ends_with(".db")) {
+                    return None;
+                }
+                let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+                Some(serde_json::json!({ "name": name, "size": size }))
+            })
+            .collect();
+        v.sort_by(|a, b| b["name"].as_str().cmp(&a["name"].as_str()));
+        v
+    }
+
+    /// Pfad einer Sicherung (nur Dateinamen aus `list_backups`).
+    pub fn backup_path(&self, name: &str) -> Option<std::path::PathBuf> {
+        if name.contains('/')
+            || name.contains('\\')
+            || !name.starts_with("streambot-")
+            || !name.ends_with(".db")
+        {
+            return None;
+        }
+        let p = self.backup_dir().join(name);
+        p.is_file().then_some(p)
+    }
+
+    /// Tägliche Sicherung im Hintergrund (beim Start und dann alle 24 Stunden).
+    pub fn spawn_backups(self: &Arc<Self>) {
+        let core = self.clone();
+        self.spawn_task(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            loop {
+                if let Err(e) = core.backup_now().await {
+                    tracing::warn!("Sicherung fehlgeschlagen: {e:#}");
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(24 * 3600)).await;
+            }
+        });
     }
 
     /// Wie `CPH.WebsocketBroadcastJson`: schickt `General.Custom` an alle Abonnenten.

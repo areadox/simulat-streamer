@@ -105,7 +105,7 @@ const Wiki = (() => {
         <li><b>Argumenten</b>: Daten zum Ereignis, z. B. wer gefolgt hat. Du nutzt sie als ${link('platzhalter', 'Platzhalter')} wie ${c('%user%')}.</li>
       </ul>
       <h3>Gruppe und Warteschlange</h3>
-      <p>Die <b>Gruppe</b> sortiert Actions nur in der Liste. Eine <b>Warteschlange</b> sorgt dafür, dass Actions mit demselben Warteschlangen-Namen nacheinander laufen statt gleichzeitig, z. B. damit Alerts sich nicht überlappen. Leer = parallel.</p>
+      <p>Die <b>Gruppe</b> sortiert Actions nur in der Liste. Eine <b>Warteschlange</b> sorgt dafür, dass Actions mit demselben Warteschlangen-Namen nacheinander laufen statt gleichzeitig, z. B. damit Alerts sich nicht überlappen. Leer = parallel. ${link('warteschlangen', 'Warteschlangen und Verlauf')}</p>
       <h3>Eine Action aus einer anderen starten</h3>
       <p>Mit dem Schritt <i>Andere Action starten</i> oder ${c('CPH.RunAction("Name")')}. Die Argumente werden mitgegeben.</p>
       <h3>Action vorzeitig beenden</h3>
@@ -152,6 +152,9 @@ const Wiki = (() => {
       ])}
       <h3>Beispiel: nur große Cheers</h3>
       ${block('Trigger: Bits (Cheer)\nWenn  %bits%  größer oder gleich  1000\n  dann: Sound abspielen  jubel.mp3\n  sonst: Chatnachricht  Danke für %bits% Bits, %user%!')}
+      <p>Regex-Vergleiche ignorieren Groß- und Kleinschreibung und können alles, was übliche reguläre Ausdrücke können (Gruppen, ${c('\\d')}, ${c('{2,5}')} …).</p>
+      <h3>Zufall</h3>
+      <p>Der Schritt <b>Zufällig einer davon</b> führt genau einen seiner Schritte aus, z. B. einen von fünf Begrüßungstexten.</p>
       <h3>Schleife</h3>
       <p><b>Schleife (solange …)</b> wiederholt ihre Schritte, solange der Vergleich stimmt (höchstens „höchstens Durchläufe“-mal). Mit <i>Schleife verlassen</i> brichst du vorher ab. Den Zähler erhöhst du z. B. mit einem Skript oder einer globalen Variable.</p>` },
 
@@ -303,6 +306,21 @@ const Wiki = (() => {
       <p>Punkte für Spenden stellst du unter ${link('community', 'Punkte')} → Einstellungen ein („Bonus pro 1 € Spende“).</p>` },
 
     // Server
+    { id: 'warteschlangen', gruppe: 'Server', titel: 'Warteschlangen und Verlauf', text: `
+      <h3>Action-Verlauf</h3>
+      <p>Unter <i>Live-Log → Action-Verlauf</i> steht jeder Lauf der letzten Zeit: wann, wodurch ausgelöst, wie lange und ob es geklappt hat. Bei einem Fehler steht dabei, <b>in welchem Schritt</b> er passiert ist, z. B. ${c('Schritt 3 (Chatnachricht): …')}. Mit <i>nur Fehler</i> siehst du schnell, was schiefging. In der <i>Übersicht</i> erscheint eine rote Zahl, sobald Fehler da sind.</p>
+      <p>Der Verlauf hält die letzten 300 Läufe und beginnt nach einem Neustart des Servers leer.</p>
+      <h3>Warteschlangen</h3>
+      <p>Trag bei mehreren Actions unter <i>Einstellungen</i> dieselbe Warteschlange ein, z. B. „Alerts“. Dann laufen sie nacheinander. Unter <i>Live-Log → Warteschlangen</i> siehst du, was gerade läuft und was wartet.</p>
+      <ul>
+        <li><b>Anhalten:</b> Die laufende Action läuft zu Ende, alles Weitere wartet. Praktisch in einer Pause oder bei einer Werbeunterbrechung.</li>
+        <li><b>Fortsetzen:</b> Die Wartenden laufen der Reihe nach ab.</li>
+        <li><b>Wartende verwerfen:</b> Alle noch nicht gestarteten Läufe fallen weg, z. B. nach einem riesigen Raid.</li>
+      </ul>
+      ${tipp('Das geht auch aus einer Action heraus: Funktionen ' + c('core.queuePause') + ', ' + c('core.queueResume') + ', ' + c('core.queueClear') + ' oder im Skript ' + c('CPH.PauseActionQueue("Alerts")') + '.')}
+      <h3>Actions, Befehle und Timer schalten</h3>
+      <p>Mit den Funktionen ${c('core.setActionEnabled')}, ${c('core.setCommandEnabled')} und ${c('core.setTimerEnabled')} (oder ${c('CPH.DisableCommand("!so")')} usw.) schaltest du Dinge per Action an und aus, z. B. Befehle nur während einer Spielrunde.</p>` },
+
     { id: 'benutzer', gruppe: 'Server', titel: 'Mehrere Benutzer', text: `
       <p>Ein Server kann mehrere Streamer bedienen. Jeder hat eigene Actions, Befehle, Timer, Variablen, Punkte, Overlays und eigene Verbindungen zu Twitch und OBS.</p>
       <ol class="wiki-schritte">
@@ -314,8 +332,10 @@ const Wiki = (() => {
 
     { id: 'sichern', gruppe: 'Server', titel: 'Sichern und Umziehen', text: `
       <ul>
-        <li><b>Export:</b> <i>Übersicht → Sichern (Export)</i> speichert Actions, Befehle, Timer und Variablen als JSON-Datei.</li>
+        <li><b>Export:</b> <i>Übersicht → Sichern (Export)</i> speichert Actions, Befehle, Timer, dauerhafte Variablen, Zuschauer mit Punkten, Zitate, Nutzergruppen und die Community-Einstellungen als JSON-Datei. Tokens und Passwörter sind nicht dabei.</li>
         <li><b>Import:</b> <i>Übersicht → Einspielen (Import)</i>. Auch fertige Pakete wie ${c('scripts/areadox-overlays.json')}.</li>
+        <li><b>Tägliche Sicherung:</b> Der Server sichert deine komplette Datenbank einmal am Tag (kurz nach dem Start, dann alle 24 Stunden) nach ${c('data/users/&lt;name&gt;/backups/')} und hebt 7 Tage auf. Unter <i>Übersicht → Tägliche Sicherungen</i> lädst du sie herunter oder legst sofort eine an.</li>
+        <li><b>Sicherung zurückspielen:</b> Server stoppen (${c('docker compose stop')}), in ${c('data/users/&lt;name&gt;/')} die Dateien ${c('streambot.db-wal')} und ${c('streambot.db-shm')} löschen, die Sicherung als ${c('streambot.db')} dorthin kopieren, Server starten.</li>
         <li><b>Alles sichern:</b> den Ordner ${c('streambot-server/data/')} auf der VM kopieren. Darin liegen Datenbanken, Overlays und Sounds aller Benutzer.</li>
       </ul>
       <h3>Update</h3>
@@ -400,7 +420,7 @@ const Wiki = (() => {
     const AE = ActionEditor;
     const ERKL = {
       delay: 'Wartet die angegebene Zeit.', comment: 'Nur eine Notiz, tut nichts.', log: 'Schreibt einen Text ins Live-Log.',
-      runAction: 'Startet eine andere Action mit denselben Argumenten.', playSound: 'Spielt einen Sound über das ' + link('sounds', 'Sound-Overlay') + '.',
+      runAction: 'Startet eine andere Action mit denselben Argumenten.', random: 'Führt genau einen der eingeschalteten Schritte darin aus, zufällig gewählt. Gut für wechselnde Sprüche oder Sounds.', playSound: 'Spielt einen Sound über das ' + link('sounds', 'Sound-Overlay') + '.',
       broadcastJson: 'Schickt JSON an alle verbundenen Overlays (Ereignis General.Custom).', if: link('bedingungen', 'Bedingung') + ' mit Dann- und Sonst-Zweig.',
       while: link('bedingungen', 'Schleife') + ', solange der Vergleich stimmt.', loopBreak: 'Verlässt die aktuelle Schleife.', break: 'Beendet die ganze Action.',
       setArgument: 'Setzt ein Argument für die folgenden Schritte.', setGlobal: 'Speichert eine ' + link('variablen', 'globale Variable') + '.',
@@ -449,6 +469,12 @@ const Wiki = (() => {
       ['TriggerCodeEvent(name, extra)', 'Trigger <i>Code-Trigger</i> auslösen'], ['FetchUrl(url)', 'Webadresse abrufen, liefert den Text'],
       ['GetGlobalVar(name, dauerhaft = true)', 'globale Variable lesen'], ['SetGlobalVar(name, wert, dauerhaft = true)', 'globale Variable setzen'], ['UnsetGlobalVar(name)', 'globale Variable löschen'],
       ['WebsocketBroadcastJson(json)', 'JSON an alle Overlays'], ['WebsocketBroadcastString(text)', 'Text an alle Overlays'],
+    ]],
+    ['Actions, Befehle, Timer, Warteschlangen', [
+      ['EnableAction(name)', 'Action einschalten (DisableAction: ausschalten)'], ['ActionExists(name)', 'true/false'],
+      ['EnableCommand(name)', 'Chatbefehl einschalten, Name oder !befehl (DisableCommand)'], ['EnableTimer(name)', 'Timer einschalten (DisableTimer)'],
+      ['PauseActionQueue(name)', 'Warteschlange anhalten (PauseAllActionQueues: alle)'], ['ResumeActionQueue(name, leeren = false)', 'fortsetzen, optional vorher Wartende verwerfen (ResumeAllActionQueues)'],
+      ['ClearActionQueue(name)', 'Wartende verwerfen, liefert die Anzahl'],
     ]],
     ['Twitch', [
       ['SendMessage(text, alsBot = true)', 'Chatnachricht'], ['TwitchAnnounce(text, farbe)', 'Ankündigung'], ['TwitchSendShoutoutByLogin(login)', 'Shoutout'],

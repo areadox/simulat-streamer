@@ -121,6 +121,7 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/api/events", get(events))
         .route("/api/export", get(export))
         .route("/api/import", post(import))
+        .route("/api/backups/{name}", get(download_backup))
         .route("/api/me", get(me).put(update_me))
         .route("/api/users", get(list_users).post(create_user))
         .route(
@@ -434,6 +435,8 @@ async fn export(Extension(core): Extension<CoreRef>) -> impl IntoResponse {
         "actions": *core.store.actions(),
         "commands": *core.store.commands(),
         "timers": *core.store.timers(),
+        "globals": core.store.globals(true),
+        "community": core.store.community_export().unwrap_or(Value::Null),
     });
     (
         [(
@@ -444,6 +447,28 @@ async fn export(Extension(core): Extension<CoreRef>) -> impl IntoResponse {
     )
 }
 
+async fn download_backup(
+    Extension(core): Extension<CoreRef>,
+    Path(name): Path<String>,
+) -> ApiResult<impl IntoResponse> {
+    let path = core
+        .backup_path(&name)
+        .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "Sicherung nicht gefunden".into()))?;
+    let data = tokio::fs::read(&path)
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/octet-stream".to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{name}\""),
+            ),
+        ],
+        data,
+    ))
+}
+
 #[derive(Deserialize)]
 struct ImportBody {
     #[serde(default)]
@@ -452,6 +477,10 @@ struct ImportBody {
     commands: Vec<Command>,
     #[serde(default)]
     timers: Vec<Timer>,
+    #[serde(default)]
+    globals: std::collections::BTreeMap<String, Value>,
+    #[serde(default)]
+    community: Option<Value>,
 }
 
 async fn import(
@@ -467,9 +496,20 @@ async fn import(
     for t in &b.timers {
         core.store.put_timer(t)?;
     }
-    Ok(Json(
-        json!({ "actions": b.actions.len(), "commands": b.commands.len(), "timers": b.timers.len() }),
-    ))
+    for (k, v) in &b.globals {
+        core.store.set_global(k, v.clone(), true)?;
+    }
+    let community = match &b.community {
+        Some(c) if c.is_object() => core.store.community_import(c)?,
+        _ => Value::Null,
+    };
+    Ok(Json(json!({
+        "actions": b.actions.len(),
+        "commands": b.commands.len(),
+        "timers": b.timers.len(),
+        "globals": b.globals.len(),
+        "community": community,
+    })))
 }
 
 // ---------- Benutzer ----------

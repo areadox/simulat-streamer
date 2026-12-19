@@ -229,6 +229,7 @@ impl Host {
         core.set_script_runner(Arc::new(sb_script::JsRunner::default()));
         sb_core::engine::spawn(core.clone());
         sb_core::timers::spawn(core.clone());
+        core.spawn_backups();
         sb_twitch::start(&core);
         sb_obs::start(&core);
         sb_community::start(&core);

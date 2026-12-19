@@ -296,6 +296,132 @@ impl Store {
             [group.trim()],
         )?)
     }
+
+    // ---------- Sichern / Einspielen ----------
+    /// Zuschauer, Zitate, Gruppen und Community-Einstellungen (ohne Geheimnisse) für den Export.
+    pub fn community_export(&self) -> Result<serde_json::Value> {
+        let viewers = self.viewers("", "points", usize::MAX)?;
+        let quotes = self.quotes()?;
+        let groups: Vec<(String, String)> = {
+            let db = self.db.lock();
+            let mut st = db.prepare("SELECT name, login FROM user_groups ORDER BY name, login")?;
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+        let mut settings = self
+            .setting::<serde_json::Value>("community")
+            .unwrap_or(serde_json::Value::Null);
+        strip_secrets(&mut settings);
+        Ok(serde_json::json!({
+            "viewers": viewers,
+            "quotes": quotes,
+            "groups": groups.into_iter().map(|(g, l)| serde_json::json!({"group": g, "login": l})).collect::<Vec<_>>(),
+            "settings": settings,
+        }))
+    }
+
+    /// Gegenstück zu `community_export`. Vorhandene Einträge werden überschrieben,
+    /// geheime Felder der Einstellungen bleiben wie sie sind.
+    pub fn community_import(&self, v: &serde_json::Value) -> Result<serde_json::Value> {
+        let mut n_viewers = 0;
+        let mut n_quotes = 0;
+        let mut n_groups = 0;
+        if let Some(list) = v.get("viewers").and_then(|x| x.as_array()) {
+            let db = self.db.lock();
+            for item in list {
+                let Ok(w) = serde_json::from_value::<Viewer>(item.clone()) else {
+                    continue;
+                };
+                let login = norm_login(&w.login);
+                if login.is_empty() {
+                    continue;
+                }
+                db.execute(
+                    &format!(
+                        "INSERT OR REPLACE INTO viewers ({VIEWER_COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
+                    ),
+                    params![login, w.user_id, w.display, w.points, w.minutes, w.messages, w.first_seen, w.last_seen],
+                )?;
+                n_viewers += 1;
+            }
+        }
+        if let Some(list) = v.get("quotes").and_then(|x| x.as_array()) {
+            let db = self.db.lock();
+            for item in list {
+                let Ok(q) = serde_json::from_value::<Quote>(item.clone()) else {
+                    continue;
+                };
+                db.execute(
+                    "INSERT OR REPLACE INTO quotes (id, text, author, game, added_by, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![q.id, q.text, q.author, q.game, q.added_by, q.created],
+                )?;
+                n_quotes += 1;
+            }
+        }
+        if let Some(list) = v.get("groups").and_then(|x| x.as_array()) {
+            for item in list {
+                let g = item
+                    .get("group")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or_default();
+                let l = item
+                    .get("login")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or_default();
+                if !g.trim().is_empty() && !l.trim().is_empty() {
+                    self.group_add(g, l)?;
+                    n_groups += 1;
+                }
+            }
+        }
+        if let Some(neu) = v.get("settings").filter(|x| x.is_object()) {
+            let mut cfg = self
+                .setting::<serde_json::Value>("community")
+                .unwrap_or_else(|| serde_json::json!({}));
+            merge_json(&mut cfg, neu);
+            self.set_setting("community", &cfg)?;
+        }
+        Ok(serde_json::json!({ "viewers": n_viewers, "quotes": n_quotes, "groups": n_groups }))
+    }
+}
+
+fn is_secret_key(k: &str) -> bool {
+    let k = k.to_lowercase();
+    ["token", "secret", "password", "webhook"]
+        .iter()
+        .any(|s| k.contains(s))
+}
+
+/// Entfernt Felder wie Tokens oder Webhook-Adressen.
+pub fn strip_secrets(v: &mut serde_json::Value) {
+    match v {
+        serde_json::Value::Object(m) => {
+            m.retain(|k, _| !is_secret_key(k));
+            m.values_mut().for_each(strip_secrets);
+        }
+        serde_json::Value::Array(a) => a.iter_mut().for_each(strip_secrets),
+        _ => {}
+    }
+}
+
+/// Überträgt `src` in `dst`, ohne geheime Felder anzufassen.
+fn merge_json(dst: &mut serde_json::Value, src: &serde_json::Value) {
+    match (dst, src) {
+        (serde_json::Value::Object(d), serde_json::Value::Object(s)) => {
+            for (k, v) in s {
+                if is_secret_key(k) {
+                    continue;
+                }
+                match d.get_mut(k) {
+                    Some(old) if old.is_object() && v.is_object() => merge_json(old, v),
+                    _ => {
+                        d.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        (d, s) => *d = s.clone(),
+    }
 }
 
 #[cfg(test)]

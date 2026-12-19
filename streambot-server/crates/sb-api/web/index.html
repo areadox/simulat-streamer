@@ -68,6 +68,7 @@
       <button id="konto-knopf">Mein Konto</button>
       <a class="knopf" href="api/export" download>Sichern (Export)</a>
       <label class="knopf">Einspielen (Import) <input type="file" id="import-datei" accept=".json" hidden></label>
+      <button id="sicherungen-knopf">Tägliche Sicherungen</button>
       <a class="knopf" href="#hilfe/start">Hilfe</a>
       <span class="hinweis" id="ue-version"></span>
     </div>
@@ -199,12 +200,38 @@
 
   <!-- Live-Log -->
   <section id="log" class="tab">
-    <div class="knoepfe">
-      <button id="log-leeren">Leeren</button>
-      <label><input type="checkbox" id="log-chat" checked> Chatnachrichten zeigen</label>
-      <label><input type="checkbox" id="log-obs"> OBS-Rohereignisse zeigen</label>
+    <div class="unter-tabs" id="log-tabs">
+      <button data-ltab="log-ereignisse" class="aktiv">Ereignisse</button>
+      <button data-ltab="log-verlauf">Action-Verlauf <span class="zaehler" id="verlauf-fehler"></span></button>
+      <button data-ltab="log-queues">Warteschlangen</button>
     </div>
-    <ul id="log-liste" class="log"></ul>
+    <div class="unter-tab aktiv" id="log-ereignisse">
+      <div class="knoepfe">
+        <button id="log-leeren">Leeren</button>
+        <label><input type="checkbox" id="log-chat" checked> Chatnachrichten zeigen</label>
+        <label><input type="checkbox" id="log-obs"> OBS-Rohereignisse zeigen</label>
+      </div>
+      <ul id="log-liste" class="log"></ul>
+    </div>
+    <div class="unter-tab" id="log-verlauf">
+      <div class="knoepfe">
+        <button id="verlauf-neu">Aktualisieren</button>
+        <button id="verlauf-leeren">Leeren</button>
+        <label><input type="checkbox" id="verlauf-nur-fehler"> nur Fehler</label>
+        <input id="verlauf-suche" placeholder="Action suchen">
+      </div>
+      <table class="tabelle verlauf"><thead><tr><th>Zeit</th><th>Action</th><th>Ausgelöst von</th><th>Dauer</th><th>Ergebnis</th></tr></thead><tbody id="verlauf-liste"></tbody></table>
+      <p class="hinweis">Die letzten 300 Läufe seit dem Start des Servers. Bei Fehlern steht dabei, in welchem Schritt es passiert ist.</p>
+    </div>
+    <div class="unter-tab" id="log-queues">
+      <div class="knoepfe">
+        <button id="queues-neu">Aktualisieren</button>
+        <button id="queues-alle-pause">Alle anhalten</button>
+        <button id="queues-alle-weiter">Alle fortsetzen</button>
+      </div>
+      <div id="queues-liste" class="queues"></div>
+      <p class="hinweis">Actions mit derselben Warteschlange laufen nacheinander statt gleichzeitig, z. B. damit sich Alerts nicht überlappen. Die Warteschlange stellst du in der Action unter „Einstellungen“ ein. Angehalten heißt: Neue Läufe warten, bis du fortsetzt.</p>
+    </div>
   </section>
 
   <!-- Benutzer (nur Admins) -->

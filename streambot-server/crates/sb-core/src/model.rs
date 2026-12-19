@@ -200,6 +200,11 @@ pub enum SubAction {
         #[serde(default)]
         name: String,
     },
+    /// Einen der enthaltenen Schritte zufällig ausführen.
+    Random {
+        #[serde(default)]
+        body: Vec<SubActionEntry>,
+    },
     /// Beliebige Funktion eines Moduls aufrufen, z. B. `twitch.sendMessage`
     /// mit `{"message": "Hallo %user%"}` oder `obs.setScene` mit `{"scene": "Pause"}`.
     Call {
