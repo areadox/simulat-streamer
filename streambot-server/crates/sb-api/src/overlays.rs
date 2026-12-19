@@ -106,6 +106,14 @@ pub async fn serve(
         .into_response();
     }
     match tokio::fs::read(&file).await {
+        Ok(data) if is_html => (
+            [
+                (header::CONTENT_TYPE, mime(&file)),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            inject(&String::from_utf8_lossy(&data)),
+        )
+            .into_response(),
         Ok(data) => (
             [
                 (header::CONTENT_TYPE, mime(&file)),
@@ -116,6 +124,48 @@ pub async fn serve(
         )
             .into_response(),
         Err(_) => (StatusCode::NOT_FOUND, "Datei nicht gefunden").into_response(),
+    }
+}
+
+/// Kleines Skript für HTML-Seiten vom Server: In Overlays und Einstellseiten aus dem Repo
+/// steht überall „Streamer.bot“ – hier verbinden sie sich aber mit diesem Server, also wird
+/// der sichtbare Text angepasst. `window.STREAMBOT_SERVER` erlaubt Overlays, das zu erkennen.
+const INJECT: &str = r#"<script>
+window.STREAMBOT_SERVER = true;
+(function () {
+  const ersetze = t => t.replace(/Streamer\.bot-WebSocket/g, 'Streambot-Server').replace(/Streamer\.bot/g, 'Streambot-Server').replace(/STREAMER\.BOT/g, 'STREAMBOT-SERVER');
+  const knoten = root => {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) {
+      const p = n.parentNode && n.parentNode.nodeName;
+      if (p === 'SCRIPT' || p === 'STYLE') continue;
+      if (/Streamer\.bot|STREAMER\.BOT/.test(n.nodeValue)) n.nodeValue = ersetze(n.nodeValue);
+    }
+    if (root.querySelectorAll) for (const el of root.querySelectorAll('[title],[placeholder]')) {
+      for (const a of ['title', 'placeholder']) { const v = el.getAttribute(a); if (v && /Streamer\.bot/.test(v)) el.setAttribute(a, ersetze(v)); }
+    }
+  };
+  const los = () => {
+    // Einstellseiten: Ordnerzugriff braucht es hier nicht, Verbinden passiert von selbst
+    const ordner = document.getElementById('btnOrdner');
+    if (ordner) ordner.style.display = 'none';
+    const sb = document.getElementById('btnSb');
+    if (sb) sb.textContent = 'Neu verbinden';
+    if (/Streamer\.bot/.test(document.title)) document.title = ersetze(document.title);
+    knoten(document.body);
+    new MutationObserver(ms => { for (const m of ms) {
+      if (m.type === 'characterData') { if (/Streamer\.bot|STREAMER\.BOT/.test(m.target.nodeValue)) m.target.nodeValue = ersetze(m.target.nodeValue); }
+      else { if (m.target.nodeType === 1) knoten(m.target); }
+    } }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los); else los();
+})();
+</script>"#;
+
+fn inject(html: &str) -> String {
+    match html.find("</head>").or_else(|| html.find("<body")) {
+        Some(i) => format!("{}{INJECT}{}", &html[..i], &html[i..]),
+        None => format!("{INJECT}{html}"),
     }
 }
 
@@ -356,7 +406,15 @@ pub async fn install_bundled(
         .ok_or_else(|| err(StatusCode::NOT_FOUND, "Overlay nicht gefunden"))?;
     let target = inst.core.file_path(&name)?;
     let overwrite = q.overwrite.unwrap_or(true);
+    // Einstellungsdateien, die es noch nicht gibt, werden nach dem Kopieren auf den Streamer angepasst
+    let fresh: Vec<PathBuf> = ["alerts.json", "werbung.json"]
+        .iter()
+        .map(|f| target.join(f))
+        .filter(|p| !p.exists())
+        .collect();
+    let t2 = target.clone();
     let copied = tokio::task::spawn_blocking(move || {
+        let target = t2;
         let mut count = 0;
         copy_dir(&dir, &target, overwrite, &mut count).map(|_| count)
     })
@@ -368,8 +426,71 @@ pub async fn install_bundled(
             format!("Kopieren fehlgeschlagen: {e}"),
         )
     })?;
+    let (display, login) = streamer_name(&inst);
+    for f in fresh.iter().filter(|f| f.exists()) {
+        if let Err(e) = personalize(f, &display, &login) {
+            tracing::warn!("{} anpassen: {e:#}", f.display());
+        }
+    }
+    let bekannte = target.join("bekannte.json");
+    if name == "shoutout-overlay" && !bekannte.exists() {
+        let _ = std::fs::write(&bekannte, "{}\n");
+    }
     let added = add_actions(&inst.core, &name)?;
     Ok(Json(json!({ "copied": copied, "actions": added })))
+}
+
+/// Anzeigename und Login des Streamers: vom verbundenen Twitch-Konto, sonst vom Benutzer.
+fn streamer_name(inst: &Instance) -> (String, String) {
+    let st = inst.core.status();
+    let b = st.get("twitch").and_then(|t| t.get("broadcaster"));
+    let tw = |k: &str| {
+        b.and_then(|b| b.get(k))
+            .and_then(|v| v.as_str())
+            .map(String::from)
+    };
+    let u = inst.user.read();
+    let display = tw("name").unwrap_or_else(|| {
+        if u.display.is_empty() {
+            u.name.clone()
+        } else {
+            u.display.clone()
+        }
+    });
+    let login = tw("login").unwrap_or_else(|| u.name.clone());
+    (display, login)
+}
+
+/// Ersetzt die Beispielwerte (areadox) in frisch installierten Einstellungsdateien.
+fn personalize(file: &FsPath, display: &str, login: &str) -> anyhow::Result<()> {
+    if login.eq_ignore_ascii_case("areadox") {
+        return Ok(());
+    }
+    let mut v: Value = serde_json::from_str(&std::fs::read_to_string(file)?)?;
+    let upper = display.to_uppercase();
+    fn walk(v: &mut Value, upper: &str) {
+        match v {
+            Value::String(s) if s.contains("AREADOX") => *s = s.replace("AREADOX", upper),
+            Value::Array(a) => a.iter_mut().for_each(|x| walk(x, upper)),
+            Value::Object(o) => o.values_mut().for_each(|x| walk(x, upper)),
+            _ => {}
+        }
+    }
+    walk(&mut v, &upper);
+    // Werbe-Overlay: GitHub-Eintrag gehört areadox – für andere erst einmal aus, mit ihrem Namen
+    if let Some(list) = v.get_mut("werbungen").and_then(|w| w.as_array_mut()) {
+        for w in list.iter_mut().filter(|w| w["id"] == "github") {
+            w["github"] = json!(login);
+            w["aktiv"] = json!(false);
+        }
+        list.push(json!({
+            "id": "twitch", "aktiv": false, "farbe": "lila", "symbol": "herz",
+            "kopf": "KANAL // LIVE", "system": "STREAM_LINK", "status": "SIGNAL GEFUNDEN", "kanji": "配信",
+            "gross": format!("TWITCH.TV/{}", login.to_uppercase()), "text": "FOLLOW NICHT VERGESSEN",
+        }));
+    }
+    std::fs::write(file, serde_json::to_string_pretty(&v)? + "\n")?;
+    Ok(())
 }
 
 /// Die zu den mitgelieferten Overlays passenden Actions (JavaScript-Fassung der C#-Skripte).

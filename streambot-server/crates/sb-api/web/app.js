@@ -296,6 +296,7 @@ function formDialog(titel, felder, werte) {
     f.innerHTML = `<h2>${esc(titel)}</h2><div class="formular">` + felder.map(x => {
       const v = werte[x.name];
       if (x.type === 'checkbox') return `<label><input type="checkbox" name="${x.name}" ${v ? 'checked' : ''}> ${esc(x.label)}</label>`;
+      if (x.type === 'textarea') return `<label>${esc(x.label)}<textarea name="${x.name}" rows="8" placeholder="${esc(x.placeholder || '')}">${esc(v ?? '')}</textarea></label>`;
       if (x.type === 'select') return `<label>${esc(x.label)}<select name="${x.name}">${x.options.map(o => `<option value="${o[0]}" ${o[0] === v ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
       return `<label>${esc(x.label)}<input name="${x.name}" type="${x.type || 'text'}" value="${esc(v ?? '')}" placeholder="${esc(x.placeholder || '')}"></label>`;
     }).join('') + `</div><div class="knoepfe" style="margin-top:12px"><button value="ok" class="primaer">Speichern</button><button value="">Abbrechen</button></div>`;
@@ -463,14 +464,44 @@ function overlayUrl(pfad) {
 }
 const pfadUrl = p => p.split('/').map(encodeURIComponent).join('/');
 
+// Einstellungen der mitgelieferten Overlays: Einstellseite öffnen (verbindet sich mit diesem Server)
+const EINSTELLUNGEN = {
+  'alert-overlay': () => window.open(overlayUrl('alert-overlay/alerts-einstellungen.html'), '_blank'),
+  'werbe-overlay': () => window.open(overlayUrl('werbe-overlay/einstellungen.html'), '_blank'),
+  'shoutout-overlay': bekannteBearbeiten,
+};
+
+// Shoutout: bekannte Streamer (bekommen beim ersten Chatten automatisch einen Shoutout)
+async function bekannteBearbeiten() {
+  const datei = 'shoutout-overlay/bekannte.json';
+  let liste = {};
+  try { liste = await (await fetch(overlayBasis() + datei + '?v=' + Date.now())).json(); } catch {}
+  const text = Object.entries(liste).map(([k, v]) => v ? `${k} = ${v}` : k).join('\n');
+  const r = await formDialog('Shoutout: bekannte Streamer', [
+    { name: 'liste', type: 'textarea', label: 'Ein Streamer pro Zeile: Login-Name, optional „= Text auf der Karte“. Sie bekommen beim ersten Chatten im Stream automatisch einen Shoutout.', placeholder: 'beispielkanal = Mein Lieblings-Streamer!\nnochjemand' },
+  ], { liste: text });
+  if (!r) return;
+  const neu = {};
+  for (const zeile of r.liste.split('\n')) {
+    const [login, ...rest] = zeile.split('=');
+    const l = login.trim().replace(/^@/, '').toLowerCase();
+    if (l) neu[l] = rest.join('=').trim();
+  }
+  const res = await fetch('api/files?path=' + encodeURIComponent(datei), { method: 'POST', body: JSON.stringify(neu, null, 2) + '\n' });
+  if (!res.ok) throw new Error('Speichern fehlgeschlagen');
+  toast(`${Object.keys(neu).length} bekannte Streamer gespeichert`);
+}
+
 async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
   $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => `<div class="paket">
       <div><b>${esc(p.name)}</b>${p.installed ? ' <span class="ok">✔ installiert</span>' : ''}<small>${esc(p.description)}</small></div>
-      <button data-install="${esc(p.name)}" class="${p.installed ? '' : 'primaer'}">${p.installed ? 'Aktualisieren' : 'Installieren'}</button>
+      <div class="knoepfe" style="margin:0;flex-wrap:nowrap">${p.installed && EINSTELLUNGEN[p.name] ? `<button data-einst="${esc(p.name)}">Einstellungen</button>` : ''}
+      <button data-install="${esc(p.name)}" class="${p.installed ? '' : 'primaer'}">${p.installed ? 'Aktualisieren' : 'Installieren'}</button></div>
     </div>`).join('') : '<p class="hinweis">Keine mitgelieferten Overlays gefunden.</p>';
+  $('#overlay-paket-liste').querySelectorAll('[data-einst]').forEach(b => b.onclick = versuch(() => EINSTELLUNGEN[b.dataset.einst]()));
   $('#overlay-paket-liste').querySelectorAll('[data-install]').forEach(b => b.onclick = versuch(async () => {
     b.disabled = true;
     try {
