@@ -5,6 +5,9 @@
 // Copyright (C) 2026 areadox – GPL-3.0-or-later
 
 // ===== Bekannte Streamer: Login-Name -> eigener Text ("" = kein Text) =====
+// Bequemer: in der Weboberfläche unter Overlays → shoutout-overlay → Einstellungen pflegen.
+// Das landet in shoutout-overlay/bekannte.json und wird zusätzlich zu dieser Liste gelesen.
+const BEKANNTE_DATEI = 'shoutout-overlay/bekannte.json';
 const BEKANNTE = {
   // Beispiele – durch deine eigenen Freunde ersetzen:
   beispielkanal: 'Mein Lieblings-Streamer!',
@@ -16,6 +19,9 @@ const CHAT_NACHRICHT = true;    // Nachricht mit Link in den Chat
 const TWITCH_SHOUTOUT = true;   // offizieller Twitch-Shoutout
 
 const arg = n => (args[n] === undefined || args[n] === null ? '' : String(args[n]));
+try {
+  if (CPH.FileExists(BEKANNTE_DATEI)) Object.assign(BEKANNTE, JSON.parse(CPH.ReadFile(BEKANNTE_DATEI) || '{}'));
+} catch (e) { CPH.LogWarn(BEKANNTE_DATEI + ' nicht lesbar: ' + e.message); }
 const bekannt = login => Object.keys(BEKANNTE).find(k => k.toLowerCase() === login);
 
 function execute() {
