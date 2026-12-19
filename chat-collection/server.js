@@ -8,7 +8,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const VERSION = '0.0.11';
+const VERSION = '0.0.12';
 process.title = 'Chat Collection';
 
 // ---------------------------------------------------------------- Pfade
