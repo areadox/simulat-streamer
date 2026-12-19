@@ -112,3 +112,36 @@ textarea.ae-code[rows="14"] { min-height: 280px; }
 .cteil.aktiv { display: block; }
 .cteil h3 { color: var(--accent); font-size: 15px; margin: 18px 0 6px; }
 #live-form { max-width: 620px; }
+/* Hilfe-Wiki */
+.wiki { display: grid; grid-template-columns: 250px 1fr; gap: 24px; align-items: start; }
+.wiki-leiste { position: sticky; top: 12px; }
+.wiki-leiste input { width: 100%; margin-bottom: 8px; }
+.wiki-leiste .liste { max-height: calc(100vh - 160px); }
+.wiki-leiste .liste li { padding: 0; }
+.wiki-leiste .liste li a { display: block; padding: 6px 10px; color: var(--text); text-decoration: none; width: 100%; }
+.wiki-leiste .liste li.gruppe { padding: 12px 10px 4px; }
+.wiki-seite { max-width: 900px; line-height: 1.6; }
+.wiki-seite h2 { font-size: 24px; margin-bottom: 14px; }
+.wiki-seite h3 { color: var(--accent); font-size: 16px; margin: 24px 0 8px; }
+.wiki-seite a { color: var(--accent); }
+.wiki-pfad { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+.wiki-tipp { background: var(--panel); border-left: 3px solid var(--accent2); padding: 10px 14px; border-radius: 6px; margin: 16px 0; }
+.wiki-tipp::before { content: "Tipp: "; font-weight: 600; color: var(--accent2); }
+.wiki-code { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow: auto; font: 13px/1.5 ui-monospace, Consolas, monospace; }
+.wiki-schritte li { margin-bottom: 8px; }
+.wiki-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
+.wiki-karte { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-decoration: none; display: grid; gap: 4px; }
+.wiki-karte:hover { border-color: var(--accent); }
+.wiki-karte span { color: var(--muted); font-size: 13px; }
+.wiki-tab td { vertical-align: top; }
+.wiki-trigger, .wiki-op { border-bottom: 1px solid var(--border); padding: 8px 0; }
+.wiki-args { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.wiki-arg small { color: var(--muted); }
+.wiki-filter input { width: 100%; max-width: 400px; margin: 6px 0 4px; }
+.wiki-weiter { display: flex; justify-content: space-between; margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--border); }
+.wiki-treffer { margin-bottom: 14px; }
+.wiki-treffer p { margin: 2px 0; color: var(--muted); font-size: 14px; }
+.wiki-treffer mark { background: var(--accent2); color: #fff; border-radius: 3px; padding: 0 2px; }
+.wiki-faq dt { font-weight: 600; margin-top: 14px; }
+.wiki-faq dd { margin: 4px 0 0 0; color: var(--text); }
+@media (max-width: 800px) { .wiki { grid-template-columns: 1fr; } .wiki-leiste { position: static; } }

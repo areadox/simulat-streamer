@@ -1,0 +1,517 @@
+// Hilfe als kleines Wiki: Seiten mit Seitenleiste, Suche und Links (#hilfe/<seite>).
+// Die Nachschlage-Seiten (Trigger, Schritte, Funktionen) werden aus dem laufenden Server erzeugt
+// und sind deshalb immer aktuell.
+'use strict';
+
+const Wiki = (() => {
+  const c = s => `<code>${esc(s)}</code>`;
+  const link = (id, text) => `<a href="#hilfe/${id}">${esc(text)}</a>`;
+  const tipp = html => `<div class="wiki-tipp">${html}</div>`;
+  const tabelle = (kopf, zeilen) => `<table class="tabelle wiki-tab"><thead><tr>${kopf.map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>${zeilen.map(z => `<tr>${z.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const block = text => `<pre class="wiki-code">${esc(text)}</pre>`;
+  let eventArgs = null;   // Beispiel-Argumente der Twitch-Ereignisse vom Server
+
+  // ---------- Seiten ----------
+  // text: HTML oder Funktion, die HTML liefert (für erzeugte Seiten)
+  const SEITEN = [
+    // Los geht's
+    { id: 'start', gruppe: 'Los geht’s', titel: 'Willkommen', text: () => `
+      <p>Der <b>Streambot-Server</b> ist ein Nachbau von Streamer.bot, der ohne Windows im Hintergrund auf einem Server läuft. Er reagiert auf Ereignisse aus Twitch, OBS und dem Chat und führt dann <b>Actions</b> aus: Chatnachrichten schicken, Overlays ansteuern, Sounds abspielen, Szenen wechseln, Punkte verteilen und vieles mehr.</p>
+      <h3>So hängt alles zusammen</h3>
+      <p><b>Ereignis</b> (z. B. jemand folgt) → <b>Trigger</b> einer Action passt → die <b>Schritte</b> der Action laufen nacheinander ab.</p>
+      <div class="wiki-karten">
+        ${[['erste-schritte', 'Erste Schritte', 'In 10 Minuten zur ersten eigenen Action'],
+           ['actions', 'Actions', 'Trigger, Schritte und Platzhalter verstehen'],
+           ['overlays', 'Overlays', 'Alerts, Shoutouts und Werbung in OBS'],
+           ['community', 'Community', 'Punkte, Zitate, Discord, Gruppen'],
+           ['skripte', 'Skripte', 'JavaScript mit dem CPH-Objekt'],
+           ['probleme', 'Häufige Probleme', 'Wenn etwas nicht klappt']]
+          .map(([id, t, d]) => `<a class="wiki-karte" href="#hilfe/${id}"><b>${t}</b><span>${d}</span></a>`).join('')}
+      </div>
+      <p class="hinweis">Oben links kannst du alle Seiten durchsuchen. Die Seiten unter „Nachschlagen“ werden direkt aus dem Server erzeugt und zeigen immer den aktuellen Stand.</p>` },
+
+    { id: 'erste-schritte', gruppe: 'Los geht’s', titel: 'Erste Schritte', text: `
+      <ol class="wiki-schritte">
+        <li><b>Twitch verbinden:</b> Tab <i>Übersicht</i> → bei <i>Kanal</i> auf <i>anmelden</i>. Den angezeigten Code auf <a href="https://www.twitch.tv/activate" target="_blank" rel="noopener">twitch.tv/activate</a> eingeben. Mehr unter ${link('twitch', 'Twitch verbinden')}.</li>
+        <li><b>OBS verbinden</b> (optional): IP des Streaming-PCs, Port 4455 und Passwort eintragen, siehe ${link('obs', 'OBS verbinden')}.</li>
+        <li><b>Overlays installieren:</b> Tab <i>Overlays</i> → <i>Installieren</i>, Adresse kopieren und in OBS als Browserquelle einfügen. Siehe ${link('overlays', 'Overlays')}.</li>
+        <li><b>Erste Action bauen:</b> Tab <i>Actions</i> → <i>+ Neue Action</i>.
+          <ul>
+            <li>Bei <i>Trigger</i> auf <i>+ Trigger</i> klicken und „Follow“ wählen.</li>
+            <li>Bei <i>Schritte</i> auf <i>+ Schritt</i> → Vorlage „Chatnachricht senden“, Text: ${c('Danke für den Follow, %user%!')}</li>
+            <li><i>Speichern</i>.</li>
+          </ul></li>
+        <li><b>Testen:</b> Tab <i>Übersicht</i> → <i>Test-Ereignis</i> → „Follow“. Im Chat erscheint die Nachricht, im Tab <i>Live-Log</i> siehst du, was passiert ist.</li>
+      </ol>
+      ${tipp('Du kommst von Streamer.bot? Lies ' + link('umstieg', 'Von Streamer.bot umsteigen') + '. Fast alles heißt gleich.')}` },
+
+    { id: 'oberflaeche', gruppe: 'Los geht’s', titel: 'Die Weboberfläche', text: () => tabelle(['Tab', 'Wofür'], [
+        ['Übersicht', 'Verbindungen zu Twitch und OBS, Test-Ereignisse, Export/Import, dein Konto und WebSocket-Passwort'],
+        ['Overlays', 'Fertige Overlays installieren, eigene hochladen, Adressen für OBS kopieren. ' + link('overlays', 'Mehr')],
+        ['Actions', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr')],
+        ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr')],
+        ['Timer', 'Actions regelmäßig auslösen. ' + link('timer', 'Mehr')],
+        ['Community', 'Punkte, Zitate, Discord, Nutzergruppen. ' + link('community', 'Mehr')],
+        ['Variablen', 'Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
+        ['Live-Log', 'Alles, was gerade passiert: Ereignisse, ausgeführte Actions, Fehler'],
+        ['Hilfe', 'Dieses Wiki'],
+        ['Benutzer', 'Nur für Admins: weitere Streamer anlegen. ' + link('benutzer', 'Mehr')],
+      ]) },
+
+    // Verbindungen
+    { id: 'twitch', gruppe: 'Verbindungen', titel: 'Twitch verbinden', text: `
+      <p>Der Server meldet sich per <b>Gerätecode</b> an, du brauchst also keinen Browser auf dem Server.</p>
+      <ol class="wiki-schritte">
+        <li>Tab <i>Übersicht</i> → Karte <i>Twitch</i> → bei <b>Kanal</b> auf <i>anmelden</i>.</li>
+        <li>Es erscheint ein Code. Öffne <a href="https://www.twitch.tv/activate" target="_blank" rel="noopener">twitch.tv/activate</a>, gib ihn ein und erlaube den Zugriff.</li>
+        <li>Optional ein <b>Bot-Konto</b> genauso anmelden. Am besten in einem privaten Browserfenster, in dem du mit dem Bot angemeldet bist. Ohne Bot schreibt der Server mit deinem Kanal.</li>
+      </ol>
+      <h3>Hinweis „Berechtigungen fehlen“</h3>
+      <p>Neue Funktionen brauchen manchmal weitere Twitch-Rechte. Dann erscheint in der Übersicht <i>Kanal neu anmelden</i>. Einmal neu anmelden, fertig; alles andere bleibt erhalten.</p>
+      <h3>Für den Admin: die Twitch-Anwendung</h3>
+      <p>Einmalig für den ganzen Server: Auf <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> eine Anwendung registrieren (Redirect-URL ${c('http://localhost')}, Client-Typ <i>Öffentlich</i>) und die Client-ID in der ${c('.env')} als ${c('TWITCH_CLIENT_ID')} eintragen.</p>
+      ${tipp('Welche Ereignisse von Twitch kommen, siehst du unter ' + link('trigger', 'Trigger') + '.')}` },
+
+    { id: 'obs', gruppe: 'Verbindungen', titel: 'OBS verbinden', text: `
+      <ol class="wiki-schritte">
+        <li>In OBS: <i>Werkzeuge → WebSocket-Servereinstellungen</i> → <i>WebSocket-Server aktivieren</i>. Port ist normalerweise 4455. Unter <i>Verbindungsinformationen anzeigen</i> steht das Passwort.</li>
+        <li>In der Weboberfläche: <i>Übersicht</i> → Karte <i>OBS</i> → IP-Adresse des Streaming-PCs, Port und Passwort eintragen.</li>
+        <li>Die Windows-Firewall muss Port 4455 im Heimnetz erlauben.</li>
+      </ol>
+      <p>Danach kannst du in Actions Szenen wechseln, Quellen ein- und ausblenden, Filter schalten oder jede andere OBS-Anfrage schicken (${c('obs.request')}). Siehe ${link('funktionen', 'Funktionen')} → OBS.</p>
+      ${tipp('Der Server verbindet sich nach einem OBS-Neustart von selbst wieder.')}` },
+
+    { id: 'websocket', gruppe: 'Verbindungen', titel: 'WebSocket für Overlays', text: `
+      <p>Overlays verbinden sich wie bei Streamer.bot per WebSocket mit dem Server, Port <b>8080</b>. Alle Overlays und Tools, die mit Streamer.bot reden, funktionieren auch hier.</p>
+      ${tabelle(['Anfrage', 'Was sie tut'], [
+        [c('Authenticate'), 'Anmelden mit dem WebSocket-Passwort'],
+        [c('Subscribe') + ' / ' + c('UnSubscribe'), 'Ereignisse abonnieren, z. B. ' + c('{"Twitch": ["Follow"]}')],
+        [c('DoAction'), 'Action nach Name oder ID starten, mit Argumenten'],
+        [c('GetActions') + ', ' + c('GetCommands') + ', ' + c('GetGlobals') + ', ' + c('GetGlobal'), 'Listen abfragen'],
+        [c('GetEvents') + ', ' + c('GetInfo') + ', ' + c('GetBroadcaster'), 'Infos zum Server und Kanal'],
+        [c('SendMessage'), 'Chatnachricht senden'],
+        [c('ExecuteCodeTrigger'), 'Löst den Trigger <i>Custom.CodeTrigger</i> aus'],
+      ])}
+      <h3>Mehrere Benutzer</h3>
+      <p>Damit ein Overlay zum richtigen Streamer gehört, verbindet es sich mit ${c('ws://<server>:8080/u/<name>')} oder meldet sich mit dem eigenen WebSocket-Passwort an. Die Adressen im Tab <i>Overlays</i> enthalten das schon (${c('endpoint=/u/<name>')}).</p>` },
+
+    // Actions bauen
+    { id: 'actions', gruppe: 'Actions bauen', titel: 'Actions: Grundlagen', text: `
+      <p>Eine <b>Action</b> besteht aus:</p>
+      <ul>
+        <li><b>Triggern</b>: Wann soll sie laufen? Zum Beispiel bei einem Follow, einem Chatbefehl oder alle 10 Minuten. Eine Action kann mehrere Trigger haben. ${link('trigger', 'Alle Trigger')}</li>
+        <li><b>Schritten</b> (Sub-Actions): Was soll passieren? Sie laufen von oben nach unten ab. ${link('schritte', 'Alle Schritte')}</li>
+        <li><b>Argumenten</b>: Daten zum Ereignis, z. B. wer gefolgt hat. Du nutzt sie als ${link('platzhalter', 'Platzhalter')} wie ${c('%user%')}.</li>
+      </ul>
+      <h3>Gruppe und Warteschlange</h3>
+      <p>Die <b>Gruppe</b> sortiert Actions nur in der Liste. Eine <b>Warteschlange</b> sorgt dafür, dass Actions mit demselben Warteschlangen-Namen nacheinander laufen statt gleichzeitig, z. B. damit Alerts sich nicht überlappen. Leer = parallel.</p>
+      <h3>Eine Action aus einer anderen starten</h3>
+      <p>Mit dem Schritt <i>Andere Action starten</i> oder ${c('CPH.RunAction("Name")')}. Die Argumente werden mitgegeben.</p>
+      <h3>Action vorzeitig beenden</h3>
+      <p>Schritt <i>Action beenden</i>, oder im Skript ${c('return false')}.</p>` },
+
+    { id: 'editor', gruppe: 'Actions bauen', titel: 'Der Action-Editor', text: `
+      <ul>
+        <li><b>+ Trigger</b> öffnet die Auswahl mit Suche. Mit <b>+ Filter</b> am Trigger läuft die Action nur, wenn ein Argument passt, z. B. bei Kanalpunkten nur für die Belohnung „Hydrate“ (${c('rewardName = Hydrate')}).</li>
+        <li><b>+ Schritt</b> bietet alle Schritt-Typen, alle Funktionen (Twitch, OBS, Sound, Punkte …) und fertige <b>Vorlagen</b>.</li>
+        <li>Mit den Pfeilen änderst du die Reihenfolge, das Häkchen schaltet einen Schritt aus, ohne ihn zu löschen.</li>
+        <li><i>Wenn … dann … sonst</i> und <i>Schleife</i> haben eigene Bereiche, in die du weitere Schritte legst.</li>
+        <li>Der Schalter <b>JSON</b> zeigt die ganze Action als Text. Praktisch zum Kopieren oder für Dinge, die der Editor (noch) nicht anbietet.</li>
+        <li><b>Ausführen</b> startet die Action sofort zum Testen (ohne Ereignis-Argumente).</li>
+      </ul>
+      ${tipp('Teste mit <i>Übersicht → Test-Ereignis</i>, dann hast du echte Argumente wie %user%. Im <i>Live-Log</i> siehst du jeden Schritt und Fehler.')}` },
+
+    { id: 'platzhalter', gruppe: 'Actions bauen', titel: 'Platzhalter und Argumente', text: `
+      <p>In fast jedem Textfeld kannst du Platzhalter verwenden. Sie werden beim Ausführen ersetzt:</p>
+      ${tabelle(['Schreibweise', 'Wird ersetzt durch', 'Beispiel'], [
+        [c('%name%'), 'ein Argument der Action', c('Danke %user% für %bits% Bits!')],
+        [c('~name~'), 'eine dauerhaft gespeicherte globale Variable', c('Tode heute: ~tode~')],
+      ])}
+      <p>Gibt es das Argument nicht, bleibt der Text unverändert stehen (z. B. ${c('%gibtsnicht%')}).</p>
+      <h3>Woher kommen Argumente?</h3>
+      <ul>
+        <li>Vom <b>Ereignis</b>: Welche es gibt, steht bei jedem ${link('trigger', 'Trigger')}.</li>
+        <li>Von <b>Chatbefehlen</b>: ${c('%input0%')}, ${c('%rawInput%')} usw., siehe ${link('befehle', 'Befehle')}.</li>
+        <li>Von <b>Schritten</b>: z. B. <i>Zufallszahl</i> oder <i>URL abrufen</i> schreiben ihr Ergebnis in ein Argument (Feld „in Argument“). Funktionen haben das Feld <i>Ergebnis in</i>.</li>
+        <li>Von <b>DoAction</b> über WebSocket oder von ${c('CPH.SetArgument')} im Skript.</li>
+      </ul>
+      <h3>Die wichtigsten Argumente</h3>
+      ${tabelle(['Argument', 'Bedeutung'], [
+        [c('user'), 'Anzeigename (z. B. „Anna_99“)'], [c('userName'), 'Login-Name, klein (z. B. „anna_99“)'], [c('userId'), 'Twitch-ID'],
+        [c('message'), 'Chatnachricht'], [c('bits'), 'Anzahl Bits'], [c('viewers'), 'Zuschauer beim Raid'], [c('tier'), 'Abo-Stufe'],
+        [c('rewardName') + ', ' + c('rawInput'), 'Kanalpunkte-Belohnung und eingegebener Text'],
+      ])}` },
+
+    { id: 'bedingungen', gruppe: 'Actions bauen', titel: 'Bedingungen und Schleifen', text: () => `
+      <p>Der Schritt <b>Wenn … dann … sonst</b> vergleicht zwei Werte. Beide dürfen Platzhalter enthalten. Groß- und Kleinschreibung ist egal; sind beide Werte Zahlen, wird als Zahl verglichen.</p>
+      ${tabelle(['Vergleich', 'Bedeutung'], [
+        ['ist gleich / ist nicht gleich', c('equals') + ' / ' + c('notEquals')], ['enthält / enthält nicht', c('contains') + ' / ' + c('notContains')],
+        ['beginnt mit / endet mit', c('startsWith') + ' / ' + c('endsWith')], ['größer, kleiner (oder gleich)', c('greaterThan') + ', ' + c('lessThan') + ', ' + c('greaterOrEqual') + ', ' + c('lessOrEqual')],
+        ['ist leer / ist nicht leer', c('isEmpty') + ' / ' + c('isNotEmpty')], ['passt auf Regex', c('regex') + ', z. B. ' + c('^!(hi|hallo)')],
+      ])}
+      <h3>Beispiel: nur große Cheers</h3>
+      ${block('Trigger: Bits (Cheer)\nWenn  %bits%  größer oder gleich  1000\n  dann: Sound abspielen  jubel.mp3\n  sonst: Chatnachricht  Danke für %bits% Bits, %user%!')}
+      <h3>Schleife</h3>
+      <p><b>Schleife (solange …)</b> wiederholt ihre Schritte, solange der Vergleich stimmt (höchstens „höchstens Durchläufe“-mal). Mit <i>Schleife verlassen</i> brichst du vorher ab. Den Zähler erhöhst du z. B. mit einem Skript oder einer globalen Variable.</p>` },
+
+    { id: 'befehle', gruppe: 'Actions bauen', titel: 'Chatbefehle', text: `
+      <p>Tab <i>Befehle</i> → <i>+ Neuer Befehl</i>. Ein Befehl hat einen Namen, einen oder mehrere Auslöser (${c('!discord')}, ${c('!dc')}), Rechte und einen Cooldown.</p>
+      <p>Dann in einer Action den Trigger <b>Chatbefehl</b> wählen und den Befehl auswählen.</p>
+      ${tabelle(['Argument', 'Inhalt bei „!so Anna toll“'], [
+        [c('command'), c('!so')], [c('commandName'), 'Name des Befehls'], [c('rawInput'), c('Anna toll')],
+        [c('input0') + ', ' + c('input1') + ' …', c('Anna') + ', ' + c('toll')], [c('inputCount'), '2'],
+        [c('user') + ', ' + c('userName') + ', ' + c('message') + ' …', 'wie bei der Chatnachricht'],
+      ])}
+      <h3>Rechte</h3>
+      <p><i>Alle</i>, <i>Abonnenten</i>, <i>VIPs</i>, <i>Moderatoren</i>, <i>Nur Kanal</i>. Höhere Rollen dürfen immer auch das, was niedrigere dürfen.</p>
+      <h3>Cooldown</h3>
+      <p>Gesamt (für alle) und pro Nutzer, jeweils in Sekunden.</p>
+      ${tipp('Eingebaute Befehle wie !punkte, !top und !zitat kommen aus dem Tab <i>Community</i> und müssen nicht angelegt werden. Siehe ' + link('community', 'Community') + '.')}` },
+
+    { id: 'timer', gruppe: 'Actions bauen', titel: 'Timer', text: `
+      <p>Tab <i>Timer</i> → <i>+ Neuer Timer</i>. Entweder ein <b>Abstand in Sekunden</b> (z. B. 900 = alle 15 Minuten) oder ein <b>Cron-Ausdruck</b> für feste Zeiten (6 Felder: Sekunde Minute Stunde Tag Monat Wochentag, in deiner Ortszeit).</p>
+      ${tabelle(['Cron', 'Bedeutung'], [[c('0 */15 * * * *'), 'alle 15 Minuten (Sekunde 0)'], [c('0 0 20 * * Fri'), 'freitags um 20:00'], [c('0 30 * * * *'), 'jede Stunde um :30']])}
+      <p>In der Action den Trigger <b>Timer abgelaufen</b> wählen und den Timer auswählen. Argumente: ${c('timerName')}, ${c('timerId')}, ${c('timerInterval')}.</p>
+      ${tipp('Soll ein Timer nur während des Streams laufen? Am Anfang der Action eine Bedingung auf eine Variable prüfen, die eine zweite Action bei <i>Stream startet</i> / <i>Stream endet</i> setzt.')}` },
+
+    { id: 'variablen', gruppe: 'Actions bauen', titel: 'Globale Variablen', text: `
+      <p>Globale Variablen behalten ihren Wert über Actions hinweg, z. B. für Zähler. <b>Dauerhafte</b> Variablen überstehen einen Neustart, <b>flüchtige</b> nicht.</p>
+      <ul>
+        <li>Schritte <i>Globale Variable setzen</i> und <i>Globale Variable lesen</i> (liest in ein Argument).</li>
+        <li>Platzhalter ${c('~name~')} für dauerhafte Variablen direkt im Text.</li>
+        <li>Im Skript: ${c('CPH.GetGlobalVar("tode")')}, ${c('CPH.SetGlobalVar("tode", 5)')}.</li>
+        <li>Overlays lesen sie per WebSocket mit ${c('GetGlobal')}.</li>
+      </ul>
+      <h3>Beispiel: Todeszähler</h3>
+      ${block('function execute() {\n  const n = (CPH.GetGlobalVar("tode") || 0) + 1;\n  CPH.SetGlobalVar("tode", n);\n  CPH.SendMessage("Tod Nummer " + n + " 💀");\n  return true;\n}')}` },
+
+    { id: 'skripte', gruppe: 'Actions bauen', titel: 'Skripte (JavaScript)', text: () => `
+      <p>Für alles, was mit Schritten zu umständlich ist, gibt es den Schritt <b>Skript</b>. Statt C# wie bei Streamer.bot schreibst du <b>JavaScript</b>. Das Objekt ${c('CPH')} und die Argumente in ${c('args')} gibt es wie gewohnt.</p>
+      ${block('function execute() {\n  const wer = args.user;\n  const wurf = CPH.Between(1, 6);\n  CPH.SendMessage(wer + " würfelt eine " + wurf);\n  CPH.SetArgument("wurf", wurf);   // für spätere Schritte: %wurf%\n  return true;                      // false = Action beenden\n}')}
+      <ul>
+        <li>Alles läuft der Reihe nach; ${c('CPH.Wait(1000)')} wartet eine Sekunde.</li>
+        <li>${c('console.log(...)')} und ${c('CPH.LogInfo(...)')} schreiben ins Live-Log.</li>
+        <li>Jede Funktion aus ${link('funktionen', 'Funktionen')} erreichst du mit ${c('CPH.Call("name", {…})')}.</li>
+        <li>Dateien nur im eigenen Dateiordner (${c('CPH.ReadFile')}, ${c('CPH.WriteFile')}).</li>
+      </ul>
+      <p>Alle Befehle stehen unter ${link('cph', 'CPH-Befehle')}.</p>` },
+
+    // Overlays & Sounds
+    { id: 'overlays', gruppe: 'Overlays & Sounds', titel: 'Overlays', text: `
+      <p>Der Server liefert Overlays selbst aus, ein eigener Webserver ist nicht nötig.</p>
+      <ol class="wiki-schritte">
+        <li>Tab <i>Overlays</i> → bei <i>Fertige Overlays</i> auf <b>Installieren</b> (Alert, Shoutout, Werbung, Sound). Die passenden Actions werden mit angelegt.</li>
+        <li>Unter <i>Deine Overlay-Adressen für OBS</i> die Adresse <b>kopieren</b> und in OBS als <b>Browserquelle</b> einfügen. Server, Port und dein Benutzer stehen schon drin.</li>
+        <li>Mit <b>Einstellungen</b> öffnest du die Einstellseite des Overlays. Sie speichert direkt auf dem Server.</li>
+        <li>Testen: <i>Übersicht → Test-Ereignis → Follow</i>.</li>
+      </ol>
+      <h3>Eigene Overlays</h3>
+      <p>Dateien oder ganze Ordner auf das Upload-Feld ziehen. HTML-Seiten bekommen automatisch eine Adresse mit Verbindungsdaten. Dein Overlay verbindet sich mit ${c('ws://host:port' + '/u/<name>')} (Parameter ${c('host')}, ${c('port')}, ${c('endpoint')}, ${c('passwort')} in der Adresse) und abonniert Ereignisse wie bei Streamer.bot. Siehe ${link('websocket', 'WebSocket für Overlays')}.</p>
+      <h3>Aktualisieren</h3>
+      <p><b>Aktualisieren</b> holt neue Versionen der HTML-Dateien. Deine Einstellungen und eigene Sounds bleiben erhalten.</p>
+      ${tipp('Ändert sich dein WebSocket-Passwort, musst du die Adressen in OBS neu eintragen.')}` },
+
+    { id: 'sounds', gruppe: 'Overlays & Sounds', titel: 'Sounds', text: `
+      <p>Der Server selbst hat keine Lautsprecher. Sounds laufen deshalb über das <b>Sound-Overlay</b> als Browserquelle in OBS.</p>
+      <ol class="wiki-schritte">
+        <li>Tab <i>Overlays</i> → <i>sound-overlay</i> installieren und die Adresse in OBS als Browserquelle einfügen. Dort <b>„Audio über OBS steuern“</b> anhaken.</li>
+        <li>Sounds (mp3, wav, ogg) in den Ordner ${c('sound-overlay/sounds')} hochladen.</li>
+        <li>In einer Action den Schritt <b>Sound abspielen</b> nehmen und die Datei auswählen.</li>
+      </ol>
+      <p>Mit <i>warten, bis der Sound fertig ist</i> laufen die nächsten Schritte erst danach. Im Skript: ${c('CPH.PlaySound("tada.mp3", 0.8, true)')}, alle stoppen mit ${c('CPH.StopAllSounds()')}.</p>
+      ${tipp('Kein Ton? Prüfe, ob die Browserquelle in OBS aktiv ist und im Audiomixer nicht stumm. Ohne geöffnetes Sound-Overlay meldet der Schritt nach ein paar Sekunden „nicht abgespielt“.')}` },
+
+    // Community
+    { id: 'community', gruppe: 'Community', titel: 'Punkte', text: `
+      <p>Zuschauer sammeln Punkte fürs Chatten und Zuschauen. Alles im Tab <i>Community → Punkte</i>.</p>
+      <ul>
+        <li><b>Standard:</b> 1 Punkt pro Nachricht (höchstens einmal pro Minute), 5 Punkte alle 5 Minuten fürs Dabeisein, nur während des Streams.</li>
+        <li><b>Boni</b> für Follow, Abo, verschenkte Abos, Bits (pro 100) und Raids.</li>
+        <li>Unter <i>Einstellungen</i> kannst du alles ändern, auch den Namen (z. B. „Kekse“).</li>
+      </ul>
+      <h3>Im Chat</h3>
+      ${tabelle(['Befehl', 'Antwort'], [[c('!punkte'), 'eigene Punkte, Platz und Zuschauzeit'], [c('!punkte name'), 'die von jemand anderem'], [c('!top'), 'die Bestenliste']])}
+      <h3>In Actions</h3>
+      <p>Funktionen ${c('points.add')}, ${c('points.get')}, ${c('points.set')}, ${c('points.top')} oder im Skript:</p>
+      ${block('// Kanalpunkte-Belohnung „100 Kekse kaufen“\nfunction execute() {\n  const neu = CPH.AddPoints(args.userName, 100);\n  CPH.SendMessage(args.user + " hat jetzt " + neu + " Kekse");\n  return true;\n}')}
+      ${tipp('Die Zuschauzeit kommt aus der Zuschauerliste von Twitch. Ohne sie zählt, wer in den letzten 15 Minuten geschrieben hat.')}` },
+
+    { id: 'zitate', gruppe: 'Community', titel: 'Zitate', text: `
+      <p>Lustige Sprüche aus dem Stream sammeln. Verwaltet im Tab <i>Community → Zitate</i>.</p>
+      ${tabelle(['Im Chat', 'Was passiert'], [
+        [c('!zitat'), 'zufälliges Zitat'], [c('!zitat 12'), 'Zitat Nummer 12'], [c('!zitat Pizza'), 'zufälliges Zitat mit „Pizza“'],
+        [c('!zitat add Das war Absicht! - Anna'), 'speichert ein Zitat von Anna (ohne „- Name“: von dir)'], [c('!zitat del 12'), 'löscht Nummer 12'],
+      ])}
+      <p>Wer hinzufügen und löschen darf, stellst du in den Einstellungen ein (Standard: Moderatoren). Das aktuelle Spiel wird automatisch mitgespeichert.</p>
+      <p>In Actions: ${c('quotes.format')} liefert ein fertiges Zitat als Text, im Skript ${c('CPH.GetRandomQuote()')} und ${c('CPH.AddQuote(text, autor)')}.</p>` },
+
+    { id: 'discord', gruppe: 'Community', titel: 'Discord', text: `
+      <h3>Webhook anlegen</h3>
+      <ol class="wiki-schritte">
+        <li>In Discord: Kanal bearbeiten → <i>Integrationen</i> → <i>Webhooks</i> → <i>Neuer Webhook</i> → <i>Webhook-URL kopieren</i>.</li>
+        <li>Tab <i>Community → Discord</i> → <i>+ Webhook hinzufügen</i>, Namen vergeben (z. B. „Ankündigungen“) und URL einfügen.</li>
+        <li><i>Test</i> schickt eine Probenachricht.</li>
+      </ol>
+      <h3>Live-Meldung</h3>
+      <p>Anhaken, und beim Streamstart geht automatisch eine Nachricht mit Karte (Titel, Spiel, Vorschaubild) raus. Höchstens einmal in 30 Minuten, falls der Stream kurz abbricht. Platzhalter im Text: ${c('{name}')} ${c('{titel}')} ${c('{spiel}')} ${c('{url}')} ${c('{login}')}.</p>
+      <h3>Aus Actions</h3>
+      <p>Funktion ${c('discord.send')} mit ${c('webhook')} = Name des Webhooks und ${c('content')}, optional mit Karte (${c('title')}, ${c('description')}, ${c('image')}, ${c('color')}). Im Skript: ${c('CPH.DiscordPostTextToWebhook("Ankündigungen", "Text")')}.</p>
+      ${tipp('Die Webhook-URL ist wie ein Passwort: Wer sie hat, kann in deinen Kanal schreiben.')}` },
+
+    { id: 'gruppen', gruppe: 'Community', titel: 'Nutzergruppen', text: `
+      <p>Gruppen sind Listen von Zuschauern, z. B. „Stammzuschauer“, „Mitspieler“ oder „kein Shoutout“. Tab <i>Community → Nutzergruppen</i>.</p>
+      <p>Abfragen in Actions mit der Funktion ${c('groups.has')} (Ergebnis in ein Argument, dann <i>Wenn … ist gleich true</i>) oder im Skript:</p>
+      ${block('function execute() {\n  if (CPH.UserInGroup(args.userName, "Stammzuschauer")) {\n    CPH.SendMessage("Willkommen zurück, " + args.user + " ❤");\n  }\n  return true;\n}')}
+      <p>Nutzer aufnehmen geht auch per Action, z. B. als Kanalpunkte-Belohnung: ${c('CPH.AddUserToGroup(args.userName, "Mitspieler")')}.</p>` },
+
+    // Server
+    { id: 'benutzer', gruppe: 'Server', titel: 'Mehrere Benutzer', text: `
+      <p>Ein Server kann mehrere Streamer bedienen. Jeder hat eigene Actions, Befehle, Timer, Variablen, Punkte, Overlays und eigene Verbindungen zu Twitch und OBS.</p>
+      <ol class="wiki-schritte">
+        <li>Als Admin: Tab <i>Benutzer</i> → <i>+ Neuer Benutzer</i>, Name und Passwort vergeben.</li>
+        <li>Der neue Benutzer meldet sich an, verbindet Twitch und OBS und installiert seine Overlays.</li>
+        <li>Optional unter <i>Übersicht → Mein Konto</i> ein eigenes <b>WebSocket-Passwort</b> setzen. Jedes Passwort darf nur einmal vorkommen.</li>
+      </ol>
+      <p>Gelöschte Benutzer verschwinden aus der Liste, ihre Daten bleiben auf dem Server liegen.</p>` },
+
+    { id: 'sichern', gruppe: 'Server', titel: 'Sichern und Umziehen', text: `
+      <ul>
+        <li><b>Export:</b> <i>Übersicht → Exportieren</i> speichert Actions, Befehle, Timer und Variablen als JSON-Datei.</li>
+        <li><b>Import:</b> <i>Übersicht → Importieren</i>. Auch fertige Pakete wie ${c('scripts/areadox-overlays.json')}.</li>
+        <li><b>Alles sichern:</b> den Ordner ${c('streambot-server/data/')} auf der VM kopieren. Darin liegen Datenbanken, Overlays und Sounds aller Benutzer.</li>
+      </ul>
+      <h3>Update</h3>
+      ${block('cd ~/streamer-hilfen && git pull\ncd streambot-server && docker compose up -d --build')}
+      <p>Daten und Einstellungen bleiben dabei erhalten.</p>` },
+
+    { id: 'umstieg', gruppe: 'Server', titel: 'Von Streamer.bot umsteigen', text: () => `
+      ${tabelle(['Streamer.bot', 'Hier'], [
+        ['Actions, Trigger, Sub-Actions', 'gleich, im Tab <i>Actions</i>'],
+        ['C#-Code', 'JavaScript, ' + c('CPH') + ' und ' + c('args') + ' wie gewohnt. ' + link('skripte', 'Skripte')],
+        ['%argument%, ~global~', 'gleich. ' + link('platzhalter', 'Platzhalter')],
+        ['Commands', 'Tab <i>Befehle</i>'], ['Timed Actions', 'Tab <i>Timer</i>'],
+        ['WebSocket-Server (Port 8080)', 'gleich, Overlays laufen unverändert'],
+        ['Punkte/Zitate-Erweiterungen', 'eingebaut. ' + link('community', 'Community')],
+        ['Sounds', 'über das Sound-Overlay. ' + link('sounds', 'Sounds')],
+        ['User Groups', 'Nutzergruppen. ' + link('gruppen', 'Nutzergruppen')],
+        ['YouTube, Kick, Speaker.bot …', 'noch nicht'],
+      ])}` },
+
+    { id: 'probleme', gruppe: 'Server', titel: 'Häufige Probleme', text: `
+      <dl class="wiki-faq">
+        <dt>Die Action läuft nicht.</dt>
+        <dd>Ist die Action <i>und</i> der Trigger eingeschaltet? Passt der Filter? Im <i>Live-Log</i> siehst du, ob das Ereignis überhaupt ankommt. Mit <i>Test-Ereignis</i> prüfen.</dd>
+        <dt>Im Chat kommt nichts an.</dt>
+        <dd>Twitch in der <i>Übersicht</i> verbunden? Zeigt sie „Berechtigungen fehlen“, einmal <i>Kanal neu anmelden</i>.</dd>
+        <dt>Das Overlay zeigt nichts.</dt>
+        <dd>Adresse frisch aus dem Tab <i>Overlays</i> kopieren (nach einer Passwort-Änderung nötig). In OBS die Browserquelle mit Rechtsklick → <i>Interagieren</i> öffnen; oben steht oft der Verbindungsstatus. Ist Port 8080 von OBS aus erreichbar?</dd>
+        <dt>OBS verbindet sich nicht.</dt>
+        <dd>WebSocket-Server in OBS eingeschaltet? Richtige IP des Streaming-PCs? Windows-Firewall für Port 4455 im privaten Netzwerk erlauben.</dd>
+        <dt>Kein Ton.</dt>
+        <dd>Siehe ${link('sounds', 'Sounds')}: Sound-Overlay als Browserquelle aktiv und „Audio über OBS steuern“ an?</dd>
+        <dt>Punkte werden nicht mehr.</dt>
+        <dd>Standardmäßig gibt es Punkte nur während des Streams. Unter <i>Community → Punkte → Einstellungen</i> lässt sich das ändern.</dd>
+        <dt>Skriptfehler.</dt>
+        <dd>Die Meldung steht im <i>Live-Log</i> mit Zeilennummer. Häufig: Tippfehler im Namen eines CPH-Befehls (Groß-/Kleinschreibung zählt).</dd>
+      </dl>` },
+
+    // Nachschlagen (erzeugt)
+    { id: 'trigger', gruppe: 'Nachschlagen', titel: 'Trigger', text: () => triggerSeite() },
+    { id: 'schritte', gruppe: 'Nachschlagen', titel: 'Schritte (Sub-Actions)', text: () => schritteSeite() },
+    { id: 'funktionen', gruppe: 'Nachschlagen', titel: 'Funktionen', text: () => funktionenSeite() },
+    { id: 'cph', gruppe: 'Nachschlagen', titel: 'CPH-Befehle', text: () => cphSeite() },
+  ];
+
+  // ---------- erzeugte Seiten ----------
+  const EXTRA_ARGS = {
+    'Command.Triggered': { command: '!so', commandName: 'Shoutout', rawInput: 'anna toll', input0: 'anna', input1: 'toll', inputCount: 2, user: 'Beispiel', userName: 'beispiel', message: '!so anna toll' },
+    'Timer.Elapsed': { timerName: 'Werbung', timerId: '…', timerInterval: 900 },
+    'Custom.CodeTrigger': { triggerName: 'meinTrigger', '…': 'alles, was mitgeschickt wurde' },
+    'Obs.SceneChanged': { sceneName: 'Szene 2' },
+  };
+  function triggerSeite() {
+    const AE = ActionEditor;
+    const alle = Object.assign({}, eventArgs || {}, EXTRA_ARGS);
+    if (!alle['Twitch.FirstWord'] && alle['Twitch.ChatMessage']) alle['Twitch.FirstWord'] = alle['Twitch.ChatMessage'];
+    let h = `<p>Ein Trigger legt fest, <b>wann</b> eine Action läuft. Bei jedem steht, welche Argumente er mitbringt (mit Beispielwerten). Die nutzt du als ${c('%name%')}.</p>
+      <p>Mit einem <b>Filter</b> läuft die Action nur, wenn ein Argument einen bestimmten Wert hat, z. B. ${c('rewardName = Hydrate')}. ${c('Twitch.*')} passt auf alle Twitch-Ereignisse.</p>`;
+    if (!eventArgs) h += `<p class="hinweis">Argumente der Twitch-Ereignisse konnten nicht geladen werden.</p>`;
+    h += '<div class="wiki-filter"><input id="wiki-trigger-suche" placeholder="Trigger oder Argument suchen …"></div>';
+    for (const [bereich, liste] of AE.BEREICHE) {
+      h += `<h3>${esc(bereich)}</h3>`;
+      for (const [typ, name] of Object.entries(liste)) {
+        const a = alle[typ];
+        const argText = a ? Object.entries(a).filter(([, v]) => typeof v !== 'object' || v === null).map(([k, v]) => `<span class="wiki-arg">${c('%' + k + '%')} <small>${esc(String(v ?? '').slice(0, 40))}</small></span>`).join(' ') : '<small class="hinweis">siehe Live-Log beim ersten Auftreten</small>';
+        h += `<div class="wiki-trigger" data-such="${esc((typ + ' ' + name + ' ' + (a ? Object.keys(a).join(' ') : '')).toLowerCase())}"><div><b>${esc(name)}</b> ${c(typ)}</div><div class="wiki-args">${argText}</div></div>`;
+      }
+    }
+    return h;
+  }
+
+  function schritteSeite() {
+    const AE = ActionEditor;
+    const ERKL = {
+      delay: 'Wartet die angegebene Zeit.', comment: 'Nur eine Notiz, tut nichts.', log: 'Schreibt einen Text ins Live-Log.',
+      runAction: 'Startet eine andere Action mit denselben Argumenten.', playSound: 'Spielt einen Sound über das ' + link('sounds', 'Sound-Overlay') + '.',
+      broadcastJson: 'Schickt JSON an alle verbundenen Overlays (Ereignis General.Custom).', if: link('bedingungen', 'Bedingung') + ' mit Dann- und Sonst-Zweig.',
+      while: link('bedingungen', 'Schleife') + ', solange der Vergleich stimmt.', loopBreak: 'Verlässt die aktuelle Schleife.', break: 'Beendet die ganze Action.',
+      setArgument: 'Setzt ein Argument für die folgenden Schritte.', setGlobal: 'Speichert eine ' + link('variablen', 'globale Variable') + '.',
+      getGlobal: 'Liest eine globale Variable in ein Argument.', randomNumber: 'Würfelt eine Zahl in ein Argument.',
+      fetchUrl: 'Ruft eine Webadresse ab und legt die Antwort in ein Argument.', readFile: 'Liest eine Datei aus deinem Dateiordner (auf Wunsch eine zufällige Zeile).',
+      writeFile: 'Schreibt oder hängt Text an eine Datei im Dateiordner.', script: 'JavaScript mit dem CPH-Objekt. ' + link('skripte', 'Skripte'),
+      call: 'Ruft eine ' + link('funktionen', 'Funktion') + ' auf, z. B. Chatnachricht senden oder Szene wechseln.',
+    };
+    const gruppen = {};
+    for (const [typ, t] of Object.entries(AE.TYPEN)) (gruppen[t.gruppe] = gruppen[t.gruppe] || []).push([typ, t]);
+    let h = `<p>Schritte (bei Streamer.bot „Sub-Actions“) fügst du im Editor mit <i>+ Schritt</i> hinzu. In der JSON-Ansicht steht der Typ in ${c('type')}.</p>`;
+    for (const [g, liste] of Object.entries(gruppen)) {
+      h += `<h3>${esc(g)}</h3>` + tabelle(['Schritt', 'Was er tut', 'Felder'], liste.map(([typ, t]) => [
+        `<b>${esc(t.titel)}</b><br>${c(typ)}`, ERKL[typ] || '',
+        t.felder.map(f => `${c(f[0])} ${esc(f[1])}`).join('<br>') + (t.listen ? '<br>' + t.listen.map(l => `${c(l[0])} Schritte „${esc(l[1])}“`).join('<br>') : ''),
+      ]));
+    }
+    return h;
+  }
+
+  function funktionenSeite() {
+    const AE = ActionEditor;
+    const gruppen = {};
+    for (const o of status.ops || []) {
+      const g = AE.OP_GRUPPEN[o.name.split('.')[0]] || o.name.split('.')[0];
+      (gruppen[g] = gruppen[g] || []).push(o);
+    }
+    let h = `<p>Funktionen rufst du im Editor über <i>+ Schritt → Funktionen</i> auf (Schritt-Typ ${c('call')}) oder im Skript mit ${c('CPH.Call("name", {…})')}. Parameter mit <b>?</b> sind optional. Das Ergebnis kannst du mit <i>Ergebnis in</i> in ein Argument legen.</p>
+      <div class="wiki-filter"><input id="wiki-op-suche" placeholder="Funktion suchen …"></div>
+      <p class="hinweis">${Object.keys(gruppen).map(g => `<a href="#" data-sprung="${esc(g)}">${esc(g)}</a>`).join(' · ')}</p>`;
+    for (const [g, liste] of Object.entries(gruppen)) {
+      h += `<h3 data-anker="${esc(g)}">${esc(g)}</h3>` + liste.map(o => {
+        const params = AE.opParams(o.name);
+        const text = o.description.replace(/\s*\{[^{}]*\}\s*$/, '');
+        return `<div class="wiki-op" data-such="${esc((o.name + ' ' + o.description).toLowerCase())}"><div>${c(o.name)} ${esc(text)}</div>${params.length ? `<div class="wiki-args">${params.map(p => `<span class="wiki-arg">${c(p.name + (p.optional ? '?' : ''))}${p.hinweis ? ` <small>${esc(p.hinweis)}</small>` : ''}</span>`).join(' ')}</div>` : ''}</div>`;
+      }).join('');
+    }
+    return h;
+  }
+
+  const CPH = [
+    ['Allgemein', [
+      ['Call(funktion, parameter)', 'beliebige ' + link('funktionen', 'Funktion') + ' aufrufen'], ['LogInfo(text)', 'ins Live-Log (auch LogWarn, LogError, LogDebug)'],
+      ['Wait(ms)', 'warten'], ['Between(min, max)', 'Zufallszahl'], ['SetArgument(name, wert)', 'Argument für spätere Schritte setzen'],
+      ['TryGetArg(name)', 'Argument lesen (oder undefined)'], ['RunAction(name, warten = true)', 'andere Action starten'],
+      ['TriggerCodeEvent(name, extra)', 'Trigger <i>Code-Trigger</i> auslösen'], ['FetchUrl(url)', 'Webadresse abrufen, liefert den Text'],
+      ['GetGlobalVar(name, dauerhaft = true)', 'globale Variable lesen'], ['SetGlobalVar(name, wert, dauerhaft = true)', 'globale Variable setzen'], ['UnsetGlobalVar(name)', 'globale Variable löschen'],
+      ['WebsocketBroadcastJson(json)', 'JSON an alle Overlays'], ['WebsocketBroadcastString(text)', 'Text an alle Overlays'],
+    ]],
+    ['Twitch', [
+      ['SendMessage(text, alsBot = true)', 'Chatnachricht'], ['TwitchAnnounce(text, farbe)', 'Ankündigung'], ['TwitchSendShoutoutByLogin(login)', 'Shoutout'],
+      ['TwitchGetUserInfoByLogin(login)', 'Infos zu einem Nutzer (auch TwitchGetExtendedUserInfoByLogin)'], ['SetChannelTitle(titel)', 'Streamtitel ändern'], ['SetChannelGame(spiel)', 'Kategorie ändern'],
+      ['TwitchPollCreate(titel, antworten, sekunden, punkteProStimme)', 'Umfrage starten'], ['TwitchPollTerminate()', 'Umfrage beenden (TwitchPollArchive: und ausblenden)'],
+      ['TwitchPredictionCreate(titel, ausgänge, sekunden)', 'Vorhersage starten'], ['TwitchPredictionLock()', 'Vorhersage sperren'], ['TwitchPredictionResolve(id, gewinner)', 'auflösen'], ['TwitchPredictionCancel()', 'abbrechen'],
+      ['TwitchTimeoutUser(nutzer, sekunden, grund)', 'Timeout'], ['TwitchBanUser(nutzer, grund)', 'Bann'], ['TwitchUnbanUser(nutzer)', 'Bann aufheben'],
+      ['TwitchDeleteChatMessage(msgId)', 'Nachricht löschen'], ['TwitchClearChatMessages()', 'Chat leeren'],
+      ['TwitchEmoteOnly(an)', 'Nur-Emote-Modus (auch TwitchSubscriberOnly, TwitchSlowMode(sek), TwitchFollowerMode(min))'],
+      ['TwitchAddVip(nutzer)', 'VIP geben (TwitchRemoveVip, TwitchAddModerator, TwitchRemoveModerator)'],
+      ['TwitchRunCommercial(sekunden)', 'Werbung starten'], ['TwitchStartRaid(kanal)', 'Raid starten (TwitchCancelRaid)'], ['CreateClip()', 'Clip erstellen'], ['CreateStreamMarker(text)', 'Marker setzen'],
+    ]],
+    ['Punkte, Zitate, Gruppen, Discord', [
+      ['GetPoints(nutzer)', 'Punkte abfragen'], ['AddPoints(nutzer, menge)', 'Punkte geben, liefert neuen Stand'], ['RemovePoints(nutzer, menge)', 'Punkte abziehen'],
+      ['SetPoints(nutzer, menge)', 'Punkte festsetzen'], ['GetTopPoints(anzahl)', 'Bestenliste'],
+      ['AddQuote(text, autor)', 'Zitat speichern'], ['GetQuote(nr)', 'Zitat holen'], ['GetRandomQuote()', 'zufälliges Zitat'], ['DeleteQuote(nr)', 'Zitat löschen'],
+      ['AddUserToGroup(nutzer, gruppe)', 'in Gruppe aufnehmen'], ['RemoveUserFromGroup(nutzer, gruppe)', 'aus Gruppe entfernen'], ['UserInGroup(nutzer, gruppe)', 'true/false'],
+      ['UsersInGroup(gruppe)', 'Mitglieder'], ['GetGroups()', 'alle Gruppen'], ['ClearUsersFromGroup(gruppe)', 'Gruppe leeren'],
+      ['DiscordPostTextToWebhook(webhook, text)', 'Discord-Nachricht (Webhook-Name oder URL)'], ['DiscordSend({webhook, content, title, …})', 'Discord-Nachricht mit Karte'],
+    ]],
+    ['Sound und OBS', [
+      ['PlaySound(datei, lautstärke, warten)', 'Sound abspielen'], ['StopAllSounds()', 'alle Sounds stoppen'],
+      ['ObsSetScene(szene)', 'Szene wechseln'], ['ObsGetCurrentScene()', 'aktuelle Szene'], ['ObsShowSource(szene, quelle)', 'Quelle einblenden (ObsHideSource, ObsSetSourceVisibility)'],
+      ['ObsSetFilterState(quelle, filter, an)', 'Filter schalten'], ['ObsSendRaw(anfrage, daten)', 'beliebige OBS-WebSocket-Anfrage'],
+    ]],
+    ['Dateien (im eigenen Dateiordner)', [
+      ['ReadFile(pfad)', 'Text lesen'], ['WriteFile(pfad, text, anhängen)', 'Text schreiben'], ['ListFiles(ordner, endungen)', 'Dateien auflisten'],
+      ['ListDirectories(ordner)', 'Ordner auflisten'], ['FileExists(pfad)', 'gibt es die Datei?'], ['DirectoryExists(pfad)', 'gibt es den Ordner?'],
+      ['MoveFile(von, nach)', 'verschieben'], ['DeleteFile(pfad)', 'löschen'],
+    ]],
+  ];
+  function cphSeite() {
+    return `<p>Diese Befehle gibt es in ${link('skripte', 'Skripten')} auf dem Objekt ${c('CPH')}. Die Namen entsprechen Streamer.bot, wo es sinnvoll ist.</p>` +
+      CPH.map(([g, l]) => `<h3>${esc(g)}</h3>` + tabelle(['Befehl', 'Was er tut'], l.map(([s, d]) => [c('CPH.' + s), d]))).join('');
+  }
+
+  // ---------- Anzeige ----------
+  let aktuell = 'start';
+  const textVon = s => typeof s.text === 'function' ? s.text() : s.text;
+  const nurText = html => html.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ');
+
+  function leiste(treffer) {
+    let h = '', g = null;
+    for (const s of SEITEN) {
+      if (treffer && !treffer.has(s.id)) continue;
+      if (s.gruppe !== g) { g = s.gruppe; h += `<li class="gruppe">${esc(g)}</li>`; }
+      h += `<li class="${s.id === aktuell ? 'aktiv' : ''}"><a href="#hilfe/${s.id}">${esc(s.titel)}</a></li>`;
+    }
+    $('#wiki-nav').innerHTML = h || '<li class="hinweis">Nichts gefunden</li>';
+  }
+
+  function zeigeSeite(id) {
+    const s = SEITEN.find(x => x.id === id) || SEITEN[0];
+    aktuell = s.id;
+    const idx = SEITEN.indexOf(s), vor = SEITEN[idx - 1], nach = SEITEN[idx + 1];
+    $('#wiki-seite').innerHTML = `<div class="wiki-pfad">${esc(s.gruppe)}</div><h2>${esc(s.titel)}</h2>${textVon(s)}
+      <div class="wiki-weiter">${vor ? `<a href="#hilfe/${vor.id}">← ${esc(vor.titel)}</a>` : '<span></span>'}${nach ? `<a href="#hilfe/${nach.id}">${esc(nach.titel)} →</a>` : ''}</div>`;
+    $('#wiki-seite').scrollTop = 0;
+    window.scrollTo(0, 0);
+    leiste($('#wiki-suche').value.trim() ? suche($('#wiki-suche').value) : null);
+    // Filter auf Nachschlage-Seiten
+    const filter = (inp, sel) => { if (inp) inp.oninput = () => { const q = inp.value.toLowerCase().trim(); document.querySelectorAll(sel).forEach(el => el.hidden = q && !el.dataset.such.includes(q)); }; };
+    filter($('#wiki-trigger-suche'), '.wiki-trigger');
+    filter($('#wiki-op-suche'), '.wiki-op');
+    document.querySelectorAll('[data-sprung]').forEach(a => a.onclick = e => { e.preventDefault(); document.querySelector(`[data-anker="${CSS.escape(a.dataset.sprung)}"]`)?.scrollIntoView({ behavior: 'smooth' }); });
+  }
+
+  // Volltextsuche über alle Seiten; Ergebnisliste mit Textausschnitt
+  function suche(q) {
+    const w = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const treffer = new Set();
+    for (const s of SEITEN) {
+      const t = (s.titel + ' ' + nurText(textVon(s))).toLowerCase();
+      if (w.every(x => t.includes(x))) treffer.add(s.id);
+    }
+    return treffer;
+  }
+  function suchErgebnis(q) {
+    const w = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const ids = suche(q);
+    leiste(ids);
+    const h = SEITEN.filter(s => ids.has(s.id)).map(s => {
+      const t = nurText(textVon(s));
+      const i = t.toLowerCase().indexOf(w[0]);
+      const aus = esc(t.slice(Math.max(0, i - 60), i + 120)).replace(new RegExp('(' + w.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi'), '<mark>$1</mark>');
+      return `<div class="wiki-treffer"><a href="#hilfe/${s.id}"><b>${esc(s.titel)}</b></a> <small class="hinweis">${esc(s.gruppe)}</small><p>…${aus}…</p></div>`;
+    }).join('');
+    $('#wiki-seite').innerHTML = `<h2>Suche: „${esc(q)}“</h2>` + (h || '<p class="hinweis">Keine Treffer. Andere Wörter versuchen, z. B. „Sound“, „Punkte“, „Filter“.</p>');
+  }
+
+  async function laden() {
+    if (!eventArgs) { try { eventArgs = await op('twitch.eventArgs'); } catch { eventArgs = null; } }
+    const id = (location.hash.match(/^#hilfe\/([\w-]+)/) || [])[1] || aktuell;
+    zeigeSeite(id);
+  }
+
+  let suchTimer;
+  $('#wiki-suche').oninput = () => {
+    clearTimeout(suchTimer);
+    suchTimer = setTimeout(() => {
+      const q = $('#wiki-suche').value.trim();
+      if (q) suchErgebnis(q); else zeigeSeite(aktuell);
+    }, 200);
+  };
+  window.addEventListener('hashchange', () => {
+    const m = location.hash.match(/^#hilfe\/([\w-]+)/);
+    if (!m) return;
+    if (!$('#hilfe').classList.contains('aktiv')) { document.querySelector('#tabs button[data-tab="hilfe"]').click(); return; }
+    $('#wiki-suche').value = '';
+    zeigeSeite(m[1]);
+  });
+
+  return { laden, SEITEN };
+})();

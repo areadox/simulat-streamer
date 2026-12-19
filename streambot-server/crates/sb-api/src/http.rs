@@ -24,6 +24,7 @@ use uuid::Uuid;
 const INDEX_HTML: &str = include_str!("../web/index.html");
 const APP_JS: &str = include_str!("../web/app.js");
 const EDITOR_JS: &str = include_str!("../web/editor.js");
+const HILFE_JS: &str = include_str!("../web/hilfe.js");
 const STYLE_CSS: &str = include_str!("../web/style.css");
 
 pub struct ApiError(pub StatusCode, pub String);
@@ -63,6 +64,15 @@ pub fn router(host: Arc<Host>) -> Router {
                 (
                     [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
                     APP_JS,
+                )
+            }),
+        )
+        .route(
+            "/hilfe.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    HILFE_JS,
                 )
             }),
         )
