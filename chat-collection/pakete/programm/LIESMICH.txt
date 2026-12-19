@@ -1,0 +1,52 @@
+CHAT COLLECTION {VERSION} – Sammelspiel für den Twitch-Chat
+=======================================================
+
+Zuschauer ziehen per Chat-Befehl zufällige Gegenstände in verschiedenen Seltenheiten
+und bauen sich eine Sammlung auf. Voreingestellt ist die Eumel Collection.
+
+START
+1. Ordner entpacken, wo er bleiben darf. Beim Update: Inhalt über den alten Ordner kopieren
+   (der Ordner "daten" mit deinen Einstellungen und Sammlungen bleibt erhalten).
+2. ChatCollection.exe starten. Beim ersten Mal warnt Windows evtl.:
+   "Weitere Informationen" > "Trotzdem ausführen".
+3. Es öffnet sich das Programmfenster "Chat Collection" (kein Browser).
+   Beim allerersten Start lädt es einmalig den Fenster-Baustein WebView2 von Microsoft
+   (nuget.org, ca. 2 MB) nach programm\webview2. Danach geht es ohne Internet.
+4. Fenster schließen oder "Beenden" = Programm aus. Nochmal starten, während es läuft,
+   holt nur das Fenster nach vorne.
+
+HILFE: Im Programmfenster oben rechts "❓ Hilfe" (auch im OBS-Dock) – mit Suche.
+
+Lieber direkt in OBS? Dafür gibt es das Paket "ChatCollection-OBS-Plugin".
+
+OBS EINRICHTEN (von Hand) (Adressen stehen auch im Programm, mit Kopieren-Knopf)
+- Browserquelle: http://127.0.0.1:3456/overlay   1920 x 1080. Nur EINE Overlay-Quelle verwenden.
+  Für die Töne in OBS bei der Quelle "Audio über OBS steuern" anhaken.
+- Dock: Docks > Benutzerdefinierte Browser-Docks, URL http://127.0.0.1:3456/dock
+
+EIGENE TRUHE (Animation > Box > "Eigene Truhe")
+- Clip 1 "Warten/Rütteln": läuft in Schleife, während die Truhe wackelt.
+- Clip 2 "Öffnen" (optional): spielt einmal, danach erscheint die Karte
+  (oder nach x Sekunden, einstellbar).
+- Bestes Format: WebM mit transparentem Hintergrund (VP9 + Alphakanal), quadratisch,
+  z. B. 720 x 720. Export z. B. aus After Effects, Blender, DaVinci Resolve oder per
+  ffmpeg: ffmpeg -i truhe_%04d.png -c:v libvpx-vp9 -pix_fmt yuva420p truhe.webm
+  Geht auch: animiertes GIF, PNG/APNG, WEBP oder MP4 (ohne Transparenz).
+- "Zusätzlich rütteln" aus, wenn dein Clip das Wackeln schon enthält.
+
+IM PROGRAMM
+- Test-Ziehung (Seltenheit wählbar), "Karte entfernen", "Overlay neu laden".
+- Animation: Box (eingebaute Truhe, eigene Truhe oder keine), Text, Größe, Position, Zeiten,
+  Kartenhintergrund an/aus, Effekte einzeln an/aus, Konfetti, Abgang der Karte.
+- Sammelitems: jedes einzeln bearbeiten (Name, Seltenheit, Bild), hinzufügen, löschen.
+- Spiel: Name, Befehle, Seltenheiten, Chat-Texte, Export/Import.
+- Schriften: Schriftart oder eigene Schriftdatei, Größe und Farbe je Text, Schatten.
+- Einstellungen: Port, Twitch-Kanal, Cooldown, Anzeigedauer, Töne.
+- Antworten im Chat (optional): Konto-Name + OAuth-Token (chat:read, chat:edit).
+
+DATEN (Ordner "daten")
+- einstellungen.json, sammlung.json (ab und zu sichern), bilder\, protokoll.txt
+- Den alten Unterordner "fenster" (Edge-Profil der Vorversion) kannst du löschen.
+
+ORDNER "programm": server.exe (läuft unsichtbar), webview2 (Fenster-Baustein).
+Quellcode: https://github.com/areadox/streamer-hilfen/tree/main/chat-collection
