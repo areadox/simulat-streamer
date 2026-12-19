@@ -45,90 +45,195 @@ async function ladeIch() {
   ich = await api('GET', 'me');
   $('#ich').textContent = ich.openMode ? '' : `angemeldet als ${ich.display} (${ich.name})`;
   $('#tab-benutzer').hidden = !ich.admin;
-  const f = $('#konto-form');
-  f.display.value = ich.display;
-  f.wsPassword.value = ich.wsPassword || '';
 }
 
-$('#konto-form').onsubmit = versuch(async e => {
-  e.preventDefault();
-  const f = e.target;
-  const body = { display: f.display.value, wsPassword: f.wsPassword.value };
-  if (f.password.value) {
-    if (f.password.value.length < 6) throw new Error('Passwort zu kurz (mindestens 6 Zeichen)');
-    body.password = f.password.value;
+$('#konto-knopf').onclick = versuch(async () => {
+  if (!ich) await ladeIch();
+  const r = await formDialog('Mein Konto', [
+    { name: 'display', label: 'Anzeigename' },
+    { name: 'wsPassword', label: 'WebSocket-Passwort für deine Overlays (leer = ohne). Nach einer Änderung die Overlay-Adressen in OBS neu eintragen.' },
+    { name: 'password', type: 'password', label: 'Neues Login-Passwort (leer lassen für unverändert)' },
+  ], { display: ich.display, wsPassword: ich.wsPassword || '' });
+  if (!r) return;
+  const body = { display: r.display, wsPassword: r.wsPassword };
+  if (r.password) {
+    if (r.password.length < 6) throw new Error('Passwort zu kurz (mindestens 6 Zeichen)');
+    body.password = r.password;
   }
   await api('PUT', 'me', body);
   toast(body.password ? 'Gespeichert. Bitte mit dem neuen Passwort neu anmelden.' : 'Gespeichert');
-  f.password.value = '';
   await ladeIch();
   setTimeout(ladeStatus, 1200);
 });
 
 // ---------- Übersicht ----------
+const punkt = an => `<span class="punkt ${an ? 'an' : ''}"></span>`;
+const zumTab = tab => document.querySelector(`#tabs button[data-tab="${tab}"]`).click();
+
+function kachel(id, titel, an, zeilen, knoepfe) {
+  $(id).className = 'kachel ' + (an === null ? '' : an ? 'gut' : 'schlecht');
+  $(id).innerHTML = `<div class="kachel-kopf">${an === null ? '' : punkt(an)}<h2>${titel}</h2></div>
+    <div class="kachel-inhalt">${zeilen}</div><div class="kachel-knoepfe">${knoepfe}</div>`;
+}
+
 async function ladeStatus() {
   status = await api('GET', 'status');
   const m = status.modules;
+  $('#ue-version').textContent = `${status.name} ${status.version}`;
+  const hinweise = [];
+
+  // Twitch
   const tw = m.twitch || {};
-  let h = '';
   if (!tw.configured) {
-    h = '<p class="fehler">TWITCH_CLIENT_ID ist nicht gesetzt. Siehe Hilfe.</p>';
+    kachel('#k-twitch', 'Twitch', false, '<p>TWITCH_CLIENT_ID fehlt in der <code>.env</code>.</p>', '<a class="knopf" href="#hilfe/twitch">Anleitung</a>');
   } else {
-    h += `<p><span class="punkt ${tw.eventsub ? 'an' : ''}"></span>Ereignisse ${tw.eventsub ? 'verbunden' : 'getrennt'}</p>`;
-    for (const rolle of ['broadcaster', 'bot']) {
+    const konto = (rolle, titel) => {
       const a = tw[rolle];
-      const titel = rolle === 'broadcaster' ? 'Kanal' : 'Bot-Konto';
-      h += `<p><b>${titel}:</b> ${a ? esc(a.name) + ` <button data-logout="${rolle}" class="gefahr">trennen</button>` : `nicht verbunden <button data-login="${rolle}">anmelden</button>`}</p>`;
-    }
+      return `<p class="zeile"><span><b>${titel}:</b> ${a ? esc(a.name) : '<span class="hinweis">nicht verbunden</span>'}</span>${a
+        ? `<button class="klein gefahr" data-logout="${rolle}" title="trennen">✕</button>` : `<button class="klein" data-login="${rolle}">anmelden</button>`}</p>`;
+    };
+    kachel('#k-twitch', 'Twitch', !!(tw.broadcaster && tw.eventsub),
+      konto('broadcaster', 'Kanal') + konto('bot', 'Bot') + `<p class="hinweis">Ereignisse ${tw.eventsub ? 'kommen an' : 'getrennt'}</p>`, '');
     if (tw.broadcaster && (tw.missingScopes || []).length) {
-      h += `<p class="fehler">Für neue Funktionen (Umfragen, Moderation, Werbung …) fehlen Twitch-Berechtigungen. <button data-login="broadcaster">Kanal neu anmelden</button></p>`;
+      hinweise.push(`<div class="ue-hinweis">Für neue Funktionen fehlen Twitch-Berechtigungen. <button data-login="broadcaster">Kanal neu anmelden</button></div>`);
     }
     const p = tw.pendingLogin;
     if (p) {
-      h += `<div class="karte"><p>Öffne <a href="${esc(p.verificationUri)}" target="_blank">${esc(p.verificationUri)}</a> und gib diesen Code ein (als ${p.role === 'bot' ? 'Bot-Konto' : 'Kanal'} angemeldet):</p>
-            <div class="code-box">${esc(p.userCode)}</div><p class="hinweis">Die Seite aktualisiert sich von selbst.</p></div>`;
+      hinweise.push(`<div class="ue-hinweis ue-code"><div>Öffne <a href="${esc(p.verificationUri)}" target="_blank" rel="noopener">${esc(p.verificationUri)}</a> und gib diesen Code ein (angemeldet als ${p.role === 'bot' ? 'Bot-Konto' : 'Kanal'}):</div>
+        <div class="code-box">${esc(p.userCode)}</div><div class="hinweis">Die Seite merkt von selbst, wenn es geklappt hat.</div></div>`);
     }
   }
-  $('#twitch-status').innerHTML = h;
-  $('#twitch-status').querySelectorAll('[data-login]').forEach(b => b.onclick = versuch(async () => { await op('twitch.startLogin', { role: b.dataset.login }); ladeStatus(); }));
-  $('#twitch-status').querySelectorAll('[data-logout]').forEach(b => b.onclick = versuch(async () => {
+
+  // OBS
+  const o = m.obs || {};
+  kachel('#k-obs', 'OBS', o.enabled ? !!o.connected : null,
+    `<p>${o.enabled ? esc(o.info || (o.connected ? 'verbunden' : 'getrennt')) : '<span class="hinweis">nicht eingerichtet</span>'}</p>${o.enabled && o.host ? `<p class="hinweis">${esc(o.host)}:${esc(o.port)}</p>` : ''}`,
+    '<button id="obs-einstellen">Einstellen</button>');
+  $('#obs-einstellen').onclick = versuch(obsEinstellen);
+
+  // Overlays / WebSocket
+  const w = m.websocket || {};
+  kachel('#k-overlays', 'Overlays', null,
+    `<p><b>${w.clients || 0}</b> Overlay${w.clients === 1 ? '' : 's'} verbunden</p><p class="hinweis">WebSocket-Port ${esc(w.port)} · ${w.password ? 'mit Passwort' : 'ohne Passwort'}</p>`,
+    '<button id="ue-overlays">Overlays</button><button id="ue-verbindung">Verbindungsdaten</button>');
+  $('#ue-overlays').onclick = () => zumTab('overlays');
+  $('#ue-verbindung').onclick = () => verbindungsdaten(w);
+
+  // Spenden
+  const d = m.donations || {};
+  const dienst = (key, name, x) => {
+    x = x || {};
+    const ok = x.enabled && (key === 'kofi' ? x.hasToken : x.connected);
+    const text = !x.enabled ? 'aus' : key === 'kofi' ? (x.hasToken ? 'bereit' : 'Token fehlt') : (x.connected ? 'verbunden' : 'getrennt');
+    return `<p class="zeile" title="${esc(x.info || '')}"><span>${x.enabled ? punkt(ok) : '<span class="punkt aus"></span>'}${name} <span class="hinweis">${text}</span></span><button class="klein" data-spende="${key}">${x.enabled ? 'ändern' : 'einrichten'}</button></p>`;
+  };
+  const anyOn = ['streamelements', 'streamlabs', 'kofi'].some(k => d[k] && d[k].enabled);
+  kachel('#k-spenden', 'Spenden', null, dienst('streamelements', 'StreamElements', d.streamelements) + dienst('streamlabs', 'Streamlabs', d.streamlabs) + dienst('kofi', 'Ko-fi', d.kofi),
+    anyOn ? '' : '<a class="knopf" href="#hilfe/spenden">Anleitung</a>');
+  $('#k-spenden').querySelectorAll('[data-spende]').forEach(b => b.onclick = versuch(() => spendeEinrichten(b.dataset.spende, d)));
+
+  $('#ue-hinweise').innerHTML = hinweise.join('');
+  document.querySelectorAll('#uebersicht [data-login]').forEach(b => b.onclick = versuch(async () => { await op('twitch.startLogin', { role: b.dataset.login }); ladeStatus(); }));
+  document.querySelectorAll('#uebersicht [data-logout]').forEach(b => b.onclick = versuch(async () => {
     if (!confirm('Konto wirklich trennen?')) return;
     await op('twitch.logout', { role: b.dataset.logout }); ladeStatus();
   }));
-
-  const o = m.obs || {};
-  $('#obs-status').innerHTML = `<p><span class="punkt ${o.connected ? 'an' : ''}"></span>${esc(o.info || (o.connected ? 'verbunden' : 'getrennt'))}</p>`;
-  const f = $('#obs-form');
-  if (!f.dataset.geladen) {
-    f.enabled.checked = !!o.enabled; f.host.value = o.host || ''; f.port.value = o.port || 4455;
-    f.password.placeholder = o.hasPassword ? 'gesetzt – leer lassen für unverändert' : 'kein Passwort';
-    f.dataset.geladen = 1;
-  }
-  const w = m.websocket || {};
-  $('#ws-status').innerHTML = `<p>Port ${esc(w.port)} · ${w.clients || 0} verbunden · ${w.password ? 'mit Passwort' : '<span class="fehler">ohne Passwort</span>'}</p>`;
-  const host = location.hostname, port = w.port || 8080;
-  const viele = ich && ich.userCount > 1;
-  const pw = ich && ich.wsPassword ? '&passwort=' + encodeURIComponent(ich.wsPassword) : '';
-  $('#ws-hinweis').innerHTML = `<p><b>Am einfachsten:</b> im Tab <a href="#overlays" onclick="document.querySelector('[data-tab=overlays]').click();return false">Overlays</a> gibt es fertige Adressen für OBS, da muss nichts angehängt werden.</p>
-    <p>Overlays verbinden sich mit <code>ws://${esc(host)}:${esc(port)}/</code> – wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
-    <p>Für Overlays von woanders an die URL anhängen: <code>?host=${esc(host)}&amp;port=${esc(port)}&amp;endpoint=${esc(w.path || '/u/' + (ich ? ich.name : ''))}${esc(pw)}</code></p>` +
-    (viele ? '<p class="hinweis">Auf diesem Server gibt es mehrere Benutzer. Dein Overlay findet über <code>endpoint=/u/dein-name</code> oder dein WebSocket-Passwort zu dir.</p>' : '');
-  zeigeSpenden(m.donations || {});
+  ladeZahlen().catch(() => {});
   if (tw.pendingLogin) setTimeout(ladeStatus, 3000);
 }
 
-// ---------- Spenden (StreamElements, Streamlabs, Ko-fi) ----------
-function zeigeSpenden(d) {
-  const zeile = (key, name, x) => {
-    const an = x && x.enabled;
-    const text = !an ? 'aus' : key === 'kofi' ? (x.hasToken ? 'bereit (Webhook)' : 'Verification Token fehlt') : esc(x.info || (x.connected ? 'verbunden' : 'getrennt'));
-    const ok = an && (key === 'kofi' ? x.hasToken : x.connected);
-    return `<p><span class="punkt ${ok ? 'an' : ''}"></span><b>${name}:</b> ${text} <button data-spende="${key}">Einrichten</button></p>`;
-  };
-  $('#spenden-status').innerHTML = zeile('streamelements', 'StreamElements', d.streamelements) + zeile('streamlabs', 'Streamlabs', d.streamlabs) + zeile('kofi', 'Ko-fi', d.kofi);
-  $('#spenden-status').querySelectorAll('[data-spende]').forEach(b => b.onclick = versuch(() => spendeEinrichten(b.dataset.spende, d)));
+// kleine Zahlenleiste: was ist eingerichtet?
+async function ladeZahlen() {
+  const [a, c, t, top] = await Promise.all([api('GET', 'actions'), api('GET', 'commands'), api('GET', 'timers'), op('points.top', { count: 1000 }).catch(() => [])]);
+  const z = (n, text, tab) => `<a href="#${tab}" data-ztab="${tab}"><b>${n}</b> ${text}</a>`;
+  $('#ue-zahlen').innerHTML = z(a.filter(x => x.enabled).length, 'Actions', 'actions') + z(c.filter(x => x.enabled).length, 'Befehle', 'befehle')
+    + z(t.filter(x => x.enabled).length, 'Timer', 'timer') + z(top.length, 'Zuschauer', 'community');
+  $('#ue-zahlen').querySelectorAll('[data-ztab]').forEach(x => x.onclick = e => { e.preventDefault(); zumTab(x.dataset.ztab); });
 }
 
+async function obsEinstellen() {
+  const o = (status.modules || {}).obs || {};
+  const r = await formDialog('OBS verbinden', [
+    { name: 'enabled', type: 'checkbox', label: 'mit OBS verbinden' },
+    { name: 'host', label: 'IP-Adresse des Streaming-PCs', placeholder: '192.168.0.20' },
+    { name: 'port', type: 'number', label: 'Port (OBS: Werkzeuge → WebSocket-Servereinstellungen)' },
+    { name: 'password', type: 'password', label: 'Passwort', placeholder: o.hasPassword ? 'gesetzt – leer lassen für unverändert' : 'kein Passwort' },
+  ], { enabled: true, host: o.host || '', port: o.port || 4455 });
+  if (!r) return;
+  const body = { enabled: r.enabled, host: r.host.trim(), port: r.port || 4455 };
+  if (r.password) body.password = r.password;
+  await op('obs.configure', body);
+  toast('OBS-Einstellungen gespeichert');
+  setTimeout(ladeStatus, 1500);
+}
+
+function verbindungsdaten(w) {
+  const host = location.hostname, port = w.port || 8080;
+  const pw = ich && ich.wsPassword ? '&passwort=' + encodeURIComponent(ich.wsPassword) : '';
+  const d = $('#dialog'), f = $('#dialog-form');
+  f.innerHTML = `<h2>Verbindungsdaten für Overlays</h2>
+    <p><b>Am einfachsten:</b> im Tab <i>Overlays</i> gibt es fertige Adressen für OBS, da muss nichts angehängt werden.</p>
+    <p>Overlays verbinden sich mit <code>ws://${esc(host)}:${esc(port)}${esc(w.path || '')}</code>, wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
+    <p>Für Overlays von woanders an die URL anhängen:<br><code>?host=${esc(host)}&amp;port=${esc(port)}&amp;endpoint=${esc(w.path || '/u/' + (ich ? ich.name : ''))}${esc(pw)}</code></p>
+    ${ich && ich.userCount > 1 ? '<p class="hinweis">Auf diesem Server gibt es mehrere Benutzer. Dein Overlay findet über <code>endpoint=/u/dein-name</code> oder dein WebSocket-Passwort zu dir.</p>' : ''}
+    <div class="knoepfe" style="margin-top:12px"><button value="" class="primaer">Schließen</button></div>`;
+  d.onclose = null;
+  d.showModal();
+}
+
+// Letzte Ereignisse (aus dem Live-Log-Strom)
+const letzte = [];
+function merkeEreignis(e) {
+  if (!e.public || /\.(ChatMessage|Event)$|^Obs\.|^General\./.test(e.event)) return;
+  letzte.unshift(e);
+  letzte.length = Math.min(letzte.length, 8);
+  $('#ue-ereignisse').innerHTML = letzte.map(x => {
+    const y = x.args || {};
+    const wer = y.user || y.userName || y.from || '';
+    const was = y.formattedAmount || (y.bits ? y.bits + ' Bits' : y.viewers ? y.viewers + ' Zuschauer' : y.rewardName || y.title || '');
+    const name = typeof ActionEditor !== 'undefined' && ActionEditor.triggerName ? ActionEditor.triggerName(x.event) : x.event;
+    return `<li><span class="zeit">${esc(new Date(x.time).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))}</span><span class="was">${esc(name)}</span><span>${esc(wer)}${was ? ' <span class="hinweis">· ' + esc(String(was)) + '</span>' : ''}</span></li>`;
+  }).join('');
+}
+$('#ue-zum-log').onclick = e => { e.preventDefault(); zumTab('log'); };
+
+// Test-Ereignis: passende Felder zeigen
+const TEST_FELDER = {
+  Follow: [], Sub: ['tier'], ReSub: ['amount', 'tier'], GiftSub: ['recipient', 'tier'], GiftBomb: ['amount', 'tier'], Cheer: ['amount'], Raid: ['amount'],
+  Chat: ['recipient'], Reward: ['recipient', 'amount'], Timeout: ['amount'], Ban: [], ShoutoutReceived: ['amount'], AdRun: ['amount'],
+};
+const TEST_PLATZ = { ReSub: 'Monate', GiftBomb: 'Anzahl Subs', Cheer: 'Bits', Raid: 'Zuschauer', Chat: 'Chat-Text', Reward: 'Belohnung', GiftSub: 'Empfänger', Timeout: 'Sekunden', ShoutoutReceived: 'Zuschauer', AdRun: 'Sekunden' };
+function testFelder() {
+  const f = $('#test-form'), t = f.type.value;
+  const felder = t.startsWith('spende:') ? ['amount', 'recipient'] : (TEST_FELDER[t] || ['amount', 'recipient']);
+  for (const n of ['amount', 'recipient', 'tier']) f[n].hidden = !felder.includes(n);
+  f.amount.placeholder = t.startsWith('spende:') ? 'Betrag (5)' : (TEST_PLATZ[t] || 'Anzahl');
+  f.recipient.placeholder = t.startsWith('spende:') ? 'Nachricht' : (TEST_PLATZ[t] || 'Text');
+}
+$('#test-form').type.onchange = testFelder;
+testFelder();
+
+$('#test-form').onsubmit = versuch(async e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.type.value.startsWith('spende:')) {
+    await op('donations.testEvent', { type: f.type.value.slice(7), user: f.user.value, amount: Number(f.amount.value) || 5, message: f.recipient.value });
+  } else {
+    await op('twitch.testEvent', { type: f.type.value, user: f.user.value, amount: Number(f.amount.value) || 1, recipient: f.recipient.value, tier: f.tier.value });
+  }
+  toast('Test-Ereignis ' + f.type.selectedOptions[0].textContent + ' ausgelöst');
+});
+
+$('#import-datei').onchange = versuch(async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const data = JSON.parse(await file.text());
+  const r = await api('POST', 'import', data);
+  toast(`Importiert: ${r.actions} Actions, ${r.commands} Befehle, ${r.timers} Timer`);
+  e.target.value = '';
+});
+
+// ---------- Spenden einrichten ----------
 async function spendeEinrichten(key, d) {
   const x = d[key] || {};
   if (key === 'streamelements' || key === 'streamlabs') {
@@ -163,37 +268,6 @@ async function spendeEinrichten(key, d) {
   toast('Ko-fi gespeichert');
   ladeStatus();
 }
-
-$('#obs-form').onsubmit = versuch(async e => {
-  e.preventDefault();
-  const f = e.target;
-  const body = { enabled: f.enabled.checked, host: f.host.value, port: Number(f.port.value) || 4455 };
-  if (f.password.value) body.password = f.password.value;
-  await op('obs.configure', body);
-  f.password.value = '';
-  toast('OBS-Einstellungen gespeichert');
-  setTimeout(ladeStatus, 1500);
-});
-
-$('#test-form').onsubmit = versuch(async e => {
-  e.preventDefault();
-  const f = e.target;
-  if (f.type.value.startsWith('spende:')) {
-    await op('donations.testEvent', { type: f.type.value.slice(7), user: f.user.value, amount: Number(f.amount.value) || 5, message: f.recipient.value });
-  } else {
-    await op('twitch.testEvent', { type: f.type.value, user: f.user.value, amount: Number(f.amount.value) || 1, recipient: f.recipient.value, tier: f.tier.value });
-  }
-  toast('Test-Ereignis ' + f.type.selectedOptions[0].textContent + ' ausgelöst');
-});
-
-$('#import-datei').onchange = versuch(async e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const data = JSON.parse(await file.text());
-  const r = await api('POST', 'import', data);
-  toast(`Importiert: ${r.actions} Actions, ${r.commands} Befehle, ${r.timers} Timer`);
-  e.target.value = '';
-});
 
 // ---------- Actions ----------
 let actions = [], aktuelleAction = null;
@@ -375,6 +449,7 @@ function startLog() {
   const es = new EventSource('api/events');
   es.onmessage = m => {
     const e = JSON.parse(m.data);
+    merkeEreignis(e);
     if (!$('#log-chat').checked && e.event.endsWith('.ChatMessage')) return;
     if (!$('#log-obs').checked && e.event === 'Obs.Event') return;
     const li = document.createElement('li');

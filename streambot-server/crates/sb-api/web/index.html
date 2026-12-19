@@ -27,71 +27,49 @@
 <main>
   <!-- Übersicht -->
   <section id="uebersicht" class="tab aktiv">
-    <div class="karten">
-      <div class="karte" id="karte-twitch">
-        <h2>Twitch</h2>
-        <div id="twitch-status">…</div>
-      </div>
+    <div id="ue-hinweise"></div>
+    <div class="kacheln">
+      <div class="kachel" id="k-twitch"></div>
+      <div class="kachel" id="k-obs"></div>
+      <div class="kachel" id="k-overlays"></div>
+      <div class="kachel" id="k-spenden"></div>
+    </div>
+    <div class="ue-zahlen" id="ue-zahlen"></div>
+    <div class="ue-spalten">
       <div class="karte">
-        <h2>OBS</h2>
-        <div id="obs-status">…</div>
-        <form id="obs-form" class="formular">
-          <label><input type="checkbox" name="enabled"> verbinden</label>
-          <label>Adresse <input name="host" placeholder="192.168.0.20"></label>
-          <label>Port <input name="port" type="number" placeholder="4455"></label>
-          <label>Passwort <input name="password" type="password" placeholder="unverändert lassen"></label>
-          <button>Speichern</button>
-        </form>
-      </div>
-      <div class="karte">
-        <h2>Spenden</h2>
-        <div id="spenden-status">…</div>
-        <p class="hinweis">Spenden lösen eigene Trigger aus (z. B. <i>StreamElements: Tip</i>) und erscheinen im Alert-Overlay. <a href="#hilfe/spenden">Anleitung</a></p>
-      </div>
-      <div class="karte">
-        <h2>WebSocket-Server</h2>
-        <div id="ws-status">…</div>
-        <div id="ws-hinweis" class="hinweis"></div>
-      </div>
-      <div class="karte">
-        <h2>Mein Konto</h2>
-        <form id="konto-form" class="formular">
-          <label>Anzeigename <input name="display"></label>
-          <label>WebSocket-Passwort für deine Overlays <input name="wsPassword" placeholder="leer = ohne"></label>
-          <label>Neues Login-Passwort <input name="password" type="password" placeholder="leer lassen für unverändert"></label>
-          <button>Speichern</button>
-        </form>
+        <div class="karte-kopf"><h2>Letzte Ereignisse</h2><a href="#log" id="ue-zum-log">alle im Live-Log →</a></div>
+        <ul id="ue-ereignisse" class="ue-ereignisse"><li class="hinweis">Noch nichts passiert. Probier rechts ein Test-Ereignis aus.</li></ul>
       </div>
       <div class="karte">
         <h2>Test-Ereignis</h2>
-        <form id="test-form" class="formular">
-          <label>Art
-            <select name="type">
+        <form id="test-form" class="test-form">
+          <select name="type">
+            <optgroup label="Twitch">
               <option>Follow</option><option>Sub</option><option>ReSub</option><option>GiftSub</option>
               <option>GiftBomb</option><option>Cheer</option><option>Raid</option><option>Chat</option><option>Reward</option>
               <option>PollCreated</option><option value="Poll">PollCompleted</option><option>Prediction</option><option>PredictionCompleted</option>
               <option>HypeTrain</option><option>AdRun</option><option>Timeout</option><option>Ban</option><option>ShoutoutReceived</option>
-              <optgroup label="Spenden">
-                <option value="spende:StreamElements">StreamElements-Tip</option><option value="spende:Streamlabs">Streamlabs-Spende</option>
-                <option value="spende:Kofi">Ko-fi-Spende</option><option value="spende:KofiSubscription">Ko-fi-Mitgliedschaft</option><option value="spende:KofiShopOrder">Ko-fi-Shop</option>
-              </optgroup>
-            </select>
-          </label>
-          <label>Name <input name="user" placeholder="TestUser"></label>
-          <label>Anzahl / Betrag <input name="amount" type="number" step="any" placeholder="1"></label>
-          <label>Empfänger / Text <input name="recipient" placeholder="nur Gift-Sub, Chat, Reward"></label>
-          <label>Stufe <select name="tier"><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option><option value="prime">Prime</option></select></label>
-          <button>Auslösen</button>
+            </optgroup>
+            <optgroup label="Spenden">
+              <option value="spende:StreamElements">StreamElements-Tip</option><option value="spende:Streamlabs">Streamlabs-Spende</option>
+              <option value="spende:Kofi">Ko-fi-Spende</option><option value="spende:KofiSubscription">Ko-fi-Mitgliedschaft</option><option value="spende:KofiShopOrder">Ko-fi-Shop</option>
+            </optgroup>
+          </select>
+          <input name="user" placeholder="Name (TestUser)">
+          <input name="amount" type="number" step="any" placeholder="Anzahl" title="Anzahl, Bits, Zuschauer oder Betrag">
+          <input name="recipient" placeholder="Text / Empfänger" title="Chat-Text, Belohnung, Empfänger beim Gift-Sub oder Spendennachricht">
+          <select name="tier" title="Abo-Stufe"><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option><option value="prime">Prime</option></select>
+          <button class="primaer">Auslösen</button>
         </form>
+        <p class="hinweis" id="test-tipp"></p>
       </div>
-      <div class="karte">
-        <h2>Sichern</h2>
-        <p>Actions, Befehle und Timer als Datei sichern oder einspielen.</p>
-        <div class="knoepfe">
-          <a class="knopf" href="api/export" download>Exportieren</a>
-          <label class="knopf">Importieren <input type="file" id="import-datei" accept=".json" hidden></label>
-        </div>
-      </div>
+    </div>
+    <div class="ue-fuss">
+      <button id="konto-knopf">Mein Konto</button>
+      <a class="knopf" href="api/export" download>Sichern (Export)</a>
+      <label class="knopf">Einspielen (Import) <input type="file" id="import-datei" accept=".json" hidden></label>
+      <a class="knopf" href="#hilfe/start">Hilfe</a>
+      <span class="hinweis" id="ue-version"></span>
     </div>
   </section>
 

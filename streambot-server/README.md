@@ -77,7 +77,7 @@ Die Adressen sehen so aus: `http://<server-ip>:8091/o/<name>/alert-overlay/follo
 
 Die mitgelieferten Overlays werden beim Docker-Build aus diesem Repo ins Image kopiert (`STREAMBOT_BUNDLED_DIR`, im Image `/app/overlays`). Nach einem `git pull` und `docker compose up --build -d` sind neue Versionen verfügbar.
 
-Der alte Weg geht weiterhin: Overlays über einen anderen Webserver (z. B. den `overlay-server` aus diesem Repo) und `?host=<server-ip>&port=8080&passwort=…` an die URL hängen. Die Actions gibt es dann über *Übersicht → Importieren* mit [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
+Der alte Weg geht weiterhin: Overlays über einen anderen Webserver (z. B. den `overlay-server` aus diesem Repo) und `?host=<server-ip>&port=8080&passwort=…` an die URL hängen. Die Actions gibt es dann über *Übersicht → Einspielen (Import)* mit [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
 
 ### 6. Sounds
 

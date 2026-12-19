@@ -47,7 +47,7 @@ const Wiki = (() => {
       ${tipp('Du kommst von Streamer.bot? Lies ' + link('umstieg', 'Von Streamer.bot umsteigen') + '. Fast alles heißt gleich.')}` },
 
     { id: 'oberflaeche', gruppe: 'Los geht’s', titel: 'Die Weboberfläche', text: () => tabelle(['Tab', 'Wofür'], [
-        ['Übersicht', 'Verbindungen zu Twitch und OBS, Test-Ereignisse, Export/Import, dein Konto und WebSocket-Passwort'],
+        ['Übersicht', 'Auf einen Blick: Kacheln für Twitch, OBS, Overlays und Spenden (mit Einstellen-Knöpfen), letzte Ereignisse, Test-Ereignis, Mein Konto, Sichern'],
         ['Overlays', 'Fertige Overlays installieren, eigene hochladen, Adressen für OBS kopieren. ' + link('overlays', 'Mehr')],
         ['Actions', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr')],
         ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr')],
@@ -63,7 +63,7 @@ const Wiki = (() => {
     { id: 'twitch', gruppe: 'Verbindungen', titel: 'Twitch verbinden', text: `
       <p>Der Server meldet sich per <b>Gerätecode</b> an, du brauchst also keinen Browser auf dem Server.</p>
       <ol class="wiki-schritte">
-        <li>Tab <i>Übersicht</i> → Karte <i>Twitch</i> → bei <b>Kanal</b> auf <i>anmelden</i>.</li>
+        <li>Tab <i>Übersicht</i> → Kachel <i>Twitch</i> → bei <b>Kanal</b> auf <i>anmelden</i>.</li>
         <li>Es erscheint ein Code. Öffne <a href="https://www.twitch.tv/activate" target="_blank" rel="noopener">twitch.tv/activate</a>, gib ihn ein und erlaube den Zugriff.</li>
         <li>Optional ein <b>Bot-Konto</b> genauso anmelden. Am besten in einem privaten Browserfenster, in dem du mit dem Bot angemeldet bist. Ohne Bot schreibt der Server mit deinem Kanal.</li>
       </ol>
@@ -76,7 +76,7 @@ const Wiki = (() => {
     { id: 'obs', gruppe: 'Verbindungen', titel: 'OBS verbinden', text: `
       <ol class="wiki-schritte">
         <li>In OBS: <i>Werkzeuge → WebSocket-Servereinstellungen</i> → <i>WebSocket-Server aktivieren</i>. Port ist normalerweise 4455. Unter <i>Verbindungsinformationen anzeigen</i> steht das Passwort.</li>
-        <li>In der Weboberfläche: <i>Übersicht</i> → Karte <i>OBS</i> → IP-Adresse des Streaming-PCs, Port und Passwort eintragen.</li>
+        <li>In der Weboberfläche: <i>Übersicht</i> → Kachel <i>OBS</i> → <i>Einstellen</i> → IP-Adresse des Streaming-PCs, Port und Passwort eintragen.</li>
         <li>Die Windows-Firewall muss Port 4455 im Heimnetz erlauben.</li>
       </ol>
       <p>Danach kannst du in Actions Szenen wechseln, Quellen ein- und ausblenden, Filter schalten oder jede andere OBS-Anfrage schicken (${c('obs.request')}). Siehe ${link('funktionen', 'Funktionen')} → OBS.</p>
@@ -314,8 +314,8 @@ const Wiki = (() => {
 
     { id: 'sichern', gruppe: 'Server', titel: 'Sichern und Umziehen', text: `
       <ul>
-        <li><b>Export:</b> <i>Übersicht → Exportieren</i> speichert Actions, Befehle, Timer und Variablen als JSON-Datei.</li>
-        <li><b>Import:</b> <i>Übersicht → Importieren</i>. Auch fertige Pakete wie ${c('scripts/areadox-overlays.json')}.</li>
+        <li><b>Export:</b> <i>Übersicht → Sichern (Export)</i> speichert Actions, Befehle, Timer und Variablen als JSON-Datei.</li>
+        <li><b>Import:</b> <i>Übersicht → Einspielen (Import)</i>. Auch fertige Pakete wie ${c('scripts/areadox-overlays.json')}.</li>
         <li><b>Alles sichern:</b> den Ordner ${c('streambot-server/data/')} auf der VM kopieren. Darin liegen Datenbanken, Overlays und Sounds aller Benutzer.</li>
       </ul>
       <h3>Update</h3>

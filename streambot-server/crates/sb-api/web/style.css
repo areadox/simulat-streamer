@@ -145,3 +145,38 @@ textarea.ae-code[rows="14"] { min-height: 280px; }
 .wiki-faq dt { font-weight: 600; margin-top: 14px; }
 .wiki-faq dd { margin: 4px 0 0 0; color: var(--text); }
 @media (max-width: 800px) { .wiki { grid-template-columns: 1fr; } .wiki-leiste { position: static; } }
+/* Übersicht */
+.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.kachel { background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-height: 150px; }
+.kachel.gut { border-top-color: var(--ok); }
+.kachel.schlecht { border-top-color: var(--err); }
+.kachel-kopf { display: flex; align-items: center; }
+.kachel-kopf h2 { margin: 0; }
+.kachel-inhalt { flex: 1; }
+.kachel-inhalt p { margin: 4px 0; }
+.kachel-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
+.kachel-knoepfe:empty { display: none; }
+.zeile { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+button.klein { padding: 2px 9px; font-size: 12px; }
+.punkt.aus { background: var(--border); }
+.ue-zahlen { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+.ue-zahlen a { background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 4px 14px; color: var(--muted); text-decoration: none; font-size: 14px; }
+.ue-zahlen a b { color: var(--text); }
+.ue-zahlen a:hover { border-color: var(--accent); }
+.ue-spalten { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; }
+.karte-kopf { display: flex; justify-content: space-between; align-items: baseline; }
+.karte-kopf a { color: var(--accent); font-size: 13px; }
+.ue-ereignisse { list-style: none; margin: 0; padding: 0; }
+.ue-ereignisse li { display: grid; grid-template-columns: 48px 210px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.ue-ereignisse li:last-child { border-bottom: 0; }
+.ue-ereignisse .zeit { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ue-ereignisse .was { color: var(--accent); }
+.ue-ereignisse li.hinweis { display: block; }
+.test-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.test-form select[name=type], .test-form button { grid-column: 1 / -1; }
+.test-form [hidden] { display: none; }
+.ue-hinweis { background: var(--panel); border: 1px solid var(--accent2); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.ue-code { flex-direction: column; align-items: flex-start; }
+.ue-fuss { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.ue-fuss .hinweis { margin-left: auto; }
+@media (max-width: 900px) { .ue-spalten { grid-template-columns: 1fr; } .ue-ereignisse li { grid-template-columns: 48px 1fr; } .ue-ereignisse li > span:last-child { grid-column: 2; } }
