@@ -121,6 +121,7 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/api/events", get(events))
         .route("/api/export", get(export))
         .route("/api/import", post(import))
+        .route("/api/import/streamerbot", post(import_streamerbot))
         .route("/api/backups/{name}", get(download_backup))
         .route("/api/me", get(me).put(update_me))
         .route("/api/users", get(list_users).post(create_user))
@@ -445,6 +446,126 @@ async fn export(Extension(core): Extension<CoreRef>) -> impl IntoResponse {
         )],
         Json(data),
     )
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SbImportBody {
+    text: String,
+    #[serde(default)]
+    apply: bool,
+    #[serde(default)]
+    overwrite: bool,
+    /// nur diese Actions (Namen); leer = alle
+    #[serde(default)]
+    only: Vec<String>,
+}
+
+/// Streamer.bot-Import: ohne `apply` nur Vorschau mit Bericht, sonst übernehmen.
+async fn import_streamerbot(
+    Extension(core): Extension<CoreRef>,
+    Json(b): Json<SbImportBody>,
+) -> ApiResult<Json<Value>> {
+    use sb_core::sbimport;
+    let bad = |e: anyhow::Error| ApiError(StatusCode::BAD_REQUEST, format!("{e:#}"));
+    let root = sbimport::decode(&b.text).map_err(bad)?;
+    let events = crate::ws::known_events();
+    let known = |k: &str| {
+        let (src, kind) = k.split_once('.').unwrap_or((k, ""));
+        events
+            .get(src)
+            .and_then(|l| l.as_array())
+            .is_some_and(|l| l.iter().any(|x| x.as_str() == Some(kind)))
+    };
+    let mut imp = sbimport::convert(&root, &known).map_err(bad)?;
+    let vorhanden = core.store.actions();
+    let finde = |a: &Action| {
+        vorhanden
+            .iter()
+            .find(|x| x.id == a.id || x.name.eq_ignore_ascii_case(&a.name))
+            .map(|x| x.id)
+    };
+    for (a, r) in imp.actions.iter().zip(imp.report.iter_mut()) {
+        r.exists = finde(a).is_some();
+    }
+    let cmds_da = core.store.commands();
+    let timer_da = core.store.timers();
+    if !b.apply {
+        return Ok(Json(json!({
+            "meta": imp.meta,
+            "report": imp.report,
+            "notes": imp.notes,
+            "commands": imp.commands.iter().map(|c| json!({
+                "name": c.name, "commands": c.commands,
+                "exists": cmds_da.iter().any(|x| x.id == c.id || x.name.eq_ignore_ascii_case(&c.name)),
+            })).collect::<Vec<_>>(),
+            "timers": imp.timers.iter().map(|t| json!({
+                "name": t.name, "interval": t.interval,
+                "exists": timer_da.iter().any(|x| x.id == t.id || x.name.eq_ignore_ascii_case(&t.name)),
+            })).collect::<Vec<_>>(),
+        })));
+    }
+    let gewaehlt = |name: &str| b.only.is_empty() || b.only.iter().any(|n| n == name);
+    let (mut na, mut nc, mut nt, mut skipped) = (0, 0, 0, 0);
+    // Befehle und Timer zuerst: gibt es sie schon, zeigen die Trigger auf die vorhandenen
+    let mut id_map: std::collections::HashMap<String, String> = Default::default();
+    for mut c in imp.commands {
+        if let Some(x) = cmds_da
+            .iter()
+            .find(|x| x.id == c.id || x.name.eq_ignore_ascii_case(&c.name))
+        {
+            id_map.insert(c.id.to_string(), x.id.to_string());
+            if !b.overwrite {
+                continue;
+            }
+            c.id = x.id;
+        }
+        core.store.put_command(&c)?;
+        nc += 1;
+    }
+    for mut t in imp.timers {
+        if let Some(x) = timer_da
+            .iter()
+            .find(|x| x.id == t.id || x.name.eq_ignore_ascii_case(&t.name))
+        {
+            id_map.insert(t.id.to_string(), x.id.to_string());
+            if !b.overwrite {
+                continue;
+            }
+            t.id = x.id;
+        }
+        core.store.put_timer(&t)?;
+        nt += 1;
+    }
+    for mut a in imp.actions {
+        if !gewaehlt(&a.name) {
+            continue;
+        }
+        if let Some(id) = finde(&a) {
+            if !b.overwrite {
+                skipped += 1;
+                continue;
+            }
+            a.id = id;
+        }
+        for t in &mut a.triggers {
+            for key in ["commandId", "timerId"] {
+                if let Some(neu) = t
+                    .filter
+                    .get(key)
+                    .and_then(|v| v.as_str())
+                    .and_then(|v| id_map.get(v))
+                {
+                    t.filter.insert(key.into(), json!(neu));
+                }
+            }
+        }
+        core.store.put_action(&a)?;
+        na += 1;
+    }
+    Ok(Json(
+        json!({ "actions": na, "commands": nc, "timers": nt, "skipped": skipped }),
+    ))
 }
 
 async fn download_backup(

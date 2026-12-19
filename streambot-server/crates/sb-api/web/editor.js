@@ -8,6 +8,7 @@ const ActionEditor = (() => {
     ['equals', 'ist gleich'], ['notEquals', 'ist nicht gleich'], ['contains', 'enthält'], ['notContains', 'enthält nicht'],
     ['startsWith', 'beginnt mit'], ['endsWith', 'endet mit'], ['greaterThan', 'größer als'], ['greaterOrEqual', 'größer oder gleich'],
     ['lessThan', 'kleiner als'], ['lessOrEqual', 'kleiner oder gleich'], ['isEmpty', 'ist leer'], ['isNotEmpty', 'ist nicht leer'], ['regex', 'passt auf Regex'],
+    ['exists', 'Argument gibt es (Name ohne %)'], ['notExists', 'Argument gibt es nicht (Name ohne %)'],
   ];
   // Feld: [name, Beschriftung, Art, Standard]; Art: text | zahl | bool | lang | code | vergleich | action | sound
   const TYPEN = {

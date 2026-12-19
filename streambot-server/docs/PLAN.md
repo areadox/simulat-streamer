@@ -206,7 +206,7 @@ Mehrere Streamer teilen sich einen Server (Crate `sb-host`): eigener Login, eige
 
 ### Etappe 4: Kompatibilität und Rest
 
-- Import von Streamer.bot-Exporten (Actions, Befehle, Timer), soweit sinnvoll übersetzbar
+- ~~Import von Streamer.bot-Exporten (Actions, Befehle, Timer), soweit sinnvoll übersetzbar~~ erledigt 19.12.2026 (C#-Code wird nicht übersetzt, nur mitgenommen)
 - PC-Agent für Tastendruck, Programme, MIDI, Controller usw.
 - Restliche Integrationen (Elgato, VTube Studio, Voicemod, Meld, Streamlabs Desktop u. a.)
 - Restliche WebSocket-Requests (`GetCommands`, `GetGlobals`, `GetCredits`, `GetActiveViewers`, `SendMessage` …)

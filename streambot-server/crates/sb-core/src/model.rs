@@ -83,6 +83,10 @@ pub enum CompareOp {
     IsEmpty,
     IsNotEmpty,
     Regex,
+    /// Argument (Name ohne %) gibt es
+    Exists,
+    /// Argument gibt es nicht
+    NotExists,
 }
 
 /// Die einzelnen Schritte einer Action.
