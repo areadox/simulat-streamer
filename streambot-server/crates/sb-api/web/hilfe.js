@@ -149,6 +149,7 @@ const Wiki = (() => {
         ['ist gleich / ist nicht gleich', c('equals') + ' / ' + c('notEquals')], ['enthält / enthält nicht', c('contains') + ' / ' + c('notContains')],
         ['beginnt mit / endet mit', c('startsWith') + ' / ' + c('endsWith')], ['größer, kleiner (oder gleich)', c('greaterThan') + ', ' + c('lessThan') + ', ' + c('greaterOrEqual') + ', ' + c('lessOrEqual')],
         ['ist leer / ist nicht leer', c('isEmpty') + ' / ' + c('isNotEmpty')], ['passt auf Regex', c('regex') + ', z. B. ' + c('^!(hi|hallo)')],
+        ['Argument gibt es / gibt es nicht', c('exists') + ' / ' + c('notExists') + ', als Wert nur den Namen ohne %, z. B. ' + c('targetUser')],
       ])}
       <h3>Beispiel: nur große Cheers</h3>
       ${block('Trigger: Bits (Cheer)\nWenn  %bits%  größer oder gleich  1000\n  dann: Sound abspielen  jubel.mp3\n  sonst: Chatnachricht  Danke für %bits% Bits, %user%!')}
@@ -343,6 +344,23 @@ const Wiki = (() => {
       <p>Daten und Einstellungen bleiben dabei erhalten.</p>` },
 
     { id: 'umstieg', gruppe: 'Server', titel: 'Von Streamer.bot umsteigen', text: () => `
+      <h3>Actions aus Streamer.bot übernehmen</h3>
+      <ol class="wiki-schritte">
+        <li>In Streamer.bot die Actions markieren (Strg+A für alle), Rechtsklick → <i>Export</i>. Befehle und Timer, die zu den Actions gehören, mit auswählen. Den Text kopieren.</li>
+        <li>Hier im Tab <i>Actions</i> auf <b>Aus Streamer.bot importieren</b>, Text einfügen, <i>Prüfen</i>.</li>
+        <li>Die Vorschau zeigt je Action, wie viele Schritte übernommen werden und was fehlt. Haken setzen, <i>Übernehmen</i>.</li>
+      </ol>
+      <p>Auch Import-Texte von Webseiten (beginnen mit ${c('U0JBRR')}) und die Datei ${c('data/actions.json')} aus dem Streamer.bot-Ordner gehen.</p>
+      ${tabelle(['Was', 'Wie es übernommen wird'], [
+        ['Trigger', 'Twitch, OBS, Befehle, Timer, Spenden und Code-Trigger. Feineinstellungen (z. B. Mindest-Bits) werden zum Hinweis, dafür ggf. einen Filter setzen.'],
+        ['Schritte', 'Nachricht, Ankündigung, Wenn/Sonst, Schleife, Variablen, Argumente, Warten, Zufall, Gruppen, Action starten/schalten, Befehle/Timer schalten, Warteschlangen, Dateien, Sounds, URL, Zitate, Twitch-Moderation und Kanal, OBS-Szenen, Quellen, Filter, Ton, Raw.'],
+        ['C#-Code', 'Bleibt als Kommentar in einem <b>ausgeschalteten</b> Skript-Schritt stehen und muss in JavaScript übersetzt werden. ' + link('skripte', 'Skripte')],
+        ['Alles andere', 'Ausgeschalteter Kommentar „[Nicht übernommen] …“ mit allen Einstellungen, damit du siehst, was dort war.'],
+        ['Befehle', 'Mit Aliasen, Cooldowns und Rechten (Gruppen wie „Moderators“ werden zur Rechte-Stufe). Ausgeschaltete bleiben aus.'],
+        ['Warteschlangen', 'Blockierende Warteschlangen werden übernommen, parallele nicht.'],
+      ])}
+      ${tipp('Gibt es eine Action oder einen Befehl schon (gleicher Name), wird er übersprungen, außer du setzt in der Vorschau den Haken „überschreiben“.')}
+      <h3>Was entspricht was?</h3>
       ${tabelle(['Streamer.bot', 'Hier'], [
         ['Actions, Trigger, Sub-Actions', 'gleich, im Tab <i>Actions</i>'],
         ['C#-Code', 'JavaScript, ' + c('CPH') + ' und ' + c('args') + ' wie gewohnt. ' + link('skripte', 'Skripte')],

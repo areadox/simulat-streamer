@@ -349,6 +349,30 @@ impl crate::Core {
         self.history.lock().clear();
     }
 
+    /// Bedingung für Wenn/Schleife. Ein einzelner, unbekannter Platzhalter wie `%x%` gilt als leer.
+    fn condition(&self, left: &str, op: CompareOp, right: &str, ctx: &RunCtx) -> bool {
+        if matches!(op, CompareOp::Exists | CompareOp::NotExists) {
+            let name = left.trim().trim_matches('%');
+            let has = ctx.args.get(name).is_some_and(|v| !v.is_null());
+            return has == (op == CompareOp::Exists);
+        }
+        let text = |t: &str| {
+            let out = substitute(t, &ctx.args, &self.store);
+            let tt = t.trim();
+            if out.trim() == tt
+                && tt.len() > 2
+                && tt.starts_with('%')
+                && tt.ends_with('%')
+                && !tt[1..tt.len() - 1].contains('%')
+            {
+                String::new()
+            } else {
+                out
+            }
+        };
+        compare(&text(left), op, &text(right))
+    }
+
     async fn run_job(self: &Arc<Self>, job: Job) {
         let name = job.action.name.clone();
         let res = self.execute(job.action, job.args, job.depth).await;
@@ -486,7 +510,7 @@ impl crate::Core {
                 then,
                 otherwise,
             } => {
-                let ok = compare(&s(left, ctx), *op, &s(right, ctx));
+                let ok = self.condition(left, *op, right, ctx);
                 let branch = if ok { then } else { otherwise };
                 return self.run_list(branch, ctx).await;
             }
@@ -498,7 +522,7 @@ impl crate::Core {
                 max_iterations,
             } => {
                 let mut n = 0;
-                while compare(&s(left, ctx), *op, &s(right, ctx)) {
+                while self.condition(left, *op, right, ctx) {
                     n += 1;
                     if n > *max_iterations {
                         tracing::warn!(
@@ -627,7 +651,8 @@ pub fn compare(left: &str, op: CompareOp, right: &str) -> bool {
         CompareOp::LessThan => num().map(|(a, b)| a < b).unwrap_or(false),
         CompareOp::LessOrEqual => num().map(|(a, b)| a <= b).unwrap_or(false),
         CompareOp::IsEmpty => left.trim().is_empty(),
-        CompareOp::IsNotEmpty => !left.trim().is_empty(),
+        CompareOp::IsNotEmpty | CompareOp::Exists => !left.trim().is_empty(),
+        CompareOp::NotExists => left.trim().is_empty(),
         CompareOp::Regex => match regex::RegexBuilder::new(right)
             .case_insensitive(true)
             .size_limit(1 << 20)

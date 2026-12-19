@@ -360,6 +360,66 @@ function formDialog(titel, felder, werte) {
   });
 }
 
+// ---------- Import aus Streamer.bot ----------
+$('#sb-import-knopf').onclick = () => {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog sb-import';
+  dlg.innerHTML = `<h2>Aus Streamer.bot importieren</h2>
+    <div id="sbi-schritt1">
+      <p class="hinweis">In Streamer.bot: Actions markieren → Rechtsklick → <i>Export</i> → Text kopieren. Hier einfügen. Auch Import-Texte aus dem Internet (beginnen mit <code>U0JBRR</code>) und die Datei <code>data/actions.json</code> gehen.</p>
+      <textarea id="sbi-text" rows="8" placeholder="U0JBRR…"></textarea>
+      <div class="knoepfe" style="margin-top:10px"><button id="sbi-pruefen" class="primaer">Prüfen</button>
+        <label class="knopf">Datei wählen <input type="file" id="sbi-datei" accept=".txt,.json,.sb" hidden></label>
+        <button id="sbi-zu">Abbrechen</button></div>
+    </div>
+    <div id="sbi-schritt2" hidden></div>`;
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  dlg.addEventListener('close', () => dlg.remove());
+  const q = sel => dlg.querySelector(sel);
+  q('#sbi-zu').onclick = () => dlg.close();
+  q('#sbi-datei').onchange = async e => { const f = e.target.files[0]; if (f) q('#sbi-text').value = await f.text(); };
+  q('#sbi-pruefen').onclick = versuch(async () => {
+    const text = q('#sbi-text').value.trim();
+    if (!text) throw new Error('Bitte zuerst den Import-Text einfügen');
+    const r = await api('POST', 'import/streamerbot', { text });
+    const meta = r.meta || {};
+    const zeilen = r.report.map((a, i) => {
+      const anteil = a.steps ? Math.round(a.converted / a.steps * 100) : 100;
+      const klasse = a.csharp || a.converted < a.steps ? 'teil' : 'voll';
+      return `<tr><td><input type="checkbox" data-sbi="${i}" checked></td>
+        <td><b>${esc(a.name)}</b>${a.group ? `<br><span class="hinweis">${esc(a.group)}</span>` : ''}${a.exists ? '<br><span class="marke-warn">gibt es schon</span>' : ''}</td>
+        <td>${a.triggers}</td><td class="${klasse}">${a.converted} von ${a.steps}${a.steps ? ` (${anteil} %)` : ''}${a.csharp ? `<br><span class="hinweis">${a.csharp}× C#-Code</span>` : ''}</td>
+        <td>${a.warnings.length ? `<details><summary>${a.warnings.length} Hinweis${a.warnings.length > 1 ? 'e' : ''}</summary><ul>${a.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : '<span class="ok">alles übernommen</span>'}</td></tr>`;
+    }).join('');
+    const extra = [
+      r.commands.length ? `<p><b>Befehle:</b> ${r.commands.map(c => esc(c.commands.join(', ')) + (c.exists ? ' <span class="marke-warn">gibt es schon</span>' : '')).join(' · ')}</p>` : '',
+      r.timers.length ? `<p><b>Timer:</b> ${r.timers.map(t => esc(t.name) + ` (${t.interval} s)` + (t.exists ? ' <span class="marke-warn">gibt es schon</span>' : '')).join(' · ')}</p>` : '',
+      r.notes.length ? `<ul class="hinweis">${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '',
+    ].join('');
+    const gibtsSchon = r.report.some(a => a.exists) || r.commands.some(c => c.exists) || r.timers.some(t => t.exists);
+    q('#sbi-schritt1').hidden = true;
+    const s2 = q('#sbi-schritt2');
+    s2.hidden = false;
+    s2.innerHTML = `${meta.name ? `<p><b>${esc(meta.name)}</b>${meta.author ? ' von ' + esc(meta.author) : ''}${meta.version ? ' · Version ' + esc(meta.version) : ''}${meta.description ? `<br><span class="hinweis">${esc(meta.description)}</span>` : ''}</p>` : ''}
+      <div class="sbi-tabelle"><table class="tabelle"><thead><tr><th></th><th>Action</th><th>Trigger</th><th>Schritte übernommen</th><th>Hinweise</th></tr></thead><tbody>${zeilen}</tbody></table></div>
+      ${extra}
+      <p class="hinweis">Was es hier noch nicht gibt, landet als ausgeschalteter Kommentar in der Action. C#-Code bleibt als Kommentar in einem ausgeschalteten Skript-Schritt stehen und muss in JavaScript übersetzt werden.</p>
+      ${gibtsSchon ? '<label><input type="checkbox" id="sbi-ueberschreiben"> Vorhandene mit gleichem Namen überschreiben (sonst werden sie übersprungen)</label>' : ''}
+      <div class="knoepfe" style="margin-top:10px"><button id="sbi-los" class="primaer">Übernehmen</button><button id="sbi-zurueck">Zurück</button><button id="sbi-zu2">Abbrechen</button></div>`;
+    q('#sbi-zurueck').onclick = () => { s2.hidden = true; q('#sbi-schritt1').hidden = false; };
+    q('#sbi-zu2').onclick = () => dlg.close();
+    q('#sbi-los').onclick = versuch(async () => {
+      const only = [...dlg.querySelectorAll('[data-sbi]')].filter(x => x.checked).map(x => r.report[x.dataset.sbi].name);
+      if (!only.length && !r.commands.length && !r.timers.length) throw new Error('Nichts ausgewählt');
+      const erg = await api('POST', 'import/streamerbot', { text, apply: true, overwrite: !!(q('#sbi-ueberschreiben') || {}).checked, only: only.length ? only : ['\u0000'] });
+      toast(`Übernommen: ${erg.actions} Actions, ${erg.commands} Befehle, ${erg.timers} Timer` + (erg.skipped ? ` (${erg.skipped} übersprungen)` : ''));
+      dlg.close();
+      ladeActions();
+    });
+  });
+};
+
 // ---------- Befehle ----------
 const RECHTE = [['everyone', 'Alle'], ['subscriber', 'Abonnenten'], ['vip', 'VIPs'], ['moderator', 'Moderatoren'], ['broadcaster', 'Nur Kanal']];
 async function ladeBefehle() {

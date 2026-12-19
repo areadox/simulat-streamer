@@ -8,6 +8,8 @@ pub mod engine;
 pub mod event;
 pub mod files;
 pub mod model;
+pub mod sb_codes;
+pub mod sbimport;
 pub mod sound;
 pub mod store;
 pub mod timers;

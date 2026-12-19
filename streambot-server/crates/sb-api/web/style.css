@@ -203,3 +203,13 @@ button.klein { padding: 2px 9px; font-size: 12px; }
 .queue .knoepfe { margin: 8px 0 0; }
 .ue-zahlen a.fehler { border-color: #e74c3c; color: #e74c3c; }
 .ue-zahlen a.fehler b { color: #e74c3c; }
+
+/* Streamer.bot-Import */
+dialog.sb-import { width: min(980px, 96vw); }
+.sb-import textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.sbi-tabelle { max-height: 50vh; overflow: auto; }
+.sb-import td.voll { color: #2ecc71; }
+.sb-import td.teil { color: #e67e22; }
+.sb-import .ok { color: #2ecc71; }
+.sb-import details ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+.marke-warn { font-size: 12px; padding: 0 7px; border-radius: 10px; background: #e67e22; color: #fff; }
