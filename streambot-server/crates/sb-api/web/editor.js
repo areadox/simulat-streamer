@@ -464,5 +464,5 @@ const ActionEditor = (() => {
   }
   function sammleOhneFehler() { try { sammle(); } catch { /* bleibt im Feld */ } }
 
-  return { zeige, speichere };
+  return { zeige, speichere, BEREICHE, TYPEN, OP_GRUPPEN, VERGLEICHE, opParams };
 })();

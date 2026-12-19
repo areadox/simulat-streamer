@@ -21,7 +21,7 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 | OBS | OBS WebSocket 5: Szene, Quellen, Filter, Ton, Stream/Aufnahme und jede andere Anfrage; Ereignisse wie Szenenwechsel |
 | WebSocket-Server | Streamer.bot-kompatibel mit Passwort: `Authenticate`, `Subscribe`, `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`, `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`, `ExecuteCodeTrigger` |
 | Mehrere Benutzer | Eigener Login je Streamer, Admins verwalten Benutzer; Daten, Twitch, OBS, Actions und Dateien sind pro Benutzer getrennt |
-| Weboberfläche | Status, Twitch-Anmeldung, OBS-Verbindung, grafischer Action-Editor (Trigger, Schritte, Wenn/Sonst, Schleifen, Funktionen mit Parameterfeldern; JSON-Ansicht weiterhin möglich), Befehle, Timer, Variablen, Live-Log, Test-Ereignisse, Export/Import |
+| Weboberfläche | Status, Twitch-Anmeldung, OBS-Verbindung, grafischer Action-Editor (Trigger, Schritte, Wenn/Sonst, Schleifen, Funktionen mit Parameterfeldern; JSON-Ansicht weiterhin möglich), Befehle, Timer, Variablen, Live-Log, Test-Ereignisse, Export/Import, Hilfe als Wiki mit Suche (Anleitungen plus automatisch aktuelle Listen aller Trigger mit Argumenten, Schritte, Funktionen und CPH-Befehle) |
 
 Getestet: Alert-, Shoutout- und Werbe-Overlay aus diesem Repo laufen unverändert im Browser gegen den Server (Anmeldung mit Passwort, Twitch-Ereignisse, Chatbefehle, Speichern über die Einstellseiten).
 

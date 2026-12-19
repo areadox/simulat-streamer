@@ -216,6 +216,42 @@ fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
             }
         },
     );
+    core.register_op(
+        "twitch.eventArgs",
+        "Beispiel-Argumente der Twitch-Ereignisse (für die Hilfe).",
+        |_, _v| async move {
+            let mut out = serde_json::Map::new();
+            for k in [
+                "Chat",
+                "Follow",
+                "Sub",
+                "ReSub",
+                "GiftSub",
+                "GiftBomb",
+                "Cheer",
+                "Raid",
+                "Reward",
+                "PollCreated",
+                "Poll",
+                "Prediction",
+                "PredictionCompleted",
+                "HypeTrain",
+                "AdRun",
+                "Timeout",
+                "Ban",
+                "ShoutoutReceived",
+            ] {
+                let Some((typ, ev)) = mapping::sample(k, "Beispiel", 5, "", "") else {
+                    continue;
+                };
+                for e in mapping::map(&typ, &ev) {
+                    out.entry(format!("{}.{}", e.source, e.kind))
+                        .or_insert(Value::Object(e.args));
+                }
+            }
+            Ok(Value::Object(out))
+        },
+    );
     let t = tw.clone();
     core.register_op(
         "twitch.testEvent",

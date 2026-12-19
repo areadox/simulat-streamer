@@ -35,7 +35,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   b.classList.add('aktiv');
   $('#' + b.dataset.tab).classList.add('aktiv');
   const f = laden[b.dataset.tab]; if (f) versuch(f)();
-  location.hash = b.dataset.tab;
+  if (!location.hash.startsWith('#' + b.dataset.tab + '/')) location.hash = b.dataset.tab;
 });
 
 let status = { modules: {}, ops: [], events: {} };
@@ -339,36 +339,6 @@ function startLog() {
 $('#log-leeren').onclick = () => $('#log-liste').innerHTML = '';
 
 // ---------- Hilfe ----------
-function ladeHilfe() {
-  const typen = [
-    ['delay', 'Warten', '{"type":"delay","ms":1000}'],
-    ['log', 'Ins Log schreiben', '{"type":"log","message":"…"}'],
-    ['setArgument', 'Argument setzen', '{"type":"setArgument","name":"x","value":"%user%"}'],
-    ['setGlobal / getGlobal', 'Globale Variable', '{"type":"setGlobal","name":"x","value":"1","persisted":true}'],
-    ['runAction', 'Andere Action starten', '{"type":"runAction","action":"Name","wait":false}'],
-    ['if', 'Bedingung (equals, notEquals, contains, startsWith, greaterThan, lessThan, isEmpty, regex …)', '{"type":"if","left":"%x%","op":"equals","right":"1","then":[],"else":[]}'],
-    ['while', 'Schleife', '{"type":"while","left":"%x%","op":"lessThan","right":"5","body":[]}'],
-    ['break / loopBreak', 'Action / Schleife beenden', '{"type":"break"}'],
-    ['randomNumber', 'Zufallszahl', '{"type":"randomNumber","min":1,"max":6,"into":"wurf"}'],
-    ['fetchUrl', 'URL abrufen', '{"type":"fetchUrl","url":"https://…","into":"antwort","parseJson":true}'],
-    ['readFile / writeFile', 'Datei im Dateiordner', '{"type":"readFile","path":"zitate.txt","randomLine":true,"into":"zitat"}'],
-    ['broadcastJson', 'JSON an Overlays (General.Custom)', '{"type":"broadcastJson","json":"{…}"}'],
-    ['playSound', 'Sound über das Sound-Overlay (Dateiname aus sound-overlay/sounds, Pfad oder URL)', '{"type":"playSound","file":"tada.mp3","volume":0.8,"wait":true}'],
-    ['script', 'JavaScript mit CPH-Objekt', '{"type":"script","code":"function execute(){ … return true; }"}'],
-    ['call', 'Funktion eines Moduls (siehe unten)', '{"type":"call","op":"twitch.sendMessage","params":{"message":"Hi %user%"}}'],
-  ];
-  const ev = Object.entries(status.events || {}).map(([s, l]) => l.map(k => `<code>${esc(s)}.${esc(k)}</code>`).join(' ')).join(' ');
-  $('#hilfe-inhalt').innerHTML = `
-    <h2>Sub-Action-Typen</h2>
-    <table>${typen.map(t => `<tr><td><code>${esc(t[0])}</code></td><td>${esc(t[1])}<br><code>${esc(t[2])}</code></td></tr>`).join('')}</table>
-    <h2 style="margin-top:20px">Trigger</h2>
-    <p>Ereignisse: ${ev} <code>Command.Triggered</code> <code>Timer.Elapsed</code> <code>Custom.CodeTrigger</code>. Mit <code>filter</code> lässt sich auf Argumente einschränken, z. B. <code>{"type":"Twitch.RewardRedemption","filter":{"rewardName":"Hydrate"}}</code>. <code>Twitch.*</code> passt auf alle Twitch-Ereignisse.</p>
-    <h2 style="margin-top:20px">Funktionen für <code>call</code> und <code>CPH.Call()</code></h2>
-    <table>${status.ops.map(o => `<tr><td><code>${esc(o.name)}</code></td><td>${esc(o.description)}</td></tr>`).join('')}</table>
-    <h2 style="margin-top:20px">Skripte</h2>
-    <p>Skripte sind JavaScript. Argumente stehen in <code>args</code>, das <code>CPH</code>-Objekt kennt u. a. <code>SendMessage</code>, <code>WebsocketBroadcastJson</code>, <code>GetGlobalVar</code>, <code>SetGlobalVar</code>, <code>SetArgument</code>, <code>RunAction</code>, <code>TwitchSendShoutoutByLogin</code>, <code>TwitchGetExtendedUserInfoByLogin</code>, <code>ObsSetScene</code>, <code>GetPoints</code>, <code>AddPoints</code>, <code>GetRandomQuote</code>, <code>AddQuote</code>, <code>UserInGroup</code>, <code>AddUserToGroup</code>, <code>DiscordPostTextToWebhook</code>, <code>ReadFile</code>, <code>WriteFile</code>, <code>ListFiles</code>, <code>LogInfo</code> und <code>Call(funktion, parameter)</code>. <code>return false</code> in <code>execute()</code> beendet die Action.</p>`;
-}
-
 // ---------- Overlays ----------
 const groesse = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const overlayBasis = () => location.origin + ich.overlayPath;
@@ -745,10 +715,10 @@ $('#gruppe-neu').onclick = versuch(async () => {
   aktuelleGruppe = r.name.trim(); ladeGruppen();
 });
 
-const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); ladeHilfe(); } };
+const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
 
 versuch(async () => { await ladeIch(); await ladeStatus(); })();
 startLog();
 setInterval(() => { if ($('#uebersicht').classList.contains('aktiv')) ladeStatus().catch(() => {}); }, 15000);
-const start = location.hash.slice(1);
+const start = location.hash.slice(1).split('/')[0];
 if (start && laden[start]) document.querySelector(`#tabs button[data-tab="${start}"]`)?.click();
