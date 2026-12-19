@@ -167,85 +167,11 @@ function zeigeActionListe() {
 }
 $('#action-suche').oninput = zeigeActionListe;
 
-// Skript-Code wird in eigenen Feldern bearbeitet, im JSON steht nur ein Verweis „@skript:N“.
-let skripte = [];
-function skripteHerausziehen(list) {
-  return (list || []).map(sa => {
-    const x = { ...sa };
-    if (x.type === 'script' && typeof x.code === 'string') { skripte.push({ name: x.name || '', code: x.code }); x.code = '@skript:' + (skripte.length - 1); }
-    for (const k of ['then', 'else', 'body']) if (Array.isArray(x[k])) x[k] = skripteHerausziehen(x[k]);
-    return x;
-  });
-}
-function skripteEinsetzen(list) {
-  return (list || []).map(sa => {
-    const x = { ...sa };
-    const m = x.type === 'script' && /^@skript:(\d+)$/.exec(x.code || '');
-    if (m) {
-      const el = document.querySelector(`textarea[data-skript="${m[1]}"]`);
-      x.code = el ? el.value : (skripte[m[1]] || {}).code || '';
-    }
-    for (const k of ['then', 'else', 'body']) if (Array.isArray(x[k])) x[k] = skripteEinsetzen(x[k]);
-    return x;
-  });
-}
-
+// Bearbeiten übernimmt der grafische Editor (editor.js)
 function zeigeAction(a) {
   aktuelleAction = a;
-  skripte = [];
-  const subJson = JSON.stringify(skripteHerausziehen(a.subActions), null, 2);
   zeigeActionListe();
-  const ed = $('#action-editor');
-  ed.classList.remove('leer');
-  ed.innerHTML = `
-    <div class="zeile">
-      <label>Name <input id="a-name" value="${esc(a.name)}"></label>
-      <label>Gruppe <input id="a-gruppe" value="${esc(a.group || '')}"></label>
-      <label>Warteschlange <input id="a-queue" value="${esc(a.queue || '')}" placeholder="leer = parallel"></label>
-      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="a-an" ${a.enabled ? 'checked' : ''}> eingeschaltet</label>
-    </div>
-    <label>Trigger (JSON) <textarea id="a-trigger" spellcheck="false">${esc(JSON.stringify(a.triggers || [], null, 2))}</textarea></label>
-    <label>Sub-Actions (JSON) <textarea id="a-sub" spellcheck="false" style="min-height:220px">${esc(subJson)}</textarea></label>
-    ${skripte.map((sk, i) => `<label>Skript @skript:${i}${sk.name ? ' – ' + esc(sk.name) : ''} <textarea data-skript="${i}" spellcheck="false" style="min-height:360px">${esc(sk.code)}</textarea></label>`).join('')}
-    <div class="knoepfe">
-      <button class="primaer" id="a-speichern">Speichern</button>
-      <button id="a-test">Ausführen</button>
-      <button id="a-vorlage">Vorlage einfügen …</button>
-      <span style="flex:1"></span>
-      <button class="gefahr" id="a-loeschen">Löschen</button>
-    </div>
-    <p class="hinweis">Platzhalter: <code>%argument%</code> und <code>~globaleVariable~</code>. Alle Sub-Action-Typen und Funktionen stehen unter „Hilfe“.</p>`;
-  $('#a-speichern').onclick = versuch(speichereAction);
-  $('#a-test').onclick = versuch(async () => {
-    await speichereAction();
-    const r = await api('POST', `actions/${aktuelleAction.id}/run`, { wait: true, args: {} });
-    toast('Fertig. Argumente: ' + JSON.stringify(r.args).slice(0, 300));
-  });
-  $('#a-loeschen').onclick = versuch(async () => {
-    if (!actions.some(x => x.id === a.id)) { aktuelleAction = null; $('#action-editor').innerHTML = ''; return; }
-    if (!confirm(`Action „${a.name}“ löschen?`)) return;
-    await api('DELETE', 'actions/' + a.id);
-    aktuelleAction = null;
-    $('#action-editor').className = 'editor leer';
-    $('#action-editor').innerHTML = '<p>Gelöscht.</p>';
-    ladeActions();
-  });
-  $('#a-vorlage').onclick = vorlageWaehlen;
-}
-
-async function speichereAction() {
-  let triggers, subActions;
-  try { triggers = JSON.parse($('#a-trigger').value || '[]'); } catch (e) { throw new Error('Trigger: ungültiges JSON – ' + e.message); }
-  try { subActions = skripteEinsetzen(JSON.parse($('#a-sub').value || '[]')); } catch (e) { throw new Error('Sub-Actions: ungültiges JSON – ' + e.message); }
-  const a = {
-    ...aktuelleAction,
-    name: $('#a-name').value.trim(), group: $('#a-gruppe').value.trim(), queue: $('#a-queue').value.trim() || undefined,
-    enabled: $('#a-an').checked, triggers, subActions,
-  };
-  const saved = actions.some(x => x.id === a.id) ? await api('PUT', 'actions/' + a.id, a) : await api('POST', 'actions', a);
-  aktuelleAction = saved;
-  toast('Gespeichert');
-  await ladeActions();
+  ActionEditor.zeige(a);
 }
 
 $('#action-neu').onclick = () => zeigeAction({ id: crypto.randomUUID ? crypto.randomUUID() : undefined, name: 'Neue Action', group: '', enabled: true, triggers: [], subActions: [] });
@@ -274,20 +200,6 @@ const VORLAGEN = {
   'Stream-Marker': { type: 'call', op: 'twitch.createMarker', params: { description: '%rawInput%' } },
   'Chat-Modus (Emote-only)': { type: 'call', op: 'twitch.chatSettings', params: { emoteOnly: true } },
 };
-
-function vorlageWaehlen() {
-  const d = $('#dialog'), f = $('#dialog-form');
-  f.innerHTML = `<h2>Vorlage einfügen</h2><div class="formular">${Object.keys(VORLAGEN).map(k => `<button value="${esc(k)}">${esc(k)}</button>`).join('')}<button value="">Abbrechen</button></div>`;
-  d.onclose = () => {
-    const v = VORLAGEN[d.returnValue];
-    if (!v) return;
-    let list;
-    try { list = JSON.parse($('#a-sub').value || '[]'); } catch { list = []; }
-    list.push(structuredClone(v));
-    $('#a-sub').value = JSON.stringify(list, null, 2);
-  };
-  d.showModal();
-}
 
 // ---------- Formular-Dialog ----------
 function formDialog(titel, felder, werte) {

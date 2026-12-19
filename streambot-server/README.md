@@ -20,7 +20,7 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 | OBS | OBS WebSocket 5: Szene, Quellen, Filter, Ton, Stream/Aufnahme und jede andere Anfrage; Ereignisse wie Szenenwechsel |
 | WebSocket-Server | Streamer.bot-kompatibel mit Passwort: `Authenticate`, `Subscribe`, `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`, `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`, `ExecuteCodeTrigger` |
 | Mehrere Benutzer | Eigener Login je Streamer, Admins verwalten Benutzer; Daten, Twitch, OBS, Actions und Dateien sind pro Benutzer getrennt |
-| Weboberfläche | Status, Twitch-Anmeldung, OBS-Verbindung, Actions, Befehle, Timer, Variablen, Live-Log, Test-Ereignisse, Export/Import |
+| Weboberfläche | Status, Twitch-Anmeldung, OBS-Verbindung, grafischer Action-Editor (Trigger, Schritte, Wenn/Sonst, Schleifen, Funktionen mit Parameterfeldern; JSON-Ansicht weiterhin möglich), Befehle, Timer, Variablen, Live-Log, Test-Ereignisse, Export/Import |
 
 Getestet: Alert-, Shoutout- und Werbe-Overlay aus diesem Repo laufen unverändert im Browser gegen den Server (Anmeldung mit Passwort, Twitch-Ereignisse, Chatbefehle, Speichern über die Einstellseiten).
 
@@ -91,7 +91,7 @@ Neue Funktionen brauchen manchmal weitere Twitch-Berechtigungen. Dann zeigt die 
 
 ## Von Streamer.bot umsteigen
 
-- **Actions** bestehen aus Triggern und Sub-Actions im JSON-Format. Unter *Hilfe* in der Weboberfläche stehen alle Typen mit Beispiel, unter *Vorlage einfügen* gibt es fertige Bausteine.
+- **Actions** baust du im grafischen Editor: oben die Trigger („Wann?“), darunter die Schritte („Was passiert?“). *+ Schritt* bietet alle Typen, Funktionen von Twitch, OBS und Sound sowie fertige Vorlagen. Über den Schalter *JSON* lässt sich alles auch als Text bearbeiten.
 - **Trigger** heißen wie die Ereignisse: `Twitch.Follow`, `Twitch.ChatMessage`, `Command.Triggered`, `Timer.Elapsed` … Mit `filter` schränkst du ein, z. B. `{"type": "Twitch.RewardRedemption", "filter": {"rewardName": "Hydrate"}}`.
 - **C#** wird zu **JavaScript**. `CPH` und `args` gibt es weiterhin. Die vier C#-Skripte dieses Repos liegen übersetzt in [`scripts/`](scripts).
 - **Argumente** heißen wie in Streamer.bot (`user`, `userName`, `userId`, `message`, `input0`, `rawInput`, `bits`, `viewers`, `tier` …).
