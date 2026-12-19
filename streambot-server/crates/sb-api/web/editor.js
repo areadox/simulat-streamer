@@ -31,7 +31,7 @@ const ActionEditor = (() => {
     script: { titel: 'Skript (JavaScript)', gruppe: 'Skript', felder: [['name', 'Name', 'text', ''], ['code', 'Code', 'code', 'function execute() {\n  CPH.LogInfo("Hallo " + args.user);\n  return true;\n}']] },
     call: { titel: 'Funktion aufrufen', gruppe: 'Funktionen', felder: [] },
   };
-  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', sound: 'Sound', files: 'Dateien', core: 'Allgemein' };
+  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', sound: 'Sound', points: 'Punkte', quotes: 'Zitate', discord: 'Discord', groups: 'Nutzergruppen', files: 'Dateien', core: 'Allgemein' };
   const BOOL_PARAMS = new Set(['wait', 'bot', 'visible', 'enabled', 'archive', 'persisted', 'append', 'muted', 'emoteOnly', 'subscriberOnly', 'uniqueChat', 'overwrite']);
 
   let a = null;          // Action, die bearbeitet wird (Kopie)
@@ -39,7 +39,7 @@ const ActionEditor = (() => {
   let befehle = [], timer = [], sounds = [];
 
   const neueId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
-  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent)|obs\.(status|configure))$/.test(o.name));
+  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive)$/.test(o.name));
 
   // Parameter aus der Beschreibung „… {title, choices?: …, duration? (Sek.)}“
   function opParams(name) {

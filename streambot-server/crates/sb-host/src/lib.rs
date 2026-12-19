@@ -231,6 +231,7 @@ impl Host {
         sb_core::timers::spawn(core.clone());
         sb_twitch::start(&core);
         sb_obs::start(&core);
+        sb_community::start(&core);
         let name = user.name.clone();
         tracing::info!(
             "Instanz für „{name}“ gestartet (Dateien: {:?})",

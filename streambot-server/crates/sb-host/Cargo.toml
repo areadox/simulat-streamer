@@ -9,6 +9,7 @@ sb-core.workspace = true
 sb-script.workspace = true
 sb-twitch.workspace = true
 sb-obs.workspace = true
+sb-community.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 parking_lot.workspace = true

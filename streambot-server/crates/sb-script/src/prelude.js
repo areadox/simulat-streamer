@@ -66,6 +66,31 @@
     CreateClip: () => call('twitch.createClip', {}),
     CreateStreamMarker: description => call('twitch.createMarker', { description: description || '' }),
 
+    // Punkte (Zuschauerpunkte des Servers)
+    GetPoints: user => (call('points.get', { user }) || {}).points || 0,
+    AddPoints: (user, amount) => call('points.add', { user, amount }).points,
+    RemovePoints: (user, amount) => call('points.add', { user, amount: -Math.abs(amount) }).points,
+    SetPoints: (user, amount) => call('points.set', { user, amount }).points,
+    GetTopPoints: (count = 10) => call('points.top', { count }),
+
+    // Zitate
+    AddQuote: (text, author = '') => call('quotes.add', { text, author }),
+    GetQuote: id => call('quotes.get', { id }),
+    GetRandomQuote: () => call('quotes.random', {}),
+    DeleteQuote: id => call('quotes.delete', { id }),
+
+    // Discord
+    DiscordPostTextToWebhook: (webhookUrl, content, username, avatarUrl) => { call('discord.send', { webhook: webhookUrl, content, username: username || '', avatarUrl: avatarUrl || '' }); return true; },
+    DiscordSend: params => call('discord.send', params || {}),
+
+    // Nutzergruppen (wie Streamer.bot: (user, platform, group) oder kurz (user, group))
+    AddUserToGroup: (user, a, b) => call('groups.add', { user, group: b === undefined ? a : b }),
+    RemoveUserFromGroup: (user, a, b) => call('groups.remove', { user, group: b === undefined ? a : b }),
+    UserInGroup: (user, a, b) => !!call('groups.has', { user, group: b === undefined ? a : b }),
+    UsersInGroup: group => call('groups.members', { group }),
+    GetGroups: () => call('groups.list', {}).map(g => g.name),
+    ClearUsersFromGroup: group => call('groups.delete', { group }),
+
     // Sounds (über das Sound-Overlay in OBS)
     PlaySound: (file, volume = 1.0, finishBeforeContinuing = false) => call('sound.play', { file, volume, wait: !!finishBeforeContinuing }),
     StopAllSounds: () => call('sound.stop', {}),

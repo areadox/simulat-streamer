@@ -15,6 +15,7 @@
     <button data-tab="actions">Actions</button>
     <button data-tab="befehle">Befehle</button>
     <button data-tab="timer">Timer</button>
+    <button data-tab="community">Community</button>
     <button data-tab="globals">Variablen</button>
     <button data-tab="log">Live-Log</button>
     <button data-tab="hilfe">Hilfe</button>
@@ -144,6 +145,60 @@
     <button id="timer-neu">+ Neuer Timer</button>
     <table class="tabelle"><thead><tr><th>An</th><th>Name</th><th>Abstand</th><th>Cron</th><th></th></tr></thead><tbody id="timer-liste"></tbody></table>
     <p class="hinweis">Trigger in der Action: <code>{"type": "Timer.Elapsed", "filter": {"timerName": "Name des Timers"}}</code></p>
+  </section>
+
+  <!-- Community: Punkte, Zitate, Discord, Nutzergruppen -->
+  <section id="community" class="tab">
+    <div class="unternav">
+      <button data-cteil="punkte" class="aktiv">Punkte</button>
+      <button data-cteil="zitate">Zitate</button>
+      <button data-cteil="discord">Discord</button>
+      <button data-cteil="gruppen">Nutzergruppen</button>
+    </div>
+    <div class="cteil aktiv" id="cteil-punkte">
+      <div class="knoepfe">
+        <button id="punkte-einst" class="primaer">Einstellungen</button>
+        <button id="punkte-geben">Punkte geben …</button>
+        <input id="punkte-suche" placeholder="Zuschauer suchen …">
+        <select id="punkte-sort"><option value="points">nach Punkten</option><option value="minutes">nach Zuschauzeit</option><option value="messages">nach Nachrichten</option><option value="last_seen">zuletzt gesehen</option></select>
+        <button id="punkte-reset" class="gefahr">Alle auf 0</button>
+      </div>
+      <p id="punkte-info" class="hinweis"></p>
+      <table class="tabelle"><thead><tr><th>#</th><th>Zuschauer</th><th>Punkte</th><th>Zuschauzeit</th><th>Nachrichten</th><th>Zuletzt</th><th></th></tr></thead><tbody id="punkte-liste"></tbody></table>
+    </div>
+    <div class="cteil" id="cteil-zitate">
+      <div class="knoepfe">
+        <button id="zitat-neu" class="primaer">+ Neues Zitat</button>
+        <button id="zitat-einst">Einstellungen</button>
+        <input id="zitat-suche" placeholder="Zitate durchsuchen …">
+      </div>
+      <p id="zitat-info" class="hinweis"></p>
+      <table class="tabelle"><thead><tr><th>#</th><th>Zitat</th><th>Von</th><th>Spiel</th><th>Datum</th><th></th></tr></thead><tbody id="zitat-liste"></tbody></table>
+    </div>
+    <div class="cteil" id="cteil-discord">
+      <h3>Webhooks</h3>
+      <p class="hinweis">In Discord: Kanal-Einstellungen → Integrationen → Webhooks → Neuer Webhook → „Webhook-URL kopieren“. Den Namen hier kannst du in Actions verwenden (<code>discord.send</code> mit <code>webhook</code> = Name).</p>
+      <div class="knoepfe"><button id="hook-neu">+ Webhook hinzufügen</button></div>
+      <table class="tabelle"><thead><tr><th>Name</th><th>URL</th><th></th></tr></thead><tbody id="hook-liste"></tbody></table>
+      <h3>Live-Meldung</h3>
+      <form id="live-form" class="formular">
+        <label><input type="checkbox" name="enabled"> Beim Streamstart automatisch in Discord melden</label>
+        <label>Webhook<select name="webhook"></select></label>
+        <label>Text <small>({name} {titel} {spiel} {url} {login})</small><input name="message"></label>
+        <label><input type="checkbox" name="embed"> Karte mit Titel, Spiel und Vorschaubild anhängen</label>
+        <div class="knoepfe"><button class="primaer">Speichern</button><button type="button" id="live-test">Test senden</button></div>
+      </form>
+    </div>
+    <div class="cteil" id="cteil-gruppen">
+      <div class="spalten">
+        <aside>
+          <button id="gruppe-neu">+ Neue Gruppe</button>
+          <ul id="gruppe-liste" class="liste"></ul>
+        </aside>
+        <div id="gruppe-inhalt" class="editor leer"><p>Links eine Gruppe auswählen oder eine neue anlegen.</p></div>
+      </div>
+      <p class="hinweis">Gruppen kannst du in Actions abfragen (<code>CPH.UserInGroup(user, "Gruppe")</code> oder Funktion <code>groups.has</code>), z. B. für Stammzuschauer oder gebannte Nutzer bei Spielen.</p>
+    </div>
   </section>
 
   <!-- Variablen -->

@@ -2,6 +2,7 @@
 //! Befehle und Timer.
 
 pub mod commands;
+pub mod community;
 pub mod config;
 pub mod engine;
 pub mod event;
