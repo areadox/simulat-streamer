@@ -54,7 +54,7 @@ CPH.WebsocketBroadcastJson("{\"areadox\":\"werbung\"}");                     // 
 3. **Speichern** (oder `Strg + S`). OBS übernimmt die Änderungen bei der nächsten Einblendung.
 4. **📺 In OBS testen** blendet die ausgewählte Werbung sofort im echten Overlay ein. Das geht auch, wenn sie ausgeschaltet ist, und ungespeicherte Änderungen werden vorher gespeichert. Dafür muss die Seite über Streamer.bot verbunden sein.
 
-Die Einstellseite muss auf demselben PC laufen wie Streamer.bot. Für einen anderen PC oder ein WebSocket-Passwort hängst du Parameter an: `einstellungen.html?host=192.168.0.20&port=8080&passwort=…`
+Die Einstellseite muss auf demselben PC laufen wie Streamer.bot. Für einen anderen PC oder ein WebSocket-Passwort hängst du Parameter an: `einstellungen.html?host=192.168.0.20&port=8080&passwort=…` (beim Streambot-Server mit mehreren Benutzern zusätzlich `&endpoint=/u/<name>`)
 
 **Ohne Streamer.bot-Action:** In Chrome und Edge gibt es zusätzlich den Knopf „Overlay-Ordner wählen“. Das klappt aber nur, wenn die Seite als Datei per Doppelklick geöffnet wurde, nicht über `http://`. In allen anderen Fällen kannst du bearbeiten und die `werbung.json` herunterladen, oder du bearbeitest sie direkt mit einem Texteditor (Aufbau siehe unten).
 

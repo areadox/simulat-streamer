@@ -57,7 +57,7 @@ Der erste Build dauert einige Minuten. Danach läuft der Server mit dem System m
 
 Als Admin unter *Benutzer → Neuer Benutzer* Name und Passwort vergeben. Der neue Benutzer meldet sich mit seinen Daten an, verbindet sein eigenes Twitch und OBS und setzt unter *Übersicht → Mein Konto* ein **WebSocket-Passwort**.
 
-Woran erkennt der Server, zu wem ein Overlay gehört? Am WebSocket-Passwort, das im Overlay steht (`?passwort=…`). Deshalb braucht bei mehreren Benutzern jeder ein eigenes WebSocket-Passwort; zweimal dasselbe lässt der Server nicht zu. Alternativ geht der Pfad `ws://<server-ip>:8080/u/<name>` (bei den Overlays `&endpoint=/u/<name>`), das unterstützen aber nicht alle Einstellseiten. Gibt es nur einen Benutzer, verhält sich der Server wie ein normales Streamer.bot.
+Woran erkennt der Server, zu wem ein Overlay gehört? Am WebSocket-Passwort, das im Overlay steht (`?passwort=…`). Deshalb braucht bei mehreren Benutzern jeder ein eigenes WebSocket-Passwort; zweimal dasselbe lässt der Server nicht zu. Alternativ geht der Pfad `ws://<server-ip>:8080/u/<name>` (bei den Overlays `&endpoint=/u/<name>`); das können alle Overlays und Einstellseiten in diesem Repo, und die Adressen im Tab *Overlays* enthalten ihn schon. Gibt es nur einen Benutzer, verhält sich der Server wie ein normales Streamer.bot.
 
 Alle Benutzer teilen sich die Twitch-Anwendung (`TWITCH_CLIENT_ID`), melden sich aber jeweils mit ihrem eigenen Kanal an.
 
@@ -68,10 +68,10 @@ Der Server liefert die Overlays selbst aus, ein eigener Webserver ist nicht nöt
 1. In der Weboberfläche den Tab **Overlays** öffnen.
 2. Bei *Fertige Overlays* auf **Installieren** klicken (Alert, Shoutout, Werbung). Das kopiert das Overlay in deinen Dateiordner und legt die passenden Actions an (*Alerts speichern*, *Alerts Chat*, *Shoutout* mit Befehl `!so`/`!shoutout`, *Werbung speichern*). Vorhandene Actions mit demselben Namen bleiben unverändert. **Aktualisieren** holt neue Versionen der HTML-Dateien, deine Einstellungen (`alerts.json`, `werbung.json`) und eigene Sounds bleiben erhalten.
 3. Eigene Overlays einfach auf das Upload-Feld ziehen (einzelne Dateien oder ganze Ordner).
-4. Unter *Deine Overlay-Adressen für OBS* die Adresse kopieren und in OBS als **Browserquelle** einfügen. Adresse, Port und WebSocket-Passwort hängt der Server beim Aufruf selbst an. Die Einstellseiten (`…einstellungen.html`) öffnest du über *Öffnen* im normalen Browser.
+4. Unter *Deine Overlay-Adressen für OBS* die Adresse kopieren und in OBS als **Browserquelle** einfügen. Server, Port, dein Benutzerpfad (`endpoint=/u/<name>`) und ggf. dein WebSocket-Passwort stehen schon in der Adresse. So findet das Overlay auch ohne Passwort zum richtigen Benutzer. Die Einstellseiten (`…einstellungen.html`) öffnest du über *Öffnen* im normalen Browser.
 5. Unter *Übersicht → Test-Ereignis* einen Follow auslösen: Das Alert-Overlay sollte ihn zeigen.
 
-Die Adressen sehen so aus: `http://<server-ip>:8091/o/<name>-<schlüssel>/alert-overlay/follow-alert.html`. Der Schlüssel hängt vom WebSocket-Passwort ab, damit niemand allein mit dem Benutzernamen an dein Passwort kommt. Ändert sich das Passwort, ändern sich die Adressen, dann in OBS neu eintragen.
+Die Adressen sehen so aus: `http://<server-ip>:8091/o/<name>/alert-overlay/follow-alert.html?host=<server-ip>&port=8080&endpoint=/u/<name>` (mit WebSocket-Passwort steht statt `<name>` ein `<name>-<schlüssel>` im Pfad und `&passwort=…` am Ende). Ändert sich das Passwort, die Adressen in OBS neu eintragen.
 
 Die mitgelieferten Overlays werden beim Docker-Build aus diesem Repo ins Image kopiert (`STREAMBOT_BUNDLED_DIR`, im Image `/app/overlays`). Nach einem `git pull` und `docker compose up --build -d` sind neue Versionen verfügbar.
 

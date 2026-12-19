@@ -61,6 +61,7 @@ Alles optional, mehrere Werte mit `&` verbinden, z. B. `shoutout.html?szene=Spie
 | `host` | `127.0.0.1` | Adresse von Streamer.bot (der PC, auf dem OBS läuft) |
 | `port` | `8080` | Port des Streamer.bot-WebSocket-Servers |
 | `passwort` | – | falls in Streamer.bot ein WebSocket-Passwort gesetzt ist |
+| `endpoint` | `/` | Pfad des WebSocket-Servers, z. B. `/u/<name>` beim Streambot-Server mit mehreren Benutzern |
 | `szene` | `Game` | Name der Szene, in der Shoutouts erscheinen dürfen. Leer (`szene=`) = immer, wenn die Browserquelle auf Sendung ist |
 | `dauer` | `12` | Anzeigedauer in Sekunden, wenn es keinen Sound gibt |
 | `lautstaerke` | `0.8` | Lautstärke der Sounds (0 bis 1) |

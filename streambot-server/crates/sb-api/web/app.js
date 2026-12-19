@@ -111,10 +111,8 @@ async function ladeStatus() {
   const pw = ich && ich.wsPassword ? '&passwort=' + encodeURIComponent(ich.wsPassword) : '';
   $('#ws-hinweis').innerHTML = `<p><b>Am einfachsten:</b> im Tab <a href="#overlays" onclick="document.querySelector('[data-tab=overlays]').click();return false">Overlays</a> gibt es fertige Adressen für OBS, da muss nichts angehängt werden.</p>
     <p>Overlays verbinden sich mit <code>ws://${esc(host)}:${esc(port)}/</code> – wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
-    <p>An die Overlay-URLs anhängen: <code>?host=${esc(host)}&amp;port=${esc(port)}${esc(pw)}</code></p>` +
-    (viele ? (w.password
-      ? '<p>Auf diesem Server gibt es mehrere Benutzer. Deine Overlays werden dir über dein WebSocket-Passwort zugeordnet, deshalb darf es niemand anderes benutzen.</p>'
-      : `<p class="fehler">Auf diesem Server gibt es mehrere Benutzer. Setze unter „Mein Konto“ ein WebSocket-Passwort, sonst finden deine Overlays dich nicht. (Alternativ <code>&amp;endpoint=${esc(w.path)}</code> anhängen, das klappt aber nicht bei allen Einstellseiten.)</p>`) : '');
+    <p>Für Overlays von woanders an die URL anhängen: <code>?host=${esc(host)}&amp;port=${esc(port)}&amp;endpoint=${esc(w.path || '/u/' + (ich ? ich.name : ''))}${esc(pw)}</code></p>` +
+    (viele ? '<p class="hinweis">Auf diesem Server gibt es mehrere Benutzer. Dein Overlay findet über <code>endpoint=/u/dein-name</code> oder dein WebSocket-Passwort zu dir.</p>' : '');
   if (tw.pendingLogin) setTimeout(ladeStatus, 3000);
 }
 
@@ -456,10 +454,18 @@ function ladeHilfe() {
 // ---------- Overlays ----------
 const groesse = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const overlayBasis = () => location.origin + ich.overlayPath;
+// Fertige OBS-Adresse: Verbindung, Benutzerpfad und ggf. Passwort stehen schon drin
+function overlayUrl(pfad) {
+  const ws = (status.modules && status.modules.websocket) || {};
+  const q = new URLSearchParams({ host: location.hostname, port: ws.port || 8080, endpoint: '/u/' + ich.name });
+  if (ich.wsPassword) q.set('passwort', ich.wsPassword);
+  return overlayBasis() + pfadUrl(pfad) + '?' + q.toString().replace(/%2F/g, '/');
+}
 const pfadUrl = p => p.split('/').map(encodeURIComponent).join('/');
 
 async function ladeOverlays() {
   if (!ich) await ladeIch();
+  if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
   $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => `<div class="paket">
       <div><b>${esc(p.name)}</b>${p.installed ? ' <span class="ok">✔ installiert</span>' : ''}<small>${esc(p.description)}</small></div>
@@ -476,7 +482,7 @@ async function ladeOverlays() {
 
   const seiten = dateien.filter(d => /\.html?$/i.test(d.path));
   $('#overlay-seiten').innerHTML = seiten.length ? seiten.map(d => {
-    const url = overlayBasis() + pfadUrl(d.path);
+    const url = overlayUrl(d.path);
     const einst = /einstellungen/i.test(d.path) ? '<small class="hinweis"><br>Einstellseite: im Browser öffnen, nicht in OBS</small>' : '';
     return `<tr><td>${esc(d.path)}${einst}</td><td class="url">${esc(url)}</td>
       <td><button data-kopie="${esc(url)}">Kopieren</button> <a class="knopf" href="${esc(url)}" target="_blank" rel="noopener">Öffnen</a></td></tr>`;
@@ -554,7 +560,7 @@ async function ladeBenutzer() {
   const list = await api('GET', 'users');
   $('#benutzer-liste').innerHTML = list.map(u => `<tr>
     <td>${esc(u.name)}</td><td>${esc(u.display)}</td><td>${u.admin ? '✔' : '–'}</td><td><code>${esc(u.filesDir || '(Hauptordner)')}</code></td>
-    <td>${esc(u.twitch || '–')}</td><td>${u.obs ? 'verbunden' : '–'}</td><td>${u.clients} ${u.hasWsPassword ? '' : '<span class="fehler">kein WS-Passwort</span>'}</td>
+    <td>${esc(u.twitch || '–')}</td><td>${u.obs ? 'verbunden' : '–'}</td><td>${u.clients} ${u.hasWsPassword ? '' : '<span class="hinweis">ohne WS-Passwort</span>'}</td>
     <td><button data-edit="${esc(u.name)}">Bearbeiten</button> ${u.name === ich.name ? '' : `<button data-del="${esc(u.name)}" class="gefahr">Löschen</button>`}</td></tr>`).join('');
   $('#benutzer-liste').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => benutzerBearbeiten(list.find(u => u.name === b.dataset.edit)));
   $('#benutzer-liste').querySelectorAll('[data-del]').forEach(b => b.onclick = versuch(async () => {

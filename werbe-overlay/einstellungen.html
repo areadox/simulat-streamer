@@ -247,6 +247,7 @@ let backend = null;      // Speicherweg: Streamer.bot oder Ordnerzugriff
 const params = new URLSearchParams(location.search);
 const SB_HOST = params.get('host') || '127.0.0.1';
 const SB_PORT = params.get('port') || '8080';
+const SB_ENDPOINT = params.get('endpoint') || '/';   // z. B. /u/<name> beim Streambot-Server
 const SB_PASSWORT = params.get('passwort') || params.get('password') || '';
 const SB_AKTION = params.get('aktion') || 'Werbung speichern';
 let dirty = false;
@@ -318,7 +319,7 @@ function streamerbotBackend() {
       let fertig = false;
       const ende = (fn, x) => { if (!fertig) { fertig = true; clearTimeout(t); fn(x); } };
       const t = setTimeout(() => { try { ws.close(); } catch {} ende(err, new Error('Streamer.bot nicht erreichbar (' + SB_HOST + ':' + SB_PORT + ')')); }, 4000);
-      try { ws = new WebSocket('ws://' + SB_HOST + ':' + SB_PORT + '/'); }
+      try { ws = new WebSocket('ws://' + SB_HOST + ':' + SB_PORT + SB_ENDPOINT); }
       catch (e) { return ende(err, e); }
       const abo = () => ws.send(JSON.stringify({ request: 'Subscribe', id: 'wbe-sub', events: { General: ['Custom'] } }));
       ws.onopen = () => setTimeout(() => { if (!fertig && ws.readyState === 1) abo(); }, 1500);
