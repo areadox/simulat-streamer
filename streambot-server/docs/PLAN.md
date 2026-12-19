@@ -215,7 +215,7 @@ Mehrere Streamer teilen sich einen Server (Crate `sb-host`): eigener Login, eige
 
 1. **Name:** „Streambot-Server“ ist ein Arbeitsname. Einen eigenen Namen zu wählen ist sinnvoll, damit keine Verwechslung mit Streamer.bot entsteht.
 2. ~~Skriptsprache~~: entschieden für JavaScript (QuickJS).
-3. **Weboberfläche:** für Etappe 3 einen grafischen Action-Editor bauen (Svelte oder weiter ohne Framework)?
+3. ~~Weboberfläche~~: grafischer Action-Editor gebaut (19.12.2026), weiter ohne Framework.
 4. **Erste Plattform neben Twitch:** YouTube oder Kick zuerst?
 5. **Öffentliche Erreichbarkeit:** Soll der Server von außen erreichbar sein (für Webhooks), oder bleibt er nur im Heimnetz?
 6. **PC-Agent:** Wird er überhaupt gebraucht, oder reichen Sounds über OBS?

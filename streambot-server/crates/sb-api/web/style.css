@@ -73,3 +73,33 @@ dialog::backdrop { background: #000a; }
 .paket small { display: block; color: var(--muted); }
 .url { font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; }
 details summary { cursor: pointer; color: var(--muted); margin-top: 16px; }
+
+/* Grafischer Action-Editor */
+.umschalter { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.umschalter button { border: 0; border-radius: 0; background: none; color: var(--muted); }
+.umschalter button.aktiv { background: var(--panel2); color: var(--accent); }
+.ae-titel { margin: 6px 0 0; font-size: 15px; color: var(--accent); font-weight: 600; }
+.ae-titel .hinweis { font-weight: 400; margin-left: 6px; }
+.ae-trigger, .ae-liste { display: grid; gap: 8px; }
+.ae-karte { background: var(--panel2); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 8px 10px; display: grid; gap: 8px; }
+.ae-karte.aus { opacity: .55; }
+.ae-typ-if, .ae-typ-while { border-left-color: var(--accent2); }
+.ae-typ-call { border-left-color: #a78bfa; }
+.ae-typ-script { border-left-color: #fbbf24; }
+.ae-typ-comment { border-left-color: var(--muted); }
+.ae-kopf { display: flex; align-items: center; gap: 6px; }
+.ae-kopf button { padding: 2px 8px; font-size: 12px; }
+.ae-ereignis { min-width: 260px; font-weight: 600; }
+.ae-filter { display: flex; gap: 6px; align-items: center; padding-left: 26px; }
+.ae-felder { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.ae-felder label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.ae-felder .ae-breit { grid-column: 1 / -1; }
+.ae-felder .ae-bool { display: flex; gap: 6px; align-items: center; color: var(--text); font-size: 13px; }
+.ae-felder p.hinweis { margin: -4px 0 0; }
+.ae-code { min-height: 0; }
+textarea.ae-code[rows="14"] { min-height: 280px; }
+.ae-unter { border-left: 2px dashed var(--border); padding-left: 10px; margin-left: 4px; display: grid; gap: 6px; }
+.ae-unter-titel { font-size: 12px; color: var(--accent2); text-transform: uppercase; letter-spacing: .5px; }
+.ae-neu { justify-self: start; font-size: 13px; padding: 4px 10px; border-style: dashed; }
+.ae-wahl { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; }
+.ae-wahl .hinweis { width: 100%; }

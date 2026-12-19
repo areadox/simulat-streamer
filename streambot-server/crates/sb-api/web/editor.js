@@ -1,0 +1,413 @@
+// Grafischer Action-Editor: Trigger und Sub-Actions als Karten mit Formularen.
+// Nutzt Hilfsfunktionen aus app.js ($, esc, api, versuch, toast, status, actions).
+'use strict';
+
+const ActionEditor = (() => {
+  // ---------- Beschreibung der Sub-Action-Typen ----------
+  const VERGLEICHE = [
+    ['equals', 'ist gleich'], ['notEquals', 'ist nicht gleich'], ['contains', 'enthält'], ['notContains', 'enthält nicht'],
+    ['startsWith', 'beginnt mit'], ['endsWith', 'endet mit'], ['greaterThan', 'größer als'], ['greaterOrEqual', 'größer oder gleich'],
+    ['lessThan', 'kleiner als'], ['lessOrEqual', 'kleiner oder gleich'], ['isEmpty', 'ist leer'], ['isNotEmpty', 'ist nicht leer'], ['regex', 'passt auf Regex'],
+  ];
+  // Feld: [name, Beschriftung, Art, Standard]; Art: text | zahl | bool | lang | code | vergleich | action | sound
+  const TYPEN = {
+    delay: { titel: 'Warten', gruppe: 'Allgemein', felder: [['ms', 'Millisekunden', 'zahl', 1000]] },
+    comment: { titel: 'Kommentar', gruppe: 'Allgemein', felder: [['text', 'Notiz', 'text', '']] },
+    log: { titel: 'Ins Log schreiben', gruppe: 'Allgemein', felder: [['message', 'Text', 'text', '%user% hat etwas gemacht']] },
+    runAction: { titel: 'Andere Action starten', gruppe: 'Allgemein', felder: [['action', 'Action', 'action', ''], ['wait', 'warten, bis sie fertig ist', 'bool', false]] },
+    playSound: { titel: 'Sound abspielen', gruppe: 'Allgemein', felder: [['file', 'Sound (Datei aus sound-overlay/sounds, Pfad oder URL)', 'sound', ''], ['volume', 'Lautstärke 0–1', 'zahl', 1], ['wait', 'warten, bis der Sound fertig ist', 'bool', false]] },
+    broadcastJson: { titel: 'JSON an Overlays senden', gruppe: 'Allgemein', felder: [['json', 'JSON (General.Custom)', 'code', '{"typ":"test","user":"%user%"}']] },
+    if: { titel: 'Wenn … dann … sonst', gruppe: 'Logik', felder: [['left', 'Wert', 'text', '%user%'], ['op', 'Vergleich', 'vergleich', 'equals'], ['right', 'mit', 'text', '']], listen: [['then', 'Dann'], ['else', 'Sonst']] },
+    while: { titel: 'Schleife (solange …)', gruppe: 'Logik', felder: [['left', 'Wert', 'text', '%zaehler%'], ['op', 'Vergleich', 'vergleich', 'lessThan'], ['right', 'mit', 'text', '5'], ['maxIterations', 'höchstens Durchläufe', 'zahl', 1000]], listen: [['body', 'Wiederholen']] },
+    loopBreak: { titel: 'Schleife verlassen', gruppe: 'Logik', felder: [] },
+    break: { titel: 'Action beenden', gruppe: 'Logik', felder: [] },
+    setArgument: { titel: 'Argument setzen', gruppe: 'Variablen', felder: [['name', 'Name', 'text', 'text'], ['value', 'Wert', 'text', 'Hallo %user%']] },
+    setGlobal: { titel: 'Globale Variable setzen', gruppe: 'Variablen', felder: [['name', 'Name', 'text', 'zaehler'], ['value', 'Wert', 'text', '1'], ['persisted', 'dauerhaft speichern', 'bool', true]] },
+    getGlobal: { titel: 'Globale Variable lesen', gruppe: 'Variablen', felder: [['name', 'Name', 'text', 'zaehler'], ['into', 'in Argument', 'text', 'zaehler'], ['default', 'Standard, falls leer', 'text', ''], ['persisted', 'dauerhafte Variable', 'bool', true]] },
+    randomNumber: { titel: 'Zufallszahl', gruppe: 'Variablen', felder: [['min', 'von', 'zahl', 1], ['max', 'bis', 'zahl', 6], ['into', 'in Argument', 'text', 'randomNumber']] },
+    fetchUrl: { titel: 'URL abrufen', gruppe: 'Daten', felder: [['url', 'Adresse', 'text', 'https://'], ['into', 'in Argument', 'text', 'fetchResult'], ['parseJson', 'Antwort als JSON lesen', 'bool', false]] },
+    readFile: { titel: 'Datei lesen', gruppe: 'Daten', felder: [['path', 'Datei (im Dateiordner)', 'text', 'zitate.txt'], ['into', 'in Argument', 'text', 'fileContent'], ['randomLine', 'zufällige Zeile', 'bool', false]] },
+    writeFile: { titel: 'Datei schreiben', gruppe: 'Daten', felder: [['path', 'Datei (im Dateiordner)', 'text', 'log.txt'], ['text', 'Text', 'lang', '%user%'], ['append', 'anhängen statt ersetzen', 'bool', true]] },
+    script: { titel: 'Skript (JavaScript)', gruppe: 'Skript', felder: [['name', 'Name', 'text', ''], ['code', 'Code', 'code', 'function execute() {\n  CPH.LogInfo("Hallo " + args.user);\n  return true;\n}']] },
+    call: { titel: 'Funktion aufrufen', gruppe: 'Funktionen', felder: [] },
+  };
+  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', sound: 'Sound', files: 'Dateien', core: 'Allgemein' };
+  const BOOL_PARAMS = new Set(['wait', 'bot', 'visible', 'enabled', 'archive', 'persisted', 'append', 'muted', 'emoteOnly', 'subscriberOnly', 'uniqueChat', 'overwrite']);
+
+  let a = null;          // Action, die bearbeitet wird (Kopie)
+  let jsonModus = false;
+  let befehle = [], timer = [], sounds = [];
+
+  const neueId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent)|obs\.(status|configure))$/.test(o.name));
+
+  // Parameter aus der Beschreibung „… {title, choices?: …, duration? (Sek.)}“
+  function opParams(name) {
+    const o = (status.ops || []).find(x => x.name === name);
+    const m = o && /\{([^{}]*)\}\s*$/.exec(o.description.replace(/Ergebnis:.*$/, '').trim());
+    if (!m) return [];
+    const out = [];
+    let tiefe = 0, teil = '';
+    for (const c of m[1] + ',') {   // Kommas in Klammern nicht trennen
+      if ('([{'.includes(c)) tiefe++;
+      if (')]}'.includes(c)) tiefe--;
+      if (c === ',' && tiefe <= 0) { out.push(teil.trim()); teil = ''; } else teil += c;
+    }
+    return out.filter(Boolean).map(t => {
+      const n = /^([A-Za-z_][A-Za-z0-9_]*)(\?)?(.*)$/.exec(t);
+      if (!n) return null;
+      const hinweis = n[3].replace(/^[:\s]+/, '').trim();
+      const auswahl = /^[A-Za-z0-9|-]+$/.test(hinweis) && hinweis.includes('|') ? hinweis.split('|') : null;
+      return { name: n[1], optional: !!n[2], hinweis, auswahl };
+    }).filter(Boolean);
+  }
+  const opBeschreibung = name => ((status.ops || []).find(x => x.name === name) || {}).description || '';
+
+  // ---------- Ereignisse ----------
+  function ereignisse() {
+    const l = [];
+    for (const [quelle, arten] of Object.entries(status.events || {})) for (const k of arten) l.push(quelle + '.' + k);
+    for (const x of ['Command.Triggered', 'Timer.Elapsed', 'Custom.CodeTrigger', 'Twitch.*', 'Obs.*']) if (!l.includes(x)) l.push(x);
+    return l;
+  }
+  const FILTER_VORSCHLAG = {
+    'Command.Triggered': 'commandName', 'Timer.Elapsed': 'timerName', 'Twitch.RewardRedemption': 'rewardName',
+    'Custom.CodeTrigger': 'triggerName', 'Obs.SceneChanged': 'sceneName',
+  };
+
+  // ---------- Darstellung ----------
+  function html() {
+    return `
+      <div class="zeile">
+        <label>Name <input data-k="name" value="${esc(a.name)}"></label>
+        <label>Gruppe <input data-k="group" value="${esc(a.group || '')}" list="ae-gruppen"></label>
+        <label>Warteschlange <input data-k="queue" value="${esc(a.queue || '')}" placeholder="leer = parallel"></label>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-k="enabled" ${a.enabled ? 'checked' : ''}> eingeschaltet</label>
+        <span style="flex:1"></span>
+        <div class="umschalter"><button data-modus="grafisch" class="${jsonModus ? '' : 'aktiv'}">Grafisch</button><button data-modus="json" class="${jsonModus ? 'aktiv' : ''}">JSON</button></div>
+      </div>
+      <datalist id="ae-gruppen">${[...new Set(actions.map(x => x.group).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+      <datalist id="ae-sounds">${sounds.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+      <datalist id="ae-ereignisse">${ereignisse().map(e => `<option value="${esc(e)}">`).join('')}</datalist>
+      ${jsonModus ? jsonHtml() : grafischHtml()}
+      <div class="knoepfe">
+        <button class="primaer" id="a-speichern">Speichern</button>
+        <button id="a-test">Ausführen</button>
+        <span style="flex:1"></span>
+        <button class="gefahr" id="a-loeschen">Löschen</button>
+      </div>
+      <p class="hinweis">Platzhalter in allen Feldern: <code>%argument%</code> (z. B. <code>%user%</code>, <code>%message%</code>, <code>%input0%</code>) und <code>~globaleVariable~</code>.</p>`;
+  }
+
+  function jsonHtml() {
+    return `<label>Trigger (JSON) <textarea id="a-trigger" spellcheck="false">${esc(JSON.stringify(a.triggers || [], null, 2))}</textarea></label>
+      <label>Sub-Actions (JSON) <textarea id="a-sub" spellcheck="false" style="min-height:420px">${esc(JSON.stringify(a.subActions || [], null, 2))}</textarea></label>`;
+  }
+
+  function grafischHtml() {
+    return `<h3 class="ae-titel">Wann? <span class="hinweis">Trigger</span></h3>
+      <div class="ae-trigger">${(a.triggers || []).map((t, i) => triggerHtml(t, i)).join('') || '<p class="hinweis">Noch kein Trigger – die Action läuft dann nur über „Ausführen“, andere Actions oder Overlays.</p>'}</div>
+      <button data-ae="trigger-neu" class="ae-neu">+ Trigger</button>
+      <h3 class="ae-titel">Was passiert? <span class="hinweis">Sub-Actions, von oben nach unten</span></h3>
+      ${listeHtml(a.subActions, 'subActions')}`;
+  }
+
+  function triggerHtml(t, i) {
+    const filter = Object.entries(t.filter || {});
+    const vorschlag = FILTER_VORSCHLAG[t.type];
+    let wert = '';
+    if (t.type === 'Command.Triggered') wert = `<datalist id="ae-dl-${i}">${befehle.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>`;
+    if (t.type === 'Timer.Elapsed') wert = `<datalist id="ae-dl-${i}">${timer.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>`;
+    return `<div class="ae-karte ${t.enabled === false ? 'aus' : ''}" data-trigger="${i}">
+      <div class="ae-kopf">
+        <input type="checkbox" data-t="enabled" ${t.enabled === false ? '' : 'checked'} title="an/aus">
+        <input data-t="type" value="${esc(t.type)}" list="ae-ereignisse" class="ae-ereignis" placeholder="z. B. Twitch.Follow">
+        <span style="flex:1"></span>
+        <button data-ae="filter-neu" title="Nur auslösen, wenn ein Argument passt">+ Filter</button>
+        <button data-ae="trigger-weg" class="gefahr" title="Trigger entfernen">✕</button>
+      </div>
+      ${wert}
+      ${filter.map(([k, v], j) => `<div class="ae-filter" data-filter="${j}">
+        <input data-f="k" value="${esc(k)}" placeholder="Argument"> <span class="hinweis">=</span>
+        <input data-f="v" value="${esc(typeof v === 'string' ? v : JSON.stringify(v))}" placeholder="Wert" ${k === vorschlag && wert ? `list="ae-dl-${i}"` : ''}>
+        <button data-ae="filter-weg" class="gefahr">✕</button></div>`).join('')}
+    </div>`;
+  }
+
+  function listeHtml(liste, pfad) {
+    return `<div class="ae-liste" data-liste="${pfad}">
+      ${(liste || []).map((s, i) => subHtml(s, pfad + '.' + i)).join('')}
+      <button data-ae="sub-neu" class="ae-neu">+ Schritt</button>
+    </div>`;
+  }
+
+  function feldHtml(s, [k, label, art], pfad) {
+    const v = s[k];
+    const attr = `data-p="${pfad}" data-k="${k}" data-art="${art}"`;
+    switch (art) {
+      case 'bool': return `<label class="ae-bool"><input type="checkbox" ${attr} ${v ? 'checked' : ''}> ${esc(label)}</label>`;
+      case 'zahl': return `<label>${esc(label)}<input type="number" step="any" ${attr} value="${esc(v ?? '')}"></label>`;
+      case 'lang': return `<label class="ae-breit">${esc(label)}<textarea ${attr} rows="3">${esc(v ?? '')}</textarea></label>`;
+      case 'code': return `<label class="ae-breit">${esc(label)}<textarea class="ae-code" spellcheck="false" ${attr} rows="${k === 'code' ? 14 : 4}">${esc(v ?? '')}</textarea></label>`;
+      case 'vergleich': return `<label>${esc(label)}<select ${attr}>${VERGLEICHE.map(([w, t]) => `<option value="${w}" ${w === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+      case 'action': return `<label>${esc(label)}<select ${attr}><option value=""></option>${actions.filter(x => x.id !== a.id).map(x => `<option ${x.name === v ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
+      case 'sound': return `<label class="ae-breit">${esc(label)}<input ${attr} value="${esc(v ?? '')}" list="ae-sounds"></label>`;
+      default: return `<label>${esc(label)}<input ${attr} value="${esc(v ?? '')}"></label>`;
+    }
+  }
+
+  function callHtml(s, pfad) {
+    const liste = ops();
+    const gruppen = {};
+    for (const o of liste) (gruppen[OP_GRUPPEN[o.name.split('.')[0]] || o.name.split('.')[0]] ||= []).push(o);
+    const params = s.params && typeof s.params === 'object' && !Array.isArray(s.params) ? s.params : {};
+    const bekannt = opParams(s.op);
+    const rest = Object.fromEntries(Object.entries(params).filter(([k]) => !bekannt.some(b => b.name === k)));
+    return `<label class="ae-breit">Funktion <select data-p="${pfad}" data-k="op" data-art="op">
+        ${liste.some(o => o.name === s.op) ? '' : `<option selected>${esc(s.op || '')}</option>`}
+        ${Object.entries(gruppen).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(o => `<option value="${esc(o.name)}" ${o.name === s.op ? 'selected' : ''}>${esc(o.name)} – ${esc(o.description.split(/[.{]/)[0])}</option>`).join('')}</optgroup>`).join('')}
+      </select></label>
+      <p class="hinweis ae-breit">${esc(opBeschreibung(s.op))}</p>
+      ${bekannt.map(b => {
+        const v = params[b.name];
+        const attr = `data-p="${pfad}" data-param="${esc(b.name)}"`;
+        const label = `${b.name}${b.optional ? ' (optional)' : ''}${b.hinweis && !b.auswahl ? ' – ' + b.hinweis : ''}`;
+        if (BOOL_PARAMS.has(b.name)) return `<label class="ae-bool"><input type="checkbox" ${attr} data-art="bool" ${v === true || v === 'true' ? 'checked' : ''}> ${esc(label)}</label>`;
+        const text = v === undefined ? '' : Array.isArray(v) ? v.join('|') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+        return `<label>${esc(label)}<input ${attr} value="${esc(text)}" ${b.auswahl ? `list="ae-aw-${esc(b.name)}"` : ''}>${b.auswahl ? `<datalist id="ae-aw-${esc(b.name)}">${b.auswahl.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}</label>`;
+      }).join('')}
+      <label class="ae-breit">weitere Parameter (JSON, optional)<textarea class="ae-code" rows="2" data-p="${pfad}" data-k="__rest" spellcheck="false">${Object.keys(rest).length ? esc(JSON.stringify(rest)) : ''}</textarea></label>
+      <label>Ergebnis in Argument (optional)<input data-p="${pfad}" data-k="into" data-art="text" value="${esc(s.into || '')}"></label>`;
+  }
+
+  function subHtml(s, pfad) {
+    const typ = TYPEN[s.type];
+    const titel = s.type === 'call' ? 'Funktion' + (s.op ? ': ' + s.op : '') : typ ? typ.titel : s.type;
+    let inhalt;
+    if (!typ) inhalt = `<p class="hinweis">Unbekannter Typ – bitte in der JSON-Ansicht bearbeiten.</p>`;
+    else if (s.type === 'call') inhalt = callHtml(s, pfad);
+    else inhalt = typ.felder.map(f => feldHtml(s, f, pfad)).join('');
+    const listen = typ && typ.listen ? typ.listen.map(([k, t]) => `<div class="ae-unter"><div class="ae-unter-titel">${t}</div>${listeHtml(s[k] || [], pfad + '.' + k)}</div>`).join('') : '';
+    return `<div class="ae-karte ${s.enabled === false ? 'aus' : ''} ae-typ-${esc(s.type)}" data-sub="${pfad}">
+      <div class="ae-kopf">
+        <input type="checkbox" data-p="${pfad}" data-k="enabled" data-art="bool" ${s.enabled === false ? '' : 'checked'} title="an/aus">
+        <b>${esc(titel)}</b>
+        <span style="flex:1"></span>
+        <button data-ae="hoch" title="nach oben">▲</button><button data-ae="runter" title="nach unten">▼</button>
+        <button data-ae="kopie" title="duplizieren">⧉</button><button data-ae="sub-weg" class="gefahr" title="entfernen">✕</button>
+      </div>
+      ${inhalt ? `<div class="ae-felder">${inhalt}</div>` : ''}
+      ${listen}
+    </div>`;
+  }
+
+  // ---------- Pfade „subActions.2.then.0“ ----------
+  function hole(pfad) {
+    let o = a;
+    for (const teil of pfad.split('.')) o = o[teil];
+    return o;
+  }
+  function listeUndIndex(pfad) {
+    const teile = pfad.split('.');
+    const i = Number(teile.pop());
+    let liste = a;
+    for (const t of teile) liste = liste[t] ??= [];
+    return [liste, i];
+  }
+
+  // ---------- Bedienung ----------
+  function zeichne() {
+    const ed = $('#action-editor');
+    const scroll = window.scrollY;
+    ed.classList.remove('leer');
+    ed.innerHTML = html();
+    binde(ed);
+    window.scrollTo(0, scroll);
+  }
+
+  function wert(el) {
+    if (el.type === 'checkbox') return el.checked;
+    if (el.dataset.art === 'zahl') return el.value === '' ? undefined : Number(el.value);
+    return el.value;
+  }
+
+  function binde(ed) {
+    ed.querySelectorAll('[data-modus]').forEach(b => b.onclick = versuch(() => {
+      const json = b.dataset.modus === 'json';
+      if (json === jsonModus) return;
+      if (jsonModus) ausJson();
+      jsonModus = json;
+      zeichne();
+    }));
+    ed.querySelectorAll('input[data-k]:not([data-p]), select[data-k]:not([data-p])').forEach(el => el.oninput = el.onchange = () => {
+      a[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    // Felder von Sub-Actions
+    ed.querySelectorAll('[data-p][data-k]').forEach(el => {
+      el.oninput = el.onchange = ev => {
+        const s = hole(el.dataset.p);
+        const k = el.dataset.k;
+        if (k === '__rest') return;
+        const v = wert(el);
+        if (v === undefined || (v === '' && ['into', 'default'].includes(k))) delete s[k]; else s[k] = v;
+        if (k === 'enabled') el.closest('.ae-karte').classList.toggle('aus', !v);
+        if (k === 'op' && ev.type === 'change') { s.params = {}; zeichne(); }
+      };
+    });
+    ed.querySelectorAll('[data-param]').forEach(el => el.oninput = el.onchange = () => {
+      const s = hole(el.dataset.p);
+      if (!s.params || typeof s.params !== 'object' || Array.isArray(s.params)) s.params = {};
+      const v = el.type === 'checkbox' ? el.checked : el.value;
+      if (v === '' || v === false) delete s.params[el.dataset.param];
+      else s.params[el.dataset.param] = v;
+    });
+    // Trigger
+    ed.querySelectorAll('[data-trigger]').forEach(karte => {
+      const t = a.triggers[Number(karte.dataset.trigger)];
+      karte.querySelector('[data-t="enabled"]').onchange = e => { t.enabled = e.target.checked; karte.classList.toggle('aus', !t.enabled); };
+      const typ = karte.querySelector('[data-t="type"]');
+      typ.oninput = () => { t.type = typ.value.trim(); };
+      typ.onchange = () => { t.type = typ.value.trim(); zeichne(); };
+      karte.querySelectorAll('[data-filter]').forEach(zeile => {
+        const [kEl, vEl] = zeile.querySelectorAll('input');
+        const setze = () => {
+          const eintraege = Object.entries(t.filter || {});
+          eintraege[Number(zeile.dataset.filter)] = [kEl.value, vEl.value];
+          t.filter = Object.fromEntries(eintraege);
+        };
+        kEl.onchange = vEl.oninput = setze;
+      });
+    });
+    ed.querySelectorAll('[data-ae]').forEach(b => b.onclick = versuch(() => knopf(b)));
+    $('#a-speichern').onclick = versuch(speichere);
+    $('#a-test').onclick = versuch(async () => {
+      await speichere();
+      const r = await api('POST', `actions/${a.id}/run`, { wait: true, args: {} });
+      toast('Fertig. Argumente: ' + JSON.stringify(r.args).slice(0, 300));
+    });
+    $('#a-loeschen').onclick = versuch(loesche);
+  }
+
+  function knopf(b) {
+    const was = b.dataset.ae;
+    const karte = b.closest('[data-sub]');
+    const tk = b.closest('[data-trigger]');
+    if (was === 'trigger-neu') { (a.triggers ||= []).push({ id: neueId(), enabled: true, type: 'Twitch.Follow' }); return zeichne(); }
+    if (was === 'trigger-weg') { a.triggers.splice(Number(tk.dataset.trigger), 1); return zeichne(); }
+    if (was === 'filter-neu') {
+      const t = a.triggers[Number(tk.dataset.trigger)];
+      t.filter = { ...(t.filter || {}), [FILTER_VORSCHLAG[t.type] && !(t.filter || {})[FILTER_VORSCHLAG[t.type]] ? FILTER_VORSCHLAG[t.type] : 'user']: '' };
+      return zeichne();
+    }
+    if (was === 'filter-weg') {
+      const t = a.triggers[Number(tk.dataset.trigger)];
+      const e = Object.entries(t.filter || {});
+      e.splice(Number(b.closest('[data-filter]').dataset.filter), 1);
+      t.filter = Object.fromEntries(e);
+      return zeichne();
+    }
+    if (was === 'sub-neu') return neuerSchritt(b.closest('[data-liste]').dataset.liste);
+    const [liste, i] = listeUndIndex(karte.dataset.sub);
+    if (was === 'sub-weg') liste.splice(i, 1);
+    if (was === 'kopie') liste.splice(i + 1, 0, neueIds(structuredClone(liste[i])));
+    if (was === 'hoch' && i > 0) [liste[i - 1], liste[i]] = [liste[i], liste[i - 1]];
+    if (was === 'runter' && i < liste.length - 1) [liste[i + 1], liste[i]] = [liste[i], liste[i + 1]];
+    zeichne();
+  }
+
+  function neueIds(s) {
+    s.id = neueId();
+    for (const k of ['then', 'else', 'body']) if (Array.isArray(s[k])) s[k].forEach(neueIds);
+    return s;
+  }
+
+  function neuerSchritt(pfad) {
+    const d = $('#dialog'), f = $('#dialog-form');
+    const gruppen = {};
+    for (const [typ, t] of Object.entries(TYPEN)) if (typ !== 'call') (gruppen[t.gruppe] ||= []).push([typ, t.titel]);
+    const vorlagen = Object.keys(VORLAGEN);
+    f.innerHTML = `<h2>Schritt hinzufügen</h2>
+      ${Object.entries(gruppen).map(([g, l]) => `<div class="ae-wahl"><div class="hinweis">${esc(g)}</div>${l.map(([typ, t]) => `<button value="typ:${typ}">${esc(t)}</button>`).join('')}</div>`).join('')}
+      <div class="ae-wahl"><div class="hinweis">Funktionen (Twitch, OBS, …)</div><button value="typ:call">Funktion aufrufen …</button></div>
+      <div class="ae-wahl"><div class="hinweis">Vorlagen</div>${vorlagen.map(k => `<button value="vorlage:${esc(k)}">${esc(k)}</button>`).join('')}</div>
+      <div class="knoepfe" style="margin-top:12px"><button value="">Abbrechen</button></div>`;
+    d.onclose = () => {
+      const v = d.returnValue || '';
+      let s = null;
+      if (v.startsWith('typ:')) {
+        const typ = v.slice(4);
+        s = { type: typ };
+        for (const [k, , , std] of TYPEN[typ].felder) if (std !== '' && std !== undefined) s[k] = std;
+        for (const [k] of TYPEN[typ].listen || []) s[k] = [];
+        if (typ === 'call') { s.op = 'twitch.sendMessage'; s.params = { message: 'Danke %user%!' }; }
+      } else if (v.startsWith('vorlage:')) s = structuredClone(VORLAGEN[v.slice(8)]);
+      if (!s) return;
+      s.id = neueId();
+      s.enabled = true;
+      const teile = pfad.split('.');
+      let liste = a;
+      for (const t of teile) liste = liste[t] ??= [];
+      liste.push(s);
+      zeichne();
+    };
+    d.showModal();
+  }
+
+  // „weitere Parameter“ übernehmen und Zahlen erkennen
+  function sammle() {
+    document.querySelectorAll('#action-editor [data-k="__rest"]').forEach(el => {
+      const s = hole(el.dataset.p);
+      const bekannt = opParams(s.op).map(b => b.name);
+      const params = Object.fromEntries(Object.entries(s.params || {}).filter(([k]) => bekannt.includes(k)));
+      if (el.value.trim()) {
+        let rest;
+        try { rest = JSON.parse(el.value); } catch (e) { throw new Error(`${s.op}: weitere Parameter sind kein gültiges JSON`); }
+        Object.assign(params, rest);
+      }
+      for (const [k, v] of Object.entries(params)) if (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) params[k] = Number(v);
+      s.params = params;
+    });
+  }
+
+  function ausJson() {
+    try { a.triggers = JSON.parse($('#a-trigger').value || '[]'); } catch (e) { throw new Error('Trigger: ungültiges JSON – ' + e.message); }
+    try { a.subActions = JSON.parse($('#a-sub').value || '[]'); } catch (e) { throw new Error('Sub-Actions: ungültiges JSON – ' + e.message); }
+  }
+
+  async function speichere() {
+    if (jsonModus) ausJson(); else sammle();
+    if (!a.name.trim()) throw new Error('Name fehlt');
+    const body = { ...a, name: a.name.trim(), group: (a.group || '').trim(), queue: (a.queue || '').trim() || undefined };
+    for (const t of body.triggers || []) if (!t.type) throw new Error('Ein Trigger hat kein Ereignis');
+    const saved = actions.some(x => x.id === a.id) ? await api('PUT', 'actions/' + a.id, body) : await api('POST', 'actions', body);
+    aktuelleAction = saved;
+    a = structuredClone(saved);
+    toast('Gespeichert');
+    await ladeActions();
+  }
+
+  async function loesche() {
+    if (!actions.some(x => x.id === a.id)) { aktuelleAction = null; $('#action-editor').innerHTML = ''; return; }
+    if (!confirm(`Action „${a.name}“ löschen?`)) return;
+    await api('DELETE', 'actions/' + a.id);
+    aktuelleAction = null;
+    $('#action-editor').className = 'editor leer';
+    $('#action-editor').innerHTML = '<p>Gelöscht.</p>';
+    ladeActions();
+  }
+
+  async function zeige(action) {
+    a = structuredClone(action);
+    a.triggers ||= [];
+    a.subActions ||= [];
+    zeichne();
+    // Auswahllisten nachladen (Befehle, Timer, Sounds), ohne das Öffnen aufzuhalten
+    const [c, t, s] = await Promise.all([api('GET', 'commands').catch(() => []), api('GET', 'timers').catch(() => []), op('sound.list').catch(() => [])]);
+    const neu = JSON.stringify([c.length, t.length, s.length]) !== JSON.stringify([befehle.length, timer.length, sounds.length]);
+    befehle = c; timer = t; sounds = s;
+    if (neu && !jsonModus && a && a.id === action.id) { sammleOhneFehler(); zeichne(); }
+  }
+  function sammleOhneFehler() { try { sammle(); } catch { /* bleibt im Feld */ } }
+
+  return { zeige, speichere };
+})();
