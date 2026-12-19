@@ -232,6 +232,7 @@ impl Host {
         sb_twitch::start(&core);
         sb_obs::start(&core);
         sb_community::start(&core);
+        sb_donations::start(&core);
         let name = user.name.clone();
         tracing::info!(
             "Instanz für „{name}“ gestartet (Dateien: {:?})",

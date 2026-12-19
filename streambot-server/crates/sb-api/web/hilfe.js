@@ -24,6 +24,7 @@ const Wiki = (() => {
            ['actions', 'Actions', 'Trigger, Schritte und Platzhalter verstehen'],
            ['overlays', 'Overlays', 'Alerts, Shoutouts und Werbung in OBS'],
            ['community', 'Community', 'Punkte, Zitate, Discord, Gruppen'],
+           ['spenden', 'Spenden', 'StreamElements, Streamlabs, Ko-fi'],
            ['skripte', 'Skripte', 'JavaScript mit dem CPH-Objekt'],
            ['probleme', 'Häufige Probleme', 'Wenn etwas nicht klappt']]
           .map(([id, t, d]) => `<a class="wiki-karte" href="#hilfe/${id}"><b>${t}</b><span>${d}</span></a>`).join('')}
@@ -264,6 +265,43 @@ const Wiki = (() => {
       ${block('function execute() {\n  if (CPH.UserInGroup(args.userName, "Stammzuschauer")) {\n    CPH.SendMessage("Willkommen zurück, " + args.user + " ❤");\n  }\n  return true;\n}')}
       <p>Nutzer aufnehmen geht auch per Action, z. B. als Kanalpunkte-Belohnung: ${c('CPH.AddUserToGroup(args.userName, "Mitspieler")')}.</p>` },
 
+    { id: 'spenden', gruppe: 'Community', titel: 'Spenden', text: `
+      <p>Spenden über <b>StreamElements</b>, <b>Streamlabs</b> und <b>Ko-fi</b> lösen eigene Trigger aus und erscheinen im Alert-Overlay als Alert „Spende“. Eingerichtet wird alles unter <i>Übersicht → Spenden → Einrichten</i>.</p>
+      <h3>StreamElements</h3>
+      <ol class="wiki-schritte">
+        <li>Auf <a href="https://streamelements.com/dashboard" target="_blank" rel="noopener">streamelements.com</a> anmelden → oben rechts Profilbild → <i>Channel</i> (Kanal) → <i>Show secrets</i> → <b>JWT Token</b> kopieren.</li>
+        <li>In der Weboberfläche bei StreamElements auf <i>Einrichten</i>, Token einfügen, speichern. Nach ein paar Sekunden steht dort „verbunden“.</li>
+      </ol>
+      <h3>Streamlabs</h3>
+      <ol class="wiki-schritte">
+        <li>Auf <a href="https://streamlabs.com/dashboard#/settings/api-settings" target="_blank" rel="noopener">streamlabs.com → Einstellungen → API-Einstellungen</a> → <i>API Tokens</i> → <b>Your Socket API Token</b> kopieren.</li>
+        <li>Bei Streamlabs auf <i>Einrichten</i>, Token einfügen, speichern.</li>
+      </ol>
+      ${tipp('StreamElements und Streamlabs verbindet der Server von sich aus. Dafür muss nichts im Router freigegeben werden.')}
+      <h3>Ko-fi</h3>
+      <p>Ko-fi meldet Spenden per <b>Webhook</b>: Ko-fi ruft eine Adresse bei dir auf. Dafür muss der Server aus dem Internet erreichbar sein, aber <b>nur</b> der Webhook-Port <b>8092</b>. Dort gibt es nichts außer der Ko-fi-Adresse; Weboberfläche und Overlays bleiben im Heimnetz.</p>
+      <ol class="wiki-schritte">
+        <li>Auf Ko-fi: <i>Settings → More → API</i> → <i>Advanced</i> öffnen und den <b>Verification Token</b> kopieren.</li>
+        <li>Bei Ko-fi auf <i>Einrichten</i>, Token einfügen, speichern. Dort steht auch der geheime Pfad, z. B. ${c('/kofi/abc123…')}.</li>
+        <li>Den Port 8092 von außen erreichbar machen, eine der beiden Möglichkeiten:
+          <ul>
+            <li><b>Cloudflare Tunnel</b> (empfohlen, kostenlos, mit https, ohne Portfreigabe): in Cloudflare Zero Trust einen Tunnel anlegen und als Ziel ${c('http://<server-ip>:8092')} eintragen. Du bekommst eine Adresse wie ${c('https://spenden.deine-domain.de')}.</li>
+            <li><b>Portfreigabe im Router</b>: TCP 8092 auf die VM weiterleiten. Adresse dann ${c('http://<deine-öffentliche-ip>:8092')} (am besten mit DynDNS).</li>
+          </ul></li>
+        <li>In Ko-fi bei <i>Webhook URL</i> deine Adresse plus den Pfad eintragen, z. B. ${c('https://spenden.deine-domain.de/kofi/abc123…')}, und <i>Send Single Donation Test</i> klicken. Im Live-Log erscheint ${c('Kofi.Donation')}.</li>
+      </ol>
+      ${tipp('Wird der Pfad bekannt, erzeugst du unter „Einrichten“ einfach einen neuen. Ohne den richtigen Verification Token nimmt der Server ohnehin nichts an.')}
+      <h3>Trigger und Argumente</h3>
+      ${tabelle(['Trigger', 'Eigene Argumente'], [
+        ['StreamElements: Tip ' + c('StreamElements.Tip'), [c('tipUsername'), c('tipAmount'), c('tipCurrency'), c('tipMessage'), c('tipId')].join(' ')],
+        ['Streamlabs: Spende ' + c('Streamlabs.Donation'), [c('donationFrom'), c('donationAmount'), c('donationCurrency'), c('donationFormattedAmount'), c('donationMessage')].join(' ')],
+        ['Ko-fi ' + c('Kofi.Donation') + ' ' + c('Kofi.Subscription') + ' ' + c('Kofi.Resubscription') + ' ' + c('Kofi.ShopOrder') + ' ' + c('Kofi.Commission'), [c('from'), c('amount'), c('currency'), c('message'), c('isPublic'), c('tier'), c('itemCount'), c('messageId')].join(' ')],
+      ])}
+      <p>Zusätzlich haben <b>alle</b> Spenden dieselben Argumente: ${c('%user%')}, ${c('%amount%')}, ${c('%currency%')}, ${c('%formattedAmount%')} (z. B. „5,00 €“), ${c('%message%')} und ${c('%provider%')}. So reicht eine Action für alle Dienste:</p>
+      ${block('Trigger: StreamElements: Tip, Streamlabs: Spende, Ko-fi: Spende\nChatnachricht: Vielen Dank für %formattedAmount%, %user%! 💛')}
+      <p>Private Ko-fi-Nachrichten (nicht öffentlich) werden nicht weitergegeben. Zum Testen: <i>Übersicht → Test-Ereignis</i>, unten bei „Spenden“.</p>
+      <p>Punkte für Spenden stellst du unter ${link('community', 'Punkte')} → Einstellungen ein („Bonus pro 1 € Spende“).</p>` },
+
     // Server
     { id: 'benutzer', gruppe: 'Server', titel: 'Mehrere Benutzer', text: `
       <p>Ein Server kann mehrere Streamer bedienen. Jeder hat eigene Actions, Befehle, Timer, Variablen, Punkte, Overlays und eigene Verbindungen zu Twitch und OBS.</p>
@@ -292,6 +330,7 @@ const Wiki = (() => {
         ['Commands', 'Tab <i>Befehle</i>'], ['Timed Actions', 'Tab <i>Timer</i>'],
         ['WebSocket-Server (Port 8080)', 'gleich, Overlays laufen unverändert'],
         ['Punkte/Zitate-Erweiterungen', 'eingebaut. ' + link('community', 'Community')],
+        ['StreamElements, Streamlabs, Ko-fi', 'gleiche Trigger und Argumente. ' + link('spenden', 'Spenden')],
         ['Sounds', 'über das Sound-Overlay. ' + link('sounds', 'Sounds')],
         ['User Groups', 'Nutzergruppen. ' + link('gruppen', 'Nutzergruppen')],
         ['YouTube, Kick, Speaker.bot …', 'noch nicht'],
@@ -311,6 +350,8 @@ const Wiki = (() => {
         <dd>Siehe ${link('sounds', 'Sounds')}: Sound-Overlay als Browserquelle aktiv und „Audio über OBS steuern“ an?</dd>
         <dt>Punkte werden nicht mehr.</dt>
         <dd>Standardmäßig gibt es Punkte nur während des Streams. Unter <i>Community → Punkte → Einstellungen</i> lässt sich das ändern.</dd>
+        <dt>Spenden kommen nicht an.</dt>
+        <dd>In der <i>Übersicht</i> bei „Spenden“ steht, ob StreamElements und Streamlabs verbunden sind, sonst den Token neu kopieren. Bei Ko-fi: Ist Port 8092 von außen erreichbar und stimmt der Pfad? Ko-fi zeigt beim Test einen Fehler, wenn die Adresse nicht antwortet. Siehe ${link('spenden', 'Spenden')}.</dd>
         <dt>Skriptfehler.</dt>
         <dd>Die Meldung steht im <i>Live-Log</i> mit Zeilennummer. Häufig: Tippfehler im Namen eines CPH-Befehls (Groß-/Kleinschreibung zählt).</dd>
       </dl>` },
@@ -328,6 +369,13 @@ const Wiki = (() => {
     'Timer.Elapsed': { timerName: 'Werbung', timerId: '…', timerInterval: 900 },
     'Custom.CodeTrigger': { triggerName: 'meinTrigger', '…': 'alles, was mitgeschickt wurde' },
     'Obs.SceneChanged': { sceneName: 'Szene 2' },
+    'StreamElements.Tip': { tipUsername: 'Anna', tipAmount: 5, tipCurrency: 'EUR', tipMessage: 'Weiter so!', user: 'Anna', amount: 5, formattedAmount: '5,00 €', message: 'Weiter so!', provider: 'StreamElements' },
+    'Streamlabs.Donation': { donationFrom: 'Anna', donationAmount: 5, donationCurrency: 'EUR', donationFormattedAmount: '€5.00', donationMessage: 'Weiter so!', user: 'Anna', formattedAmount: '€5.00', provider: 'Streamlabs' },
+    'Kofi.Donation': { from: 'Anna', amount: 3, currency: 'EUR', message: 'Für einen Kaffee', isPublic: true, user: 'Anna', formattedAmount: '3,00 €', provider: 'Ko-fi' },
+    'Kofi.Subscription': { from: 'Anna', amount: 5, currency: 'EUR', tier: 'Unterstützer', user: 'Anna', formattedAmount: '5,00 €' },
+    'Kofi.Resubscription': { from: 'Anna', amount: 5, currency: 'EUR', tier: 'Unterstützer', user: 'Anna', formattedAmount: '5,00 €' },
+    'Kofi.ShopOrder': { from: 'Anna', amount: 20, currency: 'EUR', itemCount: 1, user: 'Anna', formattedAmount: '20,00 €' },
+    'Kofi.Commission': { from: 'Anna', amount: 50, currency: 'EUR', user: 'Anna', formattedAmount: '50,00 €' },
   };
   function triggerSeite() {
     const AE = ActionEditor;

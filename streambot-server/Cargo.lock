@@ -1564,6 +1564,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-donations"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures-util",
+ "parking_lot",
+ "rand 0.9.5",
+ "sb-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+ "tracing",
+]
+
+[[package]]
 name = "sb-host"
 version = "0.1.0"
 dependencies = [
@@ -1573,6 +1589,7 @@ dependencies = [
  "rusqlite",
  "sb-community",
  "sb-core",
+ "sb-donations",
  "sb-obs",
  "sb-script",
  "sb-twitch",

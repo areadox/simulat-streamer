@@ -3,6 +3,7 @@
 
 pub mod http;
 mod overlays;
+pub mod webhook;
 pub mod ws;
 
 use sb_host::Host;
@@ -11,6 +12,7 @@ use std::sync::Arc;
 /// Startet beide Server und kehrt zurück, sobald sie lauschen.
 pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
     ws::start(host.clone()).await?;
-    http::start(host).await?;
+    http::start(host.clone()).await?;
+    webhook::start(host).await?;
     Ok(())
 }

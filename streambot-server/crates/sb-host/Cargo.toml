@@ -10,6 +10,7 @@ sb-script.workspace = true
 sb-twitch.workspace = true
 sb-obs.workspace = true
 sb-community.workspace = true
+sb-donations.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 parking_lot.workspace = true

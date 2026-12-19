@@ -173,6 +173,15 @@ impl Community {
                     );
                 }
             }
+            ("StreamElements", "Tip") | ("Streamlabs", "Donation") | ("Kofi", _) => {
+                // Spenden: Punkte pro ganzem Betrag (der Name muss zum Twitch-Namen passen)
+                let pc = &cfg.points;
+                let betrag = a.get("amount").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                let bonus = (pc.bonus_donation_per_unit as f64 * betrag).floor() as i64;
+                if bonus > 0 && pc.enabled {
+                    self.add_points(&norm_login(&arg("user")), "", &arg("user"), bonus, 0);
+                }
+            }
             _ => {}
         }
     }

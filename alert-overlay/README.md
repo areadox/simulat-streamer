@@ -1,6 +1,6 @@
 # Alert-Overlay
 
-Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits und Raids** – im Cyberpunk-Stil mit „entschlüsseltem“ Namen, Glitch-Effekten und Sound. Die Events kommen direkt über den WebSocket-Server von Streamer.bot, du brauchst dafür keine eigenen Actions. Texte, Farben, Dauer und Sounds stellst du bequem über eine Einstellseite mit Live-Vorschau ein.
+Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits, Raids und Spenden** (StreamElements, Streamlabs, Ko-fi) – im Cyberpunk-Stil mit „entschlüsseltem“ Namen, Glitch-Effekten und Sound. Die Events kommen direkt über den WebSocket-Server von Streamer.bot, du brauchst dafür keine eigenen Actions. Texte, Farben, Dauer und Sounds stellst du bequem über eine Einstellseite mit Live-Vorschau ein.
 
 ![Vorschau](vorschau.png)
 
@@ -15,7 +15,7 @@ Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits un
 
 ## Funktionen
 
-- sieben Alert-Arten, jede einzeln **ein- und ausschaltbar**
+- acht Alert-Arten (inkl. Spende), jede einzeln **ein- und ausschaltbar**
 - pro Alert-Art eigene **Texte** (mit Platzhaltern wie `{anzahl}` oder `{empfaenger}`), **Farben**, **Anzeigedauer** und **Sound**
 - **eigene Sounddateien** oder eingebaute Synth-Sounds, mit eigener Lautstärke
 - **Warteschlange**: kommen mehrere Alerts gleichzeitig, laufen sie nacheinander
@@ -135,7 +135,7 @@ Felder einer Alert-Art unter `alerts` (`follow`, `sub`, `resub`, `giftsub`, `gif
 | `aktiv` | `false` = wird nicht angezeigt |
 | `titel` | Text im Kopfbalken |
 | `chat` | Dankesnachricht im Chat (leer = keine), siehe [Chatnachrichten](#chatnachrichten-optional) |
-| `text` | die gelbe Zeile. Platzhalter: `{anzahl}` (Monate, Bits, Subs oder Zuschauer), `{empfaenger}` (bei Gift-Subs), `{name}` |
+| `text` | die gelbe Zeile. Platzhalter: `{anzahl}` (Monate, Bits, Subs, Zuschauer oder Spendenbetrag wie „5,00 €“), `{empfaenger}` (bei Gift-Subs), `{name}`, `{nachricht}` (bei Spenden) |
 | `textOhne` | gelbe Zeile, wenn ein Platzhalter-Wert fehlt (sonst steht dort `?`) |
 | `system`, `status` | die kleine Terminal-Zeile: `> SYSTEM::1A2B // STATUS` |
 | `kanjiLinks`, `kanjiRechts` | Zeichen am linken und rechten Rand |

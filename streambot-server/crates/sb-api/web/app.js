@@ -113,7 +113,55 @@ async function ladeStatus() {
     <p>Overlays verbinden sich mit <code>ws://${esc(host)}:${esc(port)}/</code> – wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
     <p>Für Overlays von woanders an die URL anhängen: <code>?host=${esc(host)}&amp;port=${esc(port)}&amp;endpoint=${esc(w.path || '/u/' + (ich ? ich.name : ''))}${esc(pw)}</code></p>` +
     (viele ? '<p class="hinweis">Auf diesem Server gibt es mehrere Benutzer. Dein Overlay findet über <code>endpoint=/u/dein-name</code> oder dein WebSocket-Passwort zu dir.</p>' : '');
+  zeigeSpenden(m.donations || {});
   if (tw.pendingLogin) setTimeout(ladeStatus, 3000);
+}
+
+// ---------- Spenden (StreamElements, Streamlabs, Ko-fi) ----------
+function zeigeSpenden(d) {
+  const zeile = (key, name, x) => {
+    const an = x && x.enabled;
+    const text = !an ? 'aus' : key === 'kofi' ? (x.hasToken ? 'bereit (Webhook)' : 'Verification Token fehlt') : esc(x.info || (x.connected ? 'verbunden' : 'getrennt'));
+    const ok = an && (key === 'kofi' ? x.hasToken : x.connected);
+    return `<p><span class="punkt ${ok ? 'an' : ''}"></span><b>${name}:</b> ${text} <button data-spende="${key}">Einrichten</button></p>`;
+  };
+  $('#spenden-status').innerHTML = zeile('streamelements', 'StreamElements', d.streamelements) + zeile('streamlabs', 'Streamlabs', d.streamlabs) + zeile('kofi', 'Ko-fi', d.kofi);
+  $('#spenden-status').querySelectorAll('[data-spende]').forEach(b => b.onclick = versuch(() => spendeEinrichten(b.dataset.spende, d)));
+}
+
+async function spendeEinrichten(key, d) {
+  const x = d[key] || {};
+  if (key === 'streamelements' || key === 'streamlabs') {
+    const se = key === 'streamelements';
+    const r = await formDialog(se ? 'StreamElements verbinden' : 'Streamlabs verbinden', [
+      { name: 'enabled', type: 'checkbox', label: 'Spenden empfangen' },
+      { name: 'token', type: 'password', label: se
+        ? 'JWT-Token: streamelements.com → Profilbild → Kanal → „Show secrets“ → JWT Token kopieren'
+        : 'Socket-API-Token: streamlabs.com → Einstellungen → API-Einstellungen → API Tokens → „Your Socket API Token“',
+        placeholder: x.hasToken ? 'gesetzt – leer lassen für unverändert' : 'Token einfügen' },
+    ], { enabled: x.enabled || !x.hasToken });
+    if (!r) return;
+    const body = { enabled: r.enabled };
+    if (r.token.trim()) body.token = r.token.trim();
+    await op('donations.configure', { [key]: body });
+    toast('Gespeichert, verbinde …');
+    setTimeout(ladeStatus, 2500);
+    return;
+  }
+  // Ko-fi
+  const lokal = `http://${location.hostname}:${x.webhookPort || 8092}${x.hookPath || ''}`;
+  const r = await formDialog('Ko-fi verbinden', [
+    { name: 'enabled', type: 'checkbox', label: 'Ko-fi-Spenden empfangen' },
+    { name: 'verificationToken', type: 'password', label: 'Verification Token: ko-fi.com → Einstellungen → More → API → „Advanced“ → Verification Token', placeholder: x.hasToken ? 'gesetzt – leer lassen für unverändert' : 'Token einfügen' },
+    { name: 'pfad', label: 'Webhook-Adresse für Ko-fi: deine öffentliche Adresse plus dieser Pfad (siehe Hilfe). Im Heimnetz zum Testen: ' + lokal },
+    { name: 'newKey', type: 'checkbox', label: 'Neuen geheimen Pfad erzeugen (alte Adresse geht dann nicht mehr)' },
+  ], { enabled: x.enabled || !x.hasToken, pfad: x.hookPath || '' });
+  if (!r) return;
+  const body = { enabled: r.enabled, newKey: r.newKey };
+  if (r.verificationToken.trim()) body.verificationToken = r.verificationToken.trim();
+  await op('donations.configure', { kofi: body });
+  toast('Ko-fi gespeichert');
+  ladeStatus();
 }
 
 $('#obs-form').onsubmit = versuch(async e => {
@@ -130,8 +178,12 @@ $('#obs-form').onsubmit = versuch(async e => {
 $('#test-form').onsubmit = versuch(async e => {
   e.preventDefault();
   const f = e.target;
-  await op('twitch.testEvent', { type: f.type.value, user: f.user.value, amount: Number(f.amount.value) || 1, recipient: f.recipient.value, tier: f.tier.value });
-  toast('Test-Ereignis ' + f.type.value + ' ausgelöst');
+  if (f.type.value.startsWith('spende:')) {
+    await op('donations.testEvent', { type: f.type.value.slice(7), user: f.user.value, amount: Number(f.amount.value) || 5, message: f.recipient.value });
+  } else {
+    await op('twitch.testEvent', { type: f.type.value, user: f.user.value, amount: Number(f.amount.value) || 1, recipient: f.recipient.value, tier: f.tier.value });
+  }
+  toast('Test-Ereignis ' + f.type.selectedOptions[0].textContent + ' ausgelöst');
 });
 
 $('#import-datei').onchange = versuch(async e => {
@@ -580,6 +632,7 @@ $('#punkte-einst').onclick = versuch(async () => {
     { name: 'bonusGiftSub', type: 'number', label: 'Bonus pro verschenktem Abo' },
     { name: 'bonusCheerPer100', type: 'number', label: 'Bonus pro 100 Bits' },
     { name: 'bonusRaid', type: 'number', label: 'Bonus für Raid (an den Raider)' },
+    { name: 'bonusDonationPerUnit', type: 'number', label: 'Bonus pro 1 € Spende (StreamElements, Streamlabs, Ko-fi; Spendername muss zum Twitch-Namen passen; 0 = aus)' },
     { name: 'commandPoints', label: 'Chatbefehl für eigene Punkte (leer = aus)' },
     { name: 'replyPoints', label: 'Antwort ({user} {punkte} {name} {platz} {stunden})' },
     { name: 'commandTop', label: 'Chatbefehl für die Bestenliste (leer = aus)' },

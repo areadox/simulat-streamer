@@ -20,5 +20,5 @@ ENV STREAMBOT_DATA_DIR=/data \
     STREAMBOT_BUNDLED_DIR=/app/overlays \
     TZ=Europe/Berlin
 VOLUME /data
-EXPOSE 8080 8091
+EXPOSE 8080 8091 8092
 CMD ["streambot"]

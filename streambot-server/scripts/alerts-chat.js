@@ -1,7 +1,8 @@
 // Action „Alerts Chat“ für das Alert-Overlay: Dankesnachricht bei Follow, Sub, Resub,
-// Gift-Sub, Gift-Bomb, Bits und Raid. JavaScript-Fassung von streamerbot-alerts-chat.cs.
+// Gift-Sub, Gift-Bomb, Bits, Raid und Spenden. JavaScript-Fassung von streamerbot-alerts-chat.cs.
 //
-// Trigger: Twitch.Follow, Twitch.Sub, Twitch.ReSub, Twitch.GiftSub, Twitch.GiftBomb, Twitch.Cheer, Twitch.Raid
+// Trigger: Twitch.Follow, Twitch.Sub, Twitch.ReSub, Twitch.GiftSub, Twitch.GiftBomb, Twitch.Cheer, Twitch.Raid,
+//          StreamElements.Tip, Streamlabs.Donation, Kofi.Donation/Subscription/Resubscription/ShopOrder
 // Texte kommen von der Einstellseite (globale Variablen alertChat_<art>).
 // Platzhalter: {name} {anzahl} {empfaenger} {stufe}
 // Copyright (C) 2026 areadox – GPL-3.0-or-later
@@ -16,6 +17,7 @@ function typ() {
   const quelle = arg('__source').replace('.', '');   // „Twitch.Follow“ und „TwitchFollow“
   const map = { TwitchFollow: 'follow', TwitchSub: 'sub', TwitchReSub: 'resub', TwitchGiftSub: 'giftsub', TwitchGiftBomb: 'giftbomb', TwitchCheer: 'cheer', TwitchRaid: 'raid' };
   if (map[quelle]) return map[quelle];
+  if (/^(StreamElements|Streamlabs|Kofi)/.test(quelle) || 'tipAmount' in args || 'donationAmount' in args) return 'spende';
   if ('viewers' in args) return 'raid';
   if ('bits' in args) return 'cheer';
   if ('gifts' in args) return 'giftbomb';
@@ -51,6 +53,11 @@ function execute() {
   if (t === 'giftbomb') anzahl = erstes('gifts', 'total');
   if (t === 'cheer') anzahl = erstes('bits');
   if (t === 'raid') anzahl = erstes('viewers', 'viewerCount');
+  if (t === 'spende') {
+    anzahl = erstes('formattedAmount', 'donationFormattedAmount');
+    if (!anzahl) anzahl = (erstes('tipAmount', 'donationAmount', 'amount') + ' ' + erstes('tipCurrency', 'donationCurrency', 'currency')).trim();
+    name = erstes('user', 'tipUsername', 'donationFrom', 'from') || 'Anonym';
+  }
 
   text = String(text)
     .split('{name}').join(name)

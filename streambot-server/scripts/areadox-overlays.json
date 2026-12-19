@@ -50,6 +50,30 @@
         {
           "id": "22222222-0000-4000-8000-000000000006",
           "type": "Twitch.Raid"
+        },
+        {
+          "id": "22222222-0000-4000-8000-000000000100",
+          "type": "StreamElements.Tip"
+        },
+        {
+          "id": "22222222-0000-4000-8000-000000000101",
+          "type": "Streamlabs.Donation"
+        },
+        {
+          "id": "22222222-0000-4000-8000-000000000102",
+          "type": "Kofi.Donation"
+        },
+        {
+          "id": "22222222-0000-4000-8000-000000000103",
+          "type": "Kofi.Subscription"
+        },
+        {
+          "id": "22222222-0000-4000-8000-000000000104",
+          "type": "Kofi.Resubscription"
+        },
+        {
+          "id": "22222222-0000-4000-8000-000000000105",
+          "type": "Kofi.ShopOrder"
         }
       ],
       "subActions": [
@@ -57,7 +81,7 @@
           "id": "00000000-0000-4000-8000-000000000002",
           "type": "script",
           "name": "alerts-chat.js",
-          "code": "// Action „Alerts Chat“ für das Alert-Overlay: Dankesnachricht bei Follow, Sub, Resub,\n// Gift-Sub, Gift-Bomb, Bits und Raid. JavaScript-Fassung von streamerbot-alerts-chat.cs.\n//\n// Trigger: Twitch.Follow, Twitch.Sub, Twitch.ReSub, Twitch.GiftSub, Twitch.GiftBomb, Twitch.Cheer, Twitch.Raid\n// Texte kommen von der Einstellseite (globale Variablen alertChat_<art>).\n// Platzhalter: {name} {anzahl} {empfaenger} {stufe}\n// Copyright (C) 2026 areadox – GPL-3.0-or-later\n\nconst ALS_BOT = true;   // über das Bot-Konto schreiben (falls verbunden)\n\nconst arg = n => (args[n] === undefined || args[n] === null ? '' : String(args[n]));\nconst wahr = n => arg(n).toLowerCase() === 'true';\nconst erstes = (...namen) => { for (const n of namen) if (arg(n) !== '') return arg(n); return ''; };\n\nfunction typ() {\n  const quelle = arg('__source').replace('.', '');   // „Twitch.Follow“ und „TwitchFollow“\n  const map = { TwitchFollow: 'follow', TwitchSub: 'sub', TwitchReSub: 'resub', TwitchGiftSub: 'giftsub', TwitchGiftBomb: 'giftbomb', TwitchCheer: 'cheer', TwitchRaid: 'raid' };\n  if (map[quelle]) return map[quelle];\n  if ('viewers' in args) return 'raid';\n  if ('bits' in args) return 'cheer';\n  if ('gifts' in args) return 'giftbomb';\n  if ('recipientUser' in args) return 'giftsub';\n  if ('cumulative' in args) return 'resub';\n  if ('tier' in args) return 'sub';\n  if ('user' in args) return 'follow';\n  return null;\n}\n\nfunction stufe() {\n  const t = arg('tier').toLowerCase();\n  if (t.includes('prime')) return 'Prime';\n  if (t.includes('3')) return 'Tier 3';\n  if (t.includes('2')) return 'Tier 2';\n  if (t.includes('1')) return 'Tier 1';\n  return '';\n}\n\nfunction execute() {\n  const t = typ();\n  if (!t) return true;\n  if (t === 'giftsub' && wahr('fromSubBomb')) return true;   // macht der Gift-Bomb-Text\n\n  let text = CPH.GetGlobalVar('alertChat_' + t, true);\n  if (!text || !String(text).trim()) return true;\n\n  let name = arg('user') || arg('userName');\n  if (wahr('anonymous')) name = 'Anonym';\n\n  let anzahl = '';\n  if (t === 'resub') anzahl = erstes('cumulative', 'cumulativeMonths', 'monthsSubscribed');\n  if (t === 'giftbomb') anzahl = erstes('gifts', 'total');\n  if (t === 'cheer') anzahl = erstes('bits');\n  if (t === 'raid') anzahl = erstes('viewers', 'viewerCount');\n\n  text = String(text)\n    .split('{name}').join(name)\n    .split('{anzahl}').join(anzahl || '?')\n    .split('{empfaenger}').join(erstes('recipientUser', 'recipientUserName', 'recipient'))\n    .split('{stufe}').join(stufe());\n\n  CPH.SendMessage(text, ALS_BOT);\n  return true;\n}\n"
+          "code": "// Action „Alerts Chat“ für das Alert-Overlay: Dankesnachricht bei Follow, Sub, Resub,\n// Gift-Sub, Gift-Bomb, Bits, Raid und Spenden. JavaScript-Fassung von streamerbot-alerts-chat.cs.\n//\n// Trigger: Twitch.Follow, Twitch.Sub, Twitch.ReSub, Twitch.GiftSub, Twitch.GiftBomb, Twitch.Cheer, Twitch.Raid,\n//          StreamElements.Tip, Streamlabs.Donation, Kofi.Donation/Subscription/Resubscription/ShopOrder\n// Texte kommen von der Einstellseite (globale Variablen alertChat_<art>).\n// Platzhalter: {name} {anzahl} {empfaenger} {stufe}\n// Copyright (C) 2026 areadox – GPL-3.0-or-later\n\nconst ALS_BOT = true;   // über das Bot-Konto schreiben (falls verbunden)\n\nconst arg = n => (args[n] === undefined || args[n] === null ? '' : String(args[n]));\nconst wahr = n => arg(n).toLowerCase() === 'true';\nconst erstes = (...namen) => { for (const n of namen) if (arg(n) !== '') return arg(n); return ''; };\n\nfunction typ() {\n  const quelle = arg('__source').replace('.', '');   // „Twitch.Follow“ und „TwitchFollow“\n  const map = { TwitchFollow: 'follow', TwitchSub: 'sub', TwitchReSub: 'resub', TwitchGiftSub: 'giftsub', TwitchGiftBomb: 'giftbomb', TwitchCheer: 'cheer', TwitchRaid: 'raid' };\n  if (map[quelle]) return map[quelle];\n  if (/^(StreamElements|Streamlabs|Kofi)/.test(quelle) || 'tipAmount' in args || 'donationAmount' in args) return 'spende';\n  if ('viewers' in args) return 'raid';\n  if ('bits' in args) return 'cheer';\n  if ('gifts' in args) return 'giftbomb';\n  if ('recipientUser' in args) return 'giftsub';\n  if ('cumulative' in args) return 'resub';\n  if ('tier' in args) return 'sub';\n  if ('user' in args) return 'follow';\n  return null;\n}\n\nfunction stufe() {\n  const t = arg('tier').toLowerCase();\n  if (t.includes('prime')) return 'Prime';\n  if (t.includes('3')) return 'Tier 3';\n  if (t.includes('2')) return 'Tier 2';\n  if (t.includes('1')) return 'Tier 1';\n  return '';\n}\n\nfunction execute() {\n  const t = typ();\n  if (!t) return true;\n  if (t === 'giftsub' && wahr('fromSubBomb')) return true;   // macht der Gift-Bomb-Text\n\n  let text = CPH.GetGlobalVar('alertChat_' + t, true);\n  if (!text || !String(text).trim()) return true;\n\n  let name = arg('user') || arg('userName');\n  if (wahr('anonymous')) name = 'Anonym';\n\n  let anzahl = '';\n  if (t === 'resub') anzahl = erstes('cumulative', 'cumulativeMonths', 'monthsSubscribed');\n  if (t === 'giftbomb') anzahl = erstes('gifts', 'total');\n  if (t === 'cheer') anzahl = erstes('bits');\n  if (t === 'raid') anzahl = erstes('viewers', 'viewerCount');\n  if (t === 'spende') {\n    anzahl = erstes('formattedAmount', 'donationFormattedAmount');\n    if (!anzahl) anzahl = (erstes('tipAmount', 'donationAmount', 'amount') + ' ' + erstes('tipCurrency', 'donationCurrency', 'currency')).trim();\n    name = erstes('user', 'tipUsername', 'donationFrom', 'from') || 'Anonym';\n  }\n\n  text = String(text)\n    .split('{name}').join(name)\n    .split('{anzahl}').join(anzahl || '?')\n    .split('{empfaenger}').join(erstes('recipientUser', 'recipientUserName', 'recipient'))\n    .split('{stufe}').join(stufe());\n\n  CPH.SendMessage(text, ALS_BOT);\n  return true;\n}\n"
         }
       ]
     },

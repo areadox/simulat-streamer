@@ -44,6 +44,11 @@
         </form>
       </div>
       <div class="karte">
+        <h2>Spenden</h2>
+        <div id="spenden-status">…</div>
+        <p class="hinweis">Spenden lösen eigene Trigger aus (z. B. <i>StreamElements: Tip</i>) und erscheinen im Alert-Overlay. <a href="#hilfe/spenden">Anleitung</a></p>
+      </div>
+      <div class="karte">
         <h2>WebSocket-Server</h2>
         <div id="ws-status">…</div>
         <div id="ws-hinweis" class="hinweis"></div>
@@ -66,10 +71,14 @@
               <option>GiftBomb</option><option>Cheer</option><option>Raid</option><option>Chat</option><option>Reward</option>
               <option>PollCreated</option><option value="Poll">PollCompleted</option><option>Prediction</option><option>PredictionCompleted</option>
               <option>HypeTrain</option><option>AdRun</option><option>Timeout</option><option>Ban</option><option>ShoutoutReceived</option>
+              <optgroup label="Spenden">
+                <option value="spende:StreamElements">StreamElements-Tip</option><option value="spende:Streamlabs">Streamlabs-Spende</option>
+                <option value="spende:Kofi">Ko-fi-Spende</option><option value="spende:KofiSubscription">Ko-fi-Mitgliedschaft</option><option value="spende:KofiShopOrder">Ko-fi-Shop</option>
+              </optgroup>
             </select>
           </label>
           <label>Name <input name="user" placeholder="TestUser"></label>
-          <label>Anzahl <input name="amount" type="number" placeholder="1"></label>
+          <label>Anzahl / Betrag <input name="amount" type="number" step="any" placeholder="1"></label>
           <label>Empfänger / Text <input name="recipient" placeholder="nur Gift-Sub, Chat, Reward"></label>
           <label>Stufe <select name="tier"><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option><option value="prime">Prime</option></select></label>
           <button>Auslösen</button>

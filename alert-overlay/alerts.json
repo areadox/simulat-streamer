@@ -115,6 +115,22 @@
       "text": "STÜRMT REIN MIT {anzahl} RUNNERN",
       "gross": true,
       "chat": "Raid-Alarm! @{name} stürmt mit {anzahl} Runnern rein – willkommen alle! Schaut auch mal bei @{name} vorbei 💜"
+    },
+    "spende": {
+      "aktiv": true,
+      "titel": "DONATION RECEIVED",
+      "system": "CREDCHIP_TRANSFER",
+      "status": "IDENTITY DECRYPTED",
+      "kanjiLinks": "寄付",
+      "kanjiRechts": "感謝",
+      "kopf": "gelb",
+      "kopftext": "schwarz",
+      "rahmen": "cyan",
+      "dauer": 9,
+      "sound": "synth:cheer",
+      "text": "SPENDET {anzahl}",
+      "nachricht": true,
+      "chat": "Vielen Dank für {anzahl}, @{name}! 💛"
     }
   }
 }
