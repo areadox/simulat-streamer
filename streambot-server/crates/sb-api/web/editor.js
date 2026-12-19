@@ -19,6 +19,7 @@ const ActionEditor = (() => {
     broadcastJson: { titel: 'JSON an Overlays senden', gruppe: 'Allgemein', felder: [['json', 'JSON (General.Custom)', 'code', '{"typ":"test","user":"%user%"}']] },
     if: { titel: 'Wenn … dann … sonst', gruppe: 'Logik', felder: [['left', 'Wert', 'text', '%user%'], ['op', 'Vergleich', 'vergleich', 'equals'], ['right', 'mit', 'text', '']], listen: [['then', 'Dann'], ['else', 'Sonst']] },
     while: { titel: 'Schleife (solange …)', gruppe: 'Logik', felder: [['left', 'Wert', 'text', '%zaehler%'], ['op', 'Vergleich', 'vergleich', 'lessThan'], ['right', 'mit', 'text', '5'], ['maxIterations', 'höchstens Durchläufe', 'zahl', 1000]], listen: [['body', 'Wiederholen']] },
+    random: { titel: 'Zufällig einer davon', gruppe: 'Logik', felder: [], listen: [['body', 'Einer dieser Schritte wird zufällig ausgeführt']] },
     loopBreak: { titel: 'Schleife verlassen', gruppe: 'Logik', felder: [] },
     break: { titel: 'Action beenden', gruppe: 'Logik', felder: [] },
     setArgument: { titel: 'Argument setzen', gruppe: 'Variablen', felder: [['name', 'Name', 'text', 'text'], ['value', 'Wert', 'text', 'Hallo %user%']] },

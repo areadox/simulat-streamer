@@ -23,6 +23,22 @@
     TriggerCodeEvent: (triggerName, extra) => call('core.emit', { source: 'Custom', type: 'CodeTrigger', args: Object.assign({ triggerName }, extra || {}) }),
     FetchUrl: url => call('core.fetchUrl', { url }).body,
 
+    // Warteschlangen, Actions/Befehle/Timer an- und ausschalten
+    PauseActionQueue: queue => { call('core.queuePause', { queue }); return true; },
+    ResumeActionQueue: (queue, clear = false) => { call('core.queueResume', { queue, clear: !!clear }); return true; },
+    ClearActionQueue: queue => call('core.queueClear', { queue }),
+    PauseAllActionQueues: () => { call('core.queuePause', {}); return true; },
+    ResumeAllActionQueues: () => { call('core.queueResume', {}); return true; },
+    EnableAction: action => { call('core.setActionEnabled', { action, enabled: true }); return true; },
+    DisableAction: action => { call('core.setActionEnabled', { action, enabled: false }); return true; },
+    EnableActionById: action => CPH.EnableAction(action),
+    DisableActionById: action => CPH.DisableAction(action),
+    ActionExists: action => call('core.actionExists', { action }),
+    EnableCommand: command => { call('core.setCommandEnabled', { command, enabled: true }); return true; },
+    DisableCommand: command => { call('core.setCommandEnabled', { command, enabled: false }); return true; },
+    EnableTimer: timer => { call('core.setTimerEnabled', { timer, enabled: true }); return true; },
+    DisableTimer: timer => { call('core.setTimerEnabled', { timer, enabled: false }); return true; },
+
     // Globale Variablen
     GetGlobalVar: (name, persisted = true) => call('core.getGlobal', { name, persisted }),
     SetGlobalVar: (name, value, persisted = true) => call('core.setGlobal', { name, value, persisted }),

@@ -10,8 +10,8 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 
 | Bereich | Umfang |
 |---|---|
-| Actions | Trigger, Sub-Actions, Warteschlangen, Platzhalter `%argument%` und `~globaleVariable~` |
-| Sub-Actions | Warten, Log, Argument setzen, globale Variablen, Action starten, Wenn/Sonst, Schleife, Abbruch, Zufallszahl, URL abrufen, Datei lesen/schreiben, JSON an Overlays, Sound abspielen, Skript, jede Modul-Funktion über `call` |
+| Actions | Trigger, Sub-Actions, Warteschlangen (anhalten, fortsetzen, Wartende verwerfen), Action-Verlauf mit Dauer und Fehlerschritt, Platzhalter `%argument%` und `~globaleVariable~` |
+| Sub-Actions | Warten, Log, Argument setzen, globale Variablen, Action starten, Wenn/Sonst (mit echtem Regex), Schleife, Zufällig einer davon, Abbruch, Zufallszahl, URL abrufen, Datei lesen/schreiben, JSON an Overlays, Sound abspielen, Skript, jede Modul-Funktion über `call` |
 | Skripte | JavaScript statt C#, mit `CPH`-Objekt (`SendMessage`, `WebsocketBroadcastJson`, `GetGlobalVar`, `PlaySound`, `TwitchPollCreate`, `TwitchTimeoutUser` …) |
 | Befehle | `!befehl` mit Aliasen, Rechten (Alle bis Nur Kanal) und Cooldowns |
 | Timer | Abstand in Sekunden oder Cron-Ausdruck |
@@ -22,7 +22,7 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 | OBS | OBS WebSocket 5: Szene, Quellen, Filter, Ton, Stream/Aufnahme und jede andere Anfrage; Ereignisse wie Szenenwechsel |
 | WebSocket-Server | Streamer.bot-kompatibel mit Passwort: `Authenticate`, `Subscribe`, `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`, `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`, `ExecuteCodeTrigger` |
 | Mehrere Benutzer | Eigener Login je Streamer, Admins verwalten Benutzer; Daten, Twitch, OBS, Actions und Dateien sind pro Benutzer getrennt |
-| Weboberfläche | Status, Twitch-Anmeldung, OBS-Verbindung, grafischer Action-Editor (Trigger, Schritte, Wenn/Sonst, Schleifen, Funktionen mit Parameterfeldern; JSON-Ansicht weiterhin möglich), Befehle, Timer, Variablen, Live-Log, Test-Ereignisse, Export/Import, Hilfe als Wiki mit Suche (Anleitungen plus automatisch aktuelle Listen aller Trigger mit Argumenten, Schritte, Funktionen und CPH-Befehle) |
+| Weboberfläche | Status, Twitch-Anmeldung, OBS-Verbindung, grafischer Action-Editor (Trigger, Schritte, Wenn/Sonst, Schleifen, Funktionen mit Parameterfeldern; JSON-Ansicht weiterhin möglich), Befehle, Timer, Variablen, Live-Log, Test-Ereignisse, Export/Import (inkl. Variablen, Punkte, Zitate, Gruppen), tägliche Datenbank-Sicherung (7 Tage), Hilfe als Wiki mit Suche (Anleitungen plus automatisch aktuelle Listen aller Trigger mit Argumenten, Schritte, Funktionen und CPH-Befehle) |
 
 Getestet: Alert-, Shoutout- und Werbe-Overlay aus diesem Repo laufen unverändert im Browser gegen den Server (Anmeldung mit Passwort, Twitch-Ereignisse, Chatbefehle, Speichern über die Einstellseiten).
 

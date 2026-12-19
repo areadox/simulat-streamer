@@ -144,11 +144,14 @@ async function ladeStatus() {
 
 // kleine Zahlenleiste: was ist eingerichtet?
 async function ladeZahlen() {
-  const [a, c, t, top] = await Promise.all([api('GET', 'actions'), api('GET', 'commands'), api('GET', 'timers'), op('points.top', { count: 1000 }).catch(() => [])]);
+  const [a, c, t, top, hist] = await Promise.all([api('GET', 'actions'), api('GET', 'commands'), api('GET', 'timers'), op('points.top', { count: 1000 }).catch(() => []), op('core.history', { limit: 300 }).catch(() => [])]);
   const z = (n, text, tab) => `<a href="#${tab}" data-ztab="${tab}"><b>${n}</b> ${text}</a>`;
   $('#ue-zahlen').innerHTML = z(a.filter(x => x.enabled).length, 'Actions', 'actions') + z(c.filter(x => x.enabled).length, 'Befehle', 'befehle')
-    + z(t.filter(x => x.enabled).length, 'Timer', 'timer') + z(top.length, 'Zuschauer', 'community');
-  $('#ue-zahlen').querySelectorAll('[data-ztab]').forEach(x => x.onclick = e => { e.preventDefault(); zumTab(x.dataset.ztab); });
+    + z(t.filter(x => x.enabled).length, 'Timer', 'timer') + z(top.length, 'Zuschauer', 'community')
+    + z(hist.length, 'Läufe', 'log') + (hist.some(r => !r.ok) ? `<a href="#log" data-zfehler="1" class="fehler"><b>${hist.filter(r => !r.ok).length}</b> Fehler</a>` : '');
+  $('#ue-zahlen').querySelectorAll('[data-ztab]').forEach(x => x.onclick = e => { e.preventDefault(); zumTab(x.dataset.ztab); if (x.dataset.ztab === 'log') zeigeLogTab('log-verlauf'); });
+  $('#ue-zahlen').querySelectorAll('[data-zfehler]').forEach(x => x.onclick = e => { e.preventDefault(); zumTab('log'); $('#verlauf-nur-fehler').checked = true; zeigeLogTab('log-verlauf'); });
+  zeigeFehlerZahl(hist);
 }
 
 async function obsEinstellen() {
@@ -229,7 +232,8 @@ $('#import-datei').onchange = versuch(async e => {
   if (!file) return;
   const data = JSON.parse(await file.text());
   const r = await api('POST', 'import', data);
-  toast(`Importiert: ${r.actions} Actions, ${r.commands} Befehle, ${r.timers} Timer`);
+  const c = r.community || {};
+  toast(`Importiert: ${r.actions} Actions, ${r.commands} Befehle, ${r.timers} Timer, ${r.globals || 0} Variablen` + (c.viewers || c.quotes ? `, ${c.viewers || 0} Zuschauer, ${c.quotes || 0} Zitate` : ''));
   e.target.value = '';
 });
 
@@ -464,6 +468,91 @@ function startLog() {
   es.onerror = () => setTimeout(() => { es.close(); startLog(); }, 5000);
 }
 $('#log-leeren').onclick = () => $('#log-liste').innerHTML = '';
+
+// Unter-Tabs im Live-Log
+function zeigeLogTab(id) {
+  document.querySelectorAll('#log-tabs button').forEach(b => b.classList.toggle('aktiv', b.dataset.ltab === id));
+  document.querySelectorAll('#log .unter-tab').forEach(t => t.classList.toggle('aktiv', t.id === id));
+  if (id === 'log-verlauf') ladeVerlauf();
+  if (id === 'log-queues') ladeQueues();
+}
+document.querySelectorAll('#log-tabs button').forEach(b => b.onclick = () => zeigeLogTab(b.dataset.ltab));
+
+// ---------- Action-Verlauf ----------
+const laufDauer = ms => ms < 1000 ? ms + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : Math.floor(ms / 60000) + ' min ' + Math.round(ms % 60000 / 1000) + ' s';
+async function ladeVerlauf() {
+  const liste = await op('core.history', { limit: 300, errors: $('#verlauf-nur-fehler').checked });
+  const such = $('#verlauf-suche').value.trim().toLowerCase();
+  const zeilen = liste.filter(r => !such || r.action.toLowerCase().includes(such));
+  $('#verlauf-liste').innerHTML = zeilen.map(r => {
+    const zeit = new Date(r.started).toLocaleTimeString('de-DE');
+    const erg = !r.ok ? '<span class="fehler">✗ Fehler</span>' : r.completed ? '<span class="ok">✓ fertig</span>' : '<span class="abgebrochen">⏹ beendet</span>';
+    const quelle = esc(r.source) + (r.user ? ` <span class="hinweis">(${esc(r.user)})</span>` : '');
+    const extra = [r.queue ? 'Warteschlange ' + esc(r.queue) : '', r.depth ? 'aufgerufen von einer anderen Action' : ''].filter(Boolean).join(' · ');
+    return `<tr><td>${esc(zeit)}</td><td><b>${esc(r.action)}</b>${extra ? `<br><span class="hinweis">${extra}</span>` : ''}</td><td>${quelle}</td><td>${laufDauer(r.durationMs)}</td>
+      <td>${erg}${r.error ? `<div class="fehlertext">${esc(r.error)}</div>` : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="hinweis">Noch keine Action gelaufen.</td></tr>';
+  zeigeFehlerZahl(liste);
+}
+function zeigeFehlerZahl(liste) {
+  const n = liste.filter(r => !r.ok).length;
+  $('#verlauf-fehler').textContent = n ? String(n) : '';
+}
+$('#verlauf-neu').onclick = versuch(ladeVerlauf);
+$('#verlauf-nur-fehler').onchange = versuch(ladeVerlauf);
+$('#verlauf-suche').oninput = versuch(ladeVerlauf);
+$('#verlauf-leeren').onclick = versuch(async () => { await op('core.historyClear', {}); ladeVerlauf(); });
+
+// ---------- Warteschlangen ----------
+async function ladeQueues() {
+  const liste = await op('core.queues', {});
+  $('#queues-liste').innerHTML = liste.map(q => `<div class="queue ${q.paused ? 'pausiert' : ''}">
+      <h3>${esc(q.name)} <span class="marke">${q.paused ? 'angehalten' : q.running ? 'läuft' : 'bereit'}</span></h3>
+      <div class="hinweis">${q.actions.length ? 'Actions: ' + q.actions.map(esc).join(', ') : 'keine Action zugeordnet'} · ${q.done} erledigt</div>
+      ${q.running ? `<div>▶ <b>${esc(q.running.action)}</b> <span class="hinweis">seit ${q.running.seconds} s</span></div>` : ''}
+      ${q.waiting.length ? `<div>${q.waiting.length} wartend:</div><ul>${q.waiting.slice(0, 10).map(a => `<li>${esc(a)}</li>`).join('')}${q.waiting.length > 10 ? `<li>… und ${q.waiting.length - 10} weitere</li>` : ''}</ul>` : '<div class="hinweis">nichts wartet</div>'}
+      <div class="knoepfe">${q.paused ? `<button data-qweiter="${esc(q.name)}" class="primaer">Fortsetzen</button>` : `<button data-qpause="${esc(q.name)}">Anhalten</button>`}
+        <button data-qleeren="${esc(q.name)}" ${q.waiting.length ? '' : 'disabled'}>Wartende verwerfen</button></div>
+    </div>`).join('') || '<p class="hinweis">Noch keine Warteschlange. Trag bei einer Action unter „Einstellungen“ eine Warteschlange ein, z. B. „Alerts“.</p>';
+  const q = s => $('#queues-liste').querySelectorAll(s);
+  q('[data-qpause]').forEach(b => b.onclick = versuch(async () => { await op('core.queuePause', { queue: b.dataset.qpause }); ladeQueues(); }));
+  q('[data-qweiter]').forEach(b => b.onclick = versuch(async () => { await op('core.queueResume', { queue: b.dataset.qweiter }); ladeQueues(); }));
+  q('[data-qleeren]').forEach(b => b.onclick = versuch(async () => {
+    const n = await op('core.queueClear', { queue: b.dataset.qleeren }); toast(n + ' wartende Läufe verworfen'); ladeQueues();
+  }));
+}
+$('#queues-neu').onclick = versuch(ladeQueues);
+$('#queues-alle-pause').onclick = versuch(async () => { await op('core.queuePause', {}); ladeQueues(); });
+$('#queues-alle-weiter').onclick = versuch(async () => { await op('core.queueResume', {}); ladeQueues(); });
+// offene Ansicht regelmäßig auffrischen
+setInterval(() => {
+  if (!$('#log').classList.contains('aktiv')) return;
+  if ($('#log-queues').classList.contains('aktiv')) ladeQueues().catch(() => {});
+  if ($('#log-verlauf').classList.contains('aktiv')) ladeVerlauf().catch(() => {});
+}, 3000);
+
+// ---------- Tägliche Sicherungen ----------
+$('#sicherungen-knopf').onclick = versuch(async () => {
+  const liste = await op('core.backups', {});
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog';
+  const zeilen = () => liste.map(b => `<tr><td>${esc(b.name.replace(/^streambot-|\.db$/g, ''))}</td><td>${groesse(b.size)}</td><td><a class="knopf" href="api/backups/${encodeURIComponent(b.name)}" download>Herunterladen</a></td></tr>`).join('')
+    || '<tr><td colspan="3" class="hinweis">Noch keine Sicherung vorhanden.</td></tr>';
+  dlg.innerHTML = `<h2>Tägliche Sicherungen</h2>
+    <p class="hinweis">Der Server sichert deine komplette Datenbank (Actions, Befehle, Timer, Variablen, Zuschauer, Zitate, Verbindungen) einmal am Tag in den Datenordner unter <code>backups/</code> und hebt die letzten 7 Tage auf.</p>
+    <table class="tabelle"><thead><tr><th>Tag</th><th>Größe</th><th></th></tr></thead><tbody id="sich-liste">${zeilen()}</tbody></table>
+    <div class="knoepfe"><button id="sich-jetzt" class="primaer">Jetzt sichern</button><button id="sich-zu">Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.querySelector('#sich-zu').onclick = () => dlg.close();
+  dlg.querySelector('#sich-jetzt').onclick = versuch(async () => {
+    const name = await op('core.backupNow', {});
+    toast('Gesichert: ' + name);
+    liste.splice(0, liste.length, ...(await op('core.backups', {})));
+    dlg.querySelector('#sich-liste').innerHTML = zeilen();
+  });
+});
 
 // ---------- Hilfe ----------
 // ---------- Overlays ----------

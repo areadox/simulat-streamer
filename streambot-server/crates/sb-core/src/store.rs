@@ -38,6 +38,16 @@ impl Store {
         Self::init(conn)
     }
 
+    /// Konsistente Kopie der Datenbank (auch während des Betriebs).
+    pub fn backup_to(&self, path: &Path) -> Result<()> {
+        if path.exists() {
+            std::fs::remove_file(path)?;
+        }
+        let p = path.to_string_lossy().to_string();
+        self.db.lock().execute("VACUUM INTO ?1", [p])?;
+        Ok(())
+    }
+
     pub fn in_memory() -> Result<Self> {
         Self::init(Connection::open_in_memory()?)
     }

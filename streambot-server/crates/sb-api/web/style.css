@@ -180,3 +180,26 @@ button.klein { padding: 2px 9px; font-size: 12px; }
 .ue-fuss { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 .ue-fuss .hinweis { margin-left: auto; }
 @media (max-width: 900px) { .ue-spalten { grid-template-columns: 1fr; } .ue-ereignisse li { grid-template-columns: 48px 1fr; } .ue-ereignisse li > span:last-child { grid-column: 2; } }
+
+/* Unter-Tabs (Live-Log) */
+.unter-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.unter-tabs button { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 14px; color: var(--muted); }
+.unter-tabs button.aktiv { color: var(--text); border-bottom-color: var(--accent); }
+.unter-tab { display: none; }
+.unter-tab.aktiv { display: block; }
+.zaehler:not(:empty) { background: #c0392b; color: #fff; border-radius: 10px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
+.verlauf td { font-size: 14px; }
+.verlauf .ok { color: #2ecc71; }
+.verlauf .fehler { color: #e74c3c; }
+.verlauf .abgebrochen { color: var(--muted); }
+.verlauf .fehlertext { color: #e74c3c; font-size: 13px; font-family: ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+.queues { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.queue { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.queue.pausiert { border-color: #e67e22; }
+.queue h3 { margin: 0 0 6px; font-size: 16px; display: flex; gap: 8px; align-items: center; }
+.queue .marke { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--border); color: var(--muted); font-weight: 500; }
+.queue.pausiert .marke { background: #e67e22; color: #fff; }
+.queue ul { margin: 6px 0; padding-left: 18px; font-size: 14px; }
+.queue .knoepfe { margin: 8px 0 0; }
+.ue-zahlen a.fehler { border-color: #e74c3c; color: #e74c3c; }
+.ue-zahlen a.fehler b { color: #e74c3c; }
