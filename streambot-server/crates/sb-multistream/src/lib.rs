@@ -8,6 +8,9 @@
 //! - Pro Ziel ein eigenes `ffmpeg`, das Bild + gewählte Tonspur per RTMP(S) weiterschickt.
 //!   Fällt ein Ziel aus, laufen die anderen weiter; es wird nach ein paar Sekunden neu verbunden.
 
+mod rtmp;
+mod vod;
+
 use anyhow::{Result, bail};
 use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
@@ -41,6 +44,9 @@ pub struct Ziel {
     /// Tonspur ab 1, wie in OBS gezählt
     #[serde(default = "eins")]
     pub tonspur: u32,
+    /// Nur Twitch: zusätzliche VOD-Tonspur (0 = keine), wie „Twitch-VOD-Spur“ in OBS
+    #[serde(default)]
+    pub vodspur: u32,
     #[serde(default = "ja")]
     pub an: bool,
 }
@@ -351,6 +357,20 @@ impl Multistream {
         loop {
             self.setze_ziel(&ziel.id, "verbindet", "");
             let url = ziel_url(&ziel);
+            if ziel.vodspur > 0 && ziel.plattform == "twitch" && url.starts_with("rtmp") {
+                let text = match self.vod_durchgang(&ziel, port, &alle).await {
+                    Ok(()) => "Verbindung beendet".to_string(),
+                    Err(e) => schwaerzen(&e.to_string(), &alle),
+                };
+                if self.zustand.lock().eingang != "live" {
+                    self.setze_ziel(&ziel.id, "wartet", "");
+                    return;
+                }
+                tracing::warn!("Multistream {}: {text}", ziel.name);
+                self.setze_ziel(&ziel.id, "fehler", &text);
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                continue;
+            }
             let format = if url.starts_with("srt://") {
                 "mpegts"
             } else {
@@ -444,7 +464,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let me = m.clone();
     core.register_op(
         "multistream.setConfig",
-        "Multistream-Einstellungen speichern. {an, port, passphrase?, latenz, ziele: [{id, name, plattform, url, key? (leer = behalten), tonspur, an}]}",
+        "Multistream-Einstellungen speichern. {an, port, passphrase?, latenz, ziele: [{id, name, plattform, url, key? (leer = behalten), tonspur, vodspur (nur Twitch, 0 = keine), an}]}",
         move |_, v| {
             let me = me.clone();
             async move {
@@ -478,6 +498,10 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                         bail!("Die Server-Adresse von „{}“ muss mit rtmp://, rtmps:// oder srt:// beginnen", z.name);
                     }
                     z.tonspur = z.tonspur.clamp(1, 6);
+                    z.vodspur = if z.plattform == "twitch" { z.vodspur.min(6) } else { 0 };
+                    if z.vodspur == z.tonspur {
+                        z.vodspur = 0;
+                    }
                 }
                 me.core.store.set_setting(SETTINGS_KEY, &neu)?;
                 me.neu.send_modify(|n| *n += 1);
@@ -522,6 +546,7 @@ mod tests {
             url: "rtmp://live.twitch.tv/app".into(),
             key: "live_123456".into(),
             tonspur: 2,
+            vodspur: 0,
             an: true,
         };
         assert_eq!(ziel_url(&z), "rtmp://live.twitch.tv/app/live_123456");
