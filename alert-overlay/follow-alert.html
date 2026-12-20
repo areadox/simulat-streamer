@@ -21,6 +21,9 @@
       ?debug=1                    → Verbindungsstatus unten links + Rohdaten in der Konsole
       ?off=follow,cheer           → einzelne Alert-Arten abschalten (follow, sub, resub, giftsub, giftbomb, cheer, raid, spende)
       ?einstellungen=andere.json  → andere Einstellungsdatei (Standard: alerts.json)
+
+    Eigene Bilder pro Alert-Art liegen in  alerts/<art>/  →  bild.png (links neben dem Namen),
+    rahmen.png (transparentes PNG über der ganzen Karte)
   */
 
   :root {
@@ -44,11 +47,17 @@
     overflow: hidden;
   }
 
+  /* Position und Größe (x, abstand, groesse in alerts.json) */
+  .platz {
+    position: absolute; left: 960px; top: 130px; width: 0; height: 0;
+    transform-origin: 0 0;
+  }
+
   /* ── Alert-Karte ── */
   .alert {
     position: absolute;
-    top: 130px;
-    left: 50%;
+    top: 0;
+    left: 0;
     width: 900px;
     transform: translateX(-50%);
     opacity: 0;
@@ -199,6 +208,49 @@
   }
   .kanji.left { right: auto; left: 18px; color: rgba(5,217,232,0.55); }
 
+  /* eigenes Bild links im Hauptteil (verschiebbar über bildX/bildY) */
+  .alert-bild {
+    position: absolute;
+    left: calc(34px + var(--bildx, 0px));
+    top: calc(50% + var(--kopfhalb, 24px) + var(--bildy, 0px));
+    transform: translateY(-50%);
+    width: var(--bildgroesse, 140px); height: var(--bildgroesse, 140px);
+    z-index: 4;
+    display: none;
+  }
+  .alert-bild img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 12px var(--glow1)); }
+  .alert.mit-bild .alert-bild { display: block; }
+  .alert.ohne-standard { --kopfhalb: 0px; }
+
+  /* Bearbeiten in der Vorschau der Einstellseite: ziehen = verschieben, Ecke/Mausrad = Größe */
+  .griff { display: none; }
+  .alert.bearbeiten { pointer-events: auto; cursor: move; }
+  .alert.bearbeiten .alert-bild { cursor: move; outline: 2px dashed rgba(249,240,2,0.0); }
+  .alert.bearbeiten:hover { outline: 3px dashed rgba(5,217,232,0.7); outline-offset: 6px; }
+  .alert.bearbeiten .alert-bild:hover { outline: 3px dashed rgba(249,240,2,0.9); }
+  .alert.bearbeiten .griff {
+    display: block; position: absolute; right: -14px; bottom: -14px; width: 28px; height: 28px;
+    background: var(--cyan); border: 3px solid #000; cursor: nwse-resize; z-index: 10;
+  }
+  .alert.bearbeiten .alert-bild .griff { background: var(--yellow); right: -10px; bottom: -10px; width: 22px; height: 22px; }
+  .alert.mit-bild .alert-body { padding-left: calc(var(--bildgroesse, 140px) + 60px); }
+  .alert.mit-bild .kanji.left { display: none; }
+
+  /* eigener Rahmen über der ganzen Karte */
+  .alert-rahmen {
+    position: absolute;
+    left: var(--rahmenabstand, -20px); top: var(--rahmenabstand, -20px);
+    width: calc(100% - 2 * var(--rahmenabstand, -20px));
+    height: calc(100% - 2 * var(--rahmenabstand, -20px));
+    object-fit: fill; pointer-events: none; z-index: 5;
+    display: none;
+  }
+  .alert.mit-rahmen .alert-rahmen { display: block; }
+
+  /* eingebauten Kopfbalken/Rahmen ausblenden */
+  .alert.ohne-standard .alert-head { display: none; }
+  .alert.ohne-standard .alert-body { border-color: transparent; clip-path: none; }
+
   /* Status (nur mit ?debug=1) */
   .status {
     position: absolute; left: 20px; bottom: 16px;
@@ -215,6 +267,7 @@
 </head>
 <body>
 
+<div class="platz" id="platz">
 <div class="alert" id="alert">
   <div class="alert-head">
     <div class="stripes"></div>
@@ -231,6 +284,10 @@
     <div class="extra" id="aExtra"></div>
     <div class="bar"><div class="bar-fill"></div></div>
   </div>
+  <div class="alert-bild" id="aBildBox"><img id="aBild" alt=""><div class="griff" data-ziel="bild"></div></div>
+  <img class="alert-rahmen" id="aRahmen" alt="">
+  <div class="griff" data-ziel="alert"></div>
+</div>
 </div>
 
 <div class="status" id="status">STREAMER.BOT // OFFLINE</div>
@@ -382,14 +439,50 @@
     if (!busy) next();
   }
 
+  let lauf = 0;   // wird bei abbrechen() erhöht, damit ein alter Durchlauf nicht weiterläuft
   async function next() {
     if (!queue.length) { busy = false; return; }
     busy = true;
+    const meiner = lauf;
     const a = queue.shift();
     await ladeCfg();
     const t = typ(a.type);
     if (!t || (t.aktiv === false && !a.test)) return next();   // ausgeschaltet → überspringen
+    await ladeBilder(a.type, t);
+    if (meiner !== lauf) return;
     showAlert(a, t);
+  }
+
+  // ── eigene Bilder: alerts/<art>/bild.png und rahmen.png ──
+  const bildEl = document.getElementById('aBild');
+  const rahmenEl = document.getElementById('aRahmen');
+  function ladeBild(img, url) {
+    return new Promise(fertig => {
+      if (!url) { img.removeAttribute('src'); return fertig(false); }
+      const t = setTimeout(() => fertig(false), 3000);
+      img.onload  = () => { clearTimeout(t); fertig(true); };
+      img.onerror = () => { clearTimeout(t); fertig(false); };
+      img.src = url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+    });
+  }
+  function bildPfad(art, t, feld, datei) {
+    if (t[feld] === false || t[feld] === '') return null;      // ausdrücklich abgeschaltet
+    return typeof t[feld] === 'string' ? t[feld] : 'alerts/' + art + '/' + datei;
+  }
+  async function ladeBilder(art, t) {
+    const [bildOk, rahmenOk] = await Promise.all([
+      ladeBild(bildEl, bildPfad(art, t, 'bild', 'bild.png')),
+      ladeBild(rahmenEl, bildPfad(art, t, 'rahmenbild', 'rahmen.png')),
+    ]);
+    alertEl.classList.toggle('mit-bild', bildOk);
+    alertEl.classList.toggle('mit-rahmen', rahmenOk);
+    alertEl.classList.toggle('ohne-standard', t.standardrahmen === false);
+    const gr = Number(t.bildgroesse) || 140;
+    alertEl.style.setProperty('--bildgroesse', Math.max(40, Math.min(400, gr)) + 'px');
+    const ab = t.rahmenabstand !== undefined && t.rahmenabstand !== '' ? Number(t.rahmenabstand) : -20;
+    alertEl.style.setProperty('--rahmenabstand', (isNaN(ab) ? -20 : ab) + 'px');
+    alertEl.style.setProperty('--bildx', zahl(t.bildX, 0) + 'px');
+    alertEl.style.setProperty('--bildy', zahl(t.bildY, 0) + 'px');
   }
 
   // ── Namen „entschlüsseln“ ──
@@ -422,7 +515,8 @@
     const rahmen = farbe(t.rahmen, FARBEN.pink);
     const ms     = Math.max(2, Number(t.dauer) || 7) * 1000;
     const s = alertEl.style;
-    s.top = (Number(CFG.abstand) >= 0 ? Number(CFG.abstand) : 130) + 'px';
+    aktuell = { art: a.type, t };
+    setzePlatz();
     s.setProperty('--head', kopf);
     s.setProperty('--head-text', farbe(t.kopftext, '#000000'));
     s.setProperty('--frame', rahmen);
@@ -453,6 +547,7 @@
     if (SOUND && (!VORSCHAU || vorschauTon)) spieleSound(t);
     timerDecode = setTimeout(() => decode(nameEl, name), 350);
 
+    if (VORSCHAU) return;   // in der Vorschau stehen lassen, damit man ihn verschieben kann
     timerAus = setTimeout(() => {
       alertEl.classList.remove('show');
       alertEl.classList.add('hide');
@@ -460,8 +555,24 @@
     }, ms);
   }
 
+  // ── Position und Größe ──
+  const platzEl = document.getElementById('platz');
+  let aktuell = null;
+  const zahl = (v, std) => (v === undefined || v === null || v === '' || isNaN(Number(v)) ? std : Number(v));
+  function platzWerte() {
+    return { x: zahl(CFG.x, 960), abstand: zahl(CFG.abstand, 130), groesse: zahl(CFG.groesse, 100) };
+  }
+  function setzePlatz() {
+    const p = platzWerte();
+    platzEl.style.left = p.x + 'px';
+    platzEl.style.top = Math.max(0, p.abstand) + 'px';
+    platzEl.style.transform = 'scale(' + Math.max(0.2, Math.min(3, p.groesse / 100)) + ')';
+  }
+  setzePlatz();
+
   // laufenden Alert sofort beenden (für die Vorschau)
   function abbrechen() {
+    lauf++;
     clearTimeout(timerDecode); clearTimeout(timerAus); clearTimeout(timerEnde); clearInterval(decodeIv);
     queue.length = 0;
     alertEl.classList.remove('show', 'hide', 'big');
@@ -785,6 +896,76 @@
     };
 
     ws.onerror = () => { try { ws.close(); } catch {} };
+  }
+
+  if (VORSCHAU) bearbeitenAn();
+
+  // In der Vorschau: Alert und Bild mit der Maus verschieben, Größe über die Ecke oder das Mausrad.
+  // Die neuen Werte gehen per postMessage an die Einstellseite.
+  function bearbeitenAn() {
+    alertEl.classList.add('bearbeiten');
+    const boxEl = document.getElementById('aBildBox');
+    const melde = (was, werte) => parent.postMessage({ typ: 'areadox-alert-geaendert', was, art: aktuell && aktuell.art, werte }, '*');
+    const skala = () => platzWerte().groesse / 100;
+    const bildWerte = () => {
+      const t = aktuell ? aktuell.t : {};
+      return { bildX: zahl(t.bildX, 0), bildY: zahl(t.bildY, 0), bildgroesse: zahl(t.bildgroesse, 140) };
+    };
+    const setzeBild = w => {
+      Object.assign(aktuell.t, w);
+      alertEl.style.setProperty('--bildx', w.bildX + 'px');
+      alertEl.style.setProperty('--bildy', w.bildY + 'px');
+      alertEl.style.setProperty('--bildgroesse', w.bildgroesse + 'px');
+    };
+    let zug = null;
+    alertEl.addEventListener('pointerdown', e => {
+      if (!aktuell) return;
+      e.preventDefault();
+      const griff = e.target.closest('.griff');
+      const ziel = griff ? griff.dataset.ziel : (boxEl.contains(e.target) ? 'bild' : 'alert');
+      zug = { ziel, groesse: !!griff, x0: e.clientX, y0: e.clientY, p: platzWerte(), b: bildWerte() };
+      alertEl.setPointerCapture(e.pointerId);
+    });
+    alertEl.addEventListener('pointermove', e => {
+      if (!zug) return;
+      const dx = e.clientX - zug.x0, dy = e.clientY - zug.y0;
+      if (zug.ziel === 'alert') {
+        const p = Object.assign({}, zug.p);
+        if (zug.groesse) p.groesse = Math.round(Math.max(30, Math.min(250, zug.p.groesse * (1 + (2 * dx) / (900 * zug.p.groesse / 100)))));
+        else { p.x = Math.round(Math.max(0, Math.min(1920, zug.p.x + dx))); p.abstand = Math.round(Math.max(0, Math.min(1040, zug.p.abstand + dy))); }
+        Object.assign(CFG, p);
+        setzePlatz();
+      } else {
+        const b = Object.assign({}, zug.b), k = skala();
+        if (zug.groesse) b.bildgroesse = Math.round(Math.max(40, Math.min(400, zug.b.bildgroesse + Math.max(dx, dy) / k)));
+        else { b.bildX = Math.round(zug.b.bildX + dx / k); b.bildY = Math.round(zug.b.bildY + dy / k); }
+        setzeBild(b);
+      }
+    });
+    const ende = () => {
+      if (!zug) return;
+      if (zug.ziel === 'alert') melde('platz', platzWerte()); else melde('bild', bildWerte());
+      zug = null;
+    };
+    alertEl.addEventListener('pointerup', ende);
+    alertEl.addEventListener('pointercancel', ende);
+    let radTimer;
+    alertEl.addEventListener('wheel', e => {
+      if (!aktuell) return;
+      e.preventDefault();
+      const groesser = e.deltaY < 0;
+      if (boxEl.contains(e.target)) {
+        const b = bildWerte();
+        b.bildgroesse = Math.max(40, Math.min(400, b.bildgroesse + (groesser ? 10 : -10)));
+        setzeBild(b);
+        clearTimeout(radTimer); radTimer = setTimeout(() => melde('bild', bildWerte()), 300);
+      } else {
+        const p = platzWerte();
+        CFG.groesse = Math.max(30, Math.min(250, p.groesse + (groesser ? 5 : -5)));
+        setzePlatz();
+        clearTimeout(radTimer); radTimer = setTimeout(() => melde('platz', platzWerte()), 300);
+      }
+    }, { passive: false });
   }
 
   if (VORSCHAU) {

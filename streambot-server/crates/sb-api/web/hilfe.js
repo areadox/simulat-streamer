@@ -220,6 +220,7 @@ const Wiki = (() => {
         <li>Mit <b>Einstellungen</b> öffnest du die Einstellseite des Overlays. Sie speichert direkt auf dem Server. Beim Shoutout trägst du dort deine bekannten Streamer mit Text und eigenem Sound (MP3) ein.</li>
         <li>Testen: <i>Übersicht → Test-Ereignis → Follow</i>.</li>
       </ol>
+      <p>Unter den Karten zeigt <b>Alle Overlays zusammen</b>, wo deine Overlays im Bild liegen. Beim Alert-Overlay verschiebst du den Alert in der Vorschau der Einstellseite einfach mit der Maus (Größe: Ecke ziehen oder Mausrad). Dort lädst du auch pro Alert-Art ein eigenes Bild und einen eigenen Rahmen hoch.</p>
       <h3>Eigene Overlays</h3>
       <p>Dateien oder ganze Ordner auf das Upload-Feld ziehen. HTML-Seiten bekommen automatisch eine Adresse mit Verbindungsdaten. Dein Overlay verbindet sich mit ${c('ws://host:port' + '/u/<name>')} (Parameter ${c('host')}, ${c('port')}, ${c('endpoint')}, ${c('passwort')} in der Adresse) und abonniert Ereignisse wie bei Streamer.bot. Siehe ${link('websocket', 'WebSocket für Overlays')}.</p>
       <h3>Aktualisieren</h3>

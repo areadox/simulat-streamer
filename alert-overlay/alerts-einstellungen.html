@@ -78,6 +78,8 @@
   .liste li .pf button { padding: 0 6px; font-size: 11px; line-height: 14px; clip-path: none; border: none; color: var(--text2); }
   .liste li .pf button:hover { color: var(--cyan); }
   .reihe { display: flex; gap: 8px; flex-wrap: wrap; }
+  [hidden] { display: none !important; }
+  .drop .inhalt img { max-width: 100%; max-height: 80px; object-fit: contain; background: repeating-conic-gradient(#222 0 25%, #333 0 50%) 0 0 / 12px 12px; }
 
   /* Formulare */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 16px; }
@@ -118,6 +120,7 @@
     position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0;
     transform-origin: 0 0; background: transparent;
   }
+  #andere iframe { opacity: 0.45; pointer-events: none; }
   .hinweis {
     font-size: 14px; color: var(--text2); line-height: 1.45;
     border-left: 3px solid var(--yellow); padding: 8px 12px; background: rgba(249,240,2,0.05); margin-bottom: 12px;
@@ -168,7 +171,8 @@
 
     <div class="panel">
       <h2>VORSCHAU <small>– so sieht es in OBS aus (1920×1080)</small></h2>
-      <div class="vorschau-wrap" id="vwrap"><iframe id="vorschau" src="follow-alert.html?vorschau=1" title="Vorschau"></iframe></div>
+      <div class="vorschau-wrap" id="vwrap"><div id="andere"></div><iframe id="vorschau" src="follow-alert.html?vorschau=1" title="Vorschau"></iframe></div>
+      <div class="s" style="margin-top:6px; color:var(--text2)">Tipp: Den Alert in der Vorschau mit der Maus verschieben, die Größe an der blauen Ecke oder mit dem Mausrad ändern. Ein eigenes Bild lässt sich genauso verschieben (gelbe Ecke). Danach speichern.</div>
       <div class="grid testdaten" style="margin-top:12px">
         <label class="f">Testname<input type="text" id="tName"></label>
         <label class="f" id="tAnzahlBox">Anzahl<input type="number" id="tAnzahl" min="1" step="1"></label>
@@ -179,6 +183,7 @@
       </div>
       <div class="reihe" style="margin-top:12px; align-items:center">
         <button id="btnVorschau" class="haupt">▶ Abspielen</button>
+        <label class="check" title="Werbung und Shoutout halbdurchsichtig dahinter zeigen, damit du siehst, wo sie liegen"><input type="checkbox" id="vAndere"> andere Overlays zeigen</label>
         <button id="btnObs" class="gelb" disabled title="Braucht die Verbindung zu Streamer.bot">📺 In OBS testen</button>
         <label class="check"><input type="checkbox" id="vTon"> mit Ton</label>
         <label class="check"><input type="checkbox" id="vAuto" checked> bei Änderungen automatisch</label>
@@ -215,7 +220,7 @@ const STANDARD_ALERTS = {
   raid:     { aktiv: true, titel: 'RAID INCOMING', system: 'PERIMETER_BREACH', status: 'IDENTITY DECRYPTED', kanjiLinks: '襲撃', kanjiRechts: '警報', kopf: 'pink', kopftext: 'schwarz', rahmen: 'pink', dauer: 10, sound: 'synth:big', text: 'STÜRMT REIN MIT {anzahl} RUNNERN', gross: true, chat: 'Raid-Alarm! @{name} stürmt mit {anzahl} Runnern rein – willkommen alle! Schaut auch mal bei @{name} vorbei 💜' },
   spende:   { aktiv: true, titel: 'DONATION RECEIVED', system: 'CREDCHIP_TRANSFER', status: 'IDENTITY DECRYPTED', kanjiLinks: '寄付', kanjiRechts: '感謝', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'cyan', dauer: 9, sound: 'synth:cheer', text: 'SPENDET {anzahl}', nachricht: true, chat: 'Vielen Dank für {anzahl}, @{name}! 💛' },
 };
-const STANDARD_CFG = { lautstaerke: 0.8, soundordner: 'sounds/', abstand: 130, alerts: STANDARD_ALERTS };
+const STANDARD_CFG = { lautstaerke: 0.8, soundordner: 'sounds/', abstand: 130, x: 960, groesse: 100, alerts: STANDARD_ALERTS };
 
 // Beispieldaten für Vorschau und OBS-Test
 const DEMO = {
@@ -236,7 +241,9 @@ const TESTFELDER = {
 
 const ALLGEMEIN_FELDER = [
   { k: 'lautstaerke', l: 'Lautstärke Sounddateien', t: 'range', min: 0, max: 1, step: 0.05 },
-  { k: 'abstand', l: 'Abstand von oben (px)', t: 'number', min: 0, step: 10, tip: 'Standard 130 · Bild ist 1080 px hoch' },
+  { k: 'abstand', l: 'Abstand von oben (px)', t: 'number', min: 0, step: 10, tip: 'Standard 130 · Bild ist 1080 px hoch · oder in der Vorschau ziehen' },
+  { k: 'x', l: 'Mitte waagerecht (px)', t: 'number', min: 0, max: 1920, step: 10, tip: 'Standard 960 = Bildmitte · oder in der Vorschau ziehen' },
+  { k: 'groesse', l: 'Größe (%)', t: 'number', min: 30, max: 250, step: 5, tip: 'Standard 100 · oder Mausrad in der Vorschau' },
   { k: 'soundordner', l: 'Sound-Ordner', t: 'text', tip: 'relativ zur follow-alert.html, z. B. sounds/ · muss zu SOUNDORDNER in der Action passen' },
 ];
 
@@ -258,6 +265,11 @@ const ALERT_FELDER = [
   { k: 'dauer', l: 'Anzeigedauer (Sekunden)', t: 'number', min: 2, step: 0.5 },
   { k: 'sound', l: 'Sound', t: 'sound' },
   { k: 'lautstaerke', l: 'Eigene Lautstärke', t: 'number', min: 0, max: 1, step: 0.05, tip: 'nur für Sounddateien · leer = allgemein' },
+  { k: 'bildX', l: 'Bild verschieben waagerecht (px)', t: 'number', step: 5, tip: 'leer = 0 · oder Bild in der Vorschau ziehen' },
+  { k: 'bildY', l: 'Bild verschieben senkrecht (px)', t: 'number', step: 5, tip: 'leer = 0' },
+  { k: 'bildgroesse', l: 'Bildgröße (px)', t: 'number', min: 40, max: 400, step: 10, tip: 'für das eigene Bild · leer = 140' },
+  { k: 'rahmenabstand', l: 'Rahmen-Überstand (px)', t: 'number', step: 5, tip: 'für den eigenen Rahmen · leer = -20 · negativ = größer als die Karte' },
+  { k: 'standardrahmen', l: 'Eingebauten Kopfbalken und Rahmen zeigen', t: 'check', breit: true, standard: true },
   { k: 'gross', l: 'Großer Auftritt (Wackeln, schnelles Leuchten)', t: 'check', breit: true, standard: false },
   { k: 'stufe', l: 'Sub-Stufe anzeigen (// TIER 1, // PRIME GAMING)', t: 'check', breit: true, standard: false, nur: ['sub', 'resub', 'giftsub', 'giftbomb'] },
   { k: 'nachricht', l: 'Nachricht des Spenders anzeigen', t: 'check', breit: true, standard: false, nur: ['spende'] },
@@ -420,6 +432,12 @@ function streamerbotBackend() {
       if (file.size > 15 * 1024 * 1024) throw new Error('Datei zu groß (max. 15 MB)');
       return await rufe('sound', { alertDatei: file.name, alertDaten: await alsBase64(file) });
     },
+    async dateien(typ) { return (await rufe('dateien', { alertTyp: typ })).dateien || []; },
+    async datei(typ, name, file) {
+      if (file.size > 15 * 1024 * 1024) throw new Error('Datei zu groß (max. 15 MB)');
+      await rufe('datei', { alertTyp: typ, alertDatei: name, alertDaten: await alsBase64(file) });
+    },
+    async loeschen(typ, name) { await rufe('loeschen', { alertTyp: typ, alertDatei: name }); },
     async test(typ, daten) {
       await rufe('test', {
         alertTyp: typ, alertName: daten.user || '', alertAnzahl: daten.amount != null ? String(daten.amount) : '',
@@ -482,11 +500,13 @@ async function speichern() {
 
 // leere Felder entfernen, damit die Standardwerte greifen
 function sauber(c) {
-  const out = { lautstaerke: c.lautstaerke, soundordner: c.soundordner, abstand: c.abstand, alerts: {} };
+  const out = { lautstaerke: c.lautstaerke, soundordner: c.soundordner, abstand: c.abstand, x: c.x, groesse: c.groesse, alerts: {} };
+  for (const k of ['abstand', 'x', 'groesse']) if (out[k] === '' || out[k] == null) delete out[k];
   for (const [art] of ARTEN) {
     const o = {};
     for (const [k, v] of Object.entries(c.alerts[art] || {})) {
       if (k !== 'chat' && (v === '' || v === null || v === undefined)) continue;   // leerer Chat = bewusst aus
+      if (k === 'standardrahmen' && v === true) continue;
       o[k] = v ?? '';
     }
     out.alerts[art] = o;
@@ -619,6 +639,19 @@ function zeichneEditor() {
   ed.innerHTML = `
     <h2>${esc(name.toUpperCase())} BEARBEITEN</h2>
     <div class="grid">${felder.map(f => feldHtml(f, a[f.k], 'a_')).join('')}</div>
+    <h2 style="margin-top:22px">BILD &amp; RAHMEN <small>– eigene Dateien für ${esc(name)}, werden sofort gespeichert</small></h2>
+    <div class="dateien" style="grid-template-columns: 1fr 1fr">${BILDER.map(d => `
+      <div class="drop" id="d_${d.k}" style="min-height:130px">
+        <div class="t">${d.titel}</div>
+        <div class="s">${d.info}</div>
+        <div class="inhalt" id="di_${d.k}"><span class="s">…</span></div>
+        <div class="reihe">
+          <button class="klein" data-wahl="${d.k}" ${backend ? '' : 'disabled'}>Datei wählen</button>
+          <button class="klein pink" data-weg="${d.k}" hidden>Entfernen</button>
+        </div>
+        <input type="file" accept="image/*" id="dinput_${d.k}" hidden>
+      </div>`).join('')}
+    </div>
     <h2 style="margin-top:22px">SOUND <small>– Hörprobe und neue Datei in den Sound-Ordner laden</small></h2>
     <div class="dateien" style="grid-template-columns: 1fr 1fr">
       <div class="drop" style="min-height:110px">
@@ -632,7 +665,7 @@ function zeichneEditor() {
         <input type="file" accept=".mp3,.wav,.ogg,audio/*" id="soundInput" hidden>
       </div>
     </div>
-    ${backend ? '' : '<div class="hinweis" style="margin-top:12px">Zum Hochladen neuer Sounds und um die Dateien im Sound-Ordner zu sehen, oben mit Streamer.bot verbinden.</div>'}
+    ${backend ? '' : '<div class="hinweis" style="margin-top:12px">Zum Hochladen von Bild, Rahmen und Sounds oben mit Streamer.bot verbinden.</div>'}
     <div class="reihe" style="margin-top:16px">
       <button class="pink klein" id="btnStandard">Diese Alert-Art auf Standard zurücksetzen</button>
     </div>`;
@@ -666,6 +699,60 @@ function zeichneEditor() {
     setDirty(true); zeichneListe(); zeichneEditor(); vorschau();
   };
   zeigeSound();
+  bindeBilder();
+}
+
+/* eigenes Bild und eigener Rahmen pro Alert-Art (alerts/<art>/bild.png, rahmen.png) */
+const BILDER = [
+  { k: 'bild',   datei: 'bild.png',   titel: 'BILD',   info: 'links neben dem Namen · PNG, GIF oder WebP' },
+  { k: 'rahmen', datei: 'rahmen.png', titel: 'RAHMEN', info: 'transparentes PNG über der ganzen Karte · ca. 1000×330' },
+];
+function bindeBilder() {
+  for (const d of BILDER) {
+    const box = $('d_' + d.k), input = $('dinput_' + d.k);
+    box.querySelector('[data-wahl]').onclick = () => input.click();
+    input.onchange = () => input.files[0] && ladeBildHoch(d, input.files[0]);
+    box.querySelector('[data-weg]').onclick = () => entferneBild(d);
+    box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('over'); });
+    box.addEventListener('dragleave', () => box.classList.remove('over'));
+    box.addEventListener('drop', e => {
+      e.preventDefault(); box.classList.remove('over');
+      const f = e.dataTransfer.files[0];
+      if (f) ladeBildHoch(d, f);
+    });
+  }
+  zeigeBilder();
+}
+async function zeigeBilder() {
+  const art = sel;
+  let da = [];
+  if (backend) { try { da = await backend.dateien(art); } catch (e) { toast(e.message, true); } }
+  if (art !== sel) return;
+  for (const d of BILDER) {
+    const box = $('di_' + d.k);
+    if (!box) return;
+    const vorhanden = da.includes(d.datei);
+    $('d_' + d.k).querySelector('[data-weg]').hidden = !vorhanden;
+    box.innerHTML = vorhanden
+      ? `<img src="alerts/${art}/${d.datei}?v=${Date.now()}" alt="">`
+      : `<span class="s">${backend ? 'keins – eingebaut' : '–'}</span>`;
+  }
+}
+async function ladeBildHoch(d, file) {
+  if (!backend) return toast('Zuerst mit Streamer.bot verbinden', true);
+  if (!file.type.startsWith('image/')) return toast('Bitte ein Bild (PNG, GIF, WebP, JPG)', true);
+  try {
+    toast(d.titel.toLowerCase() + ' wird hochgeladen …');
+    await backend.datei(sel, d.datei, file);
+    await zeigeBilder();
+    vorschau();
+    toast('Gespeichert ✔ – OBS zeigt es beim nächsten Alert');
+  } catch (e) { toast('Hochladen fehlgeschlagen: ' + e.message, true); }
+}
+async function entferneBild(d) {
+  if (!backend || !confirm('Eigenes ' + (d.k === 'bild' ? 'Bild' : 'Rahmen-Bild') + ' entfernen?')) return;
+  try { await backend.loeschen(sel, d.datei); await zeigeBilder(); vorschau(); toast('Entfernt'); }
+  catch (e) { toast(e.message, true); }
 }
 
 function zeigeSound() {
@@ -724,7 +811,26 @@ document.addEventListener('keydown', e => {
    Vorschau
    ========================================================================== */
 const iframe = $('vorschau');
-function skaliere() { iframe.style.transform = 'scale(' + ($('vwrap').clientWidth / 1920) + ')'; }
+function skaliere() {
+  const t = 'scale(' + ($('vwrap').clientWidth / 1920) + ')';
+  document.querySelectorAll('.vorschau-wrap iframe').forEach(f => f.style.transform = t);
+}
+// Werbung und Shoutout aus den Nachbarordnern im Testmodus dahinter laufen lassen
+const ANDERE = ['../werbe-overlay/werbung.html', '../shoutout-overlay/shoutout.html'];
+$('vAndere').addEventListener('change', () => {
+  const box = $('andere');
+  box.innerHTML = '';
+  if (!$('vAndere').checked) return;
+  const q = new URLSearchParams(location.search);
+  q.set('test', '1'); q.set('sound', '0');
+  for (const pfad of ANDERE) {
+    const f = document.createElement('iframe');
+    f.src = pfad + '?' + q.toString();
+    f.title = 'anderes Overlay';
+    box.appendChild(f);
+  }
+  skaliere();
+});
 new ResizeObserver(skaliere).observe($('vwrap'));
 
 let iframeBereit = false;
@@ -748,6 +854,20 @@ function vorschauBald() {
   clearTimeout(vTimer); vTimer = setTimeout(vorschau, 900);
 }
 $('btnVorschau').onclick = vorschau;
+
+// Verschieben/Größe in der Vorschau → Felder und Einstellungen übernehmen
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d || d.typ !== 'areadox-alert-geaendert' || e.source !== iframe.contentWindow) return;
+  if (d.was === 'platz') {
+    for (const k of ['x', 'abstand', 'groesse']) cfg[k] = d.werte[k];
+    zeichneAllgemein();
+  } else if (d.was === 'bild' && cfg.alerts[d.art]) {
+    Object.assign(cfg.alerts[d.art], d.werte);
+    if (d.art === sel) for (const k of ['bildX', 'bildY', 'bildgroesse']) { const el = $('a_' + k); if (el) el.value = d.werte[k]; }
+  }
+  setDirty(true);
+});
 
 $('btnObs').onclick = async () => {
   if (!backend) return;

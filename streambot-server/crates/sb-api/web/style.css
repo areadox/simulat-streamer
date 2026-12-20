@@ -278,3 +278,20 @@ button.leise { background: transparent; color: var(--muted); }
 .cs-dialog textarea { width: 100%; box-sizing: border-box; }
 .cs-dialog #cs-ergebnis { margin-top: 10px; }
 .cs-dialog #cs-ergebnis ul { margin: 4px 0 8px; max-height: 140px; overflow: auto; }
+
+/* Gesamtvorschau der Overlays */
+.ov-gesamt { margin-top: 18px; }
+.ov-gesamt-kopf { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.ov-gesamt-kopf h3 { margin: 0 0 4px; }
+.ov-gesamt-wahl { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.ov-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--rand, #333); border-radius: 999px; cursor: pointer; }
+.ov-buehne {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px;
+  background: repeating-conic-gradient(#17131f 0 25%, #1e1a28 0 50%) 0 0 / 24px 24px;
+  border: 1px solid var(--rand, #333);
+}
+.ov-buehne > .hinweis { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; }
+.ov-buehne iframe {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0;
+  transform-origin: 0 0; background: transparent; pointer-events: none;
+}

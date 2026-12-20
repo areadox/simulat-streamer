@@ -12,12 +12,14 @@ Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits, R
 | `streamerbot-alerts-speichern.cs` | Code für die Streamer.bot-Action, über die die Einstellseite speichert |
 | `streamerbot-alerts-chat.cs` | Code für die Streamer.bot-Action, die die Dankesnachrichten in den Chat schreibt |
 | `sounds/` | deine eigenen Sounddateien (`.mp3`, `.wav`, `.ogg`) |
+| `alerts/<art>/` | optionale eigene Bilder pro Alert-Art: `bild.png` (links neben dem Namen) und `rahmen.png` (über der ganzen Karte) |
 
 ## Funktionen
 
 - acht Alert-Arten (inkl. Spende), jede einzeln **ein- und ausschaltbar**
 - pro Alert-Art eigene **Texte** (mit Platzhaltern wie `{anzahl}` oder `{empfaenger}`), **Farben**, **Anzeigedauer** und **Sound**
 - **eigene Sounddateien** oder eingebaute Synth-Sounds, mit eigener Lautstärke
+- **eigenes Bild und eigener Rahmen** pro Alert-Art, wie beim Werbe-Overlay. Auf Wunsch ohne den eingebauten Kopfbalken und Rahmen
 - **Warteschlange**: kommen mehrere Alerts gleichzeitig, laufen sie nacheinander
 - **Gift-Bomb-Schutz**: Bei einer Gift-Bomb erscheint ein einziger Alert statt einem pro verschenktem Sub
 - **Chatnachrichten**: auf Wunsch schreibt der Bot zu jedem Alert eine Dankesnachricht in den Chat, Text pro Alert-Art einstellbar
@@ -43,7 +45,9 @@ Die Texte stellst du auf der Einstellseite im Feld **Chatnachricht** ein (leer =
 
 Oben im Code steht `ALS_BOT = true`: Die Nachricht geht dann über deinen Bot-Account, falls du einen in Streamer.bot eingerichtet hast, sonst über deinen eigenen.
 
-Die Action `Alerts speichern` schreibt nur `alerts.json` in `ORDNER` und nur Audiodateien (`.mp3`, `.wav`, `.ogg`) in `SOUNDORDNER`. Löschen kann sie nichts.
+Die Action `Alerts speichern` schreibt nur `alerts.json` in `ORDNER`, nur `bild.png` und `rahmen.png` in `ORDNER\alerts\<art>` und nur Audiodateien (`.mp3`, `.wav`, `.ogg`) in `SOUNDORDNER`. Löschen kann sie nur `bild.png` und `rahmen.png`.
+
+> Wer die Action schon von früher hat: den neuen Code aus `streamerbot-alerts-speichern.cs` einfügen (`ORDNER` und `SOUNDORDNER` wieder eintragen) und neu kompilieren, sonst klappt das Hochladen von Bild und Rahmen nicht.
 
 Einen Alert aus einer eigenen Action heraus auslösen (Sub-Action *Core → C# → Execute C# Code*):
 
@@ -60,8 +64,9 @@ Mögliche Werte für `type`: `follow`, `sub`, `resub`, `giftsub`, `giftbomb`, `c
 1. `alerts-einstellungen.html` öffnen, am besten über den Overlay-Server, z. B. `http://192.168.0.10:8090/meinkanal/alert-overlay/alerts-einstellungen.html`. Die Seite verbindet sich von selbst mit Streamer.bot (oben steht dann „Speichern über Streamer.bot“).
 2. Links eine Alert-Art wählen und mit dem Haken ein- oder ausschalten. Rechts bearbeiten. Unter der Vorschau kannst du Testname, Anzahl und Sub-Stufe ändern.
 3. Neue Sounds einfach in das Feld „Neuer Sound“ ziehen. Sie landen im Sound-Ordner und werden gleich für die gewählte Alert-Art eingestellt.
-4. **Speichern** (oder `Strg + S`). OBS übernimmt die Änderungen beim nächsten Alert.
-5. **📺 In OBS testen** zeigt die gewählte Alert-Art mit deinen Testdaten sofort im echten Overlay. Das geht auch, wenn sie ausgeschaltet ist, und ungespeicherte Änderungen werden vorher gespeichert.
+4. Unter **Bild & Rahmen** ein eigenes Bild (erscheint links neben dem Namen) und einen eigenen Rahmen (transparentes PNG über der ganzen Karte) hineinziehen. Sie werden sofort gespeichert und gelten nur für die gewählte Alert-Art. Größe und Überstand stellst du oben bei *Bildgröße* und *Rahmen-Überstand* ein.
+5. **Speichern** (oder `Strg + S`). OBS übernimmt die Änderungen beim nächsten Alert.
+6. **📺 In OBS testen** zeigt die gewählte Alert-Art mit deinen Testdaten sofort im echten Overlay. Das geht auch, wenn sie ausgeschaltet ist, und ungespeicherte Änderungen werden vorher gespeichert.
 
 Die Einstellseite muss auf demselben PC laufen wie Streamer.bot. Für einen anderen PC oder ein WebSocket-Passwort hängst du Parameter an: `alerts-einstellungen.html?host=192.168.0.20&port=8080&passwort=…` (beim Streambot-Server mit mehreren Benutzern zusätzlich `&endpoint=/u/<name>`)
 
@@ -146,3 +151,7 @@ Felder einer Alert-Art unter `alerts` (`follow`, `sub`, `resub`, `giftsub`, `gif
 | `lautstaerke` | eigene Lautstärke nur für diese Alert-Art |
 | `gross` | `true` = großer Auftritt mit Wackeln und schnellem Leuchten |
 | `stufe` | `true` = Sub-Stufe anzeigen (`// TIER 1`, `// PRIME GAMING`) |
+| `bildgroesse` | Größe des eigenen Bilds in px (Standard 140) |
+| `rahmenabstand` | wie weit der eigene Rahmen über die Karte hinausragt, in px (Standard -20, negativ = größer als die Karte) |
+| `standardrahmen` | `false` = eingebauten Kopfbalken und Rahmen ausblenden, z. B. wenn dein eigener Rahmen alles mitbringt |
+| `bild`, `rahmenbild` | anderer Pfad oder Adresse für Bild bzw. Rahmen statt `alerts/<art>/bild.png` und `rahmen.png`; `false` = keins |

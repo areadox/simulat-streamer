@@ -393,6 +393,7 @@ pub fn refresh_installed(host: &Host) {
             if !target.is_dir() {
                 continue;
             }
+            refresh_actions(&inst.core, name);
             let mut count = 0;
             match copy_dir(dir, &target, true, &mut count) {
                 Ok(()) => tracing::debug!(
@@ -537,6 +538,83 @@ fn personalize(file: &FsPath, display: &str, login: &str) -> anyhow::Result<()> 
     Ok(())
 }
 
+/// Unsere mitgelieferten Skripte in vorhandenen Actions auf den neuen Stand bringen.
+/// Nur Skript-Schritte mit unserer ID, deren erste Zeile noch unsere ist; eigene Ordner-Angaben
+/// (`const ORDNER = …`, `const SOUNDORDNER = …`) bleiben erhalten.
+fn refresh_actions(core: &CoreRef, overlay: &str) {
+    use sb_core::model::SubAction;
+    let names = actions_for(overlay);
+    let Ok(bundle) = serde_json::from_str::<Value>(BUNDLED_ACTIONS) else {
+        return;
+    };
+    for a in bundle["actions"].as_array().into_iter().flatten() {
+        let name = a["name"].as_str().unwrap_or_default();
+        if !names.contains(&name) {
+            continue;
+        }
+        let Ok(neu) = serde_json::from_value::<sb_core::model::Action>(a.clone()) else {
+            continue;
+        };
+        let Some(mut alt) = core.store.find_action(&neu.id.to_string()) else {
+            continue;
+        };
+        if alt.id != neu.id {
+            continue;
+        }
+        let mut geaendert = false;
+        for step in &mut alt.sub_actions {
+            let Some(vorlage) = neu.sub_actions.iter().find(|x| x.id == step.id) else {
+                continue;
+            };
+            if let (SubAction::Script { code, .. }, SubAction::Script { code: neu_code, .. }) =
+                (&mut step.action, &vorlage.action)
+            {
+                let erste = |c: &str| c.lines().next().unwrap_or("").to_string();
+                if erste(code) != erste(neu_code) {
+                    continue;
+                }
+                let aktualisiert = behalte_ordner(code, neu_code);
+                if *code != aktualisiert {
+                    *code = aktualisiert;
+                    geaendert = true;
+                }
+            }
+        }
+        if geaendert {
+            match core.store.put_action(&alt) {
+                Ok(()) => tracing::info!("Action „{name}“ auf den neuen Stand gebracht"),
+                Err(e) => tracing::warn!("Action „{name}“ aktualisieren: {e}"),
+            }
+        }
+    }
+}
+
+/// Neuer Code, aber mit den `const ORDNER…`-Zeilen aus dem alten.
+fn behalte_ordner(alt: &str, neu: &str) -> String {
+    let zeile = |c: &str, key: &str| {
+        c.lines()
+            .find(|l| l.trim_start().starts_with(&format!("const {key} =")))
+            .map(str::to_string)
+    };
+    let mut out: Vec<String> = Vec::new();
+    for l in neu.lines() {
+        let t = l.trim_start();
+        let ersetzt = ["ORDNER", "SOUNDORDNER"].iter().find_map(|k| {
+            if t.starts_with(&format!("const {k} =")) {
+                zeile(alt, k)
+            } else {
+                None
+            }
+        });
+        out.push(ersetzt.unwrap_or_else(|| l.to_string()));
+    }
+    let mut s = out.join("\n");
+    if neu.ends_with('\n') {
+        s.push('\n');
+    }
+    s
+}
+
 /// Die zu den mitgelieferten Overlays passenden Actions (JavaScript-Fassung der C#-Skripte).
 const BUNDLED_ACTIONS: &str = include_str!("../../../scripts/areadox-overlays.json");
 
@@ -616,4 +694,19 @@ fn add_actions(core: &CoreRef, overlay: &str) -> ApiResult<Vec<String>> {
         added.push(format!("Befehl {name}"));
     }
     Ok(added)
+}
+
+#[cfg(test)]
+mod refresh_tests {
+    use super::behalte_ordner;
+
+    #[test]
+    fn keeps_folder_lines() {
+        let alt = "// A\nconst ORDNER = 'kanal/alert-overlay';\nconst SOUNDORDNER = ORDNER + '/s';\nalt();\n";
+        let neu = "// A\nconst ORDNER = 'alert-overlay';\nconst SOUNDORDNER = ORDNER + '/sounds';\nneu();\n";
+        assert_eq!(
+            behalte_ordner(alt, neu),
+            "// A\nconst ORDNER = 'kanal/alert-overlay';\nconst SOUNDORDNER = ORDNER + '/s';\nneu();\n"
+        );
+    }
 }
