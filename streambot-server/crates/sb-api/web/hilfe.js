@@ -303,7 +303,7 @@ const Wiki = (() => {
         <li><b>Multistream eingeschaltet</b> anhaken und speichern.</li>
         <li>Unten im Tab <b>OBS-Profil herunterladen</b>, entpacken und in OBS über <i>Profil → Importieren</i> den Ordner <i>Streambot_Multistream</i> wählen. In OBS unter <i>Bearbeiten → Erweiterte Audioeigenschaften</i> festlegen, welche Quelle auf welcher Spur liegt.</li>
         <li>Oben im Tab <b>Multistream starten</b>. Der Server stellt OBS dafür auf das Profil um und startet dessen Ausgabe. Beim Stoppen stellt er dein vorheriges Profil wieder ein. Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
-        <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → multistream.start</i> (bzw. <i>multistream.stop</i>) anlegen.</li>
+        <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> (bzw. <i>Multistream beenden</i>) anlegen.</li>
       </ol>
       ${tabelle(['Wichtig', ''], [
         ['Upload', 'Läuft der Server zu Hause, geht jedes Ziel einzeln über deine Leitung: Bitrate × Anzahl Ziele. Bei 6000 Kbps und 3 Zielen also etwa 18 Mbit/s Upload.'],

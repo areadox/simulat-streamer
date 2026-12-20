@@ -41,7 +41,40 @@ const ActionEditor = (() => {
   let befehle = [], timer = [], sounds = [];
 
   const neueId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
-  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive|donations\..*)$/.test(o.name));
+  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues))$/.test(o.name));
+
+  // Verständliche Namen: aus der Beschreibung, ein paar von Hand
+  const OP_NAMEN = {
+    'twitch.timeout': 'Nutzer in Timeout schicken', 'twitch.helix': 'Beliebiger Twitch-Aufruf (für Profis)', 'twitch.chatSettings': 'Chat-Modi ändern',
+    'twitch.getUserInfoByLogin': 'Nutzer- und Kanalinfo holen', 'twitch.rewards': 'Kanalpunkte-Belohnungen auflisten',
+    'obs.request': 'Beliebige OBS-Anfrage (für Profis)', 'obs.setInputMute': 'Audioquelle stumm schalten', 'obs.setFilterState': 'Filter ein-/ausschalten',
+    'obs.getCurrentScene': 'Aktuelle Szene holen', 'core.broadcastJson': 'JSON an Overlays senden', 'core.emit': 'Eigenes Ereignis auslösen',
+    'multistream.stop': 'Multistream beenden', 'multistream.restart': 'Multistream neu verbinden', 'sound.play': 'Sound abspielen', 'sound.list': 'Sounds auflisten',
+    'points.get': 'Punkte eines Zuschauers holen', 'quotes.format': 'Zitat als Chattext', 'discord.send': 'Discord-Nachricht senden',
+  };
+  const opName = name => {
+    if (OP_NAMEN[name]) return OP_NAMEN[name];
+    const o = (status.ops || []).find(x => x.name === name);
+    return o ? o.description.split(/[.{:(]/)[0].trim() || name : name;
+  };
+  const opGruppe = name => OP_GRUPPEN[name.split('.')[0]] || name.split('.')[0];
+  // Deutsche Beschriftung der Parameter
+  const PARAM_NAMEN = {
+    user: 'Nutzer (Login)', login: 'Kanal (Login)', username: 'Nutzername', message: 'Nachricht', text: 'Text', title: 'Titel', game: 'Spiel',
+    duration: 'Dauer (Sek.)', reason: 'Grund', scene: 'Szene', source: 'Quelle', visible: 'sichtbar', enabled: 'eingeschaltet', filter: 'Filter',
+    muted: 'stumm', volume: 'Lautstärke (0–1)', file: 'Datei', path: 'Pfad', name: 'Name', value: 'Wert', amount: 'Anzahl', points: 'Punkte',
+    color: 'Farbe', bot: 'als Bot-Konto', wait: 'warten bis fertig', ms: 'Millisekunden', action: 'Action', args: 'Argumente', queue: 'Warteschlange',
+    cost: 'Kosten', prompt: 'Beschreibung', id: 'ID', rewardId: 'Belohnungs-ID', redemptionId: 'Einlösungs-ID', length: 'Länge (Sek.)',
+    choices: 'Antworten', outcomes: 'Ausgänge', outcome: 'Ausgang', description: 'Beschreibung', url: 'Adresse', method: 'Methode', body: 'Inhalt',
+    headers: 'Kopfzeilen', group: 'Gruppe', author: 'Von', count: 'Anzahl', limit: 'Höchstens', sort: 'Sortierung', search: 'Suche', content: 'Inhalt',
+    webhook: 'Webhook', persisted: 'dauerhaft speichern', append: 'anhängen', json: 'JSON', type: 'Art', data: 'Daten', recipient: 'Empfänger',
+    tier: 'Stufe', command: 'Befehl', timer: 'Timer', dir: 'Ordner', from: 'von', to: 'nach', newTitle: 'Neuer Titel', archive: 'archivieren',
+    paused: 'pausiert', inputRequired: 'Eingabe nötig', cooldown: 'Abklingzeit (Sek.)', maxPerStream: 'max. pro Stream', maxPerUser: 'max. pro Nutzer',
+    skipQueue: 'Warteschlange überspringen', emoteOnly: 'nur Emotes', subscriberOnly: 'nur Abonnenten', uniqueChat: 'keine Wiederholungen',
+    slowMode: 'Langsamer Modus (Sek.)', followerMode: 'nur Follower (Min.)', msgId: 'Nachrichten-ID', clear: 'leeren', role: 'Rolle',
+    requestType: 'Anfrage', requestData: 'Anfragedaten', pointsPerVote: 'Kanalpunkte pro Stimme', image: 'Bild', thumbnail: 'Vorschaubild',
+  };
+  const paramName = n => PARAM_NAMEN[n] || n;
 
   // Parameter aus der Beschreibung „… {title, choices?: …, duration? (Sek.)}“
   function opParams(name) {
@@ -217,20 +250,20 @@ const ActionEditor = (() => {
 
   function callHtml(s, pfad) {
     const liste = ops();
-    const gruppen = {};
-    for (const o of liste) (gruppen[OP_GRUPPEN[o.name.split('.')[0]] || o.name.split('.')[0]] ||= []).push(o);
+    const gruppen = Object.fromEntries(Object.values(OP_GRUPPEN).map(g => [g, []]));   // Reihenfolge: Twitch, OBS, …
+    for (const o of [...liste].sort((a, b) => opName(a.name).localeCompare(opName(b.name), 'de'))) (gruppen[opGruppe(o.name)] ||= []).push(o);
     const params = s.params && typeof s.params === 'object' && !Array.isArray(s.params) ? s.params : {};
     const bekannt = opParams(s.op);
     const rest = Object.fromEntries(Object.entries(params).filter(([k]) => !bekannt.some(b => b.name === k)));
     return `<label class="ae-breit">Funktion <select data-p="${pfad}" data-k="op" data-art="op">
         ${liste.some(o => o.name === s.op) ? '' : `<option selected>${esc(s.op || '')}</option>`}
-        ${Object.entries(gruppen).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(o => `<option value="${esc(o.name)}" ${o.name === s.op ? 'selected' : ''}>${esc(o.name)} – ${esc(o.description.split(/[.{]/)[0])}</option>`).join('')}</optgroup>`).join('')}
+        ${Object.entries(gruppen).filter(([, l]) => l.length).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(o => `<option value="${esc(o.name)}" title="${esc(o.name)}" ${o.name === s.op ? 'selected' : ''}>${esc(opName(o.name))}</option>`).join('')}</optgroup>`).join('')}
       </select></label>
-      <p class="hinweis ae-breit">${esc(opBeschreibung(s.op))}</p>
+      <p class="hinweis ae-breit">${esc(opBeschreibung(s.op).replace(/\s*\{[^{}]*\}\s*$/, ''))} <span class="ae-opname" title="Technischer Name, z. B. für Skripte: CPH.Call('${esc(s.op || '')}', …)">${esc(s.op || '')}</span></p>
       ${bekannt.map(b => {
         const v = params[b.name];
         const attr = `data-p="${pfad}" data-param="${esc(b.name)}"`;
-        const label = `${b.name}${b.optional ? ' (optional)' : ''}${b.hinweis && !b.auswahl ? ' – ' + b.hinweis : ''}`;
+        const label = `${paramName(b.name)}${b.optional ? ' (optional)' : ''}${b.hinweis && !b.auswahl ? ' – ' + b.hinweis : ''}`;
         if (BOOL_PARAMS.has(b.name)) return `<label class="ae-bool"><input type="checkbox" ${attr} data-art="bool" ${v === true || v === 'true' ? 'checked' : ''}> ${esc(label)}</label>`;
         const text = v === undefined ? '' : Array.isArray(v) ? v.join('|') : typeof v === 'object' ? JSON.stringify(v) : String(v);
         return `<label>${esc(label)}<input ${attr} value="${esc(text)}" ${b.auswahl ? `list="ae-aw-${esc(b.name)}"` : ''}>${b.auswahl ? `<datalist id="ae-aw-${esc(b.name)}">${b.auswahl.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}</label>`;
@@ -241,7 +274,7 @@ const ActionEditor = (() => {
 
   function subHtml(s, pfad) {
     const typ = TYPEN[s.type];
-    const titel = s.type === 'call' ? 'Funktion' + (s.op ? ': ' + s.op : '') : typ ? typ.titel : s.type;
+    const titel = s.type === 'call' ? (s.op ? opGruppe(s.op) + ': ' + opName(s.op) : 'Funktion') : typ ? typ.titel : s.type;
     let inhalt;
     if (!typ) inhalt = `<p class="hinweis">Unbekannter Typ – bitte in der JSON-Ansicht bearbeiten.</p>`;
     else if (s.type === 'call') inhalt = callHtml(s, pfad);
@@ -514,5 +547,5 @@ const ActionEditor = (() => {
   }
   function sammleOhneFehler() { try { sammle(); } catch { /* bleibt im Feld */ } }
 
-  return { zeige, speichere, triggerName, BEREICHE, TYPEN, OP_GRUPPEN, VERGLEICHE, opParams };
+  return { zeige, speichere, triggerName, BEREICHE, TYPEN, OP_GRUPPEN, VERGLEICHE, opParams, opName };
 })();
