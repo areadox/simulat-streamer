@@ -10,6 +10,8 @@ Kleine Helfer für Twitch-Streams mit OBS und Streamer.bot von [Areadox Gaming](
 | [`chat-collection`](chat-collection) | Sammelspiel für den Twitch-Chat (z. B. `!eumel`) mit Truhen-Animation in OBS, als eigenes Programm oder OBS-Plugin, ohne Streamer.bot |
 | [`overlay-server`](overlay-server) | Webserver fürs Heimnetz (Caddy + Samba in Docker), der deine HTML-Overlays für OBS ausliefert; Dateien einfach per Netzwerkfreigabe hochladen |
 | [`sound-overlay`](sound-overlay) | Spielt Sounds aus Actions des Streambot-Servers als Browserquelle in OBS ab |
+| [`soundboard-overlay`](soundboard-overlay) | Soundboard für den Streambot-Server: Sounds mit Bild, GIF oder Video per Knopf, Chatbefehl oder Kanalpunkte |
+| [`subathon-overlay`](subathon-overlay) | Der Subathon-Timer aus dem [Subathon-Tool](https://github.com/areadox/Subathon-Tool) als Overlay für den Streambot-Server, mit Steuer-Dock |
 | [`streambot-server`](streambot-server) | Erste Version: eigener Nachbau von Streamer.bot in Rust, der ohne Windows als Server läuft (z. B. in einer Linux-VM), mit Weboberfläche und Streamer.bot-kompatiblem WebSocket für die Overlays |
 
 Jeder Ordner hat eine eigene Anleitung.

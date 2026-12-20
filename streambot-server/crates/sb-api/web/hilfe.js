@@ -52,6 +52,7 @@ const Wiki = (() => {
         ['Actions', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr')],
         ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr')],
         ['Kanalpunkte', 'Kanalpunkte-Belohnungen anlegen und mit einer Action verknüpfen. ' + link('kanalpunkte', 'Mehr')],
+        ['Soundboard', 'Sounds mit GIFs per Knopf, Chatbefehl oder Kanalpunkte. ' + link('soundboard', 'Mehr')],
         ['Timer', 'Actions regelmäßig auslösen. ' + link('timer', 'Mehr')],
         ['Community', 'Punkte, Zitate, Discord, Nutzergruppen. ' + link('community', 'Mehr')],
         ['Variablen', 'Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
@@ -265,6 +266,26 @@ const Wiki = (() => {
       ${tipp('Kein Ton? Prüfe, ob die Browserquelle in OBS aktiv ist und im Audiomixer nicht stumm. Ohne geöffnetes Sound-Overlay meldet der Schritt nach ein paar Sekunden „nicht abgespielt“.')}` },
 
     // Community
+    { id: 'soundboard', gruppe: 'Overlays & Sounds', titel: 'Soundboard', text: `
+      <p>Im Tab <i>Soundboard</i> legst du Einträge an. Jeder spielt einen Sound und zeigt auf Wunsch ein Bild, GIF oder Video im Stream.</p>
+      <ol>
+        <li>Beim ersten Mal auf <b>Jetzt installieren</b> klicken (oder im Tab <i>Overlays</i> bei <i>Soundboard</i>).</li>
+        <li><b>+ Neuer Eintrag</b>: Name, Sound und Bild/GIF/Video hineinziehen. Optional ein Text darunter (${c('%user%')} = wer es ausgelöst hat), Lautstärke, Größe und Dauer.</li>
+        <li>Auslösen: <b>▶</b> auf der Kachel, ein <b>Chatbefehl</b> wie ${c('!airhorn')} (mit Abklingzeit) und/oder eine <b>Kanalpunkte-Belohnung</b>. Im Dialog kannst du auch gleich eine neue Belohnung anlegen.</li>
+      </ol>
+      <p>Wo die Bilder erscheinen, legst du im Tab <i>Overlays</i> unter „Alle Overlays zusammen“ fest. Einträge laufen nacheinander, damit sich nichts überlagert. <b>■ Alles stoppen</b> bricht sofort ab.</p>
+      ${tipp('Hinter allem steckt die Action <i>Soundboard</i>. Sie reagiert auf Chatnachrichten und Einlösungen und liest ' + c('soundboard-overlay/soundboard.json') + '. Lass sie eingeschaltet.')}` },
+
+    { id: 'subathon', gruppe: 'Overlays & Sounds', titel: 'Subathon', text: `
+      <p>Der Subathon-Timer aus dem Subathon-Tool läuft direkt im Server, ganz ohne das Windows-Programm.</p>
+      <ol>
+        <li>Tab <i>Overlays</i> → <i>Subathon</i> → <b>Installieren</b>. Dabei entsteht die Action <i>Subathon Bus</i>.</li>
+        <li>Den Timer zeigt der gemeinsame OBS-Link unter „Alle Overlays zusammen“ (dort auch anordnen). Er muss in OBS laufen, weil er die Zeit zählt.</li>
+        <li><b>⏱ Steuerung</b> öffnet das Dock im Browser. Mit <b>Dock-Adresse für OBS</b> holst du es als Dock in OBS (<i>Docks → Benutzerdefinierte Browser-Docks</i>).</li>
+      </ol>
+      <p>Subs, Gift Subs, Bits und auf Wunsch Follows und Raids verlängern den Timer. Im Chat steuern Mods mit ${c('!sa start')}, ${c('!sa pause')}, ${c('!sa add 10m')}, ${c('!sa set 2h')}, ${c('!sa happy 2 30m')} usw.</p>
+      ${tipp('Den Timer nur einmal in OBS verwenden. Die Vorschau im Overlays-Tab zeigt nur eine Beispielzeit und zählt nicht mit.')}` },
+
     { id: 'community', gruppe: 'Community', titel: 'Punkte', text: `
       <p>Zuschauer sammeln Punkte fürs Chatten und Zuschauen. Alles im Tab <i>Community → Punkte</i>.</p>
       <ul>
@@ -458,7 +479,7 @@ const Wiki = (() => {
     const alle = Object.assign({}, eventArgs || {}, EXTRA_ARGS);
     if (!alle['Twitch.FirstWord'] && alle['Twitch.ChatMessage']) alle['Twitch.FirstWord'] = alle['Twitch.ChatMessage'];
     let h = `<p>Ein Trigger legt fest, <b>wann</b> eine Action läuft. Bei jedem steht, welche Argumente er mitbringt (mit Beispielwerten). Die nutzt du als ${c('%name%')}.</p>
-      <p>Mit einem <b>Filter</b> läuft die Action nur, wenn ein Argument einen bestimmten Wert hat, z. B. ${c('rewardName = Hydrate')}. ${c('Twitch.*')} passt auf alle Twitch-Ereignisse.</p>`;
+      <p>Mit einem <b>Filter</b> läuft die Action nur, wenn ein Argument einen bestimmten Wert hat, z. B. ${c('rewardName = Hydrate')}. Beginnt der Wert mit ${c('re:')}, ist er ein regulärer Ausdruck, z. B. ${c('message = re:^!')} für alle Chatbefehle. ${c('Twitch.*')} passt auf alle Twitch-Ereignisse.</p>`;
     if (!eventArgs) h += `<p class="hinweis">Argumente der Twitch-Ereignisse konnten nicht geladen werden.</p>`;
     h += '<div class="wiki-filter"><input id="wiki-trigger-suche" placeholder="Trigger oder Argument suchen …"></div>';
     for (const [bereich, liste] of AE.BEREICHE) {

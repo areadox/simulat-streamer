@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Subathon-Steuerung</title>
+<style>
+  :root { --accent: #00e5ff; --bg: #1b1e26; --card: #252a35; --line: #343b4a; --text: #e8ecf3; --muted: #8b95a7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 10px; background: var(--bg); color: var(--text); font: 13px/1.35 "Segoe UI", system-ui, sans-serif; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row + .row { margin-top: 6px; }
+  button { background: #323949; color: var(--text); border: 1px solid #434b5e; border-radius: 4px; padding: 6px 10px; font: inherit; cursor: pointer; flex: 1; min-width: 0; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #0a6b78; border-color: #0fa3b5; font-weight: 600; }
+  button.warn { background: #6b2a2a; border-color: #a44; }
+  button.neg { color: #ff8a8a; }
+  input, select { background: #1b1f28; color: var(--text); border: 1px solid #434b5e; border-radius: 4px; padding: 5px 7px; font: inherit; min-width: 0; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  #time { font: 700 40px/1 "Consolas", "Cascadia Mono", monospace; text-align: center; letter-spacing: 1px; margin: 4px 0 2px; }
+  #status { text-align: center; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+  #status b { color: var(--accent); }
+  .conn { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #f44336; }
+  .dot.ok { background: #4caf50; } .dot.wait { background: #ffb300; }
+  h3 { margin: 0 0 8px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .14em; font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+  .stats div { background: #1e222c; border-radius: 4px; padding: 5px 2px; }
+  .stats b { display: block; font-size: 16px; }
+  .stats span { color: var(--muted); font-size: 11px; }
+  #log { max-height: 220px; overflow-y: auto; font-size: 12px; }
+  #log div { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px solid #2d3341; }
+  #log .t { color: var(--muted); flex: none; }
+  #log .ms { margin-left: auto; color: var(--accent); flex: none; font-weight: 600; }
+  #log .ms.neg { color: #ff8a8a; }
+  details summary { cursor: pointer; color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: .14em; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1fr 90px; gap: 5px 8px; align-items: center; margin-top: 8px; }
+  .grid label { color: #c3cad6; }
+  .grid input[type=number] { width: 90px; }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 6px; }
+  #msg { color: #ffb300; font-size: 12px; min-height: 1em; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="conn"><span id="dot" class="dot"></span><span id="connText" data-i18n="connSb">Verbinde mit Streamer.bot …</span></div>
+
+<div class="card">
+  <div id="time">--:--:--</div>
+  <div id="status">–</div>
+  <div class="row" style="margin-top:10px">
+    <button class="primary" id="btnStart" data-i18n="btnStart">▶ Start / Weiter</button>
+    <button id="btnPause" data-i18n="btnPause">❚❚ Pause</button>
+  </div>
+  <div class="row"><button id="btnHide">Platzhalter zeigen</button><button id="btnInvisible">Ganz ausblenden</button></div>
+</div>
+
+<div class="card">
+  <h3 data-i18n="hAdjust">Zeit anpassen</h3>
+  <div class="row">
+    <button data-add="60">+1m</button><button data-add="300">+5m</button><button data-add="600">+10m</button><button data-add="3600">+1h</button>
+  </div>
+  <div class="row">
+    <button class="neg" data-add="-60">−1m</button><button class="neg" data-add="-300">−5m</button><button class="neg" data-add="-600">−10m</button><button class="neg" data-add="-3600">−1h</button>
+  </div>
+  <div class="row">
+    <input id="dur" data-i18n-ph="durPh" style="flex:2">
+    <button id="btnAdd">+</button><button id="btnSub" class="neg">−</button><button id="btnSet" data-i18n="btnSet">Setzen</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <h3 data-i18n="hHappy">Happy Hour</h3>
+  <div class="row">
+    <select id="hhFactor" style="flex:1"><option value="1.5">x1,5</option><option value="2" selected>x2</option><option value="3">x3</option></select>
+    <input id="hhDur" data-i18n-ph="hhDurPh" style="flex:2">
+  </div>
+  <div class="row">
+    <button id="btnHappyOn" class="primary" data-i18n="btnHappyOn">Starten</button><button id="btnHappyOff" data-i18n="btnHappyOff">Beenden</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3 data-i18n="hStats">Statistik</h3>
+  <div class="stats">
+    <div><b id="stSubs">0</b><span data-i18n="stSubs">Subs</span></div>
+    <div><b id="stGifts">0</b><span data-i18n="stGifts">Gifts</span></div>
+    <div><b id="stBits">0</b><span data-i18n="stBits">Bits</span></div>
+    <div><b id="stFollows">0</b><span data-i18n="stFollows">Follows</span></div>
+    <div><b id="stRaids">0</b><span data-i18n="stRaids">Raids</span></div>
+    <div><b id="stAdded">0:00</b><span data-i18n="stAdded">durch Events</span></div>
+  </div>
+  <div class="hint" id="totalHint"></div>
+</div>
+
+<div class="card">
+  <h3 data-i18n="hLog">Verlauf</h3>
+  <div id="log"></div>
+</div>
+
+<div class="card" id="sbCard" hidden>
+  <details>
+    <summary data-i18n="hSb">Streamer.bot-Verbindung</summary>
+    <div class="grid">
+      <label data-i18n="sbHost">Adresse</label><input id="sbHost" placeholder="127.0.0.1" style="width:90px">
+      <label data-i18n="sbPort">Port</label><input type="number" id="sbPort" min="1" max="65535">
+      <label data-i18n="sbEndpoint">Endpoint</label><input id="sbEndpoint" placeholder="/" style="width:90px">
+      <label data-i18n="sbPassword">Passwort (falls gesetzt)</label><input type="password" id="sbPassword" style="width:90px">
+    </div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="btnSbSave" data-i18n="btnSbSave">Verbindung speichern</button></div>
+    <div class="hint"><span data-i18n="sbHint"></span> <span id="appVersion"></span></div>
+  </details>
+</div>
+
+<div class="card">
+  <details id="settings">
+    <summary data-i18n="hSettings">Einstellungen</summary>
+    <div class="grid">
+      <label data-i18n="cfgLang">Sprache / Language</label><select id="cfgLang" style="width:90px"><option value="auto" data-i18n="langAuto">Automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select>
+      <label data-i18n="cfgStart">Startzeit (Min.)</label><input type="number" min="0" step="1" id="cfgStart">
+      <label data-i18n="cfgMax">Max. Gesamtdauer (h, 0 = aus)</label><input type="number" min="0" step="0.5" id="cfgMax">
+      <label data-i18n="cfgPrime">Prime-Sub (Min.)</label><input type="number" min="0" step="0.5" id="cfgPrime">
+      <label data-i18n="cfgT1">Tier-1-Sub (Min.)</label><input type="number" min="0" step="0.5" id="cfgT1">
+      <label data-i18n="cfgT2">Tier-2-Sub (Min.)</label><input type="number" min="0" step="0.5" id="cfgT2">
+      <label data-i18n="cfgT3">Tier-3-Sub (Min.)</label><input type="number" min="0" step="0.5" id="cfgT3">
+      <label data-i18n="cfgGift">Gift-Faktor</label><input type="number" min="0" step="0.1" id="cfgGift">
+      <label data-i18n="cfgBits">pro 100 Bits (Min.)</label><input type="number" min="0" step="0.5" id="cfgBits">
+      <label data-i18n="cfgBitsMin">Bits-Minimum</label><input type="number" min="0" id="cfgBitsMin">
+      <label data-i18n="cfgFollow">Follow (Min., 0 = aus)</label><input type="number" min="0" step="0.5" id="cfgFollow">
+      <label data-i18n="cfgRaid">Raid pro Zuschauer (Min.)</label><input type="number" min="0" step="0.1" id="cfgRaid">
+      <label data-i18n="cfgRaidMin">Raid ab Zuschauern</label><input type="number" min="0" id="cfgRaidMin">
+      <label data-i18n="cfgLow">Rot ab (Min.)</label><input type="number" min="0" step="1" id="cfgLow">
+      <label data-i18n="cfgIdle">Zählen vor Start</label><input type="checkbox" id="cfgIdle">
+      <label data-i18n="cfgPaused">Zählen in Pause</label><input type="checkbox" id="cfgPaused">
+      <label data-i18n="cfgChat">Chat-Befehle (!sa)</label><input type="checkbox" id="cfgChat">
+      <label data-i18n="cfgPlaceholder">Platzhalter-Text</label><input id="cfgPlaceholder" data-i18n-ph="placeholder">
+    </div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="btnSave" data-i18n="btnSave">Einstellungen speichern</button></div>
+    <div class="row" style="margin-top:14px"><button class="warn" id="btnReset" data-i18n="btnReset">Timer zurücksetzen</button></div>
+    <div class="hint" data-i18n="resetHint"></div>
+  </details>
+</div>
+
+<script src="subathon-core.js"></script>
+<script>
+"use strict";
+const S = window.Subathon;
+const params = S.urlParams();
+const $ = (id) => document.getElementById(id);
+let st = null, cfg = null, lastSeen = 0, clockOffset = 0;
+// Sprache: ?lang= in der URL, sonst Einstellung aus dem Overlay, bis dahin die des Programms bzw. Browsers
+let langPref = params.raw.get("lang") || "auto";
+let lang = S.resolveLang(langPref);
+const T = (key, vars) => S.t(lang, key, vars);
+function setLang(pref) {
+  if (params.raw.get("lang")) pref = params.raw.get("lang");
+  const next = S.resolveLang(pref);
+  langPref = pref || "auto";
+  if (next === lang && document.documentElement.dataset.i18nDone) return;
+  lang = next;
+  document.documentElement.dataset.i18nDone = "1";
+  document.title = T("dockTitle");
+  S.applyI18n(lang);
+  $("hhFactor").options[0].textContent = lang === "de" ? "x1,5" : "x1.5";
+  if (st) renderState();
+}
+
+const bus = new S.Bus();
+let client = null;
+function send(cmd, arg) {
+  if (!bus.ready()) return flash(T(bus.app ? "noApp" : "noSb"));
+  bus.send({ type: "cmd", cmd, arg });
+}
+function flash(t) { $("msg").textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => ($("msg").textContent = ""), 3500); }
+
+$("btnStart").onclick = () => send("start");
+$("btnPause").onclick = () => send("pause");
+$("btnHide").onclick = () => send("hide", !(st && st.hidden));
+$("btnInvisible").onclick = () => send("invisible", !(st && st.invisible));
+document.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => send("add", parseInt(b.dataset.add, 10) * 1000)));
+function durInput() {
+  const ms = S.parseDuration($("dur").value);
+  if (ms == null) { flash(T("badDur")); return null; }
+  return ms;
+}
+$("btnAdd").onclick = () => { const ms = durInput(); if (ms != null) send("add", ms); };
+$("btnSub").onclick = () => { const ms = durInput(); if (ms != null) send("add", -ms); };
+$("btnSet").onclick = () => { const ms = durInput(); if (ms != null) send("set", ms); };
+$("dur").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnAdd").click(); });
+$("btnHappyOn").onclick = () => {
+  const ms = $("hhDur").value.trim() ? S.parseDuration($("hhDur").value) : 0;
+  if (ms == null) return flash(T("badHhDur"));
+  send("happy", { factor: parseFloat($("hhFactor").value), ms });
+};
+$("btnHappyOff").onclick = () => send("happy", { factor: 1 });
+let resetArmed = 0;
+$("btnReset").onclick = () => {
+  if (Date.now() - resetArmed < 3000) { send("reset"); resetArmed = 0; $("btnReset").textContent = T("btnReset"); return; }
+  resetArmed = Date.now(); $("btnReset").textContent = T("btnResetConfirm");
+  setTimeout(() => { if (resetArmed) $("btnReset").textContent = T("btnReset"); }, 3000);
+};
+
+// ---------- Einstellungen ----------
+// [Feld, Einstellung, Faktor] – Faktor 60: im Dock Minuten, gespeichert in Sekunden
+const FIELDS = [
+  ["cfgStart", "startSeconds", 60], ["cfgMax", "maxTotalHours", 1],
+  ["cfgPrime", "prime", 60], ["cfgT1", "tier1", 60], ["cfgT2", "tier2", 60], ["cfgT3", "tier3", 60],
+  ["cfgGift", "giftMultiplier", 1], ["cfgBits", "bitsPer100", 60], ["cfgBitsMin", "bitsMin", 1], ["cfgFollow", "follow", 60],
+  ["cfgRaid", "raidPerViewer", 60], ["cfgRaidMin", "raidMinViewers", 1], ["cfgLow", "lowWarningSeconds", 60],
+];
+const round2 = (x) => Math.round(x * 100) / 100;
+const CHECKS = [["cfgIdle", "countWhileIdle"], ["cfgPaused", "countWhilePaused"], ["cfgChat", "chatCommands"]];
+let settingsFilled = false;
+function fillSettings() {
+  if (!cfg) return;
+  FIELDS.forEach(([id, k, f]) => ($(id).value = round2((cfg[k] || 0) / f)));
+  $("cfgPlaceholder").value = S.placeholderText(lang, cfg.placeholder) === cfg.placeholder ? cfg.placeholder : "";
+  $("cfgLang").value = cfg.lang || "auto";
+  CHECKS.forEach(([id, k]) => ($(id).checked = !!cfg[k]));
+  settingsFilled = true;
+}
+$("settings").addEventListener("toggle", () => { if ($("settings").open) fillSettings(); });
+$("btnSave").onclick = () => {
+  const out = {};
+  FIELDS.forEach(([id, k, f]) => (out[k] = Math.round((parseFloat(String($(id).value).replace(",", ".")) || 0) * f * 100) / 100));
+  out.placeholder = $("cfgPlaceholder").value.trim(); // leer = Standardtext der Sprache
+  out.lang = $("cfgLang").value;
+  CHECKS.forEach(([id, k]) => (out[k] = $(id).checked));
+  send("config", out);
+  // Programm (Menü im Infobereich, Einrichtungsseite) bekommt die Sprache ebenfalls
+  if (bus.app) S.App.saveConfig({ language: out.lang }).catch(() => {});
+  setLang(out.lang);
+  flash(T("saved"));
+};
+
+// ---------- Anzeige ----------
+const STATUS = { idle: "stIdle", running: "stRunning", paused: "stPaused", ended: "stEnded" };
+function remaining() {
+  if (!st) return 0;
+  return st.status === "running" ? Math.max(0, st.endsAt - (Date.now() + clockOffset)) : st.remainingMs;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function renderState() {
+  if (!st) return;
+  const s = st.stats || {};
+  $("stSubs").textContent = s.subs || 0; $("stGifts").textContent = s.gifts || 0; $("stBits").textContent = s.bits || 0;
+  $("stFollows").textContent = s.follows || 0; $("stRaids").textContent = s.raids || 0;
+  $("stAdded").textContent = S.formatDuration(s.addedMs || 0, { short: true });
+  $("totalHint").textContent = T("totalSoFar", { d: S.formatDuration(st.totalMs) }) +
+    (cfg && cfg.maxTotalHours ? T("totalMax", { h: cfg.maxTotalHours }) : "");
+  $("log").innerHTML = (st.log || []).map((e) => {
+    const t = new Date(e.t).toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+    const ms = e.ms ? `<span class="ms${e.ms < 0 ? " neg" : ""}">${S.formatAdd(e.ms)}</span>` : "";
+    return `<div><span class="t">${t}</span><span>${esc(S.tx(lang, e.who))} · ${esc(S.tx(lang, e.what))}</span>${ms}</div>`;
+  }).join("") || `<div style="color:var(--muted)">${T("logEmpty")}</div>`;
+  $("btnHide").textContent = T(st.hidden ? "btnShowTime" : "btnPlaceholder");
+  $("btnHide").classList.toggle("primary", !!st.hidden);
+  $("btnInvisible").textContent = T(st.invisible ? "btnVisible" : "btnInvisible");
+  $("btnInvisible").classList.toggle("primary", !!st.invisible);
+  if ($("settings").open && !settingsFilled) fillSettings();
+}
+function tick() {
+  if (st) {
+    $("time").textContent = S.formatDuration(remaining());
+    let status = STATUS[st.status] ? T(STATUS[st.status]) : st.status;
+    if (st.invisible) status += T("stInvisible");
+    else if (st.hidden) status += T("stPlaceholder");
+    if (st.multiplier > 1) {
+      status += T("stHappy", { f: st.multiplier });
+      if (st.multiplierUntil) status += T("stHappyLeft", { d: S.formatDuration(Math.max(0, st.multiplierUntil - (Date.now() + clockOffset)), { short: true }) });
+    }
+    $("status").innerHTML = status;
+  }
+  const age = Date.now() - lastSeen;
+  if (bus.app && !bus.open) {
+    $("dot").className = "dot"; $("connText").textContent = T("appDown");
+  } else if (bus.ready()) {
+    if (!lastSeen || age > 40000) {
+      $("dot").className = "dot wait";
+      $("connText").textContent = T(bus.app ? "waitOverlayApp" : "waitOverlaySb");
+    } else if (sbState && sbState !== "connected") {
+      $("dot").className = "dot wait";
+      $("connText").textContent = T("overlayButSb", { x: T(SB_TEXT[sbState] || "noSb") });
+    } else { $("dot").className = "dot ok"; $("connText").textContent = T(bus.app ? "connOkApp" : "connOk"); }
+  }
+}
+setInterval(tick, 250);
+setLang(langPref);
+
+// ---------- Verbindung ----------
+const SB_TEXT = { connecting: "sbConnecting", disconnected: "sbDisconnected", "auth-missing": "sbAuthMissing", "auth-failed": "sbAuthFailed" };
+let sbState = null;
+bus.on((p) => {
+  if (p.type === "reload") return location.reload();
+  if (p.type !== "state") return;
+  st = p.state; cfg = p.config; sbState = p.sb || null; lastSeen = Date.now();
+  if (cfg && (cfg.lang || "auto") !== langPref) setLang(cfg.lang || "auto");
+  clockOffset = p.state.now ? p.state.now - Date.now() : 0;
+  renderState();
+});
+(async function start() {
+  const app = await S.App.detect();
+  if (app) {
+    // Seiten kommen vom Programm: Austausch direkt darüber, Dock braucht Streamer.bot nicht
+    bus.onOpen = () => bus.send({ type: "sync" });
+    bus.useApp();
+    $("sbCard").hidden = false;
+    try { const c0 = await S.App.config(); if (!st && c0.language) setLang(c0.language); } catch {}
+    $("appVersion").textContent = "Subathon-Tool " + (app.version || "");
+    try {
+      const c = await S.App.config();
+      $("sbHost").value = c.sbHost || "127.0.0.1"; $("sbPort").value = c.sbPort || 8080;
+      $("sbEndpoint").value = c.sbEndpoint || "/"; $("sbPassword").value = c.sbPassword || "";
+    } catch {}
+    return;
+  }
+  client = new S.SBClient({
+    host: params.host, port: params.port, endpoint: params.endpoint, password: params.password,
+    subscriptions: { General: ["Custom"], Raw: ["Action"] },
+    onStatus: (s) => {
+      if (s === "connected") return;
+      $("dot").className = "dot";
+      $("connText").textContent = s === "auth-missing" ? T("sbAuthMissingUrl") : (SB_TEXT[s] ? T(SB_TEXT[s]) : s);
+    },
+    onReady: () => bus.send({ type: "sync" }),
+    onEvent: (msg) => bus.feed(msg),
+  });
+  bus.sb = client;
+  client.connect();
+})();
+setInterval(() => { if (bus.ready() && (!lastSeen || Date.now() - lastSeen > 40000)) bus.send({ type: "sync" }); }, 5000);
+
+$("btnSbSave").onclick = async () => {
+  const c = { sbHost: $("sbHost").value.trim() || "127.0.0.1", sbPort: parseInt($("sbPort").value, 10) || 8080,
+    sbEndpoint: $("sbEndpoint").value.trim() || "/", sbPassword: $("sbPassword").value };
+  try { await S.App.saveConfig(c); flash(T("savedReconnect")); }
+  catch { flash(T("saveFailed")); }
+};
+</script>
+</body>
+</html>
