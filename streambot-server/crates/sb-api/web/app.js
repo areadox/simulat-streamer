@@ -1529,6 +1529,13 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
     $('#ov-gesamt-stand').textContent = 'wird gespeichert …';
   };
 
+  // Bühne pixelgenau 16:9: Breite ein Vielfaches von 16, Höhe genau 9/16 davon.
+  const groesseSetzen = () => {
+    const platz = buehne.parentElement.clientWidth - 2;
+    const b = Math.max(320, Math.floor(platz / 16) * 16);
+    if (buehne.clientWidth !== b) { buehne.style.width = b + 'px'; buehne.style.height = (b / 16 * 9) + 'px'; }
+  };
+  groesseSetzen();
   const k = () => buehne.clientWidth / 1920;
   const lage = (f, e) => { f.style.transform = `scale(${k()}) translate(${e.x}px, ${e.y}px) scale(${e.groesse / 100})`; };
   const zeichneLage = () => {
@@ -1621,9 +1628,9 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
 
   if (!zeigeGesamtvorschau.beobachter) {
     zeigeGesamtvorschau.beobachter = new ResizeObserver(() => zeigeGesamtvorschau.neu && zeigeGesamtvorschau.neu());
-    zeigeGesamtvorschau.beobachter.observe(buehne);
+    zeigeGesamtvorschau.beobachter.observe(buehne.parentElement);
   }
-  zeigeGesamtvorschau.neu = zeichneLage;
+  zeigeGesamtvorschau.neu = () => { groesseSetzen(); zeichneLage(); };
   $('#ov-gesamt-los').onclick = starten;
   zeichneWahl();
 }

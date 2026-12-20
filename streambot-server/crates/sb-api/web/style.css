@@ -298,7 +298,7 @@ button.leise { background: transparent; color: var(--muted); }
 }
 .ov-buehne {
   cursor: move; touch-action: none;
-  position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px;
+  position: relative; box-sizing: content-box; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px;
   background: repeating-conic-gradient(#17131f 0 25%, #1e1a28 0 50%) 0 0 / 24px 24px;
   border: 1px solid var(--rand, #333);
 }
