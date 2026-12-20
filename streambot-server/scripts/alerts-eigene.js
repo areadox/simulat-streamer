@@ -89,9 +89,10 @@ function execute() {
   for (const a of liste) {
     const nachricht = passt(a, quelle);
     if (nachricht === null || !abgekuehlt(a)) continue;
-    if (a.avatar && bild === null) bild = profilbild(login);
+    const mitBild = a.avatar || (a.stil === 'baukasten' && ((a.baukasten || {}).ebenen || []).some(e => e && e.quelle === 'avatar'));
+    if (mitBild && bild === null) bild = profilbild(login);
     const t = { areadox: 'alert', type: a.key, user: name, nachricht: nachricht.slice(0, 200) };
-    if (a.avatar && bild) t.bild = bild;
+    if (mitBild && bild) t.bild = bild;
     CPH.WebsocketBroadcastJson(JSON.stringify(t));
 
     const chat = String(a.chat || '').trim();

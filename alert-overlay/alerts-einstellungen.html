@@ -86,6 +86,27 @@
   .grid .breit { grid-column: 1 / -1; }
   label.f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: var(--text2); font-size: 14px; }
   label.f .tip { font-weight: 500; font-size: 12px; color: #6f7890; }
+  .stilwahl { display: flex; gap: 8px; margin: 0 0 14px; flex-wrap: wrap; }
+  .bk-leiste { align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .bk-leiste .f { min-width: 150px; }
+  .bk-plus { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; color: #9aa3b8; font-size: 13px; }
+  .bk-flaeche { position: relative; width: 100%; overflow: hidden; border: 1px solid rgba(5,217,232,0.4);
+    background: repeating-conic-gradient(#1b1d2b 0 25%, #14151f 0 50%) 0 0 / 24px 24px; touch-action: none; }
+  .bk-flaeche .bk-buehne { transform-origin: 0 0; pointer-events: auto; }
+  .bk-flaeche .bk-alert { opacity: 1; }
+  .bk-flaeche .bk-ebene { cursor: move; }
+  .bk-flaeche .bk-ebene:hover { outline: 2px dashed rgba(249,240,2,0.6); }
+  .bk-auswahl { position: absolute; outline: 2px solid var(--yellow); pointer-events: none; }
+  .bk-ecke { position: absolute; right: -9px; bottom: -9px; width: 16px; height: 16px; background: var(--yellow); cursor: nwse-resize; pointer-events: auto; }
+  .bk-unten { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: 18px; margin-top: 16px; }
+  .bk-liste { list-style: none; margin: 0; padding: 0; }
+  .bk-liste li { display: flex; gap: 4px; align-items: center; padding: 6px 8px; background: var(--panel2); margin-bottom: 4px; cursor: pointer; }
+  .bk-liste li.sel { outline: 1px solid var(--yellow); }
+  .bk-liste li.aus { opacity: .45; }
+  .bk-liste li .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .bk-liste li.leer { color: #9aa3b8; cursor: default; }
+  #bkEig textarea { width: 100%; box-sizing: border-box; background: #0b0c14; color: #fff; border: 1px solid #333a50; padding: 6px; font: inherit; }
+  @media (max-width: 900px) { .bk-unten { grid-template-columns: 1fr; } }
   .eigen-box { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px dashed rgba(5,217,232,0.35); }
   .eigen-box > .tip { grid-column: 1 / -1; font-size: 12px; color: #6f7890; }
   input[type=text], input[type=number], select {
@@ -200,6 +221,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="standard.js"></script>
+<script src="baukasten.js"></script>
 <script>
 /* ==========================================================================
    Datenmodell (entspricht alerts.json) – Standardwerte wie in follow-alert.html
@@ -686,13 +708,19 @@ function zeichneEditor() {
   const a = cfg.alerts[sel];
   const name = artName(sel);
   const eigen = istEigen(sel);
-  const felder = ALERT_FELDER.filter(f => !f.nur || f.nur.includes(sel) || (istEigen(sel) && f.k === 'nachricht'));
+  const bk = a.stil === 'baukasten';
+  const felder = ALERT_FELDER.filter(f => !f.nur || f.nur.includes(sel) || (istEigen(sel) && f.k === 'nachricht'))
+    .filter(f => !bk || BK_FELDER.includes(f.k));
 
   ed.innerHTML = `
     <h2>${esc(name.toUpperCase())} BEARBEITEN</h2>
     ${eigen ? eigenHtml(a) : ''}
+    <div class="stilwahl">
+      <button class="${bk ? '' : 'haupt'}" data-stil="karte">Cyberpunk-Karte</button>
+      <button class="${bk ? 'haupt' : ''}" data-stil="baukasten">Eigenes Design (Baukasten)</button>
+    </div>
     <div class="grid">${felder.map(f => feldHtml(f, a[f.k], 'a_')).join('')}</div>
-    <h2 style="margin-top:22px">BILD &amp; RAHMEN <small>– eigene Dateien für ${esc(name)}, werden sofort gespeichert</small></h2>
+    ${bk ? bkHtml(a) : `<h2 style="margin-top:22px">BILD &amp; RAHMEN <small>– eigene Dateien für ${esc(name)}, werden sofort gespeichert</small></h2>
     <div class="dateien" style="grid-template-columns: 1fr 1fr">${BILDER.map(d => `
       <div class="drop" id="d_${d.k}" style="min-height:130px">
         <div class="t">${d.titel}</div>
@@ -704,7 +732,7 @@ function zeichneEditor() {
         </div>
         <input type="file" accept="image/*" id="dinput_${d.k}" hidden>
       </div>`).join('')}
-    </div>
+    </div>`}
     <h2 style="margin-top:22px">SOUND <small>– Hörprobe und neue Datei in den Sound-Ordner laden</small></h2>
     <div class="dateien" style="grid-template-columns: 1fr 1fr">
       <div class="drop" style="min-height:110px">
@@ -753,9 +781,233 @@ function zeichneEditor() {
     cfg.alerts[sel] = structuredClone(STANDARD_ALERTS[sel]);
     setDirty(true); zeichneListe(); zeichneEditor(); vorschau();
   };
+  ed.querySelectorAll('[data-stil]').forEach(b => b.onclick = () => {
+    const neu = b.dataset.stil === 'baukasten' ? 'baukasten' : '';
+    if ((a.stil || '') === neu) return;
+    if (neu) { a.stil = 'baukasten'; if (!a.baukasten) a.baukasten = Baukasten.vorlage(); }
+    else delete a.stil;
+    bkSel = null;
+    setDirty(true); zeichneEditor(); vorschau();
+  });
   zeigeSound();
-  bindeBilder();
+  if (bk) bindeBaukasten(a); else bindeBilder();
 }
+
+/* ==========================================================================
+   Baukasten: eigenes Design aus Ebenen (baukasten.js zeichnet sie)
+   ========================================================================== */
+const BK_FELDER = ['aktiv', 'chat', 'dauer', 'sound', 'lautstaerke', 'nachricht'];
+const BK_TYPEN = { text: '🔤 Text', bild: '🖼 Bild', avatar: '👤 Profilbild', form: '⬛ Form' };
+const BK_PLATZHALTER_BILD = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3a3550"/><circle cx="50" cy="38" r="18" fill="#9a93b8"/><path d="M18 92c4-22 18-32 32-32s28 10 32 32z" fill="#9a93b8"/></svg>');
+let bkSel = null;          // id der gewählten Ebene
+const bkTyp = e => e.typ === 'bild' && e.quelle === 'avatar' ? 'avatar' : e.typ;
+
+function bkHtml(a) {
+  const d = a.baukasten;
+  const opt = (liste, wert) => liste.map(([v, t]) => `<option value="${esc(v)}" ${v === wert ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  return `<h2 style="margin-top:22px">DESIGN <small>– Ebenen auf der 1920×1080-Fläche anklicken, ziehen, an der Ecke Größe ändern</small></h2>
+    <div class="reihe bk-leiste">
+      <label class="f">Erscheinen<select id="bkEin">${opt(Baukasten.EIN, d.ein || 'blende')}</select></label>
+      <label class="f">Verschwinden<select id="bkAus">${opt(Baukasten.EIN, d.aus || 'blende')}</select></label>
+      <span class="bk-plus">Neu:
+        <button class="klein" data-neu="text">+ Text</button>
+        <button class="klein" data-neu="bild">+ Bild / GIF</button>
+        <button class="klein" data-neu="avatar">+ Profilbild</button>
+        <button class="klein" data-neu="form">+ Form</button></span>
+    </div>
+    <div class="bk-flaeche" id="bkFlaeche"><div class="bk-buehne" id="bkEdit"></div><div class="bk-auswahl" id="bkAuswahl" hidden><div class="bk-ecke" id="bkEcke"></div></div></div>
+    <div class="bk-unten">
+      <div><h2>EBENEN <small>– oben = vorne</small></h2><ul class="bk-liste" id="bkListe"></ul></div>
+      <div id="bkEig"></div>
+    </div>
+    <div class="hinweis" style="margin-top:10px">Platzhalter in Texten: {name} {anzahl} {empfaenger} {nachricht} {stufe}.
+      Das Profilbild gibt es bei eigenen Alerts und der VIP-Begrüßung; sonst zeigt die Ebene ihr Ersatzbild (falls hochgeladen).
+      Pfeiltasten verschieben die gewählte Ebene um 1 px, mit Umschalt um 10 px, Entf löscht sie.</div>`;
+}
+
+function bindeBaukasten(a) {
+  const d = a.baukasten;
+  d.ebenen = d.ebenen || [];
+  const flaeche = $('bkFlaeche'), buehne = $('bkEdit'), auswahl = $('bkAuswahl');
+  let massstab = 1;
+  const geaendert = (neuZeichnen = true) => { setDirty(true); if (neuZeichnen) zeichne(); vorschauBald(); };
+  const gewaehlt = () => d.ebenen.find(e => e.id === bkSel);
+
+  function zeichne() {
+    const w = Baukasten.werte(testdaten());
+    w.bild = BK_PLATZHALTER_BILD;
+    Baukasten.zeichne(buehne, d, sel, w);
+    buehne.querySelectorAll('.bk-ebene').forEach(el => {
+      el.classList.toggle('gewaehlt', el.dataset.id === bkSel);
+      el.onpointerdown = ev => greifen(ev, el.dataset.id, 'ziehen');
+    });
+    rahmen(); liste();
+  }
+  function skaliere() {
+    massstab = flaeche.clientWidth / 1920;
+    buehne.style.transform = 'scale(' + massstab + ')';
+    flaeche.style.height = Math.round(1080 * massstab) + 'px';
+    rahmen();
+  }
+  function rahmen() {
+    const e = gewaehlt();
+    auswahl.hidden = !e;
+    if (!e) return;
+    Object.assign(auswahl.style, { left: e.x * massstab + 'px', top: e.y * massstab + 'px', width: e.b * massstab + 'px', height: e.h * massstab + 'px' });
+  }
+  function waehle(id) { bkSel = id; zeichne(); eigenschaften(); }
+
+  // Ziehen und Größe ändern, eingerastet auf 5 px
+  function greifen(ev, id, art) {
+    ev.preventDefault(); ev.stopPropagation();
+    if (bkSel !== id) waehle(id);
+    const e = gewaehlt(); if (!e) return;
+    const start = { x: ev.clientX, y: ev.clientY, ex: e.x, ey: e.y, eb: e.b, eh: e.h };
+    const raster = v => Math.round(v / 5) * 5;
+    const bewegen = m => {
+      const dx = (m.clientX - start.x) / massstab, dy = (m.clientY - start.y) / massstab;
+      if (art === 'ziehen') { e.x = raster(start.ex + dx); e.y = raster(start.ey + dy); }
+      else { e.b = Math.max(10, raster(start.eb + dx)); e.h = Math.max(10, raster(start.eh + dy)); }
+      const el = buehne.querySelector(`[data-id="${e.id}"]`);
+      if (el) Object.assign(el.style, { left: e.x + 'px', top: e.y + 'px', width: e.b + 'px', height: e.h + 'px' });
+      rahmen();
+    };
+    const los = () => {
+      removeEventListener('pointermove', bewegen); removeEventListener('pointerup', los);
+      if (e.x !== start.ex || e.y !== start.ey || e.b !== start.eb || e.h !== start.eh) { geaendert(false); eigenschaften(); }
+    };
+    addEventListener('pointermove', bewegen); addEventListener('pointerup', los);
+  }
+  $('bkEcke').onpointerdown = ev => greifen(ev, bkSel, 'groesse');
+  auswahl.onpointerdown = ev => { if (ev.target === auswahl) greifen(ev, bkSel, 'ziehen'); };
+  flaeche.addEventListener('pointerdown', ev => { if (ev.target === flaeche || ev.target === buehne) { bkSel = null; zeichne(); eigenschaften(); } });
+
+  function liste() {
+    const ul = $('bkListe');
+    ul.innerHTML = d.ebenen.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => `
+      <li class="${e.id === bkSel ? 'sel' : ''} ${e.an === false ? 'aus' : ''}" data-id="${e.id}">
+        <span class="n">${BK_TYPEN[bkTyp(e)]}${e.typ === 'text' ? ' · ' + esc(String(e.text || '').slice(0, 24)) : ''}</span>
+        <button class="klein" data-hoch="${i}" title="nach vorne" ${i === d.ebenen.length - 1 ? 'disabled' : ''}>▲</button>
+        <button class="klein" data-runter="${i}" title="nach hinten" ${i === 0 ? 'disabled' : ''}>▼</button>
+        <button class="klein" data-an="${i}" title="ein/aus">${e.an === false ? '○' : '●'}</button>
+      </li>`).join('') || '<li class="leer">Noch keine Ebene – oben eine hinzufügen.</li>';
+    ul.querySelectorAll('li[data-id]').forEach(li => li.onclick = () => waehle(li.dataset.id));
+    const tausch = (i, j) => { [d.ebenen[i], d.ebenen[j]] = [d.ebenen[j], d.ebenen[i]]; geaendert(); };
+    ul.querySelectorAll('[data-hoch]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const i = +b.dataset.hoch; tausch(i, i + 1); });
+    ul.querySelectorAll('[data-runter]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const i = +b.dataset.runter; tausch(i, i - 1); });
+    ul.querySelectorAll('[data-an]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const e = d.ebenen[+b.dataset.an]; e.an = e.an === false; geaendert(); });
+  }
+
+  // Eigenschaften der gewählten Ebene
+  const F = {
+    lage: [['x', 'X', 'number'], ['y', 'Y', 'number'], ['b', 'Breite', 'number'], ['h', 'Höhe', 'number'], ['drehung', 'Drehung °', 'number'], ['deckkraft', 'Deckkraft %', 'number']],
+    text: [['text', 'Text', 'textarea'], ['schrift', 'Schrift', 'schrift'], ['groesse', 'Schriftgröße', 'number'], ['farbe', 'Farbe', 'color'],
+      ['ausrichtung', 'Ausrichtung', 'ausrichtung'], ['fett', 'Fett', 'check', true], ['kursiv', 'Kursiv', 'check'], ['gross', 'GROSSBUCHSTABEN', 'check'],
+      ['kontur', 'Kontur px', 'number'], ['konturfarbe', 'Konturfarbe', 'color'], ['schatten', 'Leuchten px', 'number'], ['schattenfarbe', 'Leuchtfarbe', 'color']],
+    bild: [['datei', 'Datei', 'datei'], ['url', 'oder Adresse (https://…)', 'text'], ['fuellen', 'Fläche ganz füllen (beschneiden)', 'check'], ['rund', 'Rund', 'check'], ['radius', 'Ecken px', 'number']],
+    avatar: [['rund', 'Rund', 'check'], ['radius', 'Ecken px', 'number'], ['fuellen', 'Fläche ganz füllen', 'check'], ['datei', 'Ersatzbild, wenn es kein Profilbild gibt', 'datei']],
+    form: [['form', 'Form', 'formwahl'], ['farbe', 'Farbe', 'color'], ['farbe2', 'Verlauf bis (leer = keiner)', 'color2'], ['verlauf', 'Verlauf-Winkel °', 'number'],
+      ['radius', 'Ecken px', 'number'], ['rand', 'Rand px', 'number'], ['randfarbe', 'Randfarbe', 'color'], ['leuchten', 'Leuchten px', 'number'], ['leuchtfarbe', 'Leuchtfarbe', 'color']],
+    effekt: [['effekt', 'Effekt (dauerhaft)', 'effekt']],
+  };
+  function feld([k, l, t, std], e) {
+    const v = e[k], id = 'bk_' + k;
+    const opt = (liste, wert) => liste.map(([o, n]) => `<option value="${esc(o)}" ${o === (wert || '') ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    switch (t) {
+      case 'textarea': return `<label class="f breit">${l}<textarea id="${id}" rows="2">${esc(v ?? '')}</textarea></label>`;
+      case 'check': return `<label class="check"><input type="checkbox" id="${id}" ${(v ?? std ?? false) ? 'checked' : ''}> ${l}</label>`;
+      case 'color': return `<label class="f">${l}<input type="color" id="${id}" value="${/^#[0-9a-f]{6}$/i.test(v || '') ? v : '#ffffff'}"></label>`;
+      case 'color2': return `<label class="f">${l}<span class="reihe"><input type="color" id="${id}" value="${/^#[0-9a-f]{6}$/i.test(v || '') ? v : '#000000'}"><label class="check"><input type="checkbox" id="${id}_an" ${v ? 'checked' : ''}> an</label></span></label>`;
+      case 'schrift': return `<label class="f">${l}<select id="${id}">${opt(Baukasten.SCHRIFTEN, v || Baukasten.SCHRIFTEN[0][0])}</select></label>`;
+      case 'ausrichtung': return `<label class="f">${l}<select id="${id}">${opt([['', 'Mitte'], ['links', 'Links'], ['rechts', 'Rechts']], v)}</select></label>`;
+      case 'formwahl': return `<label class="f">${l}<select id="${id}">${opt([['', 'Rechteck'], ['kreis', 'Kreis / Oval']], v)}</select></label>`;
+      case 'effekt': return `<label class="f">${l}<select id="${id}">${opt(Baukasten.EFFEKTE, v)}</select></label>`;
+      case 'datei': return `<div class="f breit">${l}<span class="reihe"><span class="s" id="${id}_n">${v ? esc(v) : 'keine'}</span>
+        <button class="klein" id="${id}_w" ${backend ? '' : 'disabled title="Zuerst mit dem Server verbinden"'}>Datei wählen</button>
+        ${v ? `<button class="klein pink" id="${id}_x">Entfernen</button>` : ''}<input type="file" id="${id}" accept="image/png,image/gif,image/webp,image/jpeg" hidden></span></div>`;
+      default: return `<label class="f">${l}<input type="${t}" id="${id}" value="${esc(v ?? '')}"></label>`;
+    }
+  }
+  function eigenschaften() {
+    const box = $('bkEig'), e = gewaehlt();
+    if (!e) { box.innerHTML = '<div class="hinweis">Eine Ebene anklicken, um sie zu bearbeiten.</div>'; return; }
+    const gruppen = [F[bkTyp(e)], F.lage, F.effekt];
+    box.innerHTML = `<h2>${BK_TYPEN[bkTyp(e)].toUpperCase()}</h2>
+      <div class="grid">${gruppen.flat().map(f => feld(f, e)).join('')}</div>
+      <div class="reihe" style="margin-top:10px"><button class="klein" id="bkKopie">Kopieren</button><button class="klein pink" id="bkWeg">Ebene löschen</button></div>`;
+    for (const [k, , t] of gruppen.flat()) {
+      const el = $('bk_' + k);
+      if (t === 'datei') {
+        $('bk_' + k + '_w').onclick = () => el.click();
+        el.onchange = () => el.files[0] && hochladen(e, el.files[0]);
+        if ($('bk_' + k + '_x')) $('bk_' + k + '_x').onclick = () => entfernen(e);
+        continue;
+      }
+      const lesen = () => {
+        if (t === 'check') e[k] = el.checked;
+        else if (t === 'number') e[k] = el.value === '' ? '' : Number(el.value);
+        else if (t === 'color2') e[k] = $('bk_' + k + '_an').checked ? el.value : '';
+        else e[k] = el.value;
+        if (['x', 'y', 'b', 'h'].includes(k) && e[k] === '') e[k] = 0;
+        geaendert(); if (t === 'textarea') liste();
+      };
+      el.addEventListener('input', lesen);
+      if (t === 'color2') $('bk_' + k + '_an').addEventListener('change', lesen);
+    }
+    $('bkKopie').onclick = () => { const n = Object.assign(structuredClone(e), { id: Baukasten.neueId(), x: e.x + 30, y: e.y + 30 }); if (n.datei) delete n.datei; d.ebenen.push(n); bkSel = n.id; geaendert(); eigenschaften(); };
+    $('bkWeg').onclick = () => loeschen(e);
+  }
+  async function hochladen(e, file) {
+    if (!backend) return toast('Zuerst mit dem Server verbinden', true);
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!['png', 'gif', 'webp', 'jpg', 'jpeg'].includes(ext)) return toast('Bitte PNG, GIF, WebP oder JPG', true);
+    const name = 'ebene-' + e.id + '.' + ext;
+    try {
+      toast('Bild wird hochgeladen …');
+      if (e.datei && e.datei !== name) await backend.loeschen(sel, e.datei).catch(() => {});
+      await backend.datei(sel, name, file);
+      e.datei = name; e.url = '';
+      geaendert(); eigenschaften();
+      toast('Bild gespeichert ✔ – jetzt noch „Speichern“');
+    } catch (err) { toast('Hochladen fehlgeschlagen: ' + err.message, true); }
+  }
+  async function entfernen(e) {
+    if (backend && e.datei) await backend.loeschen(sel, e.datei).catch(() => {});
+    delete e.datei; geaendert(); eigenschaften();
+  }
+  function loeschen(e) {
+    if (!confirm('Diese Ebene löschen?')) return;
+    if (backend && e.datei) backend.loeschen(sel, e.datei).catch(() => {});
+    d.ebenen = d.ebenen.filter(x => x !== e);
+    bkSel = null; geaendert(); eigenschaften();
+  }
+  // neue Ebenen mittig
+  const NEU = {
+    text: () => ({ typ: 'text', b: 700, h: 100, text: '{name}', groesse: 60, farbe: '#ffffff', schatten: 12, schattenfarbe: '#05d9e8' }),
+    bild: () => ({ typ: 'bild', b: 300, h: 300 }),
+    avatar: () => ({ typ: 'bild', quelle: 'avatar', b: 220, h: 220, rund: true, fuellen: true }),
+    form: () => ({ typ: 'form', b: 800, h: 220, farbe: '#14102a', radius: 20, rand: 3, randfarbe: '#05d9e8' }),
+  };
+  document.querySelectorAll('[data-neu]').forEach(b => b.onclick = () => {
+    const e = Object.assign({ id: Baukasten.neueId() }, NEU[b.dataset.neu]());
+    e.x = Math.round((1920 - e.b) / 2 / 5) * 5; e.y = Math.round((1080 - e.h) / 2 / 5) * 5;
+    d.ebenen.push(e); bkSel = e.id; geaendert(); eigenschaften();
+  });
+  $('bkEin').onchange = () => { d.ein = $('bkEin').value; geaendert(false); vorschau(); };
+  $('bkAus').onchange = () => { d.aus = $('bkAus').value; geaendert(false); };
+  bkTasten = ev => {
+    const e = gewaehlt();
+    if (!e || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    const s = ev.shiftKey ? 10 : 1;
+    const zug = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[ev.key];
+    if (zug) { ev.preventDefault(); e.x += zug[0]; e.y += zug[1]; geaendert(); eigenschaften(); }
+    else if (ev.key === 'Delete') loeschen(e);
+  };
+  new ResizeObserver(skaliere).observe(flaeche);
+  skaliere(); zeichne(); eigenschaften();
+}
+let bkTasten = null;
+document.addEventListener('keydown', ev => { if (bkTasten && $('bkFlaeche')) bkTasten(ev); });
 
 /* eigenes Bild und eigener Rahmen pro Alert-Art (alerts/<art>/bild.png, rahmen.png) */
 const BILDER = [

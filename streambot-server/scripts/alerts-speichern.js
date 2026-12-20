@@ -33,8 +33,9 @@ function bildOrdner(typ) {
   if (!TYPEN.includes(typ) && !istEigen(typ)) throw new Error('Unbekannte Alert-Art: ' + typ);
   return ORDNER + '/alerts/' + typ;
 }
+// bild.png, rahmen.png oder Bilder für Baukasten-Ebenen (ebene-<id>.png|gif|webp|jpg)
 function bildDatei(name) {
-  if (!BILDER.includes(name)) throw new Error('Dateiname nicht erlaubt: ' + name);
+  if (!BILDER.includes(name) && !/^ebene-[a-z0-9]{1,12}\.(png|gif|webp|jpe?g)$/.test(name)) throw new Error('Dateiname nicht erlaubt: ' + name);
   return name;
 }
 function bilder(typ) {
