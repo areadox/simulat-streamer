@@ -1751,12 +1751,14 @@ async function ladeOverlays() {
 
 // Alle Overlays zusammen: Vorschau, Position/Größe pro Overlay und ein gemeinsamer OBS-Link.
 // Gespeichert in overlay-szene.json (liest alle-overlays.html).
+// Overlays mit mehreren Ebenen: Namen je Seite
+const SEITEN_NAMEN = { 'subathon-overlay/subathon.html': 'Subathon-Timer', 'subathon-overlay/subathon-feuerwerk.html': 'Subathon-Feuerwerk' };
 async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
   const verfuegbar = [];
   for (const p of pakete) {
     if (!p.installed) continue;
     for (const x of (p.pages || []).filter(x => !istEinst(x)))
-      verfuegbar.push({ name: NAMEN[p.name] || p.title || p.name, pfad: p.name + '/' + x, unsichtbar: p.name === 'sound-overlay' });
+      verfuegbar.push({ name: SEITEN_NAMEN[p.name + '/' + x] || NAMEN[p.name] || p.title || p.name, pfad: p.name + '/' + x, unsichtbar: p.name === 'sound-overlay' });
   }
   // eigene hochgeladene Seiten (oft ganze Szenen mit Hintergrund) – darum anfangs ausgeschaltet
   for (const pfad of eigene)

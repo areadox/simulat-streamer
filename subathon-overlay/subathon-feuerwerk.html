@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Areadox Subathon – Feuerwerk</title>
+<!--
+  Eigene Ebene für das Subathon-Finale: Feuerwerk über die ganze Browserquelle (1920 × 1080) und ein
+  Dankestext, sobald der Timer (subathon.html) abgelaufen ist. Der Timer blendet sich dabei selbst aus.
+  Text, An/Aus und Dauer stellst du in der Subathon-Steuerung ein; „Finale testen“ zeigt es hier.
+  ?test=1 zeigt das Finale einmal sofort (Vorschau).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --accent: #00e5ff; --accent2: #ff3d81; }
+  html, body { margin: 0; background: transparent; overflow: hidden; width: 100vw; height: 100vh; }
+  body { font-family: "Rajdhani", "Segoe UI", sans-serif; }
+  /* Finale: Feuerwerk über die ganze Browserquelle, Dankestext in der Mitte */
+  #feuerwerk { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 5; transition: opacity 1.5s; }
+  #danke { position: fixed; left: 50%; top: 50%; z-index: 6; transform: translate(-50%, -50%) scale(.6); opacity: 0; pointer-events: none;
+    width: 92vw; text-align: center; font-weight: 700; line-height: 1.05; font-size: min(9vw, 120px); color: #fff;
+    text-shadow: 0 0 18px var(--accent), 0 0 42px var(--accent2), 0 4px 8px rgba(0,0,0,.8);
+    transition: opacity .8s ease, transform 1s cubic-bezier(.2,1.6,.4,1); }
+  #danke.an { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #danke.weg { opacity: 0; transform: translate(-50%, -50%) scale(1.08); transition: opacity 1.5s ease, transform 1.5s ease; }
+</style>
+</head>
+<body>
+<canvas id="feuerwerk"></canvas>
+<div id="danke"></div>
+<script src="subathon-core.js"></script>
+<script>
+"use strict";
+const S = window.Subathon;
+const params = S.urlParams();
+const P = params.raw;
+if (P.get("accent")) document.documentElement.style.setProperty("--accent", "#" + P.get("accent"));
+if (P.get("accent2")) document.documentElement.style.setProperty("--accent2", "#" + P.get("accent2"));
+let config = { finale: true, endText: "", finaleSeconds: 12, lang: "auto" };
+const lang = () => S.resolveLang(P.get("lang") || config.lang);
+// ---------- Feuerwerk und Dankestext ----------
+let finaleLaeuft = false;
+function finale(config) {
+  if (finaleLaeuft) return;
+  finaleLaeuft = true;
+  const canvas = document.getElementById("feuerwerk"), danke = document.getElementById("danke");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width = innerWidth, H = canvas.height = innerHeight;
+  canvas.style.opacity = "1";
+  const farben = [getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#00e5ff",
+    getComputedStyle(document.documentElement).getPropertyValue("--accent2").trim() || "#ff3d81", "#ffd34d", "#ffffff", "#7dff6b", "#b026ff"];
+  const raketen = [], funken = [];
+  const dauer = Math.max(4, Number(config.finaleSeconds) || 12) * 1000, start = performance.now();
+  let naechste = 0, zuletzt = start;
+  const zufall = (a, b) => a + Math.random() * (b - a);
+  function abschiessen() {
+    raketen.push({ x: zufall(W * .15, W * .85), y: H, vx: zufall(-1, 1) * W / 1920 * 60, vy: -zufall(.75, 1) * H * 1.05,
+      ziel: zufall(H * .12, H * .45), farbe: farben[Math.floor(Math.random() * farben.length)] });
+  }
+  function explodieren(r) {
+    const n = 70 + Math.floor(Math.random() * 50), kraft = zufall(.18, .3) * Math.min(W, H * 1.6);
+    const zweite = Math.random() < .35 ? farben[Math.floor(Math.random() * farben.length)] : null;
+    for (let i = 0; i < n; i++) {
+      const w = Math.PI * 2 * i / n + zufall(-.05, .05), v = kraft * zufall(.55, 1);
+      funken.push({ x: r.x, y: r.y, vx: Math.cos(w) * v, vy: Math.sin(w) * v, leben: 1, abbau: zufall(.45, .75),
+        farbe: zweite && i % 2 ? zweite : r.farbe, gr: zufall(1.5, 3) * Math.max(1, W / 1920 * 1.4) });
+    }
+  }
+  function bild(jetzt) {
+    const dt = Math.min(.05, (jetzt - zuletzt) / 1000); zuletzt = jetzt;
+    const t = jetzt - start;
+    if (t < dauer - 2500 && t >= naechste) { abschiessen(); if (Math.random() < .4) abschiessen(); naechste = t + zufall(220, 650); }
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fillRect(0, 0, W, H);   // Schweif, Hintergrund bleibt durchsichtig
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = raketen.length - 1; i >= 0; i--) {
+      const r = raketen[i];
+      r.x += r.vx * dt; r.y += r.vy * dt; r.vy += H * .55 * dt;
+      ctx.fillStyle = r.farbe; ctx.beginPath(); ctx.arc(r.x, r.y, 2.5, 0, 7); ctx.fill();
+      if (r.y <= r.ziel || r.vy >= 0) { explodieren(r); raketen.splice(i, 1); }
+    }
+    for (let i = funken.length - 1; i >= 0; i--) {
+      const f = funken[i];
+      f.vx *= 1 - 1.6 * dt; f.vy = f.vy * (1 - 1.6 * dt) + H * .25 * dt;
+      f.x += f.vx * dt; f.y += f.vy * dt; f.leben -= f.abbau * dt;
+      if (f.leben <= 0) { funken.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.min(1, f.leben * 1.4) * (Math.random() < .1 ? .4 : 1);
+      ctx.fillStyle = f.farbe; ctx.beginPath(); ctx.arc(f.x, f.y, f.gr, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    if (t < dauer || raketen.length || funken.length) requestAnimationFrame(bild);
+    else ende();
+  }
+  danke.textContent = config.endText || S.t(lang(), "endText");
+  danke.className = "";
+  void danke.offsetWidth;
+  setTimeout(() => danke.classList.add("an"), 600);
+  setTimeout(() => { danke.classList.add("weg"); canvas.style.opacity = "0"; }, dauer);
+  function ende() { ctx.clearRect(0, 0, W, H); danke.className = ""; danke.textContent = ""; finaleLaeuft = false; }
+  requestAnimationFrame(bild);
+}
+
+// ---------- Verbindung: Zustand vom Timer mitlesen, beim Übergang „läuft“ → „beendet“ zünden ----------
+const bus = new S.Bus();
+let letzterStatus = null;
+bus.on((p) => {
+  if (p.type === "reload") return location.reload();
+  if (p.type === "cmd" && p.cmd === "finale") return finale(config);   // „Finale testen“ im Dock
+  if (p.type !== "state" || !p.state) return;
+  if (p.config) config = Object.assign(config, p.config);
+  const jetzt = p.state.status;
+  if (letzterStatus === "running" && jetzt === "ended" && config.finale !== false) finale(config);
+  letzterStatus = jetzt;
+});
+(async function start() {
+  if (P.get("test") === "1") { setTimeout(() => finale(config), 600); return; }
+  const app = await S.App.detect();
+  if (app) { bus.onOpen = () => bus.send({ type: "sync" }); bus.useApp(); return; }
+  const sb = await S.sbSettings(params);
+  const client = new S.SBClient({
+    host: sb.host, port: sb.port, endpoint: sb.endpoint, password: sb.password,
+    subscriptions: { General: ["Custom"], Raw: ["Action"] },
+    onReady: () => bus.send({ type: "sync" }),
+    onEvent: (msg) => bus.feed(msg),
+  });
+  bus.sb = client;
+  client.connect();
+})();
+</script>
+</body>
+</html>
