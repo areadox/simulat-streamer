@@ -259,3 +259,13 @@ button.leise { background: transparent; color: var(--muted); }
 .so-anzeige .so-form-knoepfe { align-items: center; }
 @media (max-width: 700px) { .so-anzeige { grid-template-columns: 1fr; } }
 [hidden] { display: none !important; }
+/* Shoutout-Dialog: Felder auf einer Linie */
+.so-anzeige, .so-form { align-items: end; }
+.so-anzeige label, .so-form label { white-space: nowrap; }
+.so-anzeige input, .so-form input { width: 100%; box-sizing: border-box; height: 38px; min-width: 0; }
+.so-form input[type=file] { padding: 5px 6px; }
+.so-voll { grid-column: 1 / -1; margin-top: -4px; }
+.so-voll:empty { display: none; }
+.so-tabelle td { vertical-align: middle; }
+.so-tabelle td:nth-child(3) { white-space: nowrap; }
+.so-form-knoepfe button { white-space: nowrap; flex-shrink: 0; }
