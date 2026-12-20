@@ -76,7 +76,17 @@ Der Server liefert die Overlays selbst aus, ein eigener Webserver ist nicht nöt
 
 Die Adressen sehen so aus: `http://<server-ip>:8091/o/<name>/alert-overlay/follow-alert.html?host=<server-ip>&port=8080&endpoint=/u/<name>` (mit WebSocket-Passwort steht statt `<name>` ein `<name>-<schlüssel>` im Pfad und `&passwort=…` am Ende). Ändert sich das Passwort, die Adressen in OBS neu eintragen.
 
-Die mitgelieferten Overlays werden beim Docker-Build aus diesem Repo ins Image kopiert (`STREAMBOT_BUNDLED_DIR`, im Image `/app/overlays`). Nach einem `git pull` und `docker compose up --build -d` sind neue Versionen verfügbar.
+Die mitgelieferten Overlays werden beim Docker-Build aus diesem Repo ins Image kopiert (`STREAMBOT_BUNDLED_DIR`, im Image `/app/overlays`). Beim Start bekommen installierte Overlays automatisch die neuen HTML/JS/CSS-Dateien, Einstellungen und Sounds bleiben.
+
+### Aktualisieren mit einem Befehl
+
+Einmalig im Ordner `streambot-server` ausführen:
+
+```sh
+sudo ln -sf "$(pwd)/update.sh" /usr/local/bin/update
+```
+
+Danach reicht auf der VM `update`: holt den neuen Stand, baut den Container neu und startet ihn. `update --immer` baut auch ohne Änderungen neu.
 
 Der alte Weg geht weiterhin: Overlays über einen anderen Webserver (z. B. den `overlay-server` aus diesem Repo) und `?host=<server-ip>&port=8080&passwort=…` an die URL hängen. Die Actions gibt es dann über *Übersicht → Einspielen (Import)* mit [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
 

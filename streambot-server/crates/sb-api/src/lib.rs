@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 /// Startet beide Server und kehrt zurück, sobald sie lauschen.
 pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
+    overlays::refresh_installed(&host);
     ws::start(host.clone()).await?;
     http::start(host.clone()).await?;
     webhook::start(host).await?;
