@@ -213,3 +213,42 @@ dialog.sb-import { width: min(980px, 96vw); }
 .sb-import .ok { color: #2ecc71; }
 .sb-import details ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
 .marke-warn { font-size: 12px; padding: 0 7px; border-radius: 10px; background: #e67e22; color: #fff; }
+
+/* Shoutout-Einstellungen */
+dialog.so-einst { width: min(900px, 96vw); }
+.so-form { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 10px; align-items: start; margin: 12px 0; }
+.so-form label { display: flex; flex-direction: column; gap: 4px; }
+.so-form small { font-size: 12px; }
+.so-form-knoepfe { grid-column: 1 / -1; display: flex; gap: 8px; }
+.so-tabelle { max-height: 45vh; overflow: auto; }
+.so-tabelle tr.aktiv td { background: rgba(0, 229, 255, .08); }
+.so-aktionen { white-space: nowrap; text-align: right; }
+.so-standard { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
+@media (max-width: 700px) { .so-form { grid-template-columns: 1fr; } }
+
+/* Overlays-Tab */
+.ov-schritte { display: flex; gap: 12px; flex-wrap: wrap; list-style: none; counter-reset: ov; padding: 0; margin: 0 0 18px; }
+.ov-schritte li { counter-increment: ov; flex: 1 1 220px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px 10px 46px; position: relative; font-size: 14px; line-height: 1.45; }
+.ov-schritte li::before { content: counter(ov); position: absolute; left: 12px; top: 10px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #000; font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+.ov-titel { margin: 22px 0 10px; }
+.ov-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.ov-karte { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.ov-karte.installiert { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.ov-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ov-kopf h3 { margin: 0; font-size: 19px; }
+.ov-marke { font-size: 12px; padding: 2px 10px; border-radius: 10px; background: var(--border); color: var(--muted); white-space: nowrap; }
+.ov-karte.installiert .ov-marke { background: #1e6b45; color: #d7ffe9; }
+.ov-text { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; flex: 1; }
+.ov-obs { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+.ov-label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 4px; }
+.ov-link { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.ov-link span { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+.ov-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ov-knoepfe .leise { margin-left: auto; }
+button.klein, .knopf.klein { padding: 4px 10px; font-size: 13px; }
+button.leise { background: transparent; color: var(--muted); }
+.ov-eigene td { vertical-align: middle; }
+.ov-aktionen { text-align: right; white-space: nowrap; }
+.ov-upload { margin-top: 10px; }
+.ov-upload summary { cursor: pointer; font-weight: 600; }
+.ov-eigene td:first-child { width: 100%; }
