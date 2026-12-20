@@ -9,6 +9,7 @@ Zeigt in OBS eine Karte mit Profilbild, Name, eigener Notiz, zuletzt gespieltem 
 | `shoutout.html` | das Overlay (OBS-Browserquelle) |
 | `streamerbot-shoutout.cs` | Code für die Streamer.bot-Action |
 | `sounds/` | optionale Sounds pro Streamer (`sounds/<loginname>.mp3`) |
+| `einstellungen.json` | nur beim Streambot-Server: Szene, Überschrift, Dauer, Lautstärke aus *Overlays → Shoutout → Einstellungen* (URL-Parameter haben Vorrang) |
 
 ## Funktionen
 
