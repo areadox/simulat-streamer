@@ -220,7 +220,15 @@ const Wiki = (() => {
         <li>Mit <b>Einstellungen</b> öffnest du die Einstellseite des Overlays. Sie speichert direkt auf dem Server. Beim Shoutout trägst du dort deine bekannten Streamer mit Text und eigenem Sound (MP3) ein.</li>
         <li>Testen: <i>Übersicht → Test-Ereignis → Follow</i>.</li>
       </ol>
-      <p>Unter den Karten zeigt <b>Alle Overlays zusammen</b>, wo deine Overlays im Bild liegen. Beim Alert-Overlay verschiebst du den Alert in der Vorschau der Einstellseite einfach mit der Maus (Größe: Ecke ziehen oder Mausrad). Dort lädst du auch pro Alert-Art ein eigenes Bild und einen eigenen Rahmen hoch.</p>
+      <h3>Ein Link für alle Overlays</h3>
+      <p>Unter den Karten liegt <b>Alle Overlays zusammen</b>. Dort klickst du auf <b>Adresse für OBS kopieren</b> und fügst sie in OBS als <i>eine</i> Browserquelle mit 1920 × 1080 ein. Darin laufen alle Overlays gleichzeitig, die einzelnen Overlay-Quellen brauchst du dann nicht mehr.</p>
+      <ul>
+        <li>Mit <b>Vorschau starten</b> siehst du alle Overlays im Testmodus übereinander.</li>
+        <li>Oben ein Overlay anklicken, dann in der Vorschau mit der Maus <b>verschieben</b>, mit dem <b>Mausrad</b> die Größe ändern, oder X, Y und Größe eintippen.</li>
+        <li>Mit dem Häkchen schaltest du ein Overlay ganz aus.</li>
+        <li>Alles wird sofort gespeichert. OBS übernimmt es nach ein paar Sekunden von selbst.</li>
+      </ul>
+      <p>Beim Alert-Overlay lädst du in der Einstellseite pro Alert-Art ein eigenes Bild und einen eigenen Rahmen hoch.</p>
       <h3>Eigene Overlays</h3>
       <p>Dateien oder ganze Ordner auf das Upload-Feld ziehen. HTML-Seiten bekommen automatisch eine Adresse mit Verbindungsdaten. Dein Overlay verbindet sich mit ${c('ws://host:port' + '/u/<name>')} (Parameter ${c('host')}, ${c('port')}, ${c('endpoint')}, ${c('passwort')} in der Adresse) und abonniert Ereignisse wie bei Streamer.bot. Siehe ${link('websocket', 'WebSocket für Overlays')}.</p>
       <h3>Aktualisieren</h3>

@@ -68,6 +68,8 @@ Mögliche Werte für `type`: `follow`, `sub`, `resub`, `giftsub`, `giftbomb`, `c
 5. **Speichern** (oder `Strg + S`). OBS übernimmt die Änderungen beim nächsten Alert.
 6. **📺 In OBS testen** zeigt die gewählte Alert-Art mit deinen Testdaten sofort im echten Overlay. Das geht auch, wenn sie ausgeschaltet ist, und ungespeicherte Änderungen werden vorher gespeichert.
 
+Position und Größe des ganzen Alert-Overlays stellst du im Streambot-Server im Tab **Overlays → Alle Overlays zusammen** ein. Dort gibt es auch einen einzigen OBS-Link für alle Overlays.
+
 Die Einstellseite muss auf demselben PC laufen wie Streamer.bot. Für einen anderen PC oder ein WebSocket-Passwort hängst du Parameter an: `alerts-einstellungen.html?host=192.168.0.20&port=8080&passwort=…` (beim Streambot-Server mit mehreren Benutzern zusätzlich `&endpoint=/u/<name>`)
 
 **Ohne Streamer.bot-Action** kannst du trotzdem alles einstellen: „Speichern“ lädt dann die `alerts.json` herunter, die du neben `follow-alert.html` legst. Oder du bearbeitest die Datei direkt mit einem Texteditor (Aufbau siehe unten).

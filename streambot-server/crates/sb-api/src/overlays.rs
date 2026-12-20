@@ -105,7 +105,12 @@ pub async fn serve(
         ))
         .into_response();
     }
-    match tokio::fs::read(&file).await {
+    let gelesen = match tokio::fs::read(&file).await {
+        // die gemeinsame OBS-Seite liefert der Server selbst, solange es keine eigene gibt
+        Err(_) if path == ALLE_SEITE => Ok(ALLE_HTML.as_bytes().to_vec()),
+        x => x,
+    };
+    match gelesen {
         Ok(data) if is_html => (
             [
                 (header::CONTENT_TYPE, mime(&file)),
@@ -130,8 +135,14 @@ pub async fn serve(
 /// Kleines Skript für HTML-Seiten vom Server: In Overlays und Einstellseiten aus dem Repo
 /// steht überall „Streamer.bot“ – hier verbinden sie sich aber mit diesem Server, also wird
 /// der sichtbare Text angepasst. `window.STREAMBOT_SERVER` erlaubt Overlays, das zu erkennen.
+/// Eine Browserquelle für alle Overlays: `/o/<schlüssel>/alle-overlays.html`
+pub const ALLE_SEITE: &str = "alle-overlays.html";
+const ALLE_HTML: &str = include_str!("alle-overlays.html");
+
 const INJECT: &str = r#"<script>
 window.STREAMBOT_SERVER = true;
+// In der gemeinsamen Seite (alle-overlays.html) laufen die Overlays in iframes: OBS-Funktionen vom Elternfenster nehmen
+if (!window.obsstudio && window.parent !== window) { try { if (window.parent.obsstudio) window.obsstudio = window.parent.obsstudio; } catch (e) {} }
 (function () {
   const ersetze = t => t.replace(/Streamer\.bot-WebSocket/g, 'Streambot-Server').replace(/Streamer\.bot/g, 'Streambot-Server').replace(/STREAMER\.BOT/g, 'STREAMBOT-SERVER');
   const knoten = root => {
