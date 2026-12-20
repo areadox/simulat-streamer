@@ -126,7 +126,12 @@ pub struct Multistream {
     core: CoreRef,
     zustand: Mutex<Zustand>,
     neu: watch::Sender<u64>,
+    /// OBS-Profil vor dem Start, um es nach dem Stopp zurückzustellen
+    vorher: Mutex<Option<String>>,
 }
+
+/// Name des OBS-Profils, das der Tab zum Herunterladen anbietet.
+pub const OBS_PROFIL: &str = "Streambot Multistream";
 
 fn ffmpeg_bin() -> String {
     std::env::var("STREAMBOT_FFMPEG").unwrap_or_else(|_| "ffmpeg".into())
@@ -428,6 +433,37 @@ impl Multistream {
     }
 }
 
+/// SRT-Adresse, die OBS anwählt.
+pub fn srt_adresse(c: &Einstellungen, host: &str) -> String {
+    let mut u = format!(
+        "srt://{host}:{}?mode=caller&latency={}",
+        c.port,
+        c.latenz as u64 * 1000
+    );
+    if !c.passphrase.is_empty() {
+        u.push_str("&passphrase=");
+        u.push_str(&c.passphrase);
+    }
+    u
+}
+
+/// basic.ini eines OBS-Profils: Ausgabe „Erweitert“, Aufnahme als benutzerdefinierte
+/// FFmpeg-Ausgabe an die SRT-Adresse, Tonspuren 1 und 2.
+pub fn obs_profil(c: &Einstellungen, host: &str) -> String {
+    let url = srt_adresse(c, host);
+    format!(
+        "[General]\r\nName={OBS_PROFIL}\r\n\r\n\
+[Output]\r\nMode=Advanced\r\n\r\n\
+[AdvOut]\r\nRecType=FFmpeg\r\nFFOutputToFile=false\r\nFFURL={url}\r\n\
+FFFormat=mpegts\r\nFFFormatMimeType=video/MP2T\r\nFFExtension=ts\r\nFFMCustom=\r\n\
+FFVBitrate=6000\r\nFFVGOPSize=60\r\nFFRescale=false\r\nFFIgnoreCompat=false\r\n\
+FFVEncoder=libx264\r\nFFVEncoderId=27\r\nFFVCustom=preset=veryfast\r\n\
+FFABitrate=160\r\nFFAudioMixes=3\r\nFFAEncoder=aac\r\nFFAEncoderId=86018\r\nFFACustom=\r\n\
+Track1Name=Live (mit Musik)\r\nTrack2Name=VOD (ohne Musik)\r\n\r\n\
+[Video]\r\nBaseCX=1920\r\nBaseCY=1080\r\nOutputCX=1920\r\nOutputCY=1080\r\nFPSType=0\r\nFPSCommon=30\r\n"
+    )
+}
+
 /// Einstellungen für die Oberfläche: Stream-Keys werden nicht zurückgegeben.
 fn ohne_keys(c: &Einstellungen) -> Value {
     let mut v = json!(c);
@@ -448,6 +484,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         core: core.clone(),
         zustand: Mutex::new(Zustand::default()),
         neu: tx,
+        vorher: Mutex::new(None),
     });
     m.veroeffentlichen();
     core.spawn_task(m.clone().laufen());
@@ -530,7 +567,115 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
             }
         },
     );
+    let me = m.clone();
+    core.register_op(
+        "multistream.obsProfil",
+        "Fertiges OBS-Profil (basic.ini) für den Multistream. {host}",
+        move |_, v| {
+            let me = me.clone();
+            async move {
+                let host = v["host"].as_str().unwrap_or("").trim().to_string();
+                if host.is_empty() || host.contains(['/', '?', '#', ' ', '\n']) {
+                    bail!("Ungültiger Rechnername");
+                }
+                Ok(json!({ "ordner": "Streambot_Multistream", "ini": obs_profil(&me.einstellungen(), &host) }))
+            }
+        },
+    );
+    let me = m.clone();
+    core.register_op(
+        "multistream.start",
+        "Multistream starten: OBS wechselt ins Profil „Streambot Multistream“ (falls vorhanden) und startet dessen Ausgabe.",
+        move |_, _| {
+            let me = me.clone();
+            async move { me.obs_start().await }
+        },
+    );
+    let me = m.clone();
+    core.register_op(
+        "multistream.stop",
+        "Multistream beenden und das vorherige OBS-Profil wieder einstellen.",
+        move |_, _| {
+            let me = me.clone();
+            async move { me.obs_stop().await }
+        },
+    );
     m
+}
+
+impl Multistream {
+    async fn obs(&self, typ: &str, daten: Value) -> Result<Value> {
+        self.core
+            .call_op(
+                "obs.request",
+                json!({ "requestType": typ, "requestData": daten }),
+            )
+            .await
+            .map_err(|e| {
+                let t = e.to_string();
+                if t.to_lowercase().contains("nicht verbunden") || t.contains("not connected") {
+                    anyhow::anyhow!("OBS ist nicht mit dem Server verbunden (Übersicht → OBS)")
+                } else {
+                    anyhow::anyhow!("OBS: {t}")
+                }
+            })
+    }
+
+    async fn aufnahme_aktiv(&self) -> bool {
+        self.obs("GetRecordStatus", json!({}))
+            .await
+            .ok()
+            .and_then(|v| v["outputActive"].as_bool())
+            .unwrap_or(false)
+    }
+
+    async fn obs_start(&self) -> Result<Value> {
+        if !self.einstellungen().an {
+            bail!("Multistream ist im Tab ausgeschaltet");
+        }
+        if self.aufnahme_aktiv().await {
+            return Ok(json!({ "ok": true, "hinweis": "läuft schon" }));
+        }
+        let liste = self.obs("GetProfileList", json!({})).await?;
+        let aktuell = liste["currentProfileName"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let gibt_es = liste["profiles"]
+            .as_array()
+            .is_some_and(|p| p.iter().any(|x| x.as_str() == Some(OBS_PROFIL)));
+        let mut hinweis = String::new();
+        if gibt_es && aktuell != OBS_PROFIL {
+            self.obs("SetCurrentProfile", json!({ "profileName": OBS_PROFIL }))
+                .await?;
+            *self.vorher.lock() = Some(aktuell);
+            tokio::time::sleep(Duration::from_millis(800)).await;
+        } else if !gibt_es {
+            hinweis = format!(
+                "OBS-Profil „{OBS_PROFIL}“ nicht gefunden, starte die Aufnahme-Ausgabe im Profil „{aktuell}“"
+            );
+        }
+        self.obs("StartRecord", json!({})).await?;
+        Ok(json!({ "ok": true, "hinweis": hinweis }))
+    }
+
+    async fn obs_stop(&self) -> Result<Value> {
+        if self.aufnahme_aktiv().await {
+            self.obs("StopRecord", json!({})).await?;
+        }
+        let vorher = self.vorher.lock().take();
+        if let Some(p) = vorher {
+            for _ in 0..20 {
+                if !self.aufnahme_aktiv().await {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+            self.obs("SetCurrentProfile", json!({ "profileName": p }))
+                .await?;
+        }
+        Ok(json!({ "ok": true }))
+    }
 }
 
 #[cfg(test)]

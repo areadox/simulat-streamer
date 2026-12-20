@@ -301,8 +301,9 @@ const Wiki = (() => {
       <ol>
         <li>Tab <i>Multistream</i>: bei jedem Ziel den <b>Stream-Key</b> eintragen und die <b>Tonspur</b> wählen. Twitch, YouTube und Kick sind vorbereitet. Prüfe bei Kick die Server-Adresse im Kick-Dashboard.</li>
         <li><b>Multistream eingeschaltet</b> anhaken und speichern.</li>
-        <li>OBS einrichten, wie es unten im Tab steht: Aufnahme-Ausgabe <i>Benutzerdefiniert (FFmpeg)</i> zur angezeigten <code>srt://</code>-Adresse, Format <b>mpegts</b>, Tonspuren 1 und 2 anhaken.</li>
-        <li>In OBS <b>Aufnahme starten</b>. Oben im Tab steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
+        <li>Unten im Tab <b>OBS-Profil herunterladen</b>, entpacken und in OBS über <i>Profil → Importieren</i> den Ordner <i>Streambot_Multistream</i> wählen. In OBS unter <i>Bearbeiten → Erweiterte Audioeigenschaften</i> festlegen, welche Quelle auf welcher Spur liegt.</li>
+        <li>Oben im Tab <b>Multistream starten</b>. Der Server stellt OBS dafür auf das Profil um und startet dessen Ausgabe. Beim Stoppen stellt er dein vorheriges Profil wieder ein. Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
+        <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → multistream.start</i> (bzw. <i>multistream.stop</i>) anlegen.</li>
       </ol>
       ${tabelle(['Wichtig', ''], [
         ['Upload', 'Läuft der Server zu Hause, geht jedes Ziel einzeln über deine Leitung: Bitrate × Anzahl Ziele. Bei 6000 Kbps und 3 Zielen also etwa 18 Mbit/s Upload.'],
@@ -312,6 +313,7 @@ const Wiki = (() => {
         ['Stream-Keys', 'werden nur auf dem Server gespeichert und nie wieder angezeigt.'],
       ])}
       <p>Actions können auf die Trigger ${c('Multistream.Started')} und ${c('Multistream.Stopped')} reagieren.</p>
+      <p>Der Umweg über die Aufnahme-Ausgabe kommt von OBS: Über „Stream starten“ kann OBS nur eine Tonspur senden.</p>
       ${tipp('Die Aufnahme-Ausgabe ist durch den Multistream belegt. Wenn du zusätzlich aufnehmen willst, nutze den Replay-Puffer oder ein OBS-Plugin wie „Source Record“.')}` },
 
     { id: 'community', gruppe: 'Community', titel: 'Punkte', text: `

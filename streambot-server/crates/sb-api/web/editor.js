@@ -33,7 +33,7 @@ const ActionEditor = (() => {
     script: { titel: 'Skript (JavaScript)', gruppe: 'Skript', felder: [['name', 'Name', 'text', ''], ['code', 'Code', 'code', 'function execute() {\n  CPH.LogInfo("Hallo " + args.user);\n  return true;\n}']] },
     call: { titel: 'Funktion aufrufen', gruppe: 'Funktionen', felder: [] },
   };
-  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', sound: 'Sound', points: 'Punkte', quotes: 'Zitate', discord: 'Discord', groups: 'Nutzergruppen', donations: 'Spenden', files: 'Dateien', core: 'Allgemein' };
+  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', multistream: 'Multistream', sound: 'Sound', points: 'Punkte', quotes: 'Zitate', discord: 'Discord', groups: 'Nutzergruppen', donations: 'Spenden', files: 'Dateien', core: 'Allgemein' };
   const BOOL_PARAMS = new Set(['wait', 'bot', 'visible', 'enabled', 'archive', 'persisted', 'append', 'muted', 'emoteOnly', 'subscriberOnly', 'uniqueChat', 'overwrite']);
 
   let a = null;          // Action, die bearbeitet wird (Kopie)
