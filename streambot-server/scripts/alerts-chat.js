@@ -1,5 +1,5 @@
 // Action „Alerts Chat“ für das Alert-Overlay: Dankesnachricht bei Follow, Sub, Resub,
-// Gift-Sub, Gift-Bomb, Bits, Raid und Spenden. JavaScript-Fassung von streamerbot-alerts-chat.cs.
+// Gift-Sub, Gift-Bomb, Bits, Raid und Spenden.
 //
 // Trigger: Twitch.Follow, Twitch.Sub, Twitch.ReSub, Twitch.GiftSub, Twitch.GiftBomb, Twitch.Cheer, Twitch.Raid,
 //          StreamElements.Tip, Streamlabs.Donation, Kofi.Donation/Subscription/Resubscription/ShopOrder

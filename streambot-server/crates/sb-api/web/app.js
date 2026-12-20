@@ -31,6 +31,19 @@ function toast(text, fehler) {
   toastTimer = setTimeout(() => t.className = '', fehler ? Math.max(10000, text.length * 80) : 3500);
 }
 const versuch = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
+// Datei im Dateiordner des Streamers speichern (Text, JSON oder hochgeladene Datei)
+async function dateiSchreiben(pfad, inhalt) {
+  const r = await fetch('api/files?path=' + encodeURIComponent(pfad), { method: 'POST', body: inhalt });
+  if (!r.ok) throw new Error('Speichern fehlgeschlagen: ' + (await r.text()));
+}
+const jsonSchreiben = (pfad, daten) => dateiSchreiben(pfad, JSON.stringify(daten, null, 2) + '\n');
+// Datei aus dem Overlay-Ordner anhören; ein neuer Ton stoppt den vorigen
+let hoerprobe = null;
+function anhoeren(pfad) {
+  if (hoerprobe) hoerprobe.pause();
+  hoerprobe = pfad ? new Audio(overlayBasis() + pfadUrl(pfad) + '?v=' + Date.now()) : null;
+  if (hoerprobe) hoerprobe.play().catch(() => {});
+}
 
 // ---------- Tabs ----------
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
@@ -722,8 +735,7 @@ async function sbdLaden() {
   return sbdDaten;
 }
 async function sbdSpeichern() {
-  const r = await fetch('api/files?path=' + encodeURIComponent(SBD_DATEI), { method: 'POST', body: JSON.stringify(sbdDaten, null, 2) + '\n' });
-  if (!r.ok) throw new Error('Speichern fehlgeschlagen: ' + (await r.text()));
+  await jsonSchreiben(SBD_DATEI, sbdDaten);
 }
 const sbdNachricht = (e, extra) => JSON.stringify(Object.assign({
   areadox: 'soundboard', id: e.id, name: e.name, sound: e.sound || '', bild: e.bild || '', dauer: Number(e.dauer) || 0,
@@ -826,8 +838,7 @@ function sbdBearbeiten(alt) {
       const pfad = 'medien/' + Date.now().toString(36) + '-' + name;
       z.classList.add('laedt');
       try {
-        const r = await fetch('api/files?path=' + encodeURIComponent(SBD_ORDNER + '/' + pfad), { method: 'POST', body: datei });
-        if (!r.ok) throw new Error(await r.text());
+        await dateiSchreiben(SBD_ORDNER + '/' + pfad, datei);
       } finally { z.classList.remove('laedt'); }
       e[art] = pfad;
       if (art === 'sound' && !f('name').value.trim()) f('name').value = datei.name.replace(/\.[^.]+$/, '');
@@ -1275,18 +1286,14 @@ async function bekannteBearbeiten() {
   dlg.addEventListener('close', () => dlg.remove());
   const q = sel => dlg.querySelector(sel);
   const f = q('#so-form');
-  let player = null;
-  const spiele = pfad => { if (player) player.pause(); player = new Audio(overlayBasis() + pfadUrl(pfad) + '?v=' + Date.now()); player.play().catch(() => {}); };
   const hochladen = async (pfad, datei) => {
     if (!/\.mp3$/i.test(datei.name) && datei.type !== 'audio/mpeg') throw new Error('Bitte eine MP3-Datei wählen');
-    const r = await fetch('api/files?path=' + encodeURIComponent(pfad), { method: 'POST', body: datei });
-    if (!r.ok) throw new Error('Hochladen fehlgeschlagen: ' + (await r.text()));
+    await dateiSchreiben(pfad, datei);
   };
   const loeschen = pfad => api('DELETE', 'files?path=' + encodeURIComponent(pfad)).catch(() => {});
   const speichereListe = async () => {
     const sortiert = Object.fromEntries(Object.entries(liste).sort(([a], [b]) => a.localeCompare(b)));
-    const r = await fetch('api/files?path=' + encodeURIComponent(DATEI), { method: 'POST', body: JSON.stringify(sortiert, null, 2) + '\n' });
-    if (!r.ok) throw new Error('Speichern fehlgeschlagen');
+    await jsonSchreiben(DATEI, sortiert);
   };
 
   async function laden() {
@@ -1306,7 +1313,7 @@ async function bekannteBearbeiten() {
     const std = ORDNER + 'sounds/standard.mp3';
     q('#so-standard-info').innerHTML = sounds.has(std) ? `<button type="button" data-hoeren="standard">▶ standard.mp3</button>` : '<span class="hinweis">keiner, Karte ohne Ton</span>';
     q('#so-standard-weg').hidden = !sounds.has(std);
-    dlg.querySelectorAll('[data-hoeren]').forEach(b => b.onclick = () => spiele(soundPfad(b.dataset.hoeren)));
+    dlg.querySelectorAll('[data-hoeren]').forEach(b => b.onclick = () => anhoeren(soundPfad(b.dataset.hoeren)));
     dlg.querySelectorAll('[data-bearb]').forEach(b => b.onclick = () => starteBearbeiten(b.dataset.bearb));
     dlg.querySelectorAll('[data-weg]').forEach(b => b.onclick = versuch(async () => {
       const l = b.dataset.weg;
@@ -1372,7 +1379,7 @@ async function bekannteBearbeiten() {
     if (!confirm('Standard-Sound löschen?')) return;
     await loeschen(ORDNER + 'sounds/standard.mp3'); await laden();
   });
-  q('#so-zu').onclick = () => { if (player) player.pause(); dlg.close(); };
+  q('#so-zu').onclick = () => { anhoeren(null); dlg.close(); };
 
   // Anzeige: Szene, Überschrift, Dauer, Lautstärke (shoutout-overlay/einstellungen.json)
   const EINST = ORDNER + 'einstellungen.json';
@@ -1413,8 +1420,7 @@ async function bekannteBearbeiten() {
       dauer: Math.min(120, Math.max(2, Number(fa.elements.dauer.value) || 12)),
       lautstaerke: Math.min(100, Math.max(0, Number(fa.elements.lautstaerke.value) || 0)) / 100,
     };
-    const r = await fetch('api/files?path=' + encodeURIComponent(EINST), { method: 'POST', body: JSON.stringify(neu, null, 2) + '\n' });
-    if (!r.ok) throw new Error('Speichern fehlgeschlagen');
+    await jsonSchreiben(EINST, neu);
     szenenListe([...fa.elements.szene.options].map(o => o.value).filter(v => v && v !== FREI && v !== neu.szene).concat(neu.szene ? [neu.szene] : []).filter((v, i, a) => a.indexOf(v) === i), neu.szene);
     toast(neu.szene ? `Gespeichert: Shoutouts erscheinen in der Szene „${neu.szene}“` : 'Gespeichert: Shoutouts erscheinen immer, wenn die Quelle sichtbar ist');
   });
@@ -1453,7 +1459,8 @@ async function vipEinstellungen() {
     <p class="hinweis">Jeder VIP kann einen eigenen Sound bekommen, sonst spielt der Standard-Sound. Mit Sound bleibt die Karte so lange, wie er läuft.</p>
     <div class="so-tabelle"><table class="tabelle"><thead><tr><th>Für</th><th>Sound</th><th></th></tr></thead><tbody id="vip-sounds"></tbody></table></div>
     <form id="vip-sound-form" class="vip-sound-form">
-      <label>Loginname (leer = Standard-Sound)<input name="login" placeholder="z. B. glitch_queen" autocomplete="off"></label>
+      <label>Für<select name="wer"><option value="standard">Standard-Sound (alle VIPs)</option></select>
+        <input name="login" placeholder="Twitch-Name" autocomplete="off" hidden></label>
       <label>MP3<input name="datei" type="file" accept=".mp3,audio/mpeg" required></label>
       <button class="primaer">Hochladen</button>
     </form>
@@ -1465,8 +1472,7 @@ async function vipEinstellungen() {
     </form>
     <div class="knoepfe" style="margin-top:12px"><button type="button" id="vip-zu">Schließen</button></div>`;
   document.body.appendChild(dlg);
-  let player = null;
-  dlg.addEventListener('close', () => { if (player) player.pause(); dlg.remove(); });
+  dlg.addEventListener('close', () => { anhoeren(null); dlg.remove(); });
   const q = sel => dlg.querySelector(sel);
   const f = q('#vip-form');
   for (const k of ['wer', 'zusaetzlich', 'titel', 'text', 'chat', 'dauer', 'farbe']) f.elements[k].value = einst[k] ?? '';
@@ -1485,8 +1491,7 @@ async function vipEinstellungen() {
       lautstaerke: Math.min(100, Math.max(0, Number(f.elements.lautstaerke.value) || 0)) / 100,
       farbe: f.elements.farbe.value,
     };
-    const r = await fetch('api/files?path=' + encodeURIComponent(EINST), { method: 'POST', body: JSON.stringify(neu, null, 2) + '\n' });
-    if (!r.ok) throw new Error('Speichern fehlgeschlagen');
+    await jsonSchreiben(EINST, neu);
     toast('VIP-Begrüßung gespeichert');
   });
 
@@ -1497,10 +1502,7 @@ async function vipEinstellungen() {
       return `<tr><td>${name === 'standard' ? '<b>Standard</b> (alle VIPs)' : esc(name)}</td><td>${esc(datei)}</td>
         <td class="so-aktionen"><button type="button" data-hoeren="${esc(x)}">▶ Anhören</button> <button type="button" class="gefahr" data-weg="${esc(x)}">Löschen</button></td></tr>`;
     }).join('') || '<tr><td colspan="3" class="hinweis">Noch keine Sounds, die Karte kommt ohne Ton.</td></tr>';
-    dlg.querySelectorAll('[data-hoeren]').forEach(b => b.onclick = () => {
-      if (player) player.pause();
-      player = new Audio(overlayBasis() + pfadUrl(b.dataset.hoeren) + '?v=' + Date.now()); player.play().catch(() => {});
-    });
+    dlg.querySelectorAll('[data-hoeren]').forEach(b => b.onclick = () => anhoeren(b.dataset.hoeren));
     dlg.querySelectorAll('[data-weg]').forEach(b => b.onclick = versuch(async () => {
       if (!confirm('Sound „' + b.dataset.weg.split('/').pop() + '“ löschen?')) return;
       await api('DELETE', 'files?path=' + encodeURIComponent(b.dataset.weg));
@@ -1510,13 +1512,31 @@ async function vipEinstellungen() {
   q('#vip-sound-form').onsubmit = versuch(async e => {
     e.preventDefault();
     const sf = e.target, datei = sf.elements.datei.files[0];
-    const login = sf.elements.login.value.trim().replace(/^@/, '').toLowerCase() || 'standard';
+    const login = (sf.elements.wer.value === FREI ? sf.elements.login.value : sf.elements.wer.value).trim().replace(/^@/, '').toLowerCase();
     if (!/^[a-z0-9_]{2,25}$/.test(login)) throw new Error('Bitte einen gültigen Twitch-Namen eingeben (Buchstaben, Zahlen, _)');
     if (!datei || (!/\.mp3$/i.test(datei.name) && datei.type !== 'audio/mpeg')) throw new Error('Bitte eine MP3-Datei wählen');
-    const r = await fetch('api/files?path=' + encodeURIComponent(ORDNER + 'sounds/' + login + '.mp3'), { method: 'POST', body: datei });
-    if (!r.ok) throw new Error('Hochladen fehlgeschlagen: ' + (await r.text()));
-    sf.reset(); toast('Sound gespeichert'); await sounds();
+    await dateiSchreiben(ORDNER + 'sounds/' + login + '.mp3', datei);
+    sf.reset(); sf.elements.login.hidden = true; toast('Sound gespeichert'); await sounds();
   });
+  // Auswahl: Standard, VIPs von Twitch, zusätzliche Namen, eigene Eingabe
+  const FREI = '\u0001frei';
+  const wer = q('#vip-sound-form').elements.wer;
+  wer.onchange = () => {
+    const frei = wer.value === FREI;
+    q('#vip-sound-form').elements.login.hidden = !frei;
+    if (frei) q('#vip-sound-form').elements.login.focus();
+  };
+  const werListe = (vips, info) => {
+    const extra = String(einst.zusaetzlich || '').split(/[\s,;]+/).map(n => n.replace(/^@/, '').toLowerCase()).filter(Boolean)
+      .filter(n => !vips.some(v => v.login === n));
+    wer.innerHTML = `<option value="standard">Standard-Sound (alle VIPs)</option>`
+      + (vips.length ? `<optgroup label="VIPs">${vips.map(v => `<option value="${esc(v.login)}">${esc(v.name || v.login)}</option>`).join('')}</optgroup>` : '')
+      + (extra.length ? `<optgroup label="Zusätzlich">${extra.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>` : '')
+      + `<option value="${FREI}">${esc(info || 'Anderer Name …')}</option>`;
+  };
+  werListe([]);
+  op('twitch.getVips', {}).then(v => werListe(Array.isArray(v) ? v.filter(x => x && x.login) : []))
+    .catch(() => werListe([], 'Anderer Name … (VIP-Liste von Twitch nicht abrufbar)'));
   q('#vip-test').onsubmit = versuch(async e => {
     e.preventDefault();
     const login = e.target.elements.login.value.trim().replace(/^@/, '').toLowerCase();
@@ -1659,8 +1679,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
     clearTimeout(speichernTimer);
     speichernTimer = setTimeout(versuch(async () => {
       const daten = { ebenen: ebenen.map(e => ({ pfad: e.pfad, an: e.an, x: e.x, y: e.y, groesse: e.groesse })) };
-      const r = await fetch('api/files?path=overlay-szene.json', { method: 'POST', body: JSON.stringify(daten, null, 2) + '\n' });
-      if (!r.ok) throw new Error('Speichern fehlgeschlagen');
+      await jsonSchreiben('overlay-szene.json', daten);
       $('#ov-gesamt-stand').textContent = 'gespeichert ✔ (OBS übernimmt es nach ein paar Sekunden)';
     }), 500);
     $('#ov-gesamt-stand').textContent = 'wird gespeichert …';

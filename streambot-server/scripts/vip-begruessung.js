@@ -9,6 +9,7 @@
 // Copyright (C) 2026 areadox – GPL-3.0-or-later
 
 const ORDNER = 'vip-overlay';
+const SHOUTOUT_LISTE = 'shoutout-overlay/bekannte.json';   // wer dort steht, bekommt schon den Shoutout
 const ALS_BOT = true;   // Chatnachricht über das Bot-Konto (falls verbunden)
 
 const arg = n => (args[n] === undefined || args[n] === null ? '' : String(args[n]));
@@ -36,6 +37,15 @@ function zaehlt(e, login) {
   return false;
 }
 
+// Streamer auf deiner Shoutout-Liste bekommen beim ersten Chatten schon die Shoutout-Karte
+function hatShoutout(login) {
+  try {
+    if (!CPH.FileExists(SHOUTOUT_LISTE)) return false;
+    const liste = JSON.parse(CPH.ReadFile(SHOUTOUT_LISTE) || '{}');
+    return Object.keys(liste).some(k => k.toLowerCase() === login);
+  } catch (e) { return false; }
+}
+
 function profil(login) {
   try {
     const info = CPH.TwitchGetExtendedUserInfoByLogin(login);
@@ -58,6 +68,7 @@ function execute() {
   if (!test) {
     if (wahr('isBroadcaster')) return true;   // dich selbst nicht begrüßen
     if (!zaehlt(e, login)) return true;
+    if (hatShoutout(login)) return true;
   }
   const p = profil(login);
   const name = (test ? '' : arg('user')) || p.name || login;
