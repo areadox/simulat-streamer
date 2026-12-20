@@ -43,6 +43,10 @@ Damit der Bot sich im Chat bedankt: neue Action **`Alerts Chat`** anlegen, Sub-A
 
 Die Texte stellst du auf der Einstellseite im Feld **Chatnachricht** ein (leer = keine Nachricht). Beim Speichern legt die Action `Alerts speichern` sie zusätzlich als globale Variablen `alertChat_follow`, `alertChat_sub` … in Streamer.bot ab; daraus liest `Alerts Chat`. Speichere die Einstellungen deshalb einmal über die Einstellseite, bevor du die Chatnachrichten ausprobierst. Platzhalter: `{name}`, `{anzahl}`, `{empfaenger}`, `{stufe}`. Bei einer Gift-Bomb kommt nur eine Nachricht, nicht eine pro verschenktem Sub.
 
+### Eigene Alerts und VIP-Begrüßung (nur Streambot-Server)
+
+Auf der Einstellseite legst du mit **„+ Eigener Alert“** weitere Alerts an. Jeder bekommt einen Auslöser: Chatbefehl (z. B. `!hype`), Kanalpunkte-Belohnung (Titel) oder die erste Nachricht im Stream eines VIPs, Moderators, Abonnenten, bestimmter Zuschauer oder von jedem. **„+ VIP-Begrüßung“** legt fertig einen Alert an, der VIPs bei ihrer ersten Nachricht mit Profilbild begrüßt. Gelbe Zeile und Chatnachricht kennen `{name}` und `{nachricht}`. Abgespielt werden sie von der mitgelieferten Action **`Alerts Eigene`** (Skript `streambot-server/scripts/alerts-eigene.js`).
+
 Oben im Code steht `ALS_BOT = true`: Die Nachricht geht dann über deinen Bot-Account, falls du einen in Streamer.bot eingerichtet hast, sonst über deinen eigenen.
 
 Die Action `Alerts speichern` schreibt nur `alerts.json` in `ORDNER`, nur `bild.png` und `rahmen.png` in `ORDNER\alerts\<art>` und nur Audiodateien (`.mp3`, `.wav`, `.ogg`) in `SOUNDORDNER`. Löschen kann sie nur `bild.png` und `rahmen.png`.

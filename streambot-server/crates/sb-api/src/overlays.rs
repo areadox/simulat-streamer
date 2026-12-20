@@ -567,8 +567,22 @@ fn refresh_actions(core: &CoreRef, overlay: &str) {
             continue;
         };
         let Some(mut alt) = core.store.find_action(&neu.id.to_string()) else {
+            // Neu dazugekommene Action (z. B. „Alerts Eigene“) einmalig anlegen –
+            // wer sie danach löscht, bekommt sie nicht wieder.
+            let merker = format!("__mitgeliefert_{}", neu.id);
+            if core.store.get_global(&merker, true).is_none() {
+                match core.store.put_action(&neu) {
+                    Ok(()) => tracing::info!("Action „{name}“ neu angelegt"),
+                    Err(e) => tracing::warn!("Action „{name}“ anlegen: {e}"),
+                }
+                let _ = core.store.set_global(&merker, json!(true), true);
+            }
             continue;
         };
+        let merker = format!("__mitgeliefert_{}", neu.id);
+        if core.store.get_global(&merker, true).is_none() {
+            let _ = core.store.set_global(&merker, json!(true), true);
+        }
         if alt.id != neu.id {
             continue;
         }
@@ -631,7 +645,7 @@ const BUNDLED_ACTIONS: &str = include_str!("../../../scripts/areadox-overlays.js
 
 fn actions_for(overlay: &str) -> &'static [&'static str] {
     match overlay {
-        "alert-overlay" => &["Alerts speichern", "Alerts Chat"],
+        "alert-overlay" => &["Alerts speichern", "Alerts Chat", "Alerts Eigene"],
         "shoutout-overlay" => &["Shoutout"],
         "werbe-overlay" => &["Werbung speichern"],
         "subathon-overlay" => &["Subathon Bus"],
@@ -686,6 +700,9 @@ fn add_actions(core: &CoreRef, overlay: &str) -> ApiResult<Vec<String>> {
             continue;
         }
         core.store.put_action(&action)?;
+        let _ = core
+            .store
+            .set_global(&format!("__mitgeliefert_{}", action.id), json!(true), true);
         added.push(name.to_string());
     }
     for c in bundle["commands"].as_array().into_iter().flatten() {

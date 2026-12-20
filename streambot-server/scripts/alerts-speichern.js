@@ -29,8 +29,9 @@ function soundName(name) {
 
 const sounds = () => CPH.ListFiles(SOUNDORDNER, ENDUNGEN);
 
+const istEigen = typ => /^eigen_[a-z0-9_-]{1,40}$/.test(typ);
 function bildOrdner(typ) {
-  if (!TYPEN.includes(typ)) throw new Error('Unbekannte Alert-Art: ' + typ);
+  if (!TYPEN.includes(typ) && !istEigen(typ)) throw new Error('Unbekannte Alert-Art: ' + typ);
   return ORDNER + '/alerts/' + typ;
 }
 function bildDatei(name) {
@@ -90,8 +91,9 @@ function execute() {
       }
       case 'test': {
         const typ = arg('alertTyp');
-        if (!TYPEN.includes(typ)) throw new Error('Unbekannte Alert-Art: ' + typ);
+        if (!TYPEN.includes(typ) && !istEigen(typ)) throw new Error('Unbekannte Alert-Art: ' + typ);
         const t = { areadox: 'alert', test: true, type: typ, user: arg('alertName') || 'TestUser' };
+        if (arg('alertNachricht')) t.nachricht = arg('alertNachricht');
         const anzahl = parseInt(arg('alertAnzahl'), 10);
         if (!isNaN(anzahl)) t.amount = anzahl;
         if (arg('alertEmpfaenger')) t.recipient = arg('alertEmpfaenger');

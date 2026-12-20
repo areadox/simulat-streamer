@@ -388,7 +388,13 @@
     }
   }
 
+  // Eigene Alerts heißen eigen_<id>, stehen nur in alerts.json und erben das Aussehen vom Follow-Alert
+  const istEigen = name => /^eigen_[a-z0-9_-]+$/.test(String(name || ''));
   function typ(name) {
+    if (istEigen(name)) {
+      const e = CFG.alerts && CFG.alerts[name];
+      return e ? Object.assign({}, STANDARD.alerts.follow, { chat: '' }, e) : null;
+    }
     if (!STANDARD.alerts[name]) return null;
     return Object.assign({}, STANDARD.alerts[name], (CFG.alerts && CFG.alerts[name]) || {});
   }
@@ -432,7 +438,7 @@
   let busy = false;
 
   function enqueue(a) {
-    if (!a || !STANDARD.alerts[a.type]) return;
+    if (!a || (!STANDARD.alerts[a.type] && !istEigen(a.type))) return;
     if (!a.test && OFF.includes(a.type)) return;
     a.user = a.user || 'ANONYMOUS';
     queue.push(a);
@@ -448,7 +454,8 @@
     await ladeCfg();
     const t = typ(a.type);
     if (!t || (t.aktiv === false && !a.test)) return next();   // ausgeschaltet → überspringen
-    await ladeBilder(a.type, t);
+    // Profilbild (z. B. VIP-Begrüßung) ersetzt das eigene Bild, wenn der Alert das möchte
+    await ladeBilder(a.type, a.bild && t.avatar !== false && /^https:\/\//.test(a.bild) ? Object.assign({}, t, { bild: a.bild }) : t);
     if (meiner !== lauf) return;
     showAlert(a, t);
   }
@@ -883,6 +890,7 @@
           recipient: t.recipient || null,
           amount: t.amount ? (String(t.type).toLowerCase() === 'spende' ? betrag(t.amount, t.currency || 'EUR') : parseInt(t.amount, 10)) : null,
           nachricht: t.nachricht || t.message || '',
+          bild: typeof t.bild === 'string' ? t.bild : null,
           tier: t.tier === 'prime' ? 'prime' : (t.tier ? parseInt(t.tier, 10) : null),
           test: !!t.test
         });
@@ -977,7 +985,7 @@
       vorschauCfg = d.cfg;
       vorschauTon = !!d.ton;
       abbrechen();
-      enqueue(Object.assign({ type: d.alert, test: true }, d.daten || DEMO[d.alert] || {}));
+      enqueue(Object.assign({ type: d.alert, test: true }, d.daten || DEMO[d.alert] || { user: 'NightCityRunner', nachricht: 'Hallo zusammen!' }));
     });
   } else {
     ladeCfg();
