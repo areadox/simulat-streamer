@@ -1744,9 +1744,14 @@ async function ladeGruppen() {
   const mitglieder = await op('groups.members', { group: aktuelleGruppe });
   box.className = 'editor';
   box.innerHTML = `<h2>${esc(aktuelleGruppe)}</h2>
-    <form id="gruppe-add" class="knoepfe"><input name="user" placeholder="Login-Name (mehrere mit Komma)"><button class="primaer">Hinzufügen</button>
+    <form id="gruppe-add" class="knoepfe"><div class="zs-feld"><input name="user" autocomplete="off" placeholder="Zuschauer suchen oder Login eintippen (mehrere mit Komma)"><ul class="zs-liste" hidden></ul></div><button class="primaer">Hinzufügen</button>
       <button type="button" id="gruppe-del" class="gefahr">Gruppe löschen</button></form>
     <ul class="liste">${mitglieder.map(m => `<li><span>${esc(m)}</span><button data-mdel="${esc(m)}" class="gefahr">✕</button></li>`).join('') || '<li class="hinweis">Noch niemand in dieser Gruppe</li>'}</ul>`;
+  zuschauerSuche($('#gruppe-add [name=user]'), mitglieder, versuch(async login => {
+    await op('groups.add', { group: aktuelleGruppe, user: login });
+    toast(`${login} ist jetzt in „${aktuelleGruppe}“`);
+    ladeGruppen();
+  }));
   $('#gruppe-add').onsubmit = versuch(async e => {
     e.preventDefault();
     for (const u of e.target.user.value.split(/[,\s]+/).filter(Boolean)) await op('groups.add', { group: aktuelleGruppe, user: u });
@@ -1760,6 +1765,43 @@ async function ladeGruppen() {
     await op('groups.remove', { group: aktuelleGruppe, user: b.dataset.mdel }); ladeGruppen();
   }));
 }
+// Auswahlliste mit Suche über die Zuschauer, die der Server schon kennt (aus dem Chat)
+function zuschauerSuche(inp, ausser, waehle) {
+  const liste = inp.parentElement.querySelector('.zs-liste');
+  const schon = new Set((ausser || []).map(x => String(x).toLowerCase()));
+  let treffer = [], aktiv = -1, timer, lauf = 0;
+  const zeige = () => {
+    liste.hidden = !treffer.length;
+    liste.innerHTML = treffer.map((v, i) => `<li data-i="${i}" class="${i === aktiv ? 'aktiv' : ''}"><span>${esc(v.display || v.login)}${v.display && v.display.toLowerCase() !== v.login ? ` <small class="hinweis">${esc(v.login)}</small>` : ''}</span><small class="hinweis">${v.lastSeen ? 'zuletzt ' + datum(v.lastSeen) : ''}</small></li>`).join('');
+    liste.querySelectorAll('li').forEach(li => li.onmousedown = ev => { ev.preventDefault(); nimm(treffer[Number(li.dataset.i)]); });
+  };
+  const nimm = v => { if (!v) return; inp.value = ''; treffer = []; zeige(); waehle(v.login); };
+  const suche = async () => {
+    const q = inp.value.split(',').pop().trim();
+    const n = ++lauf;
+    const r = await op('points.top', { count: 30, sort: 'last_seen', search: q }).catch(() => []);
+    if (n !== lauf) return;
+    treffer = r.filter(v => !schon.has(String(v.login).toLowerCase())).slice(0, 12);
+    aktiv = treffer.length ? 0 : -1;
+    if (!treffer.length && q && document.activeElement === inp) {
+      liste.hidden = false;
+      liste.innerHTML = '<li class="hinweis leer">Kein bekannter Zuschauer. Mit Enter trotzdem hinzufügen.</li>';
+      return;
+    }
+    zeige();
+  };
+  inp.oninput = () => { clearTimeout(timer); timer = setTimeout(suche, 150); };
+  inp.onfocus = suche;
+  inp.onblur = () => setTimeout(() => { liste.hidden = true; }, 150);
+  inp.onkeydown = ev => {
+    if (liste.hidden || !treffer.length) return;
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); aktiv = (aktiv + 1) % treffer.length; zeige(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); aktiv = (aktiv - 1 + treffer.length) % treffer.length; zeige(); }
+    else if (ev.key === 'Enter' && aktiv >= 0 && !inp.value.includes(',')) { ev.preventDefault(); nimm(treffer[aktiv]); }
+    else if (ev.key === 'Escape') { liste.hidden = true; }
+  };
+}
+
 $('#gruppe-neu').onclick = versuch(async () => {
   const r = await formDialog('Neue Gruppe', [{ name: 'name', label: 'Name der Gruppe (z. B. Stammzuschauer)' }], {});
   if (!r || !r.name.trim()) return;

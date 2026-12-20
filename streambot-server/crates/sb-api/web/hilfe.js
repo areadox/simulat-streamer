@@ -333,6 +333,7 @@ const Wiki = (() => {
 
     { id: 'gruppen', gruppe: 'Community', titel: 'Nutzergruppen', text: `
       <p>Gruppen sind Listen von Zuschauern, z. B. „Stammzuschauer“, „Mitspieler“ oder „kein Shoutout“. Tab <i>Community → Nutzergruppen</i>.</p>
+      <p>Beim Hinzufügen zeigt das Feld eine Auswahlliste mit Suche über alle Zuschauer, die der Server aus dem Chat kennt (die zuletzt aktiven zuerst). Mit den Pfeiltasten wählen und Enter drücken. Wer noch nie geschrieben hat, kann trotzdem per Login-Name eingetragen werden.</p>
       <p>Abfragen in Actions mit der Funktion ${c('groups.has')} (Ergebnis in ein Argument, dann <i>Wenn … ist gleich true</i>) oder im Skript:</p>
       ${block('function execute() {\n  if (CPH.UserInGroup(args.userName, "Stammzuschauer")) {\n    CPH.SendMessage("Willkommen zurück, " + args.user + " ❤");\n  }\n  return true;\n}')}
       <p>Nutzer aufnehmen geht auch per Action, z. B. als Kanalpunkte-Belohnung: ${c('CPH.AddUserToGroup(args.userName, "Mitspieler")')}.</p>` },
