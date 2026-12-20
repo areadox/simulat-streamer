@@ -254,7 +254,7 @@ const Wiki = (() => {
       <p>Unter den Karten liegt <b>Alle Overlays zusammen</b>. Dort klickst du auf <b>Adresse für OBS kopieren</b> und fügst sie in OBS als <i>eine</i> Browserquelle mit 1920 × 1080 ein. Darin laufen alle Overlays gleichzeitig, die einzelnen Overlay-Quellen brauchst du dann nicht mehr.</p>
       <ul>
         <li>Mit <b>Vorschau starten</b> siehst du alle Overlays im Testmodus übereinander.</li>
-        <li>Oben ein Overlay anklicken, dann in der Vorschau mit der Maus <b>verschieben</b>, mit dem <b>Mausrad</b> die Größe ändern, oder X, Y und Größe eintippen.</li>
+        <li>Oben ein Overlay anklicken, dann in der Vorschau mit der Maus <b>verschieben</b>, an der <b>Ecke unten rechts ziehen</b>, um die Größe zu ändern, oder X, Y und Größe eintippen.</li>
         <li>Mit dem Häkchen schaltest du ein Overlay ganz aus.</li>
         <li>Alles wird sofort gespeichert. OBS übernimmt es nach ein paar Sekunden von selbst.</li>
       </ul>

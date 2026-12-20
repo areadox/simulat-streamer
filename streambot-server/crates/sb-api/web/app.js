@@ -1545,6 +1545,13 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
       r.hidden = !e.an || e.unsichtbar;
       r.style.transform = `scale(${k()}) translate(${e.x}px, ${e.y}px) scale(${e.groesse / 100})`;
     }
+    const g = $('#ov-ecke');
+    if (g && e) {
+      g.hidden = !e.an || e.unsichtbar;
+      // Liegt die Ecke außerhalb der Vorschau, bleibt der Anfasser am Rand greifbar.
+      g.style.left = Math.max(8, Math.min(buehne.clientWidth - 8, (e.x + 1920 * e.groesse / 100) * k())) + 'px';
+      g.style.top = Math.max(8, Math.min(buehne.clientHeight - 8, (e.y + 1080 * e.groesse / 100) * k())) + 'px';
+    }
   };
   const zeichneWahl = () => {
     wahl.innerHTML = ebenen.map((e, i) => `<div class="ov-chip ${i === gewaehlt ? 'gewaehlt' : ''}" data-wahl="${i}">
@@ -1554,9 +1561,9 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
     $('#ov-gesamt-felder').innerHTML = e && !e.unsichtbar ? `<b>${esc(e.name)}</b>
       <label>X <input type="number" step="10" data-feld="x" value="${e.x}"></label>
       <label>Y <input type="number" step="10" data-feld="y" value="${e.y}"></label>
-      <label>Größe % <input type="number" min="20" max="300" step="5" data-feld="groesse" value="${e.groesse}"></label>
+      <label>Größe % <input type="number" min="20" max="300" step="1" data-feld="groesse" value="${e.groesse}"></label>
       <button class="klein" id="ov-zurueck">Zurücksetzen</button>
-      <span class="hinweis">In der Vorschau ziehen = verschieben, Mausrad = Größe</span>` : '';
+      <span class="hinweis">In der Vorschau ziehen = verschieben, Ecke unten rechts ziehen = Größe</span>` : '';
     wahl.querySelectorAll('[data-wahl]').forEach(c => c.onclick = ev => {
       if (ev.target.matches('input')) return;
       if (ebenen[Number(c.dataset.wahl)].unsichtbar) return;
@@ -1597,34 +1604,40 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
     const r = document.createElement('div');
     r.id = 'ov-auswahl';
     buehne.appendChild(r);
+    const ecke = document.createElement('div');
+    ecke.id = 'ov-ecke';
+    ecke.title = 'Ziehen, um die Größe zu ändern';
+    buehne.appendChild(ecke);
     zeichneLage();
     $('#ov-gesamt-los').textContent = '↻ Neu starten';
   };
 
-  // Ziehen und Mausrad auf der Bühne verändern das gewählte Overlay
+  // Ziehen verschiebt das gewählte Overlay, Ziehen an der Ecke ändert die Größe
   let zug = null;
   buehne.onpointerdown = ev => {
     const e = ebenen[gewaehlt];
     if (!e || !buehne.querySelector('iframe')) return;
-    zug = { x0: ev.clientX, y0: ev.clientY, x: e.x, y: e.y };
+    zug = { x0: ev.clientX, y0: ev.clientY, x: e.x, y: e.y, ecke: ev.target.id === 'ov-ecke' };
     buehne.setPointerCapture(ev.pointerId);
     ev.preventDefault();
   };
   buehne.onpointermove = ev => {
     if (!zug) return;
     const e = ebenen[gewaehlt];
-    e.x = Math.round(zug.x + (ev.clientX - zug.x0) / k());
-    e.y = Math.round(zug.y + (ev.clientY - zug.y0) / k());
+    if (zug.ecke) {
+      // Größe so, dass die Ecke unter der Maus liegt (Seitenverhältnis bleibt)
+      const r = buehne.getBoundingClientRect();
+      const bx = (ev.clientX - r.left - buehne.clientLeft) / k() - e.x;
+      const by = (ev.clientY - r.top - buehne.clientTop) / k() - e.y;
+      const g = Math.max(bx / 1920, by / 1080) * 100;
+      e.groesse = Math.round(Math.max(20, Math.min(300, g)) * 10) / 10;
+    } else {
+      e.x = Math.round(zug.x + (ev.clientX - zug.x0) / k());
+      e.y = Math.round(zug.y + (ev.clientY - zug.y0) / k());
+    }
     zeichneLage(); felderAktualisieren();
   };
   buehne.onpointerup = buehne.onpointercancel = () => { if (zug) { zug = null; speichern(); } };
-  buehne.onwheel = ev => {
-    const e = ebenen[gewaehlt];
-    if (!e || !buehne.querySelector('iframe')) return;
-    ev.preventDefault();
-    e.groesse = Math.max(20, Math.min(300, e.groesse + (ev.deltaY < 0 ? 5 : -5)));
-    zeichneLage(); felderAktualisieren(); speichern();
-  };
 
   if (!zeigeGesamtvorschau.beobachter) {
     zeigeGesamtvorschau.beobachter = new ResizeObserver(() => zeigeGesamtvorschau.neu && zeigeGesamtvorschau.neu());
