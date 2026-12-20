@@ -1721,8 +1721,22 @@ async function ladeOverlays() {
     const url = overlayUrl(d.path);
     const einst = istEinst(d.path);
     return `<tr><td><b>${esc(d.path)}</b>${einst ? '<br><span class="hinweis">Einstellseite: im Browser öffnen, nicht in OBS</span>' : ''}</td>
-      <td class="ov-aktionen">${einst ? '' : `<button class="primaer klein" data-kopie="${esc(url)}">Adresse kopieren</button> `}<a class="knopf klein" href="${esc(url)}" target="_blank" rel="noopener">${einst ? 'Öffnen' : 'Vorschau'}</a></td></tr>`;
+      <td class="ov-aktionen">${einst ? '' : `<button class="primaer klein" data-kopie="${esc(url)}">Adresse kopieren</button> `}<a class="knopf klein" href="${esc(url)}" target="_blank" rel="noopener">${einst ? 'Öffnen' : 'Vorschau'}</a> <button class="gefahr klein" data-seite-weg="${esc(d.path)}">Löschen</button></td></tr>`;
   }).join('') : '<tr><td colspan="2" class="hinweis">Noch keine eigenen Overlays. Unten kannst du welche hochladen.</td></tr>';
+  // Eigene Seite löschen: liegt sie allein in einem Ordner, geht der ganze Ordner (Bilder, Sounds …) mit
+  $('#overlay-seiten').querySelectorAll('[data-seite-weg]').forEach(b => b.onclick = versuch(async () => {
+    const pfad = b.dataset.seiteWeg;
+    const ordner = pfad.includes('/') ? pfad.slice(0, pfad.lastIndexOf('/') + 1) : '';
+    const allein = ordner && !seiten.some(d => d.path !== pfad && d.path.startsWith(ordner));
+    const inhalt = allein ? dateien.filter(d => d.path.startsWith(ordner)).length : 1;
+    const frage = allein
+      ? `Overlay „${pfad}“ löschen?\n\nDer Ordner „${ordner.slice(0, -1)}“ mit ${inhalt} ${inhalt === 1 ? 'Datei' : 'Dateien'} wird mitgelöscht.`
+      : `Overlay „${pfad}“ löschen?`;
+    if (!confirm(frage)) return;
+    await api('DELETE', 'files?path=' + encodeURIComponent(allein ? ordner.slice(0, -1) : pfad));
+    toast('Gelöscht. Falls es in OBS als eigene Browserquelle eingetragen war, dort auch entfernen.');
+    await ladeOverlays();
+  }));
   document.querySelectorAll('#overlays [data-kopie]').forEach(b => b.onclick = versuch(async () => {
     await kopieren(b.dataset.kopie); toast('Adresse kopiert, jetzt in OBS als Browserquelle einfügen');
   }));
@@ -1763,7 +1777,8 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
     if (v) ebenen.push(Object.assign({}, v, { an: e.an !== false, x: Number(e.x) || 0, y: Number(e.y) || 0, groesse: Number(e.groesse) || 100 }));
   }
   for (const v of verfuegbar) if (!ebenen.some(e => e.pfad === v.pfad)) ebenen.push(Object.assign({}, v, { an: !v.eigen, x: 0, y: 0, groesse: 100 }));
-  const neuDazu = ebenen.some(e => !gespeichert.some(g => g.pfad === e.pfad));
+  // neu dazugekommen oder gelöscht: gespeicherte Szene gleich anpassen
+  const neuDazu = ebenen.some(e => !gespeichert.some(g => g.pfad === e.pfad)) || gespeichert.some(g => !ebenen.some(e => e.pfad === g.pfad));
 
   const buehne = $('#ov-buehne');
   const wahl = $('#ov-gesamt-wahl');
