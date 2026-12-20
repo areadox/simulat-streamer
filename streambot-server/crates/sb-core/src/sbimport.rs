@@ -129,6 +129,24 @@ fn entry(action: SubAction) -> SubActionEntry {
     }
 }
 
+/// Nutzer für VIP/Mod/Bann/Raid: SB speichert ihn je nach Version unter verschiedenen Namen.
+/// Leer heißt in Streamer.bot „der auslösende Nutzer“.
+fn nutzer(v: &Value) -> String {
+    [
+        "userLogin",
+        "userName",
+        "user",
+        "login",
+        "targetUser",
+        "targetUserName",
+        "channel",
+    ]
+    .iter()
+    .map(|k| s(v, k))
+    .find(|x| !x.trim().is_empty())
+    .unwrap_or_else(|| "%userName%".into())
+}
+
 fn call(op: &str, params: Value) -> SubAction {
     SubAction::Call {
         op: op.into(),
@@ -522,6 +540,18 @@ fn convert_one(v: &Value, cx: &Ctx, w: &mut Vec<String>, st: &mut Stats) -> Vec<
             json!({ "user": s(v, "userLogin"), "duration": n(v, "duration"), "reason": s(v, "reason") }),
         ),
         29 => call("twitch.shoutout", json!({ "login": s(v, "userLogin") })),
+        500 => call("twitch.raid", json!({ "user": nutzer(v) })),
+        501 => call("twitch.cancelRaid", json!({})),
+        502 => call("twitch.addVip", json!({ "user": nutzer(v) })),
+        503 => call("twitch.removeVip", json!({ "user": nutzer(v) })),
+        504 => call("twitch.addModerator", json!({ "user": nutzer(v) })),
+        505 => call("twitch.removeModerator", json!({ "user": nutzer(v) })),
+        510 => call("twitch.clearChat", json!({})),
+        511 => call(
+            "twitch.ban",
+            json!({ "user": nutzer(v), "reason": s(v, "reason") }),
+        ),
+        512 | 513 => call("twitch.unban", json!({ "user": nutzer(v) })),
         // ---- OBS ----
         34 => call("obs.setScene", json!({ "scene": s(v, "sceneName") })),
         30 => {
@@ -1044,6 +1074,44 @@ mod tests {
         assert_eq!(c.commands, vec!["!hallo", "!hi"]);
         assert_eq!(c.permission, Permission::Moderator);
         assert_eq!(c.user_cooldown, 10);
+    }
+
+    #[test]
+    fn vip_und_mod() {
+        let mut w = Vec::new();
+        let mut st = Stats {
+            steps: 0,
+            converted: 0,
+            csharp: 0,
+            csharp_ok: 0,
+        };
+        let leer = HashMap::new();
+        let keine = |_: &str| None;
+        let cx = Ctx {
+            queues: &leer,
+            commands: &leer,
+            timers: &leer,
+            actions: &leer,
+            translate: &keine,
+        };
+        let r = convert_one(&json!({"type": 502, "enabled": true}), &cx, &mut w, &mut st);
+        match &r[0].action {
+            SubAction::Call { op, params, .. } => {
+                assert_eq!(op, "twitch.addVip");
+                assert_eq!(params["user"], "%userName%");
+            }
+            _ => panic!("kein Call"),
+        }
+        let r = convert_one(
+            &json!({"type": 505, "userLogin": "bob"}),
+            &cx,
+            &mut w,
+            &mut st,
+        );
+        assert!(
+            matches!(&r[0].action, SubAction::Call { op, params, .. } if op == "twitch.removeModerator" && params["user"] == "bob")
+        );
+        assert!(w.is_empty(), "{w:?}");
     }
 
     #[test]
