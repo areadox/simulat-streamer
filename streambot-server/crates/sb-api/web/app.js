@@ -1531,7 +1531,8 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
 
   // Bühne pixelgenau 16:9: Breite ein Vielfaches von 16, Höhe genau 9/16 davon.
   const groesseSetzen = () => {
-    const platz = buehne.parentElement.clientWidth - 2;
+    const eltern = buehne.parentElement, cs = getComputedStyle(eltern);
+    const platz = eltern.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
     const b = Math.max(320, Math.floor(platz / 16) * 16);
     if (buehne.clientWidth !== b) { buehne.style.width = b + 'px'; buehne.style.height = (b / 16 * 9) + 'px'; }
   };
