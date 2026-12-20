@@ -386,10 +386,13 @@ $('#sb-import-knopf').onclick = () => {
     const meta = r.meta || {};
     const zeilen = r.report.map((a, i) => {
       const anteil = a.steps ? Math.round(a.converted / a.steps * 100) : 100;
-      const klasse = a.csharp || a.converted < a.steps ? 'teil' : 'voll';
+      const klasse = a.csharp > a.csharpOk || a.converted < a.steps ? 'teil' : 'voll';
+      const cs = !a.csharp ? '' : a.csharpOk === a.csharp
+        ? `<br><span class="hinweis">${a.csharp}× C#-Code, automatisch übersetzt</span>`
+        : `<br><span class="hinweis">${a.csharp}× C#-Code, ${a.csharpOk ? a.csharpOk + ' davon ' : ''}${a.csharp - a.csharpOk} von Hand prüfen</span>`;
       return `<tr><td><input type="checkbox" data-sbi="${i}" checked></td>
         <td><b>${esc(a.name)}</b>${a.group ? `<br><span class="hinweis">${esc(a.group)}</span>` : ''}${a.exists ? '<br><span class="marke-warn">gibt es schon</span>' : ''}</td>
-        <td>${a.triggers}</td><td class="${klasse}">${a.converted} von ${a.steps}${a.steps ? ` (${anteil} %)` : ''}${a.csharp ? `<br><span class="hinweis">${a.csharp}× C#-Code</span>` : ''}</td>
+        <td>${a.triggers}</td><td class="${klasse}">${a.converted} von ${a.steps}${a.steps ? ` (${anteil} %)` : ''}${cs}</td>
         <td>${a.warnings.length ? `<details><summary>${a.warnings.length} Hinweis${a.warnings.length > 1 ? 'e' : ''}</summary><ul>${a.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : '<span class="ok">alles übernommen</span>'}</td></tr>`;
     }).join('');
     const extra = [
@@ -404,7 +407,7 @@ $('#sb-import-knopf').onclick = () => {
     s2.innerHTML = `${meta.name ? `<p><b>${esc(meta.name)}</b>${meta.author ? ' von ' + esc(meta.author) : ''}${meta.version ? ' · Version ' + esc(meta.version) : ''}${meta.description ? `<br><span class="hinweis">${esc(meta.description)}</span>` : ''}</p>` : ''}
       <div class="sbi-tabelle"><table class="tabelle"><thead><tr><th></th><th>Action</th><th>Trigger</th><th>Schritte übernommen</th><th>Hinweise</th></tr></thead><tbody>${zeilen}</tbody></table></div>
       ${extra}
-      <p class="hinweis">Was es hier noch nicht gibt, landet als ausgeschalteter Kommentar in der Action. C#-Code bleibt als Kommentar in einem ausgeschalteten Skript-Schritt stehen und muss in JavaScript übersetzt werden.</p>
+      <p class="hinweis">Was es hier noch nicht gibt, landet als ausgeschalteter Kommentar in der Action. C#-Code wird automatisch nach JavaScript übersetzt. Klappt das nicht vollständig, bleibt der Skript-Schritt ausgeschaltet und die Stellen zum Prüfen stehen oben im Code.</p>
       ${gibtsSchon ? '<label><input type="checkbox" id="sbi-ueberschreiben"> Vorhandene mit gleichem Namen überschreiben (sonst werden sie übersprungen)</label>' : ''}
       <div class="knoepfe" style="margin-top:10px"><button id="sbi-los" class="primaer">Übernehmen</button><button id="sbi-zurueck">Zurück</button><button id="sbi-zu2">Abbrechen</button></div>`;
     q('#sbi-zurueck').onclick = () => { s2.hidden = true; q('#sbi-schritt1').hidden = false; };

@@ -19,6 +19,15 @@ use uuid::Uuid;
 /// Größte entpackte Datenmenge (Schutz vor „Zip-Bomben“).
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
 
+/// Ergebnis der Übersetzung eines C#-Skripts nach JavaScript.
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct CsTranslation {
+    pub code: String,
+    pub warnings: Vec<String>,
+    /// fehlerfrei übersetzt und von JavaScript akzeptiert → Schritt einschalten
+    pub ok: bool,
+}
+
 /// Bericht zu einer Action.
 #[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +38,8 @@ pub struct ActionReport {
     pub steps: usize,
     pub converted: usize,
     pub csharp: usize,
+    /// davon automatisch und fehlerfrei nach JavaScript übersetzt
+    pub csharp_ok: usize,
     pub warnings: Vec<String>,
     /// Gibt es schon eine Action mit dieser ID oder diesem Namen?
     pub exists: bool,
@@ -145,12 +156,14 @@ struct Ctx<'a> {
     commands: &'a HashMap<String, String>,
     timers: &'a HashMap<String, String>,
     actions: &'a HashMap<String, String>,
+    translate: &'a dyn Fn(&str) -> Option<CsTranslation>,
 }
 
 struct Stats {
     steps: usize,
     converted: usize,
     csharp: usize,
+    csharp_ok: usize,
 }
 
 fn sorted(list: &[Value]) -> Vec<&Value> {
@@ -561,19 +574,48 @@ fn convert_one(v: &Value, cx: &Ctx, w: &mut Vec<String>, st: &mut Stats) -> Vec<
             let src = base64::engine::general_purpose::STANDARD
                 .decode(s(v, "byteCode"))
                 .map(|b| String::from_utf8_lossy(&b).to_string())
-                .unwrap_or_default();
+                .unwrap_or_default()
+                .replace("\r\n", "\n");
             let name = s(v, "name");
-            w.push(format!(
-                "C#-Code{} muss in JavaScript übersetzt werden (Schritt ist ausgeschaltet, der Originalcode steht drin)",
-                if name.is_empty() { String::new() } else { format!(" „{name}“") }
-            ));
-            let code = format!(
-                "// Aus Streamer.bot übernommen. Der C#-Code unten muss noch in JavaScript\n// übersetzt werden, danach den Schritt einschalten. Hilfe: Wiki → Skripte.\n\nfunction execute() {{\n  return true;\n}}\n\n/* ---- Original (C#) ----\n{}\n*/\n",
-                src.replace("*/", "* /").replace("\r\n", "\n")
+            let label = if name.is_empty() {
+                String::new()
+            } else {
+                format!(" „{name}“")
+            };
+            let original = format!(
+                "\n/* ---- Original (C#) ----\n{}\n*/\n",
+                src.replace("*/", "* /")
             );
+            let (code, step_on) = match (cx.translate)(&src) {
+                Some(t) if t.ok => {
+                    st.csharp_ok += 1;
+                    (t.code + &original, enabled)
+                }
+                Some(t) => {
+                    w.push(format!(
+                        "C#-Code{label} nur teilweise übersetzt (Schritt ist ausgeschaltet): {}",
+                        t.warnings.join("; ")
+                    ));
+                    (t.code + &original, false)
+                }
+                None => {
+                    w.push(format!(
+                        "C#-Code{label} muss in JavaScript übersetzt werden (Schritt ist ausgeschaltet, der Originalcode steht drin)"
+                    ));
+                    (
+                        format!(
+                            "// Aus Streamer.bot übernommen. Der C#-Code unten muss noch in JavaScript\n// übersetzt werden, danach den Schritt einschalten. Hilfe: Wiki → Skripte.\n\nfunction execute() {{\n  return true;\n}}\n{original}"
+                        ),
+                        false,
+                    )
+                }
+            };
+            if step_on {
+                st.converted += 1;
+            }
             return vec![SubActionEntry {
                 id: Uuid::new_v4(),
-                enabled: false,
+                enabled: step_on,
                 action: SubAction::Script {
                     code,
                     name: if name.is_empty() {
@@ -811,7 +853,11 @@ fn convert_timer(v: &Value) -> Timer {
 }
 
 /// Export übersetzen. `known` prüft, ob es ein Ereignis (`Quelle.Typ`) hier gibt.
-pub fn convert(root: &Value, known: &dyn Fn(&str) -> bool) -> Result<Imported> {
+pub fn convert(
+    root: &Value,
+    known: &dyn Fn(&str) -> bool,
+    translate: &dyn Fn(&str) -> Option<CsTranslation>,
+) -> Result<Imported> {
     // Export (data.actions) oder actions.json (actions direkt)
     let data = root.get("data").filter(|d| d.is_object()).unwrap_or(root);
     if data.get("actions").is_none() && data.get("commands").is_none() {
@@ -856,6 +902,7 @@ pub fn convert(root: &Value, known: &dyn Fn(&str) -> bool) -> Result<Imported> {
         commands: &cmd_names,
         timers: &timer_names,
         actions: &action_names,
+        translate,
     };
 
     let mut actions = Vec::new();
@@ -866,6 +913,7 @@ pub fn convert(root: &Value, known: &dyn Fn(&str) -> bool) -> Result<Imported> {
             steps: 0,
             converted: 0,
             csharp: 0,
+            csharp_ok: 0,
         };
         // v3/v10: Sub-Actions unter „actions“
         let subs = if a.get("subActions").is_some() {
@@ -902,6 +950,7 @@ pub fn convert(root: &Value, known: &dyn Fn(&str) -> bool) -> Result<Imported> {
             steps: st.steps,
             converted: st.converted,
             csharp: st.csharp,
+            csharp_ok: st.csharp_ok,
             warnings: w,
             exists: false,
         });
@@ -953,7 +1002,7 @@ mod tests {
             "timers":[]}}}}"#
         );
         let v = decode(&pack(&json)).unwrap();
-        let r = convert(&v, &|k| k == "Twitch.Follow").unwrap();
+        let r = convert(&v, &|k| k == "Twitch.Follow", &|_| None).unwrap();
         assert_eq!(r.actions.len(), 1);
         let a = &r.actions[0];
         assert_eq!(a.queue.as_deref(), Some("Alerts"));

@@ -245,6 +245,7 @@ const ActionEditor = (() => {
     if (!typ) inhalt = `<p class="hinweis">Unbekannter Typ – bitte in der JSON-Ansicht bearbeiten.</p>`;
     else if (s.type === 'call') inhalt = callHtml(s, pfad);
     else inhalt = typ.felder.map(f => feldHtml(s, f, pfad)).join('');
+    if (s.type === 'script') inhalt += `<div class="ae-breit"><button data-ae="csharp" title="C#-Code aus Streamer.bot nach JavaScript übersetzen">C# aus Streamer.bot einfügen …</button></div>`;
     const listen = typ && typ.listen ? typ.listen.map(([k, t]) => `<div class="ae-unter"><div class="ae-unter-titel">${t}</div>${listeHtml(s[k] || [], pfad + '.' + k)}</div>`).join('') : '';
     return `<div class="ae-karte ${s.enabled === false ? 'aus' : ''} ae-typ-${esc(s.type)}" data-sub="${pfad}">
       <div class="ae-kopf">
@@ -366,12 +367,56 @@ const ActionEditor = (() => {
       return zeichne();
     }
     if (was === 'sub-neu') return neuerSchritt(b.closest('[data-liste]').dataset.liste);
+    if (was === 'csharp') return csharpDialog(hole(karte.dataset.sub));
     const [liste, i] = listeUndIndex(karte.dataset.sub);
     if (was === 'sub-weg') liste.splice(i, 1);
     if (was === 'kopie') liste.splice(i + 1, 0, neueIds(structuredClone(liste[i])));
     if (was === 'hoch' && i > 0) [liste[i - 1], liste[i]] = [liste[i], liste[i - 1]];
     if (was === 'runter' && i < liste.length - 1) [liste[i + 1], liste[i]] = [liste[i], liste[i + 1]];
     zeichne();
+  }
+
+  // C#-Code aus Streamer.bot einfügen und nach JavaScript übersetzen
+  function csharpDialog(s) {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dialog cs-dialog';
+    dlg.innerHTML = `<h2>C#-Code aus Streamer.bot übersetzen</h2>
+      <p class="hinweis">In Streamer.bot den Schritt „Execute C# Code“ öffnen, den ganzen Code kopieren und hier einfügen. Der Server übersetzt ihn nach JavaScript.</p>
+      <textarea id="cs-ein" class="ae-code" rows="12" spellcheck="false" placeholder="using System;&#10;&#10;public class CPHInline&#10;{&#10;    public bool Execute()&#10;    { … }&#10;}"></textarea>
+      <div id="cs-ergebnis" hidden></div>
+      <div class="knoepfe" style="margin-top:10px">
+        <button id="cs-los" class="primaer">Übersetzen</button>
+        <button id="cs-ok" class="primaer" hidden>Übernehmen</button>
+        <button id="cs-zu">Abbrechen</button>
+      </div>`;
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    dlg.addEventListener('close', () => dlg.remove());
+    const q = x => dlg.querySelector(x);
+    let ergebnis = null;
+    q('#cs-zu').onclick = () => dlg.close();
+    q('#cs-los').onclick = versuch(async () => {
+      const code = q('#cs-ein').value;
+      if (!code.trim()) throw new Error('Bitte zuerst den C#-Code einfügen');
+      ergebnis = await api('POST', 'script/csharp', { code });
+      ergebnis.original = code;
+      const e = q('#cs-ergebnis');
+      e.hidden = false;
+      e.innerHTML = (ergebnis.ok
+        ? '<p class="ok">Vollständig übersetzt – der Schritt kann so laufen.</p>'
+        : `<p class="marke-warn">Nur teilweise übersetzt. Bitte diese Stellen von Hand anpassen; der Schritt wird beim Übernehmen ausgeschaltet:</p><ul class="hinweis">${ergebnis.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`)
+        + `<textarea class="ae-code" rows="12" readonly spellcheck="false">${esc(ergebnis.code)}</textarea>`;
+      q('#cs-ok').hidden = false;
+      q('#cs-los').classList.remove('primaer');
+    });
+    q('#cs-ok').onclick = () => {
+      if (!ergebnis) return;
+      s.code = ergebnis.code + '\n/* ---- Original (C#) ----\n' + ergebnis.original.replaceAll('*/', '* /') + '\n*/\n';
+      if (!ergebnis.ok) s.enabled = false;
+      dlg.close();
+      zeichne();
+      toast(ergebnis.ok ? 'Übersetzt und übernommen. Speichern nicht vergessen.' : 'Übernommen, Schritt ist ausgeschaltet – bitte erst prüfen.');
+    };
   }
 
   function neueIds(s) {

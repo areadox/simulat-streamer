@@ -199,7 +199,17 @@ const Wiki = (() => {
         <li>Jede Funktion aus ${link('funktionen', 'Funktionen')} erreichst du mit ${c('CPH.Call("name", {…})')}.</li>
         <li>Dateien nur im eigenen Dateiordner (${c('CPH.ReadFile')}, ${c('CPH.WriteFile')}).</li>
       </ul>
-      <p>Alle Befehle stehen unter ${link('cph', 'CPH-Befehle')}.</p>` },
+      <p>Alle Befehle stehen unter ${link('cph', 'CPH-Befehle')}.</p>
+      <h3>C#-Code aus Streamer.bot übernehmen</h3>
+      <p>Im Skript-Schritt auf <b>C# aus Streamer.bot einfügen …</b> klicken, den ganzen Code aus „Execute C# Code“ einfügen und <b>Übersetzen</b>. Der Server übersetzt ihn nach JavaScript, z. B.:</p>
+      ${tabelle(['C#', 'JavaScript'], [
+        [c('CPH.TryGetArg("user", out string user);'), c('let user = CPH.TryGetArg("user", "string");')],
+        [c('int n = CPH.GetGlobalVar<int>("n");'), c('let n = CPH.GetGlobalVar("n");')],
+        [c('$"Hallo {user}"'), c('`Hallo $' + '{user}`')],
+        [c('foreach (var x in liste)'), c('for (const x of liste)')],
+        [c('Thread.Sleep(1000);'), c('CPH.Wait(1000);')],
+      ])}
+      <p>Klappt alles, ist der Schritt sofort einsatzbereit. Nutzt der Code Dinge, die es hier nicht gibt (z. B. ${c('HttpClient')}, Stream Deck, Dateien unter Windows), stehen diese Stellen oben im Code als Kommentar und der Schritt wird ausgeschaltet, bis du sie angepasst hast. Der Originalcode steht unten als Kommentar. Beim ${link('umstieg', 'Import')} passiert das automatisch.</p>` },
 
     // Overlays & Sounds
     { id: 'overlays', gruppe: 'Overlays & Sounds', titel: 'Overlays', text: `
@@ -354,7 +364,7 @@ const Wiki = (() => {
       ${tabelle(['Was', 'Wie es übernommen wird'], [
         ['Trigger', 'Twitch, OBS, Befehle, Timer, Spenden und Code-Trigger. Feineinstellungen (z. B. Mindest-Bits) werden zum Hinweis, dafür ggf. einen Filter setzen.'],
         ['Schritte', 'Nachricht, Ankündigung, Wenn/Sonst, Schleife, Variablen, Argumente, Warten, Zufall, Gruppen, Action starten/schalten, Befehle/Timer schalten, Warteschlangen, Dateien, Sounds, URL, Zitate, Twitch-Moderation und Kanal, OBS-Szenen, Quellen, Filter, Ton, Raw.'],
-        ['C#-Code', 'Bleibt als Kommentar in einem <b>ausgeschalteten</b> Skript-Schritt stehen und muss in JavaScript übersetzt werden. ' + link('skripte', 'Skripte')],
+        ['C#-Code', 'Wird automatisch nach JavaScript übersetzt. Geht das nicht vollständig, bleibt der Skript-Schritt <b>ausgeschaltet</b> und oben im Code steht, was noch fehlt. ' + link('skripte', 'Skripte')],
         ['Alles andere', 'Ausgeschalteter Kommentar „[Nicht übernommen] …“ mit allen Einstellungen, damit du siehst, was dort war.'],
         ['Befehle', 'Mit Aliasen, Cooldowns und Rechten (Gruppen wie „Moderators“ werden zur Rechte-Stufe). Ausgeschaltete bleiben aus.'],
         ['Warteschlangen', 'Blockierende Warteschlangen werden übernommen, parallele nicht.'],

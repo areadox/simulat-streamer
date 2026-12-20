@@ -38,6 +38,11 @@ type OpFn = Arc<dyn Fn(CoreRef, Value) -> OpFuture + Send + Sync>;
 pub trait ScriptRunner: Send + Sync {
     /// Gibt die (evtl. geänderten) Argumente zurück und ob die Action weiterlaufen soll.
     async fn run(&self, core: CoreRef, name: &str, code: &str, args: Args) -> Result<(bool, Args)>;
+
+    /// C#-Skript aus Streamer.bot übersetzen (falls die Skriptsprache das kann).
+    fn translate_csharp(&self, _cs: &str) -> Option<sbimport::CsTranslation> {
+        None
+    }
 }
 
 /// Beschreibung einer Modul-Funktion für Oberfläche und Doku.

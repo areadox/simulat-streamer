@@ -122,6 +122,7 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/api/export", get(export))
         .route("/api/import", post(import))
         .route("/api/import/streamerbot", post(import_streamerbot))
+        .route("/api/script/csharp", post(translate_csharp))
         .route("/api/backups/{name}", get(download_backup))
         .route("/api/me", get(me).put(update_me))
         .route("/api/users", get(list_users).post(create_user))
@@ -449,6 +450,28 @@ async fn export(Extension(core): Extension<CoreRef>) -> impl IntoResponse {
 }
 
 #[derive(Deserialize)]
+struct CsBody {
+    code: String,
+}
+
+/// C#-Skript (aus Streamer.bot) nach JavaScript übersetzen – für den Skript-Editor.
+async fn translate_csharp(
+    Extension(core): Extension<CoreRef>,
+    Json(b): Json<CsBody>,
+) -> ApiResult<Json<Value>> {
+    let t = core
+        .script_runner()
+        .and_then(|r| r.translate_csharp(&b.code))
+        .ok_or_else(|| {
+            ApiError(
+                StatusCode::NOT_IMPLEMENTED,
+                "Keine Skriptsprache geladen".into(),
+            )
+        })?;
+    Ok(Json(json!(t)))
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SbImportBody {
     text: String,
@@ -477,7 +500,9 @@ async fn import_streamerbot(
             .and_then(|l| l.as_array())
             .is_some_and(|l| l.iter().any(|x| x.as_str() == Some(kind)))
     };
-    let mut imp = sbimport::convert(&root, &known).map_err(bad)?;
+    let runner = core.script_runner();
+    let translate = |cs: &str| runner.as_ref().and_then(|r| r.translate_csharp(cs));
+    let mut imp = sbimport::convert(&root, &known, &translate).map_err(bad)?;
     let vorhanden = core.store.actions();
     let finde = |a: &Action| {
         vorhanden

@@ -6,6 +6,38 @@
     return r ? r.value : null;
   };
   const text = v => (typeof v === 'string' ? v : JSON.stringify(v));
+  // Umwandlung wie bei Streamer.bot: TryGetArg("x", "int") → Zahl oder undefined
+  const conv = (v, type) => {
+    if (v === undefined || !type || v === null) return v;
+    if (type === 'int' || type === 'double') {
+      const n = typeof v === 'number' ? v : (type === 'int' ? parseInt(v, 10) : parseFloat(v));
+      return isNaN(n) ? undefined : (type === 'int' ? Math.trunc(n) : n);
+    }
+    if (type === 'bool') {
+      if (typeof v === 'boolean') return v;
+      const s = String(v).toLowerCase();
+      return s === 'true' ? true : s === 'false' ? false : undefined;
+    }
+    if (type === 'string') return typeof v === 'string' ? v : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+    return v;
+  };
+
+  const userKey = (kind, user, name) => kind + 'User.' + String(user || '').toLowerCase() + '.' + name;
+  const twitchAccount = role => {
+    const st = call('twitch.status', {}) || {};
+    const a = st[role] || {};
+    return { UserId: a.id || '', UserLogin: a.login || '', UserName: a.name || a.login || '', IsConnected: !!a.login };
+  };
+
+  // wie System.Random in C#: new Random().Next(1, 7) → 1 … 6
+  globalThis.Random = class Random {
+    Next(a, b) {
+      if (a === undefined) return Math.floor(Math.random() * 2147483647);
+      if (b === undefined) { b = a; a = 0; }
+      return Math.floor(Math.random() * (b - a)) + a;
+    }
+    NextDouble() { return Math.random(); }
+  };
   const log = level => msg => call('core.log', { message: '[' + __sb_name + '] ' + text(msg), level });
 
   globalThis.console = { log: log('info'), info: log('info'), warn: log('warn'), error: log('error'), debug: log('debug') };
@@ -17,9 +49,11 @@
     Wait: ms => call('core.wait', { ms }),
     Between: (min, max) => Math.floor(Math.random() * (max - min + 1)) + min,
     SetArgument: (name, value) => { args[name] = value; },
-    TryGetArg: name => (name in args ? args[name] : undefined),
+    TryGetArg: (name, type) => (Object.prototype.hasOwnProperty.call(args, name) ? conv(args[name], type) : undefined),
     RunAction: (action, runImmediately = true) => { call('core.runAction', { action, args: args, wait: !!runImmediately }); return true; },
     RunActionById: (action, runImmediately = true) => CPH.RunAction(action, runImmediately),
+    // Eigene Trigger brauchen hier keine Anmeldung: „Custom.CodeTrigger“ mit dem Namen genügt
+    RegisterCustomTrigger: () => true,
     TriggerCodeEvent: (triggerName, extra) => call('core.emit', { source: 'Custom', type: 'CodeTrigger', args: Object.assign({ triggerName }, extra || {}) }),
     FetchUrl: url => call('core.fetchUrl', { url }).body,
 
@@ -39,6 +73,14 @@
     EnableTimer: timer => { call('core.setTimerEnabled', { timer, enabled: true }); return true; },
     DisableTimer: timer => { call('core.setTimerEnabled', { timer, enabled: false }); return true; },
 
+    // Nutzer-Variablen (wie Streamer.bot; gespeichert als globale Variable „twitchUser.<name>.<variable>“)
+    GetTwitchUserVar: (user, name, persisted = true) => call('core.getGlobal', { name: userKey('twitch', user, name), persisted }),
+    SetTwitchUserVar: (user, name, value, persisted = true) => call('core.setGlobal', { name: userKey('twitch', user, name), value, persisted }),
+    UnsetTwitchUserVar: (user, name, persisted = true) => call('core.unsetGlobal', { name: userKey('twitch', user, name), persisted }),
+    GetTwitchUserVarById: (id, name, persisted = true) => call('core.getGlobal', { name: userKey('twitchId', id, name), persisted }),
+    SetTwitchUserVarById: (id, name, value, persisted = true) => call('core.setGlobal', { name: userKey('twitchId', id, name), value, persisted }),
+    UnsetTwitchUserVarById: (id, name, persisted = true) => call('core.unsetGlobal', { name: userKey('twitchId', id, name), persisted }),
+
     // Globale Variablen
     GetGlobalVar: (name, persisted = true) => call('core.getGlobal', { name, persisted }),
     SetGlobalVar: (name, value, persisted = true) => call('core.setGlobal', { name, value, persisted }),
@@ -50,6 +92,7 @@
 
     // Twitch
     SendMessage: (message, bot = true) => call('twitch.sendMessage', { message: String(message), bot: !!bot }),
+    SendAction: (message, bot = true) => CPH.SendMessage(message, bot),
     TwitchSendShoutoutByLogin: login => call('twitch.shoutout', { login }),
     TwitchGetExtendedUserInfoByLogin: login => call('twitch.getUserInfoByLogin', { login }),
     TwitchGetUserInfoByLogin: login => call('twitch.getUserInfoByLogin', { login }),
@@ -80,6 +123,8 @@
     TwitchStartRaid: user => call('twitch.raid', { user }),
     TwitchCancelRaid: () => call('twitch.cancelRaid', {}),
     CreateClip: () => call('twitch.createClip', {}),
+    TwitchGetBroadcaster: () => twitchAccount('broadcaster'),
+    TwitchGetBot: () => twitchAccount('bot'),
     CreateStreamMarker: description => call('twitch.createMarker', { description: description || '' }),
 
     // Punkte (Zuschauerpunkte des Servers)
@@ -118,6 +163,11 @@
     ObsShowSource: (scene, source) => call('obs.setSourceVisibility', { scene, source, visible: true }),
     ObsHideSource: (scene, source) => call('obs.setSourceVisibility', { scene, source, visible: false }),
     ObsSetFilterState: (source, filter, enabled) => call('obs.setFilterState', { source, filter, enabled: !!enabled }),
+    ObsIsStreaming: () => !!(call('obs.request', { requestType: 'GetStreamStatus', requestData: {} }) || {}).outputActive,
+    ObsIsRecording: () => !!(call('obs.request', { requestType: 'GetRecordStatus', requestData: {} }) || {}).outputActive,
+    ObsSetGdiText: (scene, source, text) => call('obs.request', { requestType: 'SetInputSettings', requestData: { inputName: source, inputSettings: { text: String(text) } } }),
+    ObsSetMediaSourceFile: (scene, source, file) => call('obs.request', { requestType: 'SetInputSettings', requestData: { inputName: source, inputSettings: { local_file: String(file) } } }),
+    ObsSetBrowserSource: (scene, source, url) => call('obs.request', { requestType: 'SetInputSettings', requestData: { inputName: source, inputSettings: { url: String(url) } } }),
     ObsSendRaw: (requestType, requestData) => call('obs.request', { requestType, requestData: typeof requestData === 'string' ? JSON.parse(requestData || '{}') : (requestData || {}) }),
 
     // Dateien (nur im Dateiordner des Servers)
