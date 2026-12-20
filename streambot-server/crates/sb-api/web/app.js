@@ -1547,6 +1547,8 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
     r.hidden = !raster.an;
     const s = raster.abstand * k();
     r.style.backgroundSize = `${s}px ${s}px, ${s}px ${s}px, 100% 100%, 100% 100%`;
+    // Karomuster im Hintergrund: ein Kästchen = eine Rasterzelle
+    buehne.style.backgroundSize = raster.an ? `${2 * s}px ${2 * s}px` : '';
   };
   [rasterAn, rasterAbstand, rasterSnap].forEach(el => el.onchange = () => {
     raster.an = rasterAn.checked; raster.abstand = Number(rasterAbstand.value) || 40; raster.snap = rasterSnap.checked;
