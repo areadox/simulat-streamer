@@ -30,6 +30,14 @@ function toast(text, fehler) {
   // Fehler bleiben länger stehen (zum Lesen), Klick schließt sie
   toastTimer = setTimeout(() => t.className = '', fehler ? Math.max(10000, text.length * 80) : 3500);
 }
+// UUID auch über http:// im Heimnetz (crypto.randomUUID gibt es nur bei https oder localhost)
+function uuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 const versuch = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
 // Datei im Dateiordner des Streamers speichern (Text, JSON oder hochgeladene Datei)
 async function dateiSchreiben(pfad, inhalt) {
@@ -327,7 +335,7 @@ function zeigeAction(a) {
   ActionEditor.zeige(a);
 }
 
-$('#action-neu').onclick = () => zeigeAction({ id: crypto.randomUUID ? crypto.randomUUID() : undefined, name: 'Neue Action', group: '', enabled: true, triggers: [], subActions: [] });
+$('#action-neu').onclick = () => zeigeAction({ id: uuid(), name: 'Neue Action', group: '', enabled: true, triggers: [], subActions: [] });
 
 const VORLAGEN = {
   'Chatnachricht senden': { type: 'call', op: 'twitch.sendMessage', params: { message: 'Danke %user%!' } },
@@ -916,9 +924,9 @@ async function ladeMultistream() {
   msCfg = await op('multistream.config');
   if (!msCfg.ziele.length) {
     msCfg.ziele = [
-      { id: crypto.randomUUID(), name: 'Twitch', plattform: 'twitch', url: MS_PLATTFORMEN.twitch.url, key: '', tonspur: 1, vodspur: 2, an: true },
-      { id: crypto.randomUUID(), name: 'YouTube', plattform: 'youtube', url: MS_PLATTFORMEN.youtube.url, key: '', tonspur: 2, an: true },
-      { id: crypto.randomUUID(), name: 'Kick', plattform: 'kick', url: MS_PLATTFORMEN.kick.url, key: '', tonspur: 1, an: true },
+      { id: uuid(), name: 'Twitch', plattform: 'twitch', url: MS_PLATTFORMEN.twitch.url, key: '', tonspur: 1, vodspur: 2, an: true },
+      { id: uuid(), name: 'YouTube', plattform: 'youtube', url: MS_PLATTFORMEN.youtube.url, key: '', tonspur: 2, an: true },
+      { id: uuid(), name: 'Kick', plattform: 'kick', url: MS_PLATTFORMEN.kick.url, key: '', tonspur: 1, an: true },
     ];
   }
   $('#ms-an').checked = msCfg.an;
@@ -1050,7 +1058,7 @@ async function msStatus() {
   }
 }
 
-$('#ms-ziel-neu').onclick = () => { msCfg.ziele.push({ id: crypto.randomUUID(), name: '', plattform: 'eigen', url: '', key: '', tonspur: 1, an: true }); msZieleZeigen(); };
+$('#ms-ziel-neu').onclick = () => { msCfg.ziele.push({ id: uuid(), name: '', plattform: 'eigen', url: '', key: '', tonspur: 1, an: true }); msZieleZeigen(); };
 $('#ms-speichern').onclick = versuch(async () => {
   const body = { ...msCfg, an: $('#ms-an').checked, port: Number($('#ms-port').value), latenz: Number($('#ms-latenz').value), passphrase: $('#ms-pass').value };
   if (body.an && body.ziele.some(z => z.an && !z.key && !z.keyGesetzt && !/^srt:/.test(z.url))) {
