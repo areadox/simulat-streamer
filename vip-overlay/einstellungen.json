@@ -1,0 +1,10 @@
+{
+  "wer": "vip",
+  "titel": "VIP im Chat",
+  "text": "ist jetzt da – Platz machen!",
+  "nachricht": true,
+  "chat": "💎 VIP-Alarm! Willkommen im Stream, @{name}!",
+  "dauer": 8,
+  "lautstaerke": 0.8,
+  "farbe": "#ffd34d"
+}

@@ -253,6 +253,12 @@ button.leise { background: transparent; color: var(--muted); }
 .ov-upload { margin-top: 10px; }
 .ov-upload summary { cursor: pointer; font-weight: 600; }
 .ov-eigene td:first-child { width: 100%; }
+.vip-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; margin: 12px 0; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.vip-form label:not(.check) { display: flex; flex-direction: column; gap: 4px; }
+.vip-form .vip-voll { grid-column: 1 / -1; }
+.vip-form input[type=color] { height: 36px; padding: 2px; }
+.vip-sound-form { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 10px 0; }
+.vip-sound-form label { display: flex; flex-direction: column; gap: 4px; }
 .so-anzeige { display: grid; grid-template-columns: 2fr 2fr 1fr 1fr; gap: 10px; align-items: start; padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
 .so-anzeige h3, .so-einst h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 16px; }
 .so-anzeige label { display: flex; flex-direction: column; gap: 4px; }

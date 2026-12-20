@@ -60,6 +60,11 @@ const data = {
       ],
       subActions: script('000000000007', 'alerts-eigene.js'),
     },
+    {
+      id: '11111111-0000-4000-8000-000000000008', name: 'VIP Begrüßung', group: 'areadox', enabled: true,
+      triggers: [{ id: '22222222-0000-4000-8000-000000000080', type: 'Twitch.FirstWord' }],
+      subActions: script('000000000008', 'vip-begruessung.js'),
+    },
   ],
   commands: [
     {

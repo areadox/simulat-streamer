@@ -648,6 +648,7 @@ fn actions_for(overlay: &str) -> &'static [&'static str] {
         "alert-overlay" => &["Alerts speichern", "Alerts Chat", "Alerts Eigene"],
         "shoutout-overlay" => &["Shoutout"],
         "werbe-overlay" => &["Werbung speichern"],
+        "vip-overlay" => &["VIP Begrüßung"],
         "subathon-overlay" => &["Subathon Bus"],
         "soundboard-overlay" => &["Soundboard"],
         _ => &[],

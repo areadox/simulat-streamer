@@ -14,6 +14,7 @@ COPY --from=build /src/target/release/streambot /usr/local/bin/streambot
 COPY alert-overlay/ /app/overlays/alert-overlay/
 COPY shoutout-overlay/ /app/overlays/shoutout-overlay/
 COPY werbe-overlay/ /app/overlays/werbe-overlay/
+COPY vip-overlay/ /app/overlays/vip-overlay/
 COPY sound-overlay/ /app/overlays/sound-overlay/
 COPY subathon-overlay/ /app/overlays/subathon-overlay/
 COPY soundboard-overlay/ /app/overlays/soundboard-overlay/
