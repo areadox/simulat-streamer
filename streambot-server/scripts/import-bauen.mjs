@@ -51,6 +51,15 @@ const data = {
       ],
       subActions: script('000000000006', 'soundboard.js'),
     },
+    {
+      id: '11111111-0000-4000-8000-000000000007', name: 'Alerts Eigene', group: 'areadox', enabled: true,
+      triggers: [
+        { id: '22222222-0000-4000-8000-000000000070', type: 'Twitch.ChatMessage', filter: { message: 're:^\\s*!' } },
+        { id: '22222222-0000-4000-8000-000000000071', type: 'Twitch.RewardRedemption' },
+        { id: '22222222-0000-4000-8000-000000000072', type: 'Twitch.FirstWord' },
+      ],
+      subActions: script('000000000007', 'alerts-eigene.js'),
+    },
   ],
   commands: [
     {

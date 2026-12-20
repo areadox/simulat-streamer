@@ -86,6 +86,8 @@
   .grid .breit { grid-column: 1 / -1; }
   label.f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: var(--text2); font-size: 14px; }
   label.f .tip { font-weight: 500; font-size: 12px; color: #6f7890; }
+  .eigen-box { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px dashed rgba(5,217,232,0.35); }
+  .eigen-box > .tip { grid-column: 1 / -1; font-size: 12px; color: #6f7890; }
   input[type=text], input[type=number], select {
     font-family: 'Share Tech Mono', monospace; font-size: 15px;
     background: #05000b; color: var(--text); border: 1px solid var(--line); padding: 7px 9px; width: 100%;
@@ -157,6 +159,10 @@
     <div class="panel">
       <h2>ALERT-ARTEN</h2>
       <ul class="liste" id="liste"></ul>
+      <div class="reihe">
+        <button class="klein" id="btnNeu" title="Eigener Alert mit Chatbefehl, Kanalpunkten oder erster Nachricht als Auslöser">+ Eigener Alert</button>
+        <button class="klein gelb" id="btnVip" title="Begrüßt VIPs bei ihrer ersten Nachricht im Stream mit Profilbild">+ VIP-Begrüßung</button>
+      </div>
     </div>
 
     <div class="panel">
@@ -208,6 +214,36 @@ const ARTEN = [
   ['raid',     'Raid'],
   ['spende',   'Spende'],
 ];
+// Eigene Alerts: Schlüssel eigen_<id>, Aussehen startet als Kopie vom Follow-Alert
+const istEigen = art => /^eigen_[a-z0-9_-]+$/.test(art);
+const alleArten = () => ARTEN.concat(Object.keys(cfg.alerts).filter(istEigen)
+  .map(k => [k, cfg.alerts[k].name || 'Eigener Alert']));
+const artName = art => (alleArten().find(([k]) => k === art) || [art, art])[1];
+const AUSLOESER = [
+  ['befehl', 'Chatbefehl', 'Befehl, z. B. !hallo'],
+  ['belohnung', 'Kanalpunkte-Belohnung', 'Titel der Belohnung, genau wie bei Twitch'],
+  ['erste_vip', 'Erste Nachricht eines VIPs im Stream', ''],
+  ['erste_mod', 'Erste Nachricht eines Moderators im Stream', ''],
+  ['erste_abo', 'Erste Nachricht eines Abonnenten im Stream', ''],
+  ['erste_alle', 'Erste Nachricht von jedem Zuschauer im Stream', ''],
+  ['erste_nutzer', 'Erste Nachricht bestimmter Zuschauer', 'Login-Namen, mit Komma getrennt'],
+];
+const VORLAGEN = {
+  leer: () => ({ name: 'Eigener Alert', ausloeser: { art: 'befehl', wert: '!hallo' }, avatar: false, abklingzeit: 30,
+    titel: 'CUSTOM SIGNAL', system: 'USER_EVENT', text: 'HAT {nachricht} GESCHICKT', textOhne: 'MELDET SICH', chat: '' }),
+  vip: () => ({ name: 'VIP-Begrüßung', ausloeser: { art: 'erste_vip', wert: '' }, avatar: true, abklingzeit: 0,
+    titel: 'VIP ONLINE', system: 'ELITE_ACCESS', status: 'IDENTITY CONFIRMED', kanjiLinks: '特別', kanjiRechts: '歓迎',
+    kopf: 'lila', kopftext: 'weiss', rahmen: 'gelb', dauer: 8, sound: 'synth:sub', text: 'IST JETZT IM CHAT',
+    gross: true, chat: 'Achtung, VIP im Chat: Willkommen @{name}! 💎' }),
+};
+function neuerAlert(vorlage) {
+  let id;
+  do { id = 'eigen_' + Math.random().toString(36).slice(2, 8); } while (cfg.alerts[id]);
+  cfg.alerts[id] = Object.assign({ aktiv: true }, structuredClone(STANDARD_ALERTS.follow), { chat: '' }, VORLAGEN[vorlage]());
+  sel = id;
+  setDirty(true); zeichneListe(); zeichneEditor(); setzeTestdaten(); vorschau();
+}
+
 const STANDARD_ALERTS = {
   follow:   { aktiv: true, titel: 'NEW FOLLOWER DETECTED', system: 'NEURAL_LINK', status: 'IDENTITY DECRYPTED', kanjiLinks: '接続', kanjiRechts: '新規', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'pink', dauer: 7, sound: 'synth:follow', text: 'JOINED THE AREADOX NETWORK', chat: 'Willkommen im Netzwerk, @{name}! Danke fürs Folgen 💜' },
   sub:      { aktiv: true, titel: 'NEW SUBSCRIBER', system: 'CHROME_INSTALL', status: 'IDENTITY DECRYPTED', kanjiLinks: '契約', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan', dauer: 8, sound: 'synth:sub', text: 'HAS INSTALLED PREMIUM CHROME', stufe: true, chat: '@{name} hat Premium-Chrome installiert – danke für den Sub! 🔧' },
@@ -270,6 +306,47 @@ const ALERT_FELDER = [
   { k: 'stufe', l: 'Sub-Stufe anzeigen (// TIER 1, // PRIME GAMING)', t: 'check', breit: true, standard: false, nur: ['sub', 'resub', 'giftsub', 'giftbomb'] },
   { k: 'nachricht', l: 'Nachricht des Spenders anzeigen', t: 'check', breit: true, standard: false, nur: ['spende'] },
 ];
+
+const DEMO_EIGEN = { user: 'NightCityRunner', nachricht: 'Hallo zusammen!' };
+
+// Oberer Teil im Editor eines eigenen Alerts: Name, Auslöser, Profilbild, Abklingzeit
+function eigenHtml(a) {
+  const aus = a.ausloeser || {};
+  return `<div class="grid eigen-box">
+    <label class="f">Name in der Liste<input type="text" id="e_name" value="${esc(a.name || '')}"></label>
+    <label class="f">Auslöser<select id="e_art">${AUSLOESER.map(([v, t]) =>
+      `<option value="${v}" ${aus.art === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+    <label class="f breit" id="e_wertBox">…<input type="text" id="e_wert" value="${esc(aus.wert || '')}"></label>
+    <label class="check breit"><input type="checkbox" id="e_avatar" ${a.avatar ? 'checked' : ''}> Profilbild des Zuschauers als Bild zeigen</label>
+    <label class="f">Abklingzeit (Sekunden)<input type="number" id="e_abkling" min="0" step="5" value="${esc(a.abklingzeit ?? 0)}">
+      <span class="tip">so lange nach dem letzten Mal nicht erneut · 0 = immer</span></label>
+    <div class="tip breit">Gelbe Zeile und Chatnachricht kennen <b>{name}</b> und <b>{nachricht}</b> (Text nach dem Befehl, Eingabe bei Kanalpunkten, erste Chatnachricht).
+      Abgespielt wird er von der Action „Alerts Eigene“.</div>
+  </div>`;
+}
+function bindeEigen(a, name) {
+  const wertBox = () => {
+    const info = AUSLOESER.find(([v]) => v === $('e_art').value);
+    $('e_wertBox').style.display = info && info[2] ? '' : 'none';
+    $('e_wertBox').firstChild.textContent = info ? info[2] : '';
+  };
+  wertBox();
+  const neu = () => {
+    a.name = $('e_name').value.trim() || 'Eigener Alert';
+    a.ausloeser = { art: $('e_art').value, wert: $('e_wert').value.trim() };
+    a.avatar = $('e_avatar').checked;
+    a.abklingzeit = Math.max(0, Number($('e_abkling').value) || 0);
+    wertBox(); setDirty(true); zeichneListe();
+  };
+  ['e_name', 'e_art', 'e_wert', 'e_avatar', 'e_abkling'].forEach(id => $(id).addEventListener('input', neu));
+  $('e_art').addEventListener('change', neu);
+  $('btnLoeschen').onclick = () => {
+    if (!confirm('Den eigenen Alert „' + name + '“ löschen?')) return;
+    delete cfg.alerts[sel];
+    sel = 'follow';
+    setDirty(true); zeichneListe(); zeichneEditor(); setzeTestdaten(); vorschau();
+  };
+}
 
 const FARBEN = { cyan: '#05d9e8', pink: '#ff2a6d', gelb: '#f9f002', lila: '#b026ff' };
 
@@ -437,7 +514,7 @@ function streamerbotBackend() {
     async test(typ, daten) {
       await rufe('test', {
         alertTyp: typ, alertName: daten.user || '', alertAnzahl: daten.amount != null ? String(daten.amount) : '',
-        alertEmpfaenger: daten.recipient || '', alertStufe: daten.tier || ''
+        alertEmpfaenger: daten.recipient || '', alertStufe: daten.tier || '', alertNachricht: daten.nachricht || ''
       });
     }
   };
@@ -499,7 +576,7 @@ function sauber(c) {
   // x/groesse gibt es nicht mehr (Position und Größe kommen aus dem Overlays-Tab)
   const out = { lautstaerke: c.lautstaerke, soundordner: c.soundordner, abstand: c.abstand, alerts: {} };
   if (out.abstand === '' || out.abstand == null) delete out.abstand;
-  for (const [art] of ARTEN) {
+  for (const [art] of alleArten()) {
     const o = {};
     for (const [k, v] of Object.entries(c.alerts[art] || {})) {
       if (k !== 'chat' && (v === '' || v === null || v === undefined)) continue;   // leerer Chat = bewusst aus
@@ -517,6 +594,8 @@ function sauber(c) {
 function setzeCfg(c) {
   const alerts = {};
   for (const [art] of ARTEN) alerts[art] = Object.assign({}, STANDARD_ALERTS[art], (c.alerts || {})[art] || {});
+  for (const [art, a] of Object.entries(c.alerts || {})) if (istEigen(art) && a) alerts[art] = Object.assign({}, a);
+  if (!alerts[sel]) sel = 'follow';
   cfg = Object.assign(structuredClone(STANDARD_CFG), c, { alerts });
   setDirty(false);
   zeichneAlles();
@@ -536,13 +615,13 @@ function soundName(s) {
 function zeichneListe() {
   const ul = $('liste');
   ul.innerHTML = '';
-  ARTEN.forEach(([art, name]) => {
+  alleArten().forEach(([art, name]) => {
     const a = cfg.alerts[art];
     const li = document.createElement('li');
     li.className = (art === sel ? 'sel ' : '') + (a.aktiv === false ? 'aus' : '');
     li.style.setProperty('--farbe', farbeVon(a.rahmen));
     li.innerHTML = `
-      <div class="n"><b>${esc(name)}</b><span>${esc(a.titel || '')}${a.aktiv === false ? ' · aus' : ''}</span></div>
+      <div class="n"><b>${istEigen(art) ? '★ ' : ''}${esc(name)}</b><span>${esc(a.titel || '')}${a.aktiv === false ? ' · aus' : ''}</span></div>
       <label class="check" title="ein/aus" onclick="event.stopPropagation()"><input type="checkbox" data-art="${art}" ${a.aktiv !== false ? 'checked' : ''}></label>`;
     li.onclick = () => { sel = art; zeichneListe(); zeichneEditor(); setzeTestdaten(); vorschau(); };
     li.querySelector('input').onchange = e => {
@@ -630,11 +709,13 @@ function soundUrl(datei) {
 function zeichneEditor() {
   const ed = $('editor');
   const a = cfg.alerts[sel];
-  const name = ARTEN.find(([k]) => k === sel)[1];
-  const felder = ALERT_FELDER.filter(f => !f.nur || f.nur.includes(sel));
+  const name = artName(sel);
+  const eigen = istEigen(sel);
+  const felder = ALERT_FELDER.filter(f => !f.nur || f.nur.includes(sel) || (istEigen(sel) && f.k === 'nachricht'));
 
   ed.innerHTML = `
     <h2>${esc(name.toUpperCase())} BEARBEITEN</h2>
+    ${eigen ? eigenHtml(a) : ''}
     <div class="grid">${felder.map(f => feldHtml(f, a[f.k], 'a_')).join('')}</div>
     <h2 style="margin-top:22px">BILD &amp; RAHMEN <small>– eigene Dateien für ${esc(name)}, werden sofort gespeichert</small></h2>
     <div class="dateien" style="grid-template-columns: 1fr 1fr">${BILDER.map(d => `
@@ -664,7 +745,8 @@ function zeichneEditor() {
     </div>
     ${backend ? '' : '<div class="hinweis" style="margin-top:12px">Zum Hochladen von Bild, Rahmen und Sounds oben mit Streamer.bot verbinden.</div>'}
     <div class="reihe" style="margin-top:16px">
-      <button class="pink klein" id="btnStandard">Diese Alert-Art auf Standard zurücksetzen</button>
+      ${eigen ? '<button class="pink klein" id="btnLoeschen">Diesen eigenen Alert löschen</button>'
+        : '<button class="pink klein" id="btnStandard">Diese Alert-Art auf Standard zurücksetzen</button>'}
     </div>`;
 
   felder.forEach(f => {
@@ -690,7 +772,8 @@ function zeichneEditor() {
     const f = e.dataTransfer.files[0];
     if (f) ladeSoundHoch(f);
   });
-  $('btnStandard').onclick = () => {
+  if (eigen) bindeEigen(a, name);
+  else $('btnStandard').onclick = () => {
     if (!confirm('Alle Einstellungen von „' + name + '“ auf Standard zurücksetzen?')) return;
     cfg.alerts[sel] = structuredClone(STANDARD_ALERTS[sel]);
     setDirty(true); zeichneListe(); zeichneEditor(); vorschau();
@@ -776,22 +859,23 @@ async function ladeSoundHoch(file) {
 
 /* Testdaten (Name, Anzahl …) für Vorschau und OBS-Test */
 function setzeTestdaten() {
-  const d = DEMO[sel];
+  const d = DEMO[sel] || DEMO_EIGEN;
   $('tName').value = d.user || '';
   $('tAnzahl').value = d.amount ?? '';
   $('tEmpf').value = d.recipient || '';
   $('tStufe').value = d.tier || '1';
-  const f = TESTFELDER[sel];
+  const f = TESTFELDER[sel] || [];
   $('tAnzahlBox').style.display = f.includes('anzahl') ? '' : 'none';
   $('tEmpfBox').style.display = f.includes('empf') ? '' : 'none';
   $('tStufeBox').style.display = f.includes('stufe') ? '' : 'none';
 }
 function testdaten() {
-  const f = TESTFELDER[sel];
+  const f = TESTFELDER[sel] || [];
   const d = { user: $('tName').value.trim() || 'TestUser' };
   if (f.includes('anzahl') && $('tAnzahl').value !== '') d.amount = sel === 'spende'
     ? Number($('tAnzahl').value).toFixed(2).replace('.', ',') + ' €' : parseInt($('tAnzahl').value, 10);
   if (sel === 'spende') d.nachricht = DEMO.spende.nachricht;
+  if (istEigen(sel)) d.nachricht = DEMO_EIGEN.nachricht;
   if (f.includes('empf') && $('tEmpf').value.trim()) d.recipient = $('tEmpf').value.trim();
   if (f.includes('stufe')) d.tier = $('tStufe').value;
   return d;
@@ -799,6 +883,8 @@ function testdaten() {
 ['tName', 'tAnzahl', 'tEmpf', 'tStufe'].forEach(id => $(id).addEventListener('input', vorschauBald));
 
 $('btnSpeichern').onclick = speichern;
+$('btnNeu').onclick = () => neuerAlert('leer');
+$('btnVip').onclick = () => neuerAlert('vip');
 $('btnSb').onclick = () => mitStreamerbot(false);
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (dirty) speichern(); }
@@ -874,7 +960,7 @@ $('btnObs').onclick = async () => {
     if (dirty) await speichern();          // OBS liest die gespeicherte alerts.json
     if (dirty) return;                     // Speichern fehlgeschlagen
     await backend.test(sel, testdaten());
-    toast('Test-Alert „' + ARTEN.find(([k]) => k === sel)[1] + '“ wird jetzt in OBS gezeigt');
+    toast('Test-Alert „' + artName(sel) + '“ wird jetzt in OBS gezeigt');
   } catch (e) {
     toast('Test fehlgeschlagen: ' + e.message, true);
   } finally {

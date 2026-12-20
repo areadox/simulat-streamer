@@ -296,7 +296,9 @@ impl Twitch {
         let b = self.broadcaster_id()?;
         let id = self.user_id(login).await?;
         if id == b {
-            bail!("Das geht nicht für deinen eigenen Kanal – bitte mit einem anderen Zuschauer testen");
+            bail!(
+                "Das geht nicht für deinen eigenen Kanal – bitte mit einem anderen Zuschauer testen"
+            );
         }
         let m = if add { Method::POST } else { Method::DELETE };
         self.call(m, path, &[("broadcaster_id", b), ("user_id", id)], None)
