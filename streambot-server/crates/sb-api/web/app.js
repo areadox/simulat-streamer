@@ -1557,6 +1557,47 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
     zeichneRaster();
   });
   const einrasten = (v, ev) => raster.an && raster.snap && !(ev && ev.altKey) ? Math.round(v / raster.abstand) * raster.abstand : Math.round(v);
+
+  // Sichtbarer Inhalt eines Overlays (in Overlay-Koordinaten 1920×1080). Die Overlays laufen
+  // auf demselben Server, darum kann die Vorschau hineinschauen. Sonst: ganze Fläche.
+  const inhaltBox = i => {
+    const voll = { l: 0, t: 0, r: 1920, b: 1080 };
+    try {
+      const doc = buehne.querySelector(`iframe[data-ov="${i}"]`).contentDocument;
+      const win = doc.defaultView;
+      let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+      for (const el of doc.body.querySelectorAll('*')) {
+        if (['SCRIPT', 'STYLE', 'AUDIO'].includes(el.tagName)) continue;
+        const q = el.getBoundingClientRect();
+        if (q.width < 2 || q.height < 2 || (q.width > 1900 && q.height > 1060)) continue;
+        const cs = win.getComputedStyle(el);
+        if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
+        l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom);
+      }
+      if (!isFinite(l)) return voll;
+      return { l: Math.max(0, l), t: Math.max(0, t), r: Math.min(1920, r), b: Math.min(1080, b) };
+    } catch { return voll; }
+  };
+  // Position so wählen, dass eine Kante oder die Mitte des Inhalts auf einer Rasterlinie oder
+  // auf der Bildmitte liegt – die nächstliegende gewinnt. Bildmitte zieht immer leicht an.
+  const ausrichten = (roh, a, z, g, mitte, ev) => {
+    if (ev && ev.altKey) return Math.round(roh);
+    const versatz = [a * g, (a + z) / 2 * g, z * g];
+    const kandidaten = [];
+    const fang = 10 / k();
+    if (Math.abs(roh + versatz[1] - mitte) < fang) kandidaten.push(mitte - versatz[1]);
+    if (raster.an && raster.snap) for (const o of versatz) kandidaten.push(Math.round((roh + o) / raster.abstand) * raster.abstand - o);
+    if (!kandidaten.length) return Math.round(roh);
+    // Bildmitte hat Vorrang, wenn sie im Fangbereich liegt
+    if (Math.abs(roh + versatz[1] - mitte) < fang) return Math.round(mitte - versatz[1]);
+    return Math.round(kandidaten.reduce((best, c) => Math.abs(c - roh) < Math.abs(best - roh) ? c : best));
+  };
+  const mittig = achse => {
+    const e = ebenen[gewaehlt], q = inhaltBox(gewaehlt), g = e.groesse / 100;
+    if (achse === 'x') e.x = Math.round(960 - (q.l + q.r) / 2 * g);
+    else e.y = Math.round(540 - (q.t + q.b) / 2 * g);
+    zeichneLage(); felderAktualisieren(); speichern();
+  };
   const lage = (f, e) => { f.style.transform = `scale(${k()}) translate(${e.x}px, ${e.y}px) scale(${e.groesse / 100})`; };
   const zeichneLage = () => {
     zeichneRaster();
@@ -1583,6 +1624,8 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
       <label>X <input type="number" step="10" data-feld="x" value="${e.x}"></label>
       <label>Y <input type="number" step="10" data-feld="y" value="${e.y}"></label>
       <label>Größe % <input type="number" min="20" max="300" step="1" data-feld="groesse" value="${e.groesse}"></label>
+      <button class="klein" id="ov-mitte-x" title="Sichtbaren Inhalt waagerecht in die Bildmitte">↔ mittig</button>
+      <button class="klein" id="ov-mitte-y" title="Sichtbaren Inhalt senkrecht in die Bildmitte">↕ mittig</button>
       <button class="klein" id="ov-zurueck">Zurücksetzen</button>
       <span class="hinweis">In der Vorschau ziehen = verschieben, Ecke unten rechts ziehen = Größe</span>` : '';
     wahl.querySelectorAll('[data-wahl]').forEach(c => c.onclick = ev => {
@@ -1603,6 +1646,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
       ebenen[gewaehlt][inp.dataset.feld] = inp.dataset.feld === 'groesse' ? Math.max(20, Math.min(300, v)) : Math.round(v);
       zeichneLage(); speichern();
     });
+    if ($('#ov-mitte-x')) { $('#ov-mitte-x').onclick = () => mittig('x'); $('#ov-mitte-y').onclick = () => mittig('y'); }
     const z = $('#ov-zurueck');
     if (z) z.onclick = () => { Object.assign(ebenen[gewaehlt], { x: 0, y: 0, groesse: 100 }); zeichneWahl(); zeichneLage(); speichern(); };
   };
@@ -1639,7 +1683,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
   buehne.onpointerdown = ev => {
     const e = ebenen[gewaehlt];
     if (!e || !buehne.querySelector('iframe')) return;
-    zug = { x0: ev.clientX, y0: ev.clientY, x: e.x, y: e.y, ecke: ev.target.id === 'ov-ecke' };
+    zug = { x0: ev.clientX, y0: ev.clientY, x: e.x, y: e.y, ecke: ev.target.id === 'ov-ecke', box: inhaltBox(gewaehlt) };
     buehne.setPointerCapture(ev.pointerId);
     ev.preventDefault();
   };
@@ -1660,8 +1704,9 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
       }
       e.groesse = Math.round(Math.max(20, Math.min(300, g)) * 100) / 100;
     } else {
-      e.x = einrasten(zug.x + (ev.clientX - zug.x0) / k(), ev);
-      e.y = einrasten(zug.y + (ev.clientY - zug.y0) / k(), ev);
+      const g = e.groesse / 100, q = zug.box;
+      e.x = ausrichten(zug.x + (ev.clientX - zug.x0) / k(), q.l, q.r, g, 960, ev);
+      e.y = ausrichten(zug.y + (ev.clientY - zug.y0) / k(), q.t, q.b, g, 540, ev);
     }
     zeichneLage(); felderAktualisieren();
   };
