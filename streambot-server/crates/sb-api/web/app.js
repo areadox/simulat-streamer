@@ -648,18 +648,20 @@ async function bekannteBearbeiten() {
   dlg.innerHTML = `<h2>Shoutout-Einstellungen</h2>
     <form id="so-anzeige" class="so-anzeige">
       <h3>Anzeige</h3>
-      <label>Szene, in der Shoutouts erscheinen<input name="szene" list="so-szenen" placeholder="leer = immer, wenn die Quelle sichtbar ist" autocomplete="off"><datalist id="so-szenen"></datalist><small class="hinweis" id="so-szenen-info"></small></label>
+      <label>Szene in OBS<input name="szene" list="so-szenen" placeholder="leer = immer anzeigen" autocomplete="off"><datalist id="so-szenen"></datalist></label>
       <label>Überschrift<input name="titel" placeholder="Schaut mal vorbei!"></label>
-      <label>Dauer in Sek. (ohne Sound)<input name="dauer" type="number" min="2" max="120"></label>
-      <label>Lautstärke (%)<input name="lautstaerke" type="number" min="0" max="100" step="5"></label>
-      <div class="so-form-knoepfe"><button class="primaer">Anzeige speichern</button><small class="hinweis">Shoutouts in anderen Szenen warten, bis du zurück in dieser Szene bist. Das Overlay übernimmt Änderungen nach spätestens 30 Sekunden.</small></div>
+      <label>Dauer (Sek.)<input name="dauer" type="number" min="2" max="120"></label>
+      <label>Lautstärke %<input name="lautstaerke" type="number" min="0" max="100" step="5"></label>
+      <small class="hinweis so-voll" id="so-szenen-info"></small>
+      <div class="so-form-knoepfe"><button class="primaer">Anzeige speichern</button><small class="hinweis">Shoutouts in anderen Szenen warten, bis du zurück in dieser Szene bist. Die Dauer gilt, wenn es keinen Sound gibt. Änderungen kommen nach spätestens 30 Sekunden im Overlay an.</small></div>
     </form>
     <h3>Bekannte Streamer</h3>
     <p class="hinweis">Diese Streamer bekommen beim ersten Chatten im Stream automatisch einen Shoutout, mit deinem Text auf der Karte und ihrem eigenen Sound. Über <code>!so</code> zeigt die Karte Text und Sound ebenfalls.</p>
     <form id="so-form" class="so-form">
       <label>Streamername<input name="login" placeholder="z. B. beispielkanal" autocomplete="off" required></label>
       <label>Text auf der Karte<input name="text" placeholder="z. B. Mein Lieblings-Streamer!" autocomplete="off"></label>
-      <label>Sound (MP3)<input name="sound" type="file" accept=".mp3,audio/mpeg"><small id="so-sound-info" class="hinweis"></small></label>
+      <label>Sound (MP3)<input name="sound" type="file" accept=".mp3,audio/mpeg"></label>
+      <small id="so-sound-info" class="hinweis so-voll"></small>
       <div class="so-form-knoepfe"><button class="primaer" id="so-speichern">Hinzufügen</button><button type="button" id="so-abbrechen" hidden>Abbrechen</button></div>
     </form>
     <div class="so-tabelle"><table class="tabelle"><thead><tr><th>Streamer</th><th>Text</th><th>Sound</th><th></th></tr></thead><tbody id="so-liste"></tbody></table></div>
