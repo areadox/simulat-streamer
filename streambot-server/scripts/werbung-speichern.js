@@ -1,5 +1,4 @@
 // Action „Werbung speichern“ für die Einstellseite des Werbe-Overlays.
-// JavaScript-Fassung von werbe-overlay/streamerbot-werbung-speichern.cs.
 //
 // Liest und schreibt werbung.json sowie bild.png / rahmen.png / sound.mp3 in werbung/<id>/
 // und schreibt die Chatnachricht einer Werbung in den Chat, wenn das Overlay sie einblendet.

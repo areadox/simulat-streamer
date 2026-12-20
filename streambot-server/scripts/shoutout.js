@@ -1,4 +1,4 @@
-// Action „Shoutout“ für das Shoutout-Overlay. JavaScript-Fassung von streamerbot-shoutout.cs.
+// Action „Shoutout“ für das Shoutout-Overlay.
 //
 // Trigger: Command.Triggered (Befehl „Shoutout“ mit !so / !shoutout), Twitch.FirstWord, Twitch.Raid
 // Das Overlay ruft die Action selbst noch einmal auf (soModus), sobald die Karte erscheint.

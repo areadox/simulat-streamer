@@ -1,5 +1,4 @@
 // Action „Alerts speichern“ für die Einstellseite des Alert-Overlays (alerts-einstellungen.html).
-// JavaScript-Fassung von alert-overlay/streamerbot-alerts-speichern.cs für den Streambot-Server.
 //
 // Liest und schreibt alerts.json, listet die Sounds, nimmt neue Sounds entgegen, speichert eigene
 // Bilder (alerts/<art>/bild.png, rahmen.png) und kann einen Test-Alert auslösen. Beim Speichern landen die Chatnachrichten als globale Variablen

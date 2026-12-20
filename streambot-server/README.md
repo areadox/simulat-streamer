@@ -88,7 +88,7 @@ sudo ln -sf "$(pwd)/update.sh" /usr/local/bin/update
 
 Danach reicht auf der VM `update`: holt den neuen Stand, baut den Container neu und startet ihn. `update --immer` baut auch ohne Änderungen neu.
 
-Der alte Weg geht weiterhin: Overlays über einen anderen Webserver (z. B. den `overlay-server` aus diesem Repo) und `?host=<server-ip>&port=8080&passwort=…` an die URL hängen. Die Actions gibt es dann über *Übersicht → Einspielen (Import)* mit [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
+Overlays von einem anderen Webserver gehen auch: `?host=<server-ip>&port=8080&passwort=…` an die URL hängen. Die Actions gibt es dann über *Übersicht → Einspielen (Import)* mit [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
 
 ### 6. Sounds
 

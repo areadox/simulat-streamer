@@ -306,6 +306,34 @@ impl Twitch {
         Ok(())
     }
 
+    /// Alle VIPs des Kanals: [{login, name, id}], nach Name sortiert.
+    pub async fn vips(&self) -> Result<Value> {
+        let b = self.broadcaster_id()?;
+        let mut out = Vec::new();
+        let mut after = String::new();
+        for _ in 0..20 {
+            let mut q = vec![("broadcaster_id", b.clone()), ("first", "100".to_string())];
+            if !after.is_empty() {
+                q.push(("after", after.clone()));
+            }
+            let r = self.call(Method::GET, "/channels/vips", &q, None).await?;
+            for u in r["data"].as_array().into_iter().flatten() {
+                out.push(
+                    json!({ "login": u["user_login"], "name": u["user_name"], "id": u["user_id"] }),
+                );
+            }
+            after = r["pagination"]["cursor"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string();
+            if after.is_empty() {
+                break;
+            }
+        }
+        out.sort_by_key(|u| u["name"].as_str().unwrap_or_default().to_lowercase());
+        Ok(Value::Array(out))
+    }
+
     // ---------- Stream ----------
     pub async fn run_ad(&self, length: i64) -> Result<Value> {
         let b = self.broadcaster_id()?;
@@ -525,6 +553,13 @@ pub fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
             Ok(Value::Null)
         });
     }
+    reg(
+        core,
+        tw,
+        "twitch.getVips",
+        "Alle VIPs des Kanals. Ergebnis: [{login, name, id}]",
+        |t, _| async move { t.vips().await },
+    );
     reg(
         core,
         tw,

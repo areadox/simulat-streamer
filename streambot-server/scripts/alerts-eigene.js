@@ -3,11 +3,8 @@
 // Sie stehen in alerts.json als eigen_<id> mit einem Auslöser:
 //   befehl       – Chatbefehl, z. B. !hallo
 //   belohnung    – Kanalpunkte-Belohnung (Titel)
-//   erste_vip    – erste Nachricht eines VIPs im Stream (VIP-Begrüßung)
-//   erste_mod    – erste Nachricht eines Moderators im Stream
-//   erste_abo    – erste Nachricht eines Abonnenten im Stream
 //   erste_alle   – erste Nachricht von irgendwem im Stream
-//   erste_nutzer – erste Nachricht bestimmter Zuschauer (Login-Namen mit Komma getrennt)
+//   (VIPs, Mods, Abos und einzelne Zuschauer begrüßt das VIP-Overlay mit der Action „VIP Begrüßung“)
 //
 // Trigger: Twitch.ChatMessage (nur Nachrichten mit !), Twitch.RewardRedemption, Twitch.FirstWord
 // ORDNER ist relativ zum Dateiordner des Servers.
@@ -50,17 +47,9 @@ function passt(a, quelle) {
     if (!w || (w !== klein(arg('rewardName')) && w !== klein(arg('rewardId')))) return null;
     return arg('rawInput');
   }
-  if (quelle === 'Twitch.FirstWord' && art.startsWith('erste_')) {
+  if (quelle === 'Twitch.FirstWord' && art === 'erste_alle') {
     if (wahr('isBroadcaster')) return null;   // dich selbst nicht begrüßen
-    const ok = {
-      erste_vip: wahr('isVip'),
-      erste_mod: wahr('isModerator'),
-      erste_abo: wahr('isSubscribed'),
-      erste_alle: true,
-      erste_nutzer: String(aus.wert || '').split(/[\s,;]+/).map(ohneAusrufe).filter(Boolean)
-        .some(n => n.replace(/^@/, '') === klein(arg('userName'))),
-    }[art];
-    return ok ? arg('message') : null;
+    return arg('message');
   }
   return null;
 }

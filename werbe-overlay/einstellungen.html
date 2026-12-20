@@ -140,7 +140,7 @@
 <header>
   <h1>WERBUNG // EINSTELLUNGEN</h1>
   <span class="ordner" id="ordnerInfo">Kein Ordner verbunden</span>
-  <button id="btnSb" class="gelb">Mit Streamer.bot verbinden</button>
+  <button id="btnSb" class="gelb">Mit dem Server verbinden</button>
   <button id="btnOrdner">Overlay-Ordner wählen</button>
   <span class="spacer"></span>
   <span class="dirty" id="dirty">● ungespeicherte Änderungen</span>
@@ -175,7 +175,7 @@
       <div class="vorschau-wrap" id="vwrap"><iframe id="vorschau" src="werbung.html?vorschau=1" title="Vorschau"></iframe></div>
       <div class="reihe" style="margin-top:12px; align-items:center">
         <button id="btnVorschau" class="haupt">▶ Abspielen</button>
-        <button id="btnObs" class="gelb" disabled title="Braucht die Verbindung zu Streamer.bot">📺 In OBS testen</button>
+        <button id="btnObs" class="gelb" disabled title="Braucht die Verbindung zum Server">📺 In OBS testen</button>
         <label class="check"><input type="checkbox" id="vTon"> mit Ton</label>
         <label class="check"><input type="checkbox" id="vAuto" checked> bei Änderungen automatisch</label>
       </div>
@@ -243,7 +243,7 @@ const DATEIEN = [
 
 let cfg = structuredClone(STANDARD_CFG);
 let sel = 0;
-let backend = null;      // Speicherweg: Streamer.bot oder Ordnerzugriff
+let backend = null;      // Speicherweg: Server oder Ordnerzugriff
 const params = new URLSearchParams(location.search);
 const SB_HOST = params.get('host') || '127.0.0.1';
 const SB_PORT = params.get('port') || '8080';
@@ -268,8 +268,8 @@ function setDirty(v) {
 window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ==========================================================================
-   Speicherweg 1: Streamer.bot (funktioniert in jedem Browser)
-   Die Action „Werbung speichern“ (streamerbot-werbung-speichern.cs) schreibt die Dateien.
+   Speicherweg 1: Streambot-Server (funktioniert in jedem Browser)
+   Die Action „Werbung speichern“ schreibt die Dateien.
    ========================================================================== */
 function sha256(bytes) {
   const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
@@ -318,7 +318,7 @@ function streamerbotBackend() {
     return new Promise((ok, err) => {
       let fertig = false;
       const ende = (fn, x) => { if (!fertig) { fertig = true; clearTimeout(t); fn(x); } };
-      const t = setTimeout(() => { try { ws.close(); } catch {} ende(err, new Error('Streamer.bot nicht erreichbar (' + SB_HOST + ':' + SB_PORT + ')')); }, 4000);
+      const t = setTimeout(() => { try { ws.close(); } catch {} ende(err, new Error('Server nicht erreichbar (' + SB_HOST + ':' + SB_PORT + ')')); }, 4000);
       try { ws = new WebSocket('ws://' + SB_HOST + ':' + SB_PORT + SB_ENDPOINT); }
       catch (e) { return ende(err, e); }
       const abo = () => ws.send(JSON.stringify({ request: 'Subscribe', id: 'wbe-sub', events: { General: ['Custom'] } }));
@@ -335,12 +335,12 @@ function streamerbotBackend() {
         }
         if (m.id === 'wbe-auth') {
           if (m.status === 'ok') abo();
-          else ende(err, new Error('Streamer.bot-Passwort fehlt oder ist falsch – Seite mit ?passwort=… öffnen'));
+          else ende(err, new Error('WebSocket-Passwort fehlt oder ist falsch – Seite mit ?passwort=… öffnen'));
           return;
         }
         if (m.id === 'wbe-sub') { ende(ok); return; }
         if (m.id && offen[m.id] && m.status && m.status !== 'ok') {
-          offen[m.id].err(new Error('Streamer.bot: ' + (m.error || 'Action „' + SB_AKTION + '“ nicht gefunden')));
+          offen[m.id].err(new Error('Server: ' + (m.error || 'Action „' + SB_AKTION + '“ nicht gefunden')));
           return;
         }
         if (m.event && m.event.source === 'General' && m.event.type === 'Custom') {
@@ -354,7 +354,7 @@ function streamerbotBackend() {
       };
       ws.onerror = () => {};
       ws.onclose = () => {
-        ende(err, new Error('Streamer.bot nicht erreichbar (' + SB_HOST + ':' + SB_PORT + ')'));
+        ende(err, new Error('Server nicht erreichbar (' + SB_HOST + ':' + SB_PORT + ')'));
         if (backend && backend.typ === 'streamerbot') verbindungWeg();
       };
     });
@@ -362,7 +362,7 @@ function streamerbotBackend() {
 
   function rufe(modus, args) {
     return new Promise((ok, err) => {
-      if (!ws || ws.readyState !== 1) return err(new Error('Keine Verbindung zu Streamer.bot'));
+      if (!ws || ws.readyState !== 1) return err(new Error('Keine Verbindung zum Server'));
       const id = 'wbe-' + Date.now() + '-' + (++zaehler);
       const t = setTimeout(() => {
         if (!offen[id]) return;
@@ -383,7 +383,7 @@ function streamerbotBackend() {
 
   return {
     typ: 'streamerbot',
-    name: 'Speichern über Streamer.bot',
+    name: 'Speichern über den Server',
     verbinde,
     async laden() { const d = await rufe('lesen'); return d.json || null; },
     async speichern(text) { await rufe('speichern', { werbungJson: text }); },
@@ -497,7 +497,7 @@ async function nutze(b) {
   const text = await b.laden();      // wirft, wenn die Action fehlt
   backend = b;
   $('btnObs').disabled = !b.test;
-  $('btnObs').title = b.test ? 'Blendet die ausgewählte Werbung jetzt im echten Overlay ein' : 'Geht nur beim Speichern über Streamer.bot';
+  $('btnObs').title = b.test ? 'Blendet die ausgewählte Werbung jetzt im echten Overlay ein' : 'Geht nur beim Speichern über den Server';
   $('ordnerInfo').textContent = b.name;
   $('ordnerInfo').classList.add('ok');
   meldung('');
@@ -513,7 +513,7 @@ async function nutze(b) {
 function verbindungWeg() {
   backend = null;
   $('btnObs').disabled = true;
-  $('ordnerInfo').textContent = 'Verbindung zu Streamer.bot verloren';
+  $('ordnerInfo').textContent = 'Verbindung zum Server verloren';
   $('ordnerInfo').classList.remove('ok');
   zeichneEditor();
 }
@@ -662,7 +662,7 @@ function zeichneEditor() {
     <h2>WERBUNG BEARBEITEN</h2>
     <div class="grid">${WERBUNG_FELDER.map(f => feldHtml(f, w[f.k], 'w_')).join('')}</div>
     <h2 style="margin-top:22px">EIGENE DATEIEN <small>– Datei hierher ziehen oder klicken · landet in werbung/${esc(w.id || '?')}/</small></h2>
-    ${backend ? '' : '<div class="hinweis">Für Bild, Rahmen und Sound zuerst oben mit Streamer.bot verbinden oder den Overlay-Ordner wählen.</div>'}
+    ${backend ? '' : '<div class="hinweis">Für Bild, Rahmen und Sound zuerst oben mit dem Server verbinden oder den Overlay-Ordner wählen.</div>'}
     <div class="dateien">${DATEIEN.map(d => `
       <div class="drop" id="d_${d.k}">
         <div class="t">${d.titel}</div>
@@ -723,7 +723,7 @@ async function zeigeDateien(w) {
 }
 
 async function schreibeDatei(w, d, file) {
-  if (!backend) return toast('Zuerst mit Streamer.bot verbinden oder den Ordner wählen', true);
+  if (!backend) return toast('Zuerst mit dem Server verbinden oder den Ordner wählen', true);
   if (!w.id) return toast('Bitte zuerst eine ID vergeben', true);
   try {
     toast(d.titel + ' wird gespeichert …');
@@ -856,7 +856,7 @@ function meldung(html, fehler) {
   zeichneAlles();
   if (!KANN_ORDNER) $('btnOrdner').style.display = 'none';
 
-  // 1. Streamer.bot versuchen – klappt in jedem Browser
+  // 1. Server versuchen – klappt in jedem Browser
   const sb = await mitStreamerbot(true);
   if (sb === true) return;
 
@@ -870,10 +870,8 @@ function meldung(html, fehler) {
 
   meldung(
     '<b>Noch keine Verbindung zum Speichern.</b> ' + esc(sb.message) + '<br><br>' +
-    '<b>So geht es in jedem Browser:</b> In Streamer.bot die Action <code>' + esc(SB_AKTION) + '</code> mit dem Code aus ' +
-    '<code>streamerbot-werbung-speichern.cs</code> anlegen (Ordner oben im Code eintragen) und den WebSocket-Server einschalten. ' +
-    'Danach oben auf <b>„Mit Streamer.bot verbinden“</b> klicken.' +
-    (KANN_ORDNER ? '<br><br>Oder ohne Streamer.bot: <b>„Overlay-Ordner wählen“</b> und den Ordner mit <code>werbung.html</code> auswählen.' : ''),
+    'Im Streambot-Server unter <b>Overlays</b> das Werbe-Overlay installieren (legt die Action <code>' + esc(SB_AKTION) + '</code> an) und die Einstellseite von dort öffnen.' +
+    (KANN_ORDNER ? '<br><br>Oder ohne Verbindung: <b>„Overlay-Ordner wählen“</b> und den Ordner mit <code>werbung.html</code> auswählen.' : ''),
     true);
 
   // Ohne Speicherweg: werbung.json zumindest anzeigen, falls die Seite vom Webserver kommt

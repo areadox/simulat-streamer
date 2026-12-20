@@ -293,6 +293,7 @@
 <div class="status" id="status">STREAMER.BOT // OFFLINE</div>
 
 
+<script src="standard.js"></script>
 <script>
   // ── Einstellungen aus der URL ──
   const params   = new URLSearchParams(location.search);
@@ -312,65 +313,12 @@
   //   text: Platzhalter {anzahl}, {empfaenger}, {name} · textOhne: wenn ein Platzhalter-Wert fehlt
   //   sound: 'aus', 'synth:follow|sub|cheer|big' oder ein Dateiname aus dem Sound-Ordner
   const FARBEN = { cyan: '#05d9e8', pink: '#ff2a6d', gelb: '#f9f002', lila: '#b026ff', schwarz: '#000000', weiss: '#ffffff' };
-  const STANDARD = {
-    lautstaerke: 0.8,
-    soundordner: 'sounds/',
-    abstand: 130,
-    alerts: {
-      follow: {
-        aktiv: true, titel: 'NEW FOLLOWER DETECTED', system: 'NEURAL_LINK', status: 'IDENTITY DECRYPTED',
-        kanjiLinks: '接続', kanjiRechts: '新規', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'pink',
-        dauer: 7, sound: 'synth:follow', text: 'JOINED THE AREADOX NETWORK'
-      },
-      sub: {
-        aktiv: true, titel: 'NEW SUBSCRIBER', system: 'CHROME_INSTALL', status: 'IDENTITY DECRYPTED',
-        kanjiLinks: '契約', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan',
-        dauer: 8, sound: 'synth:sub', text: 'HAS INSTALLED PREMIUM CHROME', stufe: true
-      },
-      resub: {
-        aktiv: true, titel: 'RESUB DETECTED', system: 'CHROME_UPGRADE', status: 'IDENTITY DECRYPTED',
-        kanjiLinks: '継続', kanjiRechts: '強化', kopf: 'cyan', kopftext: 'schwarz', rahmen: 'cyan',
-        dauer: 8, sound: 'synth:sub', text: '{anzahl} MONATE IM NETZWERK', textOhne: 'IST WIEDER IM NETZWERK', stufe: true
-      },
-      giftsub: {
-        aktiv: true, titel: 'SUB GIFTED', system: 'PACKAGE_DROP', status: 'IDENTITY DECRYPTED',
-        kanjiLinks: '贈物', kanjiRechts: '配達', kopf: 'lila', kopftext: 'weiss', rahmen: 'lila',
-        dauer: 7.5, sound: 'synth:sub', text: 'SCHENKT {empfaenger} EIN SUB', textOhne: 'HAT EIN SUB VERSCHENKT', stufe: true
-      },
-      giftbomb: {
-        aktiv: true, titel: 'GIFT BOMB INCOMING', system: 'MASS_DEPLOY', status: 'IDENTITY DECRYPTED',
-        kanjiLinks: '爆弾', kanjiRechts: '贈物', kopf: 'pink', kopftext: 'schwarz', rahmen: 'lila',
-        dauer: 10, sound: 'synth:big', text: 'WIRFT {anzahl} SUBS INS NETZWERK', gross: true, stufe: true
-      },
-      cheer: {
-        aktiv: true, titel: 'BITS RECEIVED', system: 'EDDIES_TRANSFER', status: 'IDENTITY DECRYPTED',
-        kanjiLinks: '送金', kanjiRechts: '電子', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'gelb',
-        dauer: 7.5, sound: 'synth:cheer', text: 'SENDET {anzahl} BITS'
-      },
-      raid: {
-        aktiv: true, titel: 'RAID INCOMING', system: 'PERIMETER_BREACH', status: 'IDENTITY DECRYPTED',
-        kanjiLinks: '襲撃', kanjiRechts: '警報', kopf: 'pink', kopftext: 'schwarz', rahmen: 'pink',
-        dauer: 10, sound: 'synth:big', text: 'STÜRMT REIN MIT {anzahl} RUNNERN', gross: true
-      },
-      spende: {
-        aktiv: true, titel: 'DONATION RECEIVED', system: 'CREDCHIP_TRANSFER', status: 'IDENTITY DECRYPTED',
-        kanjiLinks: '寄付', kanjiRechts: '感謝', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'cyan',
-        dauer: 9, sound: 'synth:cheer', text: 'SPENDET {anzahl}', nachricht: true
-      }
-    }
-  };
+  const STANDARD = window.ALERT_STANDARD;   // steht in standard.js
+
 
   // Beispieldaten für Test und Vorschau
-  const DEMO = {
-    follow:   { user: 'NightCityRunner' },
-    sub:      { user: 'Chromefox', tier: 1 },
-    resub:    { user: 'V_the_Merc', amount: 14, tier: 'prime' },
-    giftsub:  { user: 'Glitch_Queen_2077', recipient: 'NightCityRunner', tier: 1 },
-    giftbomb: { user: 'Arasaka_Exec', amount: 10, tier: 1 },
-    cheer:    { user: 'WortgewandtPro', amount: 500 },
-    raid:     { user: 'NetwatchAgent', amount: 42 },
-    spende:   { user: 'Corpo_Sponsor', amount: '10,00 €', nachricht: 'Weiter so, Choom!' }
-  };
+  const DEMO = window.ALERT_DEMO;
+
 
   let CFG = STANDARD;
   let vorschauCfg = null;

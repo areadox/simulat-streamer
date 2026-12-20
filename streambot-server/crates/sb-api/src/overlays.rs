@@ -52,7 +52,7 @@ fn err(code: StatusCode, msg: impl Into<String>) -> ApiError {
     ApiError(code, msg.into())
 }
 
-/// Öffentliche Auslieferung für OBS: `/o/<overlay-schlüssel>/<pfad>`. Ohne Login, wie der Overlay-Server.
+/// Öffentliche Auslieferung für OBS: `/o/<overlay-schlüssel>/<pfad>`. Ohne Login, damit OBS sie laden kann.
 ///
 /// HTML-Seiten ohne `host` in der Adresse werden einmal umgeleitet, damit sie Adresse, Port
 /// und WebSocket-Passwort dieses Servers mitbekommen – so muss man in OBS nichts anhängen.
@@ -423,7 +423,6 @@ fn copy_dir(from: &FsPath, to: &FsPath, overwrite: bool, count: &mut usize) -> s
         let name = e.file_name();
         let n = name.to_string_lossy();
         if n.starts_with('.')
-            || n.ends_with(".cs")
             || n == "README.md"
             || n.ends_with(".png") && n.starts_with("vorschau")
             || n == "einstellungen.png"

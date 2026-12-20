@@ -21,7 +21,7 @@ services:
       TZ: ${TZ:-Europe/Berlin}
     volumes:
       - ./data:/data
-      # Dateiordner für Skripte: hier der Overlay-Ordner des overlay-servers aus diesem Repo.
+      # Dateiordner der Streamer (Overlays, Sounds, Einstellungen), liegt aus historischen Gründen unter overlay-server/.
       # Jeder Benutzer bekommt darin einen Unterordner mit seinem Namen (z. B. overlays/anna),
       # so landen alerts.json und hochgeladene Sounds direkt bei seinen Overlays.
       - ../overlay-server/overlays:/data/files

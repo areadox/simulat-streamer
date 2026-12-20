@@ -1,20 +1,20 @@
 # Streamer-Hilfen
 
-Kleine Helfer für Twitch-Streams mit OBS und Streamer.bot von [Areadox Gaming](https://areadox.de). Alles ist kostenlos und quelloffen.
+Kleine Helfer für Twitch-Streams mit OBS und dem Streambot-Server von [Areadox Gaming](https://areadox.de). Alles ist kostenlos und quelloffen.
 
 | Ordner | Was es macht |
 |---|---|
-| [`alert-overlay`](alert-overlay) | Alerts für Follows, Subs, Gift-Subs, Bits und Raids im Cyberpunk-Stil, direkt über Streamer.bot – mit Einstellseite, Live-Vorschau und eigenen Sounds |
-| [`shoutout-overlay`](shoutout-overlay) | Shoutout-Karte mit Profilbild in OBS, ausgelöst über `!so` oder bei Raids per Streamer.bot |
+| [`alert-overlay`](alert-overlay) | Alerts für Follows, Subs, Gift-Subs, Bits und Raids im Cyberpunk-Stil – mit Einstellseite, Live-Vorschau, eigenen Sounds und eigenen Alerts |
+| [`shoutout-overlay`](shoutout-overlay) | Shoutout-Karte mit Profilbild in OBS, ausgelöst über `!so`, bei Raids oder wenn befreundete Streamer chatten |
+| [`vip-overlay`](vip-overlay) | Begrüßt VIPs bei ihrer ersten Chatnachricht im Stream mit Profilbild, Krone und eigenem Sound |
 | [`werbe-overlay`](werbe-overlay) | Werbe-Einblendungen für GitHub, Discord, Website & Co. – automatisch im Wechsel oder per Chatbefehl, mit Einstellseite und Live-Vorschau |
 | [`chat-collection`](chat-collection) | Sammelspiel für den Twitch-Chat (z. B. `!eumel`) mit Truhen-Animation in OBS, als eigenes Programm oder OBS-Plugin, ohne Streamer.bot |
-| [`overlay-server`](overlay-server) | Webserver fürs Heimnetz (Caddy + Samba in Docker), der deine HTML-Overlays für OBS ausliefert; Dateien einfach per Netzwerkfreigabe hochladen |
 | [`sound-overlay`](sound-overlay) | Spielt Sounds aus Actions des Streambot-Servers als Browserquelle in OBS ab |
 | [`soundboard-overlay`](soundboard-overlay) | Soundboard für den Streambot-Server: Sounds mit Bild, GIF oder Video per Knopf, Chatbefehl oder Kanalpunkte |
 | [`subathon-overlay`](subathon-overlay) | Der Subathon-Timer aus dem [Subathon-Tool](https://github.com/areadox/Subathon-Tool) als Overlay für den Streambot-Server, mit Steuer-Dock |
-| [`streambot-server`](streambot-server) | Erste Version: eigener Nachbau von Streamer.bot in Rust, der ohne Windows als Server läuft (z. B. in einer Linux-VM), mit Weboberfläche und Streamer.bot-kompatiblem WebSocket für die Overlays |
+| [`streambot-server`](streambot-server) | Eigener Nachbau von Streamer.bot in Rust, der ohne Windows als Server läuft (z. B. in einer Linux-VM), mit Weboberfläche und Streamer.bot-kompatiblem WebSocket für die Overlays |
 
-Jeder Ordner hat eine eigene Anleitung.
+Die Overlays laufen mit dem Streambot-Server: Dort installierst du sie mit einem Klick im Tab *Overlays*. Jeder Ordner hat eine eigene Anleitung.
 
 ## Weitere Streaming-Tools von areadox
 
