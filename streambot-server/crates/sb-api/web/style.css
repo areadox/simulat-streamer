@@ -269,3 +269,6 @@ button.leise { background: transparent; color: var(--muted); }
 .so-tabelle td { vertical-align: middle; }
 .so-tabelle td:nth-child(3) { white-space: nowrap; }
 .so-form-knoepfe button { white-space: nowrap; flex-shrink: 0; }
+.so-anzeige select { width: 100%; height: 38px; box-sizing: border-box; }
+.so-anzeige input[name=szeneFrei] { margin-top: 6px; }
+.so-anzeige { align-items: start; }

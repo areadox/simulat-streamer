@@ -648,7 +648,7 @@ async function bekannteBearbeiten() {
   dlg.innerHTML = `<h2>Shoutout-Einstellungen</h2>
     <form id="so-anzeige" class="so-anzeige">
       <h3>Anzeige</h3>
-      <label>Szene in OBS<input name="szene" list="so-szenen" placeholder="leer = immer anzeigen" autocomplete="off"><datalist id="so-szenen"></datalist></label>
+      <label>Szene in OBS<select name="szene"></select><input name="szeneFrei" placeholder="Szenenname genau wie in OBS" autocomplete="off" hidden></label>
       <label>Überschrift<input name="titel" placeholder="Schaut mal vorbei!"></label>
       <label>Dauer (Sek.)<input name="dauer" type="number" min="2" max="120"></label>
       <label>Lautstärke %<input name="lautstaerke" type="number" min="0" max="100" step="5"></label>
@@ -778,25 +778,43 @@ async function bekannteBearbeiten() {
   const fa = q('#so-anzeige');
   let einst = { szene: 'Game', titel: 'Schaut mal vorbei!', dauer: 12, lautstaerke: 0.8 };
   try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now()); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
-  fa.elements.szene.value = einst.szene || '';
+  // Auswahlliste: immer anzeigen, Szenen aus OBS, gespeicherte Szene, eigene Eingabe
+  const FREI = '\u0001frei';
+  const szenenListe = (szenen, gewaehlt) => {
+    const namen = [...szenen];
+    if (gewaehlt && !namen.includes(gewaehlt)) namen.unshift(gewaehlt);
+    fa.elements.szene.innerHTML = `<option value="">Immer anzeigen (jede Szene)</option>`
+      + namen.map(n => `<option value="${esc(n)}">${esc(n)}${szenen.includes(n) || !szenen.length ? '' : ' (nicht in OBS gefunden)'}</option>`).join('')
+      + `<option value="${FREI}">Andere Szene eingeben …</option>`;
+    fa.elements.szene.value = gewaehlt || '';
+    fa.elements.szeneFrei.hidden = true;
+  };
+  fa.elements.szene.onchange = () => {
+    const frei = fa.elements.szene.value === FREI;
+    fa.elements.szeneFrei.hidden = !frei;
+    if (frei) fa.elements.szeneFrei.focus();
+  };
+  szenenListe([], einst.szene || '');
   fa.elements.titel.value = einst.titel || '';
   fa.elements.dauer.value = einst.dauer;
   fa.elements.lautstaerke.value = Math.round((einst.lautstaerke ?? 0.8) * 100);
   op('obs.request', { requestType: 'GetSceneList' }).then(r => {
     const szenen = ((r && (r.scenes || (r.responseData || {}).scenes)) || []).map(x => x.sceneName).filter(Boolean);
-    q('#so-szenen').innerHTML = szenen.map(n => `<option value="${esc(n)}">`).join('');
-    q('#so-szenen-info').textContent = szenen.length ? 'Szenen aus OBS: ' + szenen.join(', ') : '';
-  }).catch(() => { q('#so-szenen-info').textContent = 'OBS nicht verbunden: Szenennamen genau so schreiben wie in OBS.'; });
+    const jetzt = fa.elements.szene.value === FREI ? '' : fa.elements.szene.value;
+    szenenListe(szenen, jetzt);
+    q('#so-szenen-info').textContent = szenen.length ? '' : 'OBS meldet keine Szenen.';
+  }).catch(() => { q('#so-szenen-info').textContent = 'OBS ist nicht verbunden, deshalb fehlen die Szenen in der Liste. Mit „Andere Szene eingeben …“ kannst du den Namen selbst eintragen.'; });
   fa.onsubmit = versuch(async e => {
     e.preventDefault();
     const neu = {
-      szene: fa.elements.szene.value.trim(),
+      szene: (fa.elements.szene.value === FREI ? fa.elements.szeneFrei.value : fa.elements.szene.value).trim(),
       titel: fa.elements.titel.value.trim() || 'Schaut mal vorbei!',
       dauer: Math.min(120, Math.max(2, Number(fa.elements.dauer.value) || 12)),
       lautstaerke: Math.min(100, Math.max(0, Number(fa.elements.lautstaerke.value) || 0)) / 100,
     };
     const r = await fetch('api/files?path=' + encodeURIComponent(EINST), { method: 'POST', body: JSON.stringify(neu, null, 2) + '\n' });
     if (!r.ok) throw new Error('Speichern fehlgeschlagen');
+    szenenListe([...fa.elements.szene.options].map(o => o.value).filter(v => v && v !== FREI && v !== neu.szene).concat(neu.szene ? [neu.szene] : []).filter((v, i, a) => a.indexOf(v) === i), neu.szene);
     toast(neu.szene ? `Gespeichert: Shoutouts erscheinen in der Szene „${neu.szene}“` : 'Gespeichert: Shoutouts erscheinen immer, wenn die Quelle sichtbar ist');
   });
   await laden();
