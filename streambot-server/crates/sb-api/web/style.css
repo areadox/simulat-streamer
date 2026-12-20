@@ -390,3 +390,8 @@ button.leise { background: transparent; color: var(--muted); }
 .ms-zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ms-obs details { margin: 8px 0; }
 .ms-obs summary { cursor: pointer; color: var(--akzent, #05d9e8); }
+#ov-ecke {
+  position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; z-index: 2;
+  background: #05d9e8; border: 2px solid #0b0d14; border-radius: 3px; cursor: nwse-resize; touch-action: none;
+}
+#ov-ecke:hover { transform: scale(1.25); }
