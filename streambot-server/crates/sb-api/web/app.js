@@ -24,8 +24,11 @@ function toast(text, fehler) {
   const t = $('#toast');
   t.textContent = text;
   t.className = 'zeigen' + (fehler ? ' fehler' : '');
+  t.title = fehler ? 'Klicken zum Schließen' : '';
+  t.onclick = () => { t.className = ''; };
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.className = '', 3500);
+  // Fehler bleiben länger stehen (zum Lesen), Klick schließt sie
+  toastTimer = setTimeout(() => t.className = '', fehler ? Math.max(10000, text.length * 80) : 3500);
 }
 const versuch = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
 

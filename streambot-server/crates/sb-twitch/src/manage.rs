@@ -287,8 +287,17 @@ impl Twitch {
     }
 
     async fn role_change(&self, path: &str, login: &str, add: bool) -> Result<()> {
+        let login = login.trim().trim_start_matches('@');
+        if login.is_empty() || login.contains('%') {
+            bail!(
+                "Kein Nutzer angegeben (Platzhalter leer). Beim Testen über „Ausführen“ einen Zuschauer wählen."
+            );
+        }
         let b = self.broadcaster_id()?;
         let id = self.user_id(login).await?;
+        if id == b {
+            bail!("Das geht nicht für deinen eigenen Kanal – bitte mit einem anderen Zuschauer testen");
+        }
         let m = if add { Method::POST } else { Method::DELETE };
         self.call(m, path, &[("broadcaster_id", b), ("user_id", id)], None)
             .await?;
