@@ -510,7 +510,7 @@ const Wiki = (() => {
     const alle = Object.assign({}, eventArgs || {}, EXTRA_ARGS);
     if (!alle['Twitch.FirstWord'] && alle['Twitch.ChatMessage']) alle['Twitch.FirstWord'] = alle['Twitch.ChatMessage'];
     let h = `<p>Ein Trigger legt fest, <b>wann</b> eine Action läuft. Bei jedem steht, welche Argumente er mitbringt (mit Beispielwerten). Die nutzt du als ${c('%name%')}.</p>
-      <p>Mit einem <b>Filter</b> läuft die Action nur, wenn ein Argument einen bestimmten Wert hat, z. B. ${c('rewardName = Hydrate')}. Beginnt der Wert mit ${c('re:')}, ist er ein regulärer Ausdruck, z. B. ${c('message = re:^!')} für alle Chatbefehle. ${c('Twitch.*')} passt auf alle Twitch-Ereignisse.</p>`;
+      <p>Mit einem <b>Filter</b> läuft die Action nur, wenn ein Argument einen bestimmten Wert hat, z. B. ${c('rewardName = Hydrate')}. Beginnt der Wert mit ${c('re:')}, ist er ein regulärer Ausdruck, z. B. ${c('message = re:^!')} für alle Chatbefehle. Mit ${c('zahl:')} prüfst du einen Zahlenbereich, z. B. ${c('viewers = zahl:5-')} für Raids ab 5 Zuschauern oder ${c('bits = zahl:100-999')}. ${c('Twitch.*')} passt auf alle Twitch-Ereignisse.</p>`;
     if (!eventArgs) h += `<p class="hinweis">Argumente der Twitch-Ereignisse konnten nicht geladen werden.</p>`;
     h += '<div class="wiki-filter"><input id="wiki-trigger-suche" placeholder="Trigger oder Argument suchen …"></div>';
     for (const [bereich, liste] of AE.BEREICHE) {

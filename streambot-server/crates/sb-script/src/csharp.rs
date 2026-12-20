@@ -1840,6 +1840,9 @@ impl<'a> Tr<'a> {
             ("Trim", 0) => rename("trim"),
             ("TrimStart", 0) => rename("trimStart"),
             ("TrimEnd", 0) => rename("trimEnd"),
+            ("Trim", _) => rename("sbTrim"),
+            ("TrimStart", _) => rename("sbTrimStart"),
+            ("TrimEnd", _) => rename("sbTrimEnd"),
             ("Contains", 1) => rename("includes"),
             ("StartsWith", 1) => rename("startsWith"),
             ("EndsWith", 1) => rename("endsWith"),
@@ -2717,6 +2720,25 @@ const LEFTOVER: [&str; 34] = [
     "checked",
 ];
 
+/// Felder, die die CPH-Funktionen hier genauso zurückgeben wie Streamer.bot
+/// (z. B. TwitchGetExtendedUserInfoByLogin → info.UserLogin, info.Game).
+const CPH_FELDER: &[&str] = &[
+    "UserId",
+    "UserLogin",
+    "UserName",
+    "ProfileImageUrl",
+    "OfflineImageUrl",
+    "Description",
+    "CreatedAt",
+    "UserType",
+    "BroadcasterType",
+    "Game",
+    "GameId",
+    "ChannelTitle",
+    "Tags",
+    "IsConnected",
+];
+
 /// Bezeichner prüfen, die es in JavaScript (oder im CPH-Objekt) nicht gibt.
 fn check(out: &[T], cph: &[&str], tr: &mut Tr) {
     for (i, x) in out.iter().enumerate() {
@@ -2739,6 +2761,7 @@ fn check(out: &[T], cph: &[&str], tr: &mut Tr) {
             }
             if pascal
                 && !["Key", "Value", "Next", "NextDouble"].contains(&x.s.as_str())
+                && !CPH_FELDER.contains(&x.s.as_str())
                 && !tr.declared.contains(&x.s)
             {
                 tr.w.add(format!("„.{}“ (C#) bitte von Hand umbauen", x.s));
@@ -2911,6 +2934,28 @@ public class CPHInline
         assert!(
             r.code
                 .contains("CPH.SendMessage(`${broadcastUser} is currently offline.`)"),
+            "{}",
+            r.code
+        );
+    }
+
+    #[test]
+    fn shoutout_wie_streamerbot() {
+        let r = tr(r#"using System;
+public class CPHInline {
+  public bool Execute() {
+    CPH.TryGetArg("input0", out string ziel);
+    ziel = ziel.TrimStart('@').Trim();
+    var info = CPH.TwitchGetExtendedUserInfoByLogin(ziel);
+    if (info == null) return false;
+    CPH.SendMessage($"Schaut bei {info.UserName} vorbei: twitch.tv/{info.UserLogin} – zuletzt {info.Game}");
+    CPH.SetArgument("bild", info.ProfileImageUrl);
+    return true;
+  }
+}"#);
+        assert!(r.ok, "{:?}\n{}", r.warnings, r.code);
+        assert!(
+            r.code.contains("ziel.sbTrimStart(\"@\").trim()"),
             "{}",
             r.code
         );

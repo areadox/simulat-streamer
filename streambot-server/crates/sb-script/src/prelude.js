@@ -1,3 +1,16 @@
+// C#-Hilfen für übersetzte Skripte: "x".TrimStart('@') usw. (Zeichen statt Leerraum entfernen)
+(function () {
+  const weg = (s, zeichen, vorne, hinten) => {
+    const z = zeichen.join('');
+    let a = 0, e = s.length;
+    if (vorne) while (a < e && z.includes(s[a])) a++;
+    if (hinten) while (e > a && z.includes(s[e - 1])) e--;
+    return s.slice(a, e);
+  };
+  for (const [name, v, h] of [['sbTrimStart', 1, 0], ['sbTrimEnd', 0, 1], ['sbTrim', 1, 1]])
+    Object.defineProperty(String.prototype, name, { value(...z) { return weg(String(this), z, v, h); }, enumerable: false });
+})();
+
 // CPH-Objekt für Skripte – dieselben Namen wie in Streamer.bot (C#), soweit sinnvoll.
 (function () {
   const call = (op, params) => {

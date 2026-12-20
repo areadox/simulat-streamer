@@ -777,16 +777,44 @@ fn convert_trigger(
             {
                 filter.insert("rewardId".into(), json!(r));
             }
+            if k == "Twitch.Raid" {
+                let (min, max) = (n(t, "min"), n(t, "max"));
+                if min > 0 || max > 0 {
+                    let bis = if max > 0 {
+                        max.to_string()
+                    } else {
+                        String::new()
+                    };
+                    filter.insert("viewers".into(), json!(format!("zahl:{min}-{bis}")));
+                }
+            }
+            if k == "Twitch.FirstWord" {
+                let wer = s(t, "username");
+                if !wer.trim().is_empty() {
+                    let feld = if b(t, "isUserId") {
+                        "userId"
+                    } else {
+                        "userName"
+                    };
+                    filter.insert(feld.into(), json!(wer.trim()));
+                }
+            }
             if !known(&k) {
                 w.push(format!("Trigger „{name}“ wird hier (noch) nicht ausgelöst"));
             }
             k
         }
     };
+    let behandelt: &[&str] = match kind.as_str() {
+        "Twitch.Raid" => &["min", "max"],
+        "Twitch.FirstWord" => &["username", "isUserId"],
+        _ => &[],
+    };
     let extra: Vec<&String> = t
         .as_object()
         .map(|o| {
             o.keys()
+                .filter(|k| !behandelt.contains(&k.as_str()))
                 .filter(|k| {
                     !matches!(
                         k.as_str(),
