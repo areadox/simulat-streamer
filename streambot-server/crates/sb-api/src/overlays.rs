@@ -381,6 +381,30 @@ pub async fn list_bundled(
     Json(json!(list))
 }
 
+/// Beim Start: installierte mitgelieferte Overlays aller Benutzer auf den neuen Stand bringen
+/// (wie „Aktualisieren“: nur HTML/JS/CSS werden ersetzt, Einstellungen und Sounds bleiben).
+pub fn refresh_installed(host: &Host) {
+    let pakete = bundled(host);
+    for inst in host.instances() {
+        for (name, dir) in &pakete {
+            let Ok(target) = inst.core.file_path(name) else {
+                continue;
+            };
+            if !target.is_dir() {
+                continue;
+            }
+            let mut count = 0;
+            match copy_dir(dir, &target, true, &mut count) {
+                Ok(()) => tracing::debug!(
+                    "{name} für {}: {count} Dateien aktualisiert",
+                    inst.user.read().name
+                ),
+                Err(e) => tracing::warn!("{name} aktualisieren: {e}"),
+            }
+        }
+    }
+}
+
 fn copy_dir(from: &FsPath, to: &FsPath, overwrite: bool, count: &mut usize) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for e in std::fs::read_dir(from)?.flatten() {
