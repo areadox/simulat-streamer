@@ -898,7 +898,8 @@
     ws.onerror = () => { try { ws.close(); } catch {} };
   }
 
-  if (VORSCHAU) bearbeitenAn();
+  // Verschieben mit der Maus (bearbeitenAn) ist abgeschaltet: Position und Größe stellt man
+  // jetzt für alle Overlays gemeinsam im Overlays-Tab des Streambot-Servers ein.
 
   // In der Vorschau: Alert und Bild mit der Maus verschieben, Größe über die Ecke oder das Mausrad.
   // Die neuen Werte gehen per postMessage an die Einstellseite.

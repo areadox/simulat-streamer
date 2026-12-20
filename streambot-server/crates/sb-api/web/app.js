@@ -887,47 +887,150 @@ async function ladeOverlays() {
   }));
 }
 
-// Alle installierten Overlays übereinander im Testmodus, damit man sieht, wo was liegt
-function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
-  const seiten = [];
+// Alle Overlays zusammen: Vorschau, Position/Größe pro Overlay und ein gemeinsamer OBS-Link.
+// Gespeichert in overlay-szene.json (liest alle-overlays.html).
+async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
+  const verfuegbar = [];
   for (const p of pakete) {
-    if (!p.installed || p.name === 'sound-overlay') continue;   // Sounds sind unsichtbar
+    if (!p.installed) continue;
     for (const x of (p.pages || []).filter(x => !istEinst(x)))
-      seiten.push({ name: NAMEN[p.name] || p.title || p.name, pfad: p.name + '/' + x });
+      verfuegbar.push({ name: NAMEN[p.name] || p.title || p.name, pfad: p.name + '/' + x, unsichtbar: p.name === 'sound-overlay' });
   }
   const box = $('#ov-gesamt');
-  box.hidden = !seiten.length;
-  if (!seiten.length) return;
+  box.hidden = !verfuegbar.length;
+  if (!verfuegbar.length) return;
+
+  // gespeicherte Szene laden, neue Overlays hinten anhängen
+  let gespeichert = [];
+  try {
+    const r = await fetch(overlayBasis() + 'overlay-szene.json?v=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) gespeichert = (await r.json()).ebenen || [];
+  } catch {}
+  const ebenen = [];
+  for (const e of gespeichert) {
+    const v = verfuegbar.find(x => x.pfad === e.pfad);
+    if (v) ebenen.push(Object.assign({}, v, { an: e.an !== false, x: Number(e.x) || 0, y: Number(e.y) || 0, groesse: Number(e.groesse) || 100 }));
+  }
+  for (const v of verfuegbar) if (!ebenen.some(e => e.pfad === v.pfad)) ebenen.push(Object.assign({}, v, { an: true, x: 0, y: 0, groesse: 100 }));
+
   const buehne = $('#ov-buehne');
   const wahl = $('#ov-gesamt-wahl');
-  wahl.innerHTML = seiten.map((x, i) => `<label class="ov-chip"><input type="checkbox" data-ov="${i}" checked> ${esc(x.name)}</label>`).join('');
-  const skaliere = () => {
-    const t = 'scale(' + (buehne.clientWidth / 1920) + ')';
-    buehne.querySelectorAll('iframe').forEach(f => f.style.transform = t);
+  let gewaehlt = ebenen.findIndex(e => !e.unsichtbar);
+  const obsUrl = overlayUrl('alle-overlays.html');
+  $('#ov-gesamt-link').innerHTML = `<button class="primaer" id="ov-alle-kopie">Adresse für OBS kopieren</button>
+    <a class="knopf" href="${esc(obsUrl)}" target="_blank" rel="noopener">Öffnen</a>
+    <span class="hinweis">Eine einzige Browserquelle (1920 × 1080) für alle Overlays. Die einzelnen Overlay-Quellen in OBS kannst du danach löschen.</span>`;
+  $('#ov-alle-kopie').onclick = versuch(async () => { await kopieren(obsUrl); toast('Adresse kopiert, in OBS als Browserquelle einfügen (1920 × 1080)'); });
+
+  let speichernTimer;
+  const speichern = () => {
+    clearTimeout(speichernTimer);
+    speichernTimer = setTimeout(versuch(async () => {
+      const daten = { ebenen: ebenen.map(e => ({ pfad: e.pfad, an: e.an, x: e.x, y: e.y, groesse: e.groesse })) };
+      const r = await fetch('api/files?path=overlay-szene.json', { method: 'POST', body: JSON.stringify(daten, null, 2) + '\n' });
+      if (!r.ok) throw new Error('Speichern fehlgeschlagen');
+      $('#ov-gesamt-stand').textContent = 'gespeichert ✔ (OBS übernimmt es nach ein paar Sekunden)';
+    }), 500);
+    $('#ov-gesamt-stand').textContent = 'wird gespeichert …';
   };
-  if (!zeigeGesamtvorschau.beobachter) {
-    zeigeGesamtvorschau.beobachter = new ResizeObserver(() => zeigeGesamtvorschau.skaliere && zeigeGesamtvorschau.skaliere());
-    zeigeGesamtvorschau.beobachter.observe(buehne);
-  }
-  zeigeGesamtvorschau.skaliere = skaliere;
+
+  const k = () => buehne.clientWidth / 1920;
+  const lage = (f, e) => { f.style.transform = `scale(${k()}) translate(${e.x}px, ${e.y}px) scale(${e.groesse / 100})`; };
+  const zeichneLage = () => {
+    buehne.querySelectorAll('iframe').forEach(f => lage(f, ebenen[Number(f.dataset.ov)]));
+    const r = $('#ov-auswahl'), e = ebenen[gewaehlt];
+    if (r && e) {
+      r.hidden = !e.an || e.unsichtbar;
+      r.style.transform = `scale(${k()}) translate(${e.x}px, ${e.y}px) scale(${e.groesse / 100})`;
+    }
+  };
+  const zeichneWahl = () => {
+    wahl.innerHTML = ebenen.map((e, i) => `<div class="ov-chip ${i === gewaehlt ? 'gewaehlt' : ''}" data-wahl="${i}">
+        <input type="checkbox" data-an="${i}" ${e.an ? 'checked' : ''} title="anzeigen">
+        <span>${esc(e.name)}${e.unsichtbar ? ' <small>(nur Ton)</small>' : ''}</span></div>`).join('');
+    const e = ebenen[gewaehlt];
+    $('#ov-gesamt-felder').innerHTML = e && !e.unsichtbar ? `<b>${esc(e.name)}</b>
+      <label>X <input type="number" step="10" data-feld="x" value="${e.x}"></label>
+      <label>Y <input type="number" step="10" data-feld="y" value="${e.y}"></label>
+      <label>Größe % <input type="number" min="20" max="300" step="5" data-feld="groesse" value="${e.groesse}"></label>
+      <button class="klein" id="ov-zurueck">Zurücksetzen</button>
+      <span class="hinweis">In der Vorschau ziehen = verschieben, Mausrad = Größe</span>` : '';
+    wahl.querySelectorAll('[data-wahl]').forEach(c => c.onclick = ev => {
+      if (ev.target.matches('input')) return;
+      if (ebenen[Number(c.dataset.wahl)].unsichtbar) return;
+      gewaehlt = Number(c.dataset.wahl); zeichneWahl(); zeichneLage();
+    });
+    wahl.querySelectorAll('[data-an]').forEach(c => c.onchange = () => {
+      const i = Number(c.dataset.an);
+      ebenen[i].an = c.checked;
+      const f = buehne.querySelector(`iframe[data-ov="${i}"]`);
+      if (f) f.hidden = !c.checked;
+      zeichneLage(); speichern();
+    });
+    $('#ov-gesamt-felder').querySelectorAll('[data-feld]').forEach(inp => inp.oninput = () => {
+      const v = Number(inp.value);
+      if (inp.value === '' || isNaN(v)) return;
+      ebenen[gewaehlt][inp.dataset.feld] = inp.dataset.feld === 'groesse' ? Math.max(20, Math.min(300, v)) : Math.round(v);
+      zeichneLage(); speichern();
+    });
+    const z = $('#ov-zurueck');
+    if (z) z.onclick = () => { Object.assign(ebenen[gewaehlt], { x: 0, y: 0, groesse: 100 }); zeichneWahl(); zeichneLage(); speichern(); };
+  };
+  const felderAktualisieren = () => {
+    const e = ebenen[gewaehlt];
+    for (const f of ['x', 'y', 'groesse']) { const inp = $(`#ov-gesamt-felder [data-feld="${f}"]`); if (inp) inp.value = e[f]; }
+  };
+
   const starten = () => {
     buehne.innerHTML = '';
-    seiten.forEach((x, i) => {
+    ebenen.forEach((e, i) => {
+      if (e.unsichtbar) return;
       const f = document.createElement('iframe');
-      f.src = overlayUrl(x.pfad) + '&test=1&sound=0';
-      f.title = x.name;
+      f.src = overlayUrl(e.pfad) + '&test=1&sound=0';
+      f.title = e.name;
       f.dataset.ov = i;
-      f.hidden = !wahl.querySelector(`[data-ov="${i}"]`).checked;
+      f.hidden = !e.an;
       buehne.appendChild(f);
     });
-    skaliere();
+    const r = document.createElement('div');
+    r.id = 'ov-auswahl';
+    buehne.appendChild(r);
+    zeichneLage();
     $('#ov-gesamt-los').textContent = '↻ Neu starten';
   };
+
+  // Ziehen und Mausrad auf der Bühne verändern das gewählte Overlay
+  let zug = null;
+  buehne.onpointerdown = ev => {
+    const e = ebenen[gewaehlt];
+    if (!e || !buehne.querySelector('iframe')) return;
+    zug = { x0: ev.clientX, y0: ev.clientY, x: e.x, y: e.y };
+    buehne.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+  };
+  buehne.onpointermove = ev => {
+    if (!zug) return;
+    const e = ebenen[gewaehlt];
+    e.x = Math.round(zug.x + (ev.clientX - zug.x0) / k());
+    e.y = Math.round(zug.y + (ev.clientY - zug.y0) / k());
+    zeichneLage(); felderAktualisieren();
+  };
+  buehne.onpointerup = buehne.onpointercancel = () => { if (zug) { zug = null; speichern(); } };
+  buehne.onwheel = ev => {
+    const e = ebenen[gewaehlt];
+    if (!e || !buehne.querySelector('iframe')) return;
+    ev.preventDefault();
+    e.groesse = Math.max(20, Math.min(300, e.groesse + (ev.deltaY < 0 ? 5 : -5)));
+    zeichneLage(); felderAktualisieren(); speichern();
+  };
+
+  if (!zeigeGesamtvorschau.beobachter) {
+    zeigeGesamtvorschau.beobachter = new ResizeObserver(() => zeigeGesamtvorschau.neu && zeigeGesamtvorschau.neu());
+    zeigeGesamtvorschau.beobachter.observe(buehne);
+  }
+  zeigeGesamtvorschau.neu = zeichneLage;
   $('#ov-gesamt-los').onclick = starten;
-  wahl.querySelectorAll('[data-ov]').forEach(c => c.onchange = () => {
-    const f = buehne.querySelector(`iframe[data-ov="${c.dataset.ov}"]`);
-    if (f) f.hidden = !c.checked;
-  });
+  zeichneWahl();
 }
 
 async function kopieren(text) {

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Alle Overlays</title>
+<style>
+  /*
+    Alle Overlays in einer einzigen OBS-Browserquelle (1920×1080).
+    Welche Overlays laufen und wo sie liegen, steht in overlay-szene.json – eingestellt im
+    Streambot-Server unter Overlays → Alle Overlays zusammen. Änderungen greifen nach spätestens 15 s.
+  */
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+  iframe {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0;
+    transform-origin: 0 0; background: transparent; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<script>
+  // Standard, solange noch nichts eingestellt ist: alle mitgelieferten Overlays, die es gibt
+  const STANDARD = ['alert-overlay/follow-alert.html', 'shoutout-overlay/shoutout.html', 'werbe-overlay/werbung.html', 'sound-overlay/sound.html'];
+  const suche = location.search.replace(/^\?/, '');
+  const ebenen = new Map();   // pfad → iframe
+
+  async function gibtEs(pfad) {
+    try { return (await fetch(pfad, { method: 'HEAD', cache: 'no-store' })).ok; } catch { return false; }
+  }
+
+  async function szene() {
+    try {
+      const r = await fetch('overlay-szene.json?v=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) {
+        const s = await r.json();
+        if (s && Array.isArray(s.ebenen)) return s.ebenen;
+      }
+    } catch {}
+    const liste = [];
+    for (const pfad of STANDARD) if (await gibtEs(pfad)) liste.push({ pfad, an: true });
+    return liste;
+  }
+
+  function lage(f, e) {
+    const x = Number(e.x) || 0, y = Number(e.y) || 0, g = (Number(e.groesse) || 100) / 100;
+    f.style.transform = `translate(${x}px, ${y}px) scale(${g})`;
+  }
+
+  async function aktualisiere() {
+    const liste = (await szene()).filter(e => e && e.an !== false && typeof e.pfad === 'string' && !/\.\.|^\//.test(e.pfad));
+    const neu = new Set(liste.map(e => e.pfad));
+    for (const [pfad, f] of ebenen) if (!neu.has(pfad)) { f.remove(); ebenen.delete(pfad); }
+    liste.forEach((e, i) => {
+      let f = ebenen.get(e.pfad);
+      if (!f) {
+        f = document.createElement('iframe');
+        f.src = e.pfad.split('/').map(encodeURIComponent).join('/') + (suche ? '?' + suche : '');
+        f.allow = 'autoplay';
+        f.title = e.pfad;
+        document.body.appendChild(f);
+        ebenen.set(e.pfad, f);
+      }
+      f.style.zIndex = String(i + 1);
+      lage(f, e);
+    });
+  }
+
+  // OBS-Ereignisse (Szene, Sichtbarkeit …) an die Overlays weiterreichen
+  ['obsSceneChanged', 'obsSourceVisibleChanged', 'obsSourceActiveChanged', 'obsStreamingStarted', 'obsStreamingStopped',
+   'obsRecordingStarted', 'obsRecordingStopped', 'obsSceneListChanged', 'obsTransitionBegin', 'obsTransitionEnd']
+    .forEach(name => window.addEventListener(name, e => {
+      for (const f of ebenen.values()) {
+        try { f.contentWindow.dispatchEvent(new CustomEvent(name, { detail: e.detail })); } catch {}
+      }
+    }));
+
+  aktualisiere();
+  setInterval(aktualisiere, 15000);
+</script>
+</body>
+</html>

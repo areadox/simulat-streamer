@@ -172,7 +172,6 @@
     <div class="panel">
       <h2>VORSCHAU <small>– so sieht es in OBS aus (1920×1080)</small></h2>
       <div class="vorschau-wrap" id="vwrap"><div id="andere"></div><iframe id="vorschau" src="follow-alert.html?vorschau=1" title="Vorschau"></iframe></div>
-      <div class="s" style="margin-top:6px; color:var(--text2)">Tipp: Den Alert in der Vorschau mit der Maus verschieben, die Größe an der blauen Ecke oder mit dem Mausrad ändern. Ein eigenes Bild lässt sich genauso verschieben (gelbe Ecke). Danach speichern.</div>
       <div class="grid testdaten" style="margin-top:12px">
         <label class="f">Testname<input type="text" id="tName"></label>
         <label class="f" id="tAnzahlBox">Anzahl<input type="number" id="tAnzahl" min="1" step="1"></label>
@@ -183,7 +182,6 @@
       </div>
       <div class="reihe" style="margin-top:12px; align-items:center">
         <button id="btnVorschau" class="haupt">▶ Abspielen</button>
-        <label class="check" title="Werbung und Shoutout halbdurchsichtig dahinter zeigen, damit du siehst, wo sie liegen"><input type="checkbox" id="vAndere"> andere Overlays zeigen</label>
         <button id="btnObs" class="gelb" disabled title="Braucht die Verbindung zu Streamer.bot">📺 In OBS testen</button>
         <label class="check"><input type="checkbox" id="vTon"> mit Ton</label>
         <label class="check"><input type="checkbox" id="vAuto" checked> bei Änderungen automatisch</label>
@@ -220,7 +218,7 @@ const STANDARD_ALERTS = {
   raid:     { aktiv: true, titel: 'RAID INCOMING', system: 'PERIMETER_BREACH', status: 'IDENTITY DECRYPTED', kanjiLinks: '襲撃', kanjiRechts: '警報', kopf: 'pink', kopftext: 'schwarz', rahmen: 'pink', dauer: 10, sound: 'synth:big', text: 'STÜRMT REIN MIT {anzahl} RUNNERN', gross: true, chat: 'Raid-Alarm! @{name} stürmt mit {anzahl} Runnern rein – willkommen alle! Schaut auch mal bei @{name} vorbei 💜' },
   spende:   { aktiv: true, titel: 'DONATION RECEIVED', system: 'CREDCHIP_TRANSFER', status: 'IDENTITY DECRYPTED', kanjiLinks: '寄付', kanjiRechts: '感謝', kopf: 'gelb', kopftext: 'schwarz', rahmen: 'cyan', dauer: 9, sound: 'synth:cheer', text: 'SPENDET {anzahl}', nachricht: true, chat: 'Vielen Dank für {anzahl}, @{name}! 💛' },
 };
-const STANDARD_CFG = { lautstaerke: 0.8, soundordner: 'sounds/', abstand: 130, x: 960, groesse: 100, alerts: STANDARD_ALERTS };
+const STANDARD_CFG = { lautstaerke: 0.8, soundordner: 'sounds/', abstand: 130, alerts: STANDARD_ALERTS };
 
 // Beispieldaten für Vorschau und OBS-Test
 const DEMO = {
@@ -241,9 +239,7 @@ const TESTFELDER = {
 
 const ALLGEMEIN_FELDER = [
   { k: 'lautstaerke', l: 'Lautstärke Sounddateien', t: 'range', min: 0, max: 1, step: 0.05 },
-  { k: 'abstand', l: 'Abstand von oben (px)', t: 'number', min: 0, step: 10, tip: 'Standard 130 · Bild ist 1080 px hoch · oder in der Vorschau ziehen' },
-  { k: 'x', l: 'Mitte waagerecht (px)', t: 'number', min: 0, max: 1920, step: 10, tip: 'Standard 960 = Bildmitte · oder in der Vorschau ziehen' },
-  { k: 'groesse', l: 'Größe (%)', t: 'number', min: 30, max: 250, step: 5, tip: 'Standard 100 · oder Mausrad in der Vorschau' },
+  { k: 'abstand', l: 'Abstand von oben (px)', t: 'number', min: 0, step: 10, tip: 'Standard 130 · Position und Größe des ganzen Overlays stellst du im Streambot-Server unter Overlays → Alle Overlays zusammen ein' },
   { k: 'soundordner', l: 'Sound-Ordner', t: 'text', tip: 'relativ zur follow-alert.html, z. B. sounds/ · muss zu SOUNDORDNER in der Action passen' },
 ];
 
@@ -265,7 +261,7 @@ const ALERT_FELDER = [
   { k: 'dauer', l: 'Anzeigedauer (Sekunden)', t: 'number', min: 2, step: 0.5 },
   { k: 'sound', l: 'Sound', t: 'sound' },
   { k: 'lautstaerke', l: 'Eigene Lautstärke', t: 'number', min: 0, max: 1, step: 0.05, tip: 'nur für Sounddateien · leer = allgemein' },
-  { k: 'bildX', l: 'Bild verschieben waagerecht (px)', t: 'number', step: 5, tip: 'leer = 0 · oder Bild in der Vorschau ziehen' },
+  { k: 'bildX', l: 'Bild verschieben waagerecht (px)', t: 'number', step: 5, tip: 'leer = 0 · negativ = nach links' },
   { k: 'bildY', l: 'Bild verschieben senkrecht (px)', t: 'number', step: 5, tip: 'leer = 0' },
   { k: 'bildgroesse', l: 'Bildgröße (px)', t: 'number', min: 40, max: 400, step: 10, tip: 'für das eigene Bild · leer = 140' },
   { k: 'rahmenabstand', l: 'Rahmen-Überstand (px)', t: 'number', step: 5, tip: 'für den eigenen Rahmen · leer = -20 · negativ = größer als die Karte' },
@@ -500,8 +496,9 @@ async function speichern() {
 
 // leere Felder entfernen, damit die Standardwerte greifen
 function sauber(c) {
-  const out = { lautstaerke: c.lautstaerke, soundordner: c.soundordner, abstand: c.abstand, x: c.x, groesse: c.groesse, alerts: {} };
-  for (const k of ['abstand', 'x', 'groesse']) if (out[k] === '' || out[k] == null) delete out[k];
+  // x/groesse gibt es nicht mehr (Position und Größe kommen aus dem Overlays-Tab)
+  const out = { lautstaerke: c.lautstaerke, soundordner: c.soundordner, abstand: c.abstand, alerts: {} };
+  if (out.abstand === '' || out.abstand == null) delete out.abstand;
   for (const [art] of ARTEN) {
     const o = {};
     for (const [k, v] of Object.entries(c.alerts[art] || {})) {
@@ -817,7 +814,7 @@ function skaliere() {
 }
 // Werbung und Shoutout aus den Nachbarordnern im Testmodus dahinter laufen lassen
 const ANDERE = ['../werbe-overlay/werbung.html', '../shoutout-overlay/shoutout.html'];
-$('vAndere').addEventListener('change', () => {
+$('vAndere') && $('vAndere').addEventListener('change', () => {
   const box = $('andere');
   box.innerHTML = '';
   if (!$('vAndere').checked) return;
