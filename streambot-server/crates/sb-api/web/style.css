@@ -386,4 +386,4 @@ button.leise { background: transparent; color: var(--muted); }
 .ms-obs { margin-top: 18px; padding: 12px 16px; border: 1px dashed var(--rand, #444); border-radius: 10px; }
 .ms-obs li { margin-bottom: 6px; }
 .ms-url { word-break: break-all; }
-.ms-ziele td:nth-child(6) { min-width: 100px; }
+.ms-ziele td:nth-child(6), .ms-ziele td:nth-child(7) { min-width: 100px; }
