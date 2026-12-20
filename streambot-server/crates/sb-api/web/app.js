@@ -1419,6 +1419,30 @@ async function bekannteBearbeiten() {
   f.elements.login.focus();
 }
 
+// Test pro Overlay: schickt nur dem Overlay eine Beispiel-Nachricht, ohne Actions auszulösen
+// (also keine Chat-Nachricht, keine Punkte, kein Subathon-Timer).
+const OV_TEST = {
+  'alert-overlay': async () => ({ areadox: 'alert', type: 'follow', user: (ich && ich.name) || 'Testzuschauer', test: true }),
+  'shoutout-overlay': async () => ({ typ: 'areadox-so', login: 'beispielkanal', name: 'Beispielkanal', avatar: '', spiel: 'Just Chatting', notiz: 'Test vom Streambot-Server', test: true }),
+  'werbe-overlay': async () => ({ areadox: 'werbung', test: true }),
+  'soundboard-overlay': async () => {
+    const e = (await sbdLaden()).eintraege.find(x => x.sound || x.bild || x.text);
+    if (!e) throw new Error('Im Soundboard ist noch kein Eintrag');
+    return JSON.parse(sbdNachricht(e));
+  },
+  'sound-overlay': async () => {
+    const d = (await api('GET', 'files')).find(x => /^sound-overlay\/sounds\/.+\.(mp3|wav|ogg|m4a)$/i.test(x.path));
+    if (!d) throw new Error('In sound-overlay/sounds liegt noch kein Sound');
+    await op('sound.play', { file: d.path });
+    return null;
+  },
+};
+async function overlayTesten(name) {
+  const msg = await OV_TEST[name]();
+  if (msg) await op('core.broadcastJson', { json: JSON.stringify(msg) });
+  toast('Test gesendet, schau in OBS');
+}
+
 async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
@@ -1440,6 +1464,7 @@ async function ladeOverlays() {
       ${links}
       <div class="ov-knoepfe">
         ${p.installed && hatEinst ? `<button data-einst="${esc(p.name)}" data-seite="${esc(einstSeite || '')}">${EINST_TEXT[p.name] || '⚙ Einstellungen'}</button>` : ''}
+        ${p.installed && OV_TEST[p.name] ? `<button class="klein" data-ovtest="${esc(p.name)}" title="Zeigt in OBS ein Beispiel, ohne Chat-Nachricht oder andere Actions">▶ In OBS testen</button>` : ''}
         ${p.installed && p.name === 'subathon-overlay' ? `<button class="klein" data-kopie="${esc(overlayUrl('subathon-overlay/subathon-dock.html'))}" title="In OBS: Docks → Benutzerdefinierte Browser-Docks">Dock-Adresse für OBS</button>` : ''}
         <button data-install="${esc(p.name)}" class="${p.installed ? 'klein leise' : 'primaer'}">${p.installed ? 'Aktualisieren' : 'Installieren'}</button>
       </div>
@@ -1450,6 +1475,7 @@ async function ladeOverlays() {
     if (f) return f();
     window.open(overlayUrl(b.dataset.einst + '/' + b.dataset.seite), '_blank');
   }));
+  $('#overlay-paket-liste').querySelectorAll('[data-ovtest]').forEach(b => b.onclick = versuch(() => overlayTesten(b.dataset.ovtest)));
   $('#overlay-paket-liste').querySelectorAll('[data-install]').forEach(b => b.onclick = versuch(async () => {
     b.disabled = true;
     try {
@@ -1627,6 +1653,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
       <button class="klein" id="ov-mitte-x" title="Sichtbaren Inhalt waagerecht in die Bildmitte">↔ mittig</button>
       <button class="klein" id="ov-mitte-y" title="Sichtbaren Inhalt senkrecht in die Bildmitte">↕ mittig</button>
       <button class="klein" id="ov-zurueck">Zurücksetzen</button>
+      ${OV_TEST[e.pfad.split('/')[0]] ? '<button class="klein" id="ov-test-obs" title="Zeigt in OBS ein Beispiel, ohne Chat-Nachricht oder andere Actions">▶ In OBS testen</button>' : ''}
       <span class="hinweis">In der Vorschau ziehen = verschieben, Ecke unten rechts ziehen = Größe</span>` : '';
     wahl.querySelectorAll('[data-wahl]').forEach(c => c.onclick = ev => {
       if (ev.target.matches('input')) return;
@@ -1646,6 +1673,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
       ebenen[gewaehlt][inp.dataset.feld] = inp.dataset.feld === 'groesse' ? Math.max(20, Math.min(300, v)) : Math.round(v);
       zeichneLage(); speichern();
     });
+    if ($('#ov-test-obs')) $('#ov-test-obs').onclick = versuch(() => overlayTesten(ebenen[gewaehlt].pfad.split('/')[0]));
     if ($('#ov-mitte-x')) { $('#ov-mitte-x').onclick = () => mittig('x'); $('#ov-mitte-y').onclick = () => mittig('y'); }
     const z = $('#ov-zurueck');
     if (z) z.onclick = () => { Object.assign(ebenen[gewaehlt], { x: 0, y: 0, groesse: 100 }); zeichneWahl(); zeichneLage(); speichern(); };
