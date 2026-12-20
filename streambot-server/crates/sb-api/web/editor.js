@@ -40,7 +40,7 @@ const ActionEditor = (() => {
   let jsonModus = false;
   let befehle = [], timer = [], sounds = [];
 
-  const neueId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+  const neueId = () => uuid();
   const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues))$/.test(o.name));
 
   // Verständliche Namen: aus der Beschreibung, ein paar von Hand
