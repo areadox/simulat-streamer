@@ -19,6 +19,7 @@ pub const BROADCASTER_SCOPES: &[&str] = &[
     "bits:read",
     "channel:read:subscriptions",
     "channel:read:redemptions",
+    "channel:manage:redemptions",
     "channel:manage:broadcast",
     "channel:read:polls",
     "channel:manage:polls",

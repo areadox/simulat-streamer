@@ -14,6 +14,7 @@
     <button data-tab="overlays">Overlays</button>
     <button data-tab="actions">Actions</button>
     <button data-tab="befehle">Befehle</button>
+    <button data-tab="kanalpunkte">Kanalpunkte</button>
     <button data-tab="timer">Timer</button>
     <button data-tab="community">Community</button>
     <button data-tab="globals">Variablen</button>
@@ -143,6 +144,18 @@
     <button id="befehl-neu">+ Neuer Befehl</button>
     <table class="tabelle"><thead><tr><th>An</th><th>Name</th><th>Befehle</th><th>Rechte</th><th>Cooldown</th><th></th></tr></thead><tbody id="befehl-liste"></tbody></table>
     <p class="hinweis">Ein Befehl löst den Trigger <code>Command.Triggered</code> aus. In der Action als Trigger eintragen: <code>{"type": "Command.Triggered", "filter": {"commandName": "Name des Befehls"}}</code></p>
+  </section>
+
+  <!-- Kanalpunkte -->
+  <section id="kanalpunkte" class="tab">
+    <div class="knoepfe">
+      <button id="kp-neu" class="primaer">+ Neue Belohnung</button>
+      <button id="kp-laden">↻ Von Twitch neu laden</button>
+    </div>
+    <p id="kp-info" class="hinweis"></p>
+    <table class="tabelle kp-tabelle"><thead><tr><th></th><th>Belohnung</th><th>Kosten</th><th>Status</th><th>Beim Einlösen starten</th><th></th></tr></thead><tbody id="kp-liste"></tbody></table>
+    <p class="hinweis">Wähle rechts eine Action, dann läuft sie bei jeder Einlösung. In der Action stehen dir u. a. <code>%user%</code>, <code>%rewardName%</code>, <code>%rewardCost%</code> und <code>%rawInput%</code> (eingegebener Text) zur Verfügung.
+      Belohnungen aus dem Twitch-Dashboard kannst du verknüpfen, ändern aber nur dort. Hier angelegte Belohnungen kannst du hier und per Action ändern, pausieren und abschalten.</p>
   </section>
 
   <!-- Timer -->

@@ -457,6 +457,156 @@ const befehlBearbeiten = versuch(async c => {
 });
 $('#befehl-neu').onclick = () => befehlBearbeiten(null);
 
+// ---------- Kanalpunkte ----------
+const KP_TRIGGER = 'Twitch.RewardRedemption';
+// gehört der Trigger zu dieser Belohnung? (per ID oder per Name, wie im Trigger-Dialog)
+const kpPasst = (t, r) => t.type === KP_TRIGGER && t.filter && (
+  (t.filter.rewardId && t.filter.rewardId === r.id) ||
+  (t.filter.rewardName && String(t.filter.rewardName).toLowerCase() === String(r.title).toLowerCase()));
+
+async function ladeKanalpunkte() {
+  const info = $('#kp-info');
+  const liste = $('#kp-liste');
+  info.textContent = 'Lade Belohnungen von Twitch …';
+  let rewards, acts;
+  try {
+    [rewards, acts] = await Promise.all([op('twitch.rewards'), api('GET', 'actions')]);
+  } catch (e) {
+    liste.innerHTML = '';
+    info.innerHTML = /nicht verbunden/.test(e.message)
+      ? 'Verbinde zuerst deinen Twitch-Kanal in der <a href="#uebersicht" data-ztab="uebersicht">Übersicht</a>.'
+      : esc(e.message);
+    info.querySelectorAll('[data-ztab]').forEach(x => x.onclick = ev => { ev.preventDefault(); zumTab(x.dataset.ztab); });
+    return;
+  }
+  actions = acts;
+  const tw = (status.modules && status.modules.twitch) || {};
+  const fehlt = (tw.missingScopes || []).includes('channel:manage:redemptions');
+  info.innerHTML = (rewards.length ? `${rewards.length} Belohnungen.` : 'Noch keine Belohnungen.') +
+    (fehlt ? ' <b>Zum Anlegen und Ändern Twitch in der Übersicht einmal neu verbinden (neues Recht „Kanalpunkte verwalten“).</b>' : '');
+  const sortiert = [...acts].sort((a, b) => a.name.localeCompare(b.name));
+  liste.innerHTML = rewards.map((r, i) => {
+    const verkn = acts.filter(a => a.triggers.some(t => kpPasst(t, r)));
+    const aktiv = verkn[0];
+    const status = !r.enabled ? '<span class="kp-status aus">aus</span>' : r.paused ? '<span class="kp-status pause">pausiert</span>' : '<span class="kp-status an">an</span>';
+    const schalter = r.manageable ? `<button class="klein" data-kp-an="${i}">${r.enabled ? 'Ausschalten' : 'Einschalten'}</button>
+      ${r.enabled ? `<button class="klein" data-kp-pause="${i}">${r.paused ? 'Fortsetzen' : 'Pausieren'}</button>` : ''}` : '';
+    return `<tr>
+      <td><span class="kp-bild" style="background-color:${esc(r.color || '#444')}">${r.image ? `<img src="${esc(r.image)}" alt="">` : ''}</span></td>
+      <td><b>${esc(r.title)}</b>${r.prompt ? `<br><small class="hinweis">${esc(r.prompt)}</small>` : ''}
+        ${r.manageable ? '' : '<br><small class="hinweis">im Twitch-Dashboard angelegt</small>'}</td>
+      <td>${Number(r.cost).toLocaleString('de-DE')}</td>
+      <td>${status} ${schalter}</td>
+      <td><select data-kp-action="${i}">
+          <option value="">– nichts –</option>
+          ${sortiert.map(a => `<option value="${a.id}" ${aktiv && aktiv.id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+          <option value="__neu">+ Neue Action anlegen …</option>
+        </select>
+        ${verkn.length > 1 ? `<br><small class="hinweis">und ${verkn.length - 1} weitere: ${esc(verkn.slice(1).map(a => a.name).join(', '))}</small>` : ''}</td>
+      <td class="kp-knoepfe">
+        ${aktiv ? `<button class="klein" data-kp-oeffnen="${aktiv.id}">Action öffnen</button>` : ''}
+        <button class="klein" data-kp-test="${i}" title="So tun, als hätte jemand die Belohnung eingelöst">Testen</button>
+        ${r.manageable ? `<button class="klein" data-kp-edit="${i}">Bearbeiten</button> <button class="klein gefahr" data-kp-del="${i}">Löschen</button>` : ''}
+      </td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="hinweis">Auf „+ Neue Belohnung“ klicken, um die erste anzulegen.</td></tr>';
+
+  const neu = () => ladeKanalpunkte().catch(e => toast(e.message, true));
+  liste.querySelectorAll('[data-kp-action]').forEach(sel => sel.onchange = versuch(async () => {
+    await kpVerknuepfen(rewards[Number(sel.dataset.kpAction)], sel.value);
+    neu();
+  }));
+  liste.querySelectorAll('[data-kp-an]').forEach(b => b.onclick = versuch(async () => {
+    const r = rewards[Number(b.dataset.kpAn)];
+    await op('twitch.updateReward', { id: r.id, enabled: !r.enabled });
+    toast(r.enabled ? 'Ausgeschaltet' : 'Eingeschaltet'); neu();
+  }));
+  liste.querySelectorAll('[data-kp-pause]').forEach(b => b.onclick = versuch(async () => {
+    const r = rewards[Number(b.dataset.kpPause)];
+    await op('twitch.updateReward', { id: r.id, paused: !r.paused });
+    toast(r.paused ? 'Fortgesetzt' : 'Pausiert'); neu();
+  }));
+  liste.querySelectorAll('[data-kp-oeffnen]').forEach(b => b.onclick = () => {
+    zumTab('actions');
+    const a = actions.find(x => x.id === b.dataset.kpOeffnen);
+    if (a) zeigeAction(a);
+  });
+  liste.querySelectorAll('[data-kp-test]').forEach(b => b.onclick = versuch(async () => {
+    const r = rewards[Number(b.dataset.kpTest)];
+    const name = (ich && ich.name) || 'TestUser';
+    await op('core.emit', { source: 'Twitch', type: 'RewardRedemption', args: {
+      user: name, userName: name.toLowerCase(), userId: '0', rewardId: r.id, rewardName: r.title, rewardCost: r.cost,
+      rewardPrompt: r.prompt || '', redemptionId: 'test', rawInput: r.inputRequired ? 'Testtext' : '', input0: r.inputRequired ? 'Testtext' : '', isTest: true } });
+    toast(`Test-Einlösung „${r.title}“ ausgelöst`);
+  }));
+  liste.querySelectorAll('[data-kp-edit]').forEach(b => b.onclick = () => kpBearbeiten(rewards[Number(b.dataset.kpEdit)]));
+  liste.querySelectorAll('[data-kp-del]').forEach(b => b.onclick = versuch(async () => {
+    const r = rewards[Number(b.dataset.kpDel)];
+    if (!confirm(`Belohnung „${r.title}“ bei Twitch löschen?`)) return;
+    await op('twitch.deleteReward', { id: r.id });
+    await kpVerknuepfen(r, '');
+    toast('Gelöscht'); neu();
+  }));
+}
+
+// Action für eine Belohnung festlegen: alte Verknüpfungen weg, neue dazu
+async function kpVerknuepfen(r, actionId) {
+  if (actionId === '__neu') {
+    let name = 'Kanalpunkte: ' + r.title, n = 2;
+    while (actions.some(a => a.name.toLowerCase() === name.toLowerCase())) name = `Kanalpunkte: ${r.title} (${n++})`;
+    const a = await api('POST', 'actions', {
+      name, group: 'Kanalpunkte', enabled: true,
+      triggers: [{ type: KP_TRIGGER, enabled: true, filter: { rewardId: r.id } }],
+      subActions: [{ type: 'call', op: 'twitch.sendMessage', params: { message: '%user% hat „%rewardName%“ eingelöst!' } }],
+    });
+    // andere Verknüpfungen lösen
+    for (const x of actions.filter(x => x.triggers.some(t => kpPasst(t, r)))) {
+      await api('PUT', 'actions/' + x.id, { ...x, triggers: x.triggers.filter(t => !kpPasst(t, r)) });
+    }
+    toast('Action angelegt, jetzt nach Wunsch anpassen');
+    actions = await api('GET', 'actions');
+    zumTab('actions');
+    const neu = actions.find(x => x.id === a.id);
+    if (neu) zeigeAction(neu);
+    return;
+  }
+  for (const x of actions) {
+    const ohne = x.triggers.filter(t => !kpPasst(t, r));
+    const soll = x.id === actionId;
+    if (soll) ohne.push({ type: KP_TRIGGER, enabled: true, filter: { rewardId: r.id } });
+    if (soll || ohne.length !== x.triggers.length) await api('PUT', 'actions/' + x.id, { ...x, triggers: ohne });
+  }
+  toast(actionId ? 'Verknüpft' : 'Verknüpfung entfernt');
+}
+
+const kpBearbeiten = versuch(async r => {
+  const neu = !r;
+  const w = r ? { ...r, prompt: r.prompt || '', color: r.color || '#9147FF' }
+    : { title: '', cost: 100, prompt: '', color: '#9147FF', cooldown: 0, maxPerStream: 0, maxPerUser: 0, inputRequired: false, skipQueue: true, enabled: true };
+  const x = await formDialog(neu ? 'Neue Kanalpunkte-Belohnung' : 'Belohnung bearbeiten', [
+    { name: 'title', label: 'Name (höchstens 45 Zeichen)', placeholder: 'z. B. Hydrate!' },
+    { name: 'cost', label: 'Kosten in Kanalpunkten', type: 'number' },
+    { name: 'prompt', label: 'Beschreibung (optional)', placeholder: 'Was passiert, wenn man sie einlöst?' },
+    { name: 'color', label: 'Farbe', type: 'color' },
+    { name: 'cooldown', label: 'Abklingzeit in Sekunden (0 = keine)', type: 'number' },
+    { name: 'maxPerStream', label: 'Höchstens so oft pro Stream (0 = unbegrenzt)', type: 'number' },
+    { name: 'maxPerUser', label: 'Höchstens so oft pro Zuschauer und Stream (0 = unbegrenzt)', type: 'number' },
+    { name: 'inputRequired', label: 'Zuschauer muss einen Text eingeben (%rawInput%)', type: 'checkbox' },
+    { name: 'skipQueue', label: 'Einlösungen gleich als erledigt markieren', type: 'checkbox' },
+    { name: 'enabled', label: 'eingeschaltet', type: 'checkbox' },
+  ], w);
+  if (!x) return;
+  if (neu) {
+    const r2 = await op('twitch.createReward', x);
+    toast(`„${r2.title}“ angelegt. Wähle jetzt rechts, welche Action laufen soll.`);
+  } else {
+    await op('twitch.updateReward', { id: r.id, ...x });
+    toast('Gespeichert');
+  }
+  ladeKanalpunkte();
+});
+$('#kp-neu').onclick = () => kpBearbeiten(null);
+$('#kp-laden').onclick = versuch(ladeKanalpunkte);
+
 // ---------- Timer ----------
 async function ladeTimer() {
   const list = await api('GET', 'timers');
@@ -1332,7 +1482,7 @@ $('#gruppe-neu').onclick = versuch(async () => {
   aktuelleGruppe = r.name.trim(); ladeGruppen();
 });
 
-const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
+const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
 
 versuch(async () => { await ladeIch(); await ladeStatus(); })();
 startLog();
