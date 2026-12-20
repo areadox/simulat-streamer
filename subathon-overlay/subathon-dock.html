@@ -51,7 +51,7 @@
     <button class="primary" id="btnStart" data-i18n="btnStart">▶ Start / Weiter</button>
     <button id="btnPause" data-i18n="btnPause">❚❚ Pause</button>
   </div>
-  <div class="row"><button id="btnHide">Platzhalter zeigen</button><button id="btnInvisible">Ganz ausblenden</button></div>
+  <div class="row"><button id="btnHide">Platzhalter zeigen</button><button id="btnInvisible">Ganz ausblenden</button><button id="btnFinale" data-i18n="btnFinale">🎆 Finale testen</button></div>
 </div>
 
 <div class="card">
@@ -134,6 +134,8 @@
       <label data-i18n="cfgPaused">Zählen in Pause</label><input type="checkbox" id="cfgPaused">
       <label data-i18n="cfgChat">Chat-Befehle (!sa)</label><input type="checkbox" id="cfgChat">
       <label data-i18n="cfgPlaceholder">Platzhalter-Text</label><input id="cfgPlaceholder" data-i18n-ph="placeholder">
+      <label data-i18n="cfgFinale">Feuerwerk am Ende</label><input type="checkbox" id="cfgFinale">
+      <label data-i18n="cfgEndText">Dankestext am Ende</label><input id="cfgEndText" data-i18n-ph="endText">
     </div>
     <div class="row" style="margin-top:10px"><button class="primary" id="btnSave" data-i18n="btnSave">Einstellungen speichern</button></div>
     <div class="row" style="margin-top:14px"><button class="warn" id="btnReset" data-i18n="btnReset">Timer zurücksetzen</button></div>
@@ -177,6 +179,7 @@ $("btnStart").onclick = () => send("start");
 $("btnPause").onclick = () => send("pause");
 $("btnHide").onclick = () => send("hide", !(st && st.hidden));
 $("btnInvisible").onclick = () => send("invisible", !(st && st.invisible));
+$("btnFinale").onclick = () => send("finale");
 document.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => send("add", parseInt(b.dataset.add, 10) * 1000)));
 function durInput() {
   const ms = S.parseDuration($("dur").value);
@@ -210,6 +213,7 @@ const FIELDS = [
 ];
 const round2 = (x) => Math.round(x * 100) / 100;
 const CHECKS = [["cfgIdle", "countWhileIdle"], ["cfgPaused", "countWhilePaused"], ["cfgChat", "chatCommands"]];
+const istAn = (k) => cfg[k] !== false;   // neue Schalter, die standardmäßig an sind
 let settingsFilled = false;
 function fillSettings() {
   if (!cfg) return;
@@ -217,6 +221,8 @@ function fillSettings() {
   $("cfgPlaceholder").value = S.placeholderText(lang, cfg.placeholder) === cfg.placeholder ? cfg.placeholder : "";
   $("cfgLang").value = cfg.lang || "auto";
   CHECKS.forEach(([id, k]) => ($(id).checked = !!cfg[k]));
+  $("cfgFinale").checked = istAn("finale");
+  $("cfgEndText").value = cfg.endText || "";
   settingsFilled = true;
 }
 $("settings").addEventListener("toggle", () => { if ($("settings").open) fillSettings(); });
@@ -226,6 +232,8 @@ $("btnSave").onclick = () => {
   out.placeholder = $("cfgPlaceholder").value.trim(); // leer = Standardtext der Sprache
   out.lang = $("cfgLang").value;
   CHECKS.forEach(([id, k]) => (out[k] = $(id).checked));
+  out.finale = $("cfgFinale").checked;
+  out.endText = $("cfgEndText").value.trim(); // leer = Standardtext der Sprache
   send("config", out);
   // Programm (Menü im Infobereich, Einrichtungsseite) bekommt die Sprache ebenfalls
   if (bus.app) S.App.saveConfig({ language: out.lang }).catch(() => {});
