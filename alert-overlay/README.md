@@ -8,10 +8,11 @@ Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits, R
 |---|---|
 | `follow-alert.html` | das Overlay (OBS-Browserquelle) |
 | `alerts-einstellungen.html` | Einstellseite mit Vorschau, speichert über den Streambot-Server |
+| `baukasten.js` | zeichnet selbst gestaltete Alerts aus Ebenen (Overlay und Einstellseite) |
 | `standard.js` | eingebaute Standardwerte, gelten für alles, was nicht in `alerts.json` steht |
 | `alerts.json` | Texte, Farben, Dauer und Sounds aller Alert-Arten |
 | `sounds/` | deine eigenen Sounddateien (`.mp3`, `.wav`, `.ogg`) |
-| `alerts/<art>/` | optionale eigene Bilder pro Alert-Art: `bild.png` (links neben dem Namen) und `rahmen.png` (über der ganzen Karte) |
+| `alerts/<art>/` | optionale eigene Bilder pro Alert-Art: `bild.png` (links neben dem Namen), `rahmen.png` (über der ganzen Karte) und `ebene-<id>.*` (Bilder im Baukasten) |
 
 ## Funktionen
 
@@ -60,6 +61,18 @@ Mögliche Werte für `type`: `follow`, `sub`, `resub`, `giftsub`, `giftbomb`, `c
 Position und Größe des ganzen Alert-Overlays stellst du im Streambot-Server im Tab **Overlays → Alle Overlays zusammen** ein. Dort gibt es auch einen einzigen OBS-Link für alle Overlays.
 
 Ohne Verbindung lädt „Speichern“ die `alerts.json` herunter. Du kannst die Datei auch direkt bearbeiten (Aufbau siehe unten).
+
+### Eigenes Design (Baukasten)
+
+Statt der Cyberpunk-Karte kannst du jede Alert-Art selbst gestalten: oben im Editor auf **„Eigenes Design (Baukasten)“** klicken.
+
+- **Ebenen** hinzufügen: Text (mit Platzhaltern wie `{name}` oder `{anzahl}`), Bild oder GIF, Profilbild und Formen (Rechteck, Kreis, mit Verlauf, Rand und Leuchten).
+- Auf der Fläche anklicken und **ziehen**, an der gelben **Ecke** die Größe ändern. Pfeiltasten verschieben um 1 px (mit Umschalt 10 px), Entf löscht.
+- Unten die Reihenfolge (▲ ▼), ein/aus und alle Eigenschaften: Schrift, Größe, Farbe, Kontur, Leuchten, Drehung, Deckkraft und ein Dauer-Effekt (Pulsieren, Wackeln, Schweben, Drehen, Leuchten, Blinken).
+- Für den ganzen Alert wählst du, wie er **erscheint** und **verschwindet** (Einblenden, von oben/unten/links/rechts, Zoom, Aufploppen, Hereindrehen).
+- Sound, Dauer und Chatnachricht bleiben wie gehabt. Mit „Cyberpunk-Karte“ wechselst du jederzeit zurück, dein Design bleibt gespeichert.
+
+Das Profilbild gibt es bei eigenen Alerts. Bei Follow, Sub usw. zeigt die Ebene ihr Ersatzbild, falls du eins hochlädst.
 
 ## 4. Overlay in OBS einbinden
 

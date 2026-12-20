@@ -290,10 +290,14 @@
 </div>
 </div>
 
+<!-- selbst gestaltete Alerts (Baukasten) -->
+<div class="bk-buehne" id="bkBuehne"><div class="bk-alert" id="bkAlert"></div></div>
+
 <div class="status" id="status">STREAMER.BOT // OFFLINE</div>
 
 
 <script src="standard.js"></script>
+<script src="baukasten.js"></script>
 <script>
   // ── Einstellungen aus der URL ──
   const params   = new URLSearchParams(location.search);
@@ -402,6 +406,7 @@
     await ladeCfg();
     const t = typ(a.type);
     if (!t || (t.aktiv === false && !a.test)) return next();   // ausgeschaltet → überspringen
+    if (t.stil === 'baukasten' && t.baukasten) return zeigeBaukasten(a, t, meiner);
     // Profilbild (z. B. VIP-Begrüßung) ersetzt das eigene Bild, wenn der Alert das möchte
     await ladeBilder(a.type, a.bild && t.avatar !== false && /^https:\/\//.test(a.bild) ? Object.assign({}, t, { bild: a.bild }) : t);
     if (meiner !== lauf) return;
@@ -510,6 +515,30 @@
     }, ms);
   }
 
+  // ── Selbst gestaltete Alerts aus dem Baukasten ──
+  const bkAlert = document.getElementById('bkAlert');
+  async function zeigeBaukasten(a, t, meiner) {
+    const ms = Math.max(2, Number(t.dauer) || 7) * 1000;
+    const d = t.baukasten;
+    Baukasten.zeichne(bkAlert, d, a.type, Baukasten.werte(a));
+    // Bilder erst laden, damit nichts nachträglich aufploppt
+    await Promise.all([...bkAlert.querySelectorAll('img')].map(img => img.complete ? null :
+      new Promise(ok => { img.onload = img.onerror = ok; setTimeout(ok, 3000); })));
+    if (meiner !== lauf) return;
+    aktuell = { art: a.type, t };
+    bkAlert.className = 'bk-alert';
+    void bkAlert.offsetWidth;
+    bkAlert.classList.add('ein-' + (d.ein || 'blende'));
+    if (SOUND && (!VORSCHAU || vorschauTon)) spieleSound(t);
+    if (VORSCHAU) return;
+    timerAus = setTimeout(() => {
+      bkAlert.className = 'bk-alert steht';
+      void bkAlert.offsetWidth;
+      bkAlert.className = 'bk-alert aus-' + (d.aus || 'blende');
+      timerEnde = setTimeout(() => { bkAlert.className = 'bk-alert'; bkAlert.innerHTML = ''; next(); }, 650);
+    }, ms);
+  }
+
   // ── Position und Größe ──
   const platzEl = document.getElementById('platz');
   let aktuell = null;
@@ -531,6 +560,7 @@
     clearTimeout(timerDecode); clearTimeout(timerAus); clearTimeout(timerEnde); clearInterval(decodeIv);
     queue.length = 0;
     alertEl.classList.remove('show', 'hide', 'big');
+    bkAlert.className = 'bk-alert'; bkAlert.innerHTML = '';
     busy = false;
   }
 
