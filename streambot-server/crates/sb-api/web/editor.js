@@ -162,10 +162,78 @@ const ActionEditor = (() => {
     setTimeout(() => suche.focus(), 0);
   }
 
-  const FILTER_VORSCHLAG = {
-    'Command.Triggered': 'commandName', 'Timer.Elapsed': 'timerName', 'Twitch.RewardRedemption': 'rewardName',
-    'Custom.CodeTrigger': 'triggerName', 'Obs.SceneChanged': 'sceneName',
+  // Filter: welche Argumente es pro Trigger gibt, mit deutschen Namen und Auswahllisten
+  // Wertlisten: 'befehle', 'timer', 'belohnungen', 'belohnungIds', 'szenen', 'janein', 'rolle'
+  const NUTZER = [['user', 'Nutzer (Anzeigename)'], ['userName', 'Nutzer (Login)']];
+  const CHAT = [['message', 'Nachricht'], ...NUTZER, ['role', 'Rolle', 'rolle'], ['isVip', 'ist VIP', 'janein'], ['isModerator', 'ist Moderator', 'janein'],
+    ['isSubscribed', 'ist Abonnent', 'janein'], ['isBroadcaster', 'bist du selbst', 'janein']];
+  const ARGUMENTE = {
+    'Command.Triggered': [['commandName', 'Befehl', 'befehle'], ['rawInput', 'Text nach dem Befehl'], ...NUTZER, ['role', 'Rolle', 'rolle']],
+    'Timer.Elapsed': [['timerName', 'Timer', 'timer']],
+    'Twitch.ChatMessage': [...CHAT, ['bits', 'Bits in der Nachricht']],
+    'Twitch.FirstWord': CHAT,
+    'Twitch.RewardRedemption': [['rewardName', 'Belohnung', 'belohnungen'], ['rewardId', 'Belohnung (genau, über die ID)', 'belohnungIds'],
+      ['rawInput', 'Eingabe des Zuschauers'], ['rewardCost', 'Kosten'], ...NUTZER],
+    'Twitch.Raid': [['viewers', 'Zuschauerzahl'], ...NUTZER],
+    'Twitch.Cheer': [['bits', 'Bits'], ['message', 'Nachricht'], ...NUTZER, ['anonymous', 'anonym', 'janein']],
+    'Twitch.Sub': [['tier', 'Stufe', 'stufe'], ['isPrime', 'Prime', 'janein'], ...NUTZER],
+    'Twitch.ReSub': [['cumulative', 'Monate insgesamt'], ['monthStreak', 'Monate am Stück'], ['tier', 'Stufe', 'stufe'], ['message', 'Nachricht'], ...NUTZER],
+    'Twitch.GiftSub': [['recipientUser', 'Beschenkter'], ['tier', 'Stufe', 'stufe'], ['anonymous', 'anonym', 'janein'], ...NUTZER],
+    'Twitch.GiftBomb': [['gifts', 'Anzahl Geschenke'], ['tier', 'Stufe', 'stufe'], ['anonymous', 'anonym', 'janein'], ...NUTZER],
+    'Obs.SceneChanged': [['sceneName', 'Szene', 'szenen']],
+    'Custom.CodeTrigger': [['triggerName', 'Name des Code-Triggers']],
+    'StreamElements.Tip': [['tipAmount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],
+    'Streamlabs.Donation': [['donationAmount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],
+    'Kofi.Donation': [['donationAmount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],
   };
+  const argumente = typ => ARGUMENTE[typ] || NUTZER;
+  const VERGLEICHE_F = [['gleich', 'ist genau'], ['enthaelt', 'enthält'], ['beginnt', 'beginnt mit'], ['zwischen', 'Zahl von … bis'], ['muster', 'Muster (Regex)']];
+  const reEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const reUnesc = t => /(^|[^\\])[.*+?^${}()|[\]]/.test(t) ? null : t.replace(/\\(.)/g, '$1');
+  // gespeicherten Filterwert in Vergleich + Wert zerlegen und zurück
+  function filterLesen(v) {
+    v = typeof v === 'string' ? v : JSON.stringify(v);
+    const z = /^zahl:([^-]*)-(.*)$/.exec(v);
+    if (z) return { art: 'zwischen', von: z[1], bis: z[2] };
+    if (v.startsWith('re:')) {
+      const m = v.slice(3);
+      if (m.startsWith('^') && reUnesc(m.slice(1)) !== null) return { art: 'beginnt', wert: reUnesc(m.slice(1)) };
+      if (reUnesc(m) !== null) return { art: 'enthaelt', wert: reUnesc(m) };
+      return { art: 'muster', wert: m };
+    }
+    return { art: 'gleich', wert: v };
+  }
+  function filterSchreiben(f) {
+    if (f.art === 'zwischen') return 'zahl:' + (f.von || '') + '-' + (f.bis || '');
+    if (f.art === 'enthaelt') return 're:' + reEsc(f.wert || '');
+    if (f.art === 'beginnt') return 're:^' + reEsc(f.wert || '');
+    if (f.art === 'muster') return 're:' + (f.wert || '');
+    return f.wert || '';
+  }
+  let belohnungen = null, szenen = null;   // werden beim ersten Bedarf geladen
+  function wertListe(liste) {
+    switch (liste) {
+      case 'befehle': return befehle.map(c => [c.name, c.name]);
+      case 'timer': return timer.map(c => [c.name, c.name]);
+      case 'belohnungen': return (belohnungen || []).map(r => [r.title, r.title]);
+      case 'belohnungIds': return (belohnungen || []).map(r => [r.id, r.title]);
+      case 'szenen': return (szenen || []).map(n => [n, n]);
+      case 'janein': return [['true', 'Ja'], ['false', 'Nein']];
+      case 'rolle': return [['4', 'Du selbst'], ['3', 'Moderator'], ['2', 'VIP'], ['1', 'Zuschauer']];
+      case 'stufe': return [['tier 1', 'Tier 1'], ['tier 2', 'Tier 2'], ['tier 3', 'Tier 3'], ['prime', 'Prime']];
+      default: return null;
+    }
+  }
+  function listenLaden() {
+    if (belohnungen === null) { belohnungen = []; op('twitch.rewards').then(r => { belohnungen = Array.isArray(r) ? r : []; if (!jsonModus && a) { sammleOhneFehler(); zeichne(); } }).catch(() => {}); }
+    if (szenen === null) {
+      szenen = [];
+      op('obs.request', { requestType: 'GetSceneList' }).then(r => {
+        szenen = ((r && (r.scenes || (r.responseData || {}).scenes)) || []).map(x => x.sceneName).filter(Boolean).reverse();
+        if (!jsonModus && a) { sammleOhneFehler(); zeichne(); }
+      }).catch(() => {});
+    }
+  }
 
   // ---------- Darstellung ----------
   function html() {
@@ -205,24 +273,36 @@ const ActionEditor = (() => {
 
   function triggerHtml(t, i) {
     const filter = Object.entries(t.filter || {});
-    const vorschlag = FILTER_VORSCHLAG[t.type];
-    let wert = '';
-    if (t.type === 'Command.Triggered') wert = `<datalist id="ae-dl-${i}">${befehle.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>`;
-    if (t.type === 'Timer.Elapsed') wert = `<datalist id="ae-dl-${i}">${timer.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>`;
+    const args = argumente(t.type);
+    const opt = (liste, wert) => liste.map(([v, n]) => `<option value="${esc(v)}" ${String(v).toLowerCase() === String(wert ?? '').toLowerCase() ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    const zeile = ([k, v], j) => {
+      const def = args.find(x => x[0] === k);
+      const f = filterLesen(v);
+      const liste = def && def[2] ? wertListe(def[2]) : null;
+      let wert;
+      if (f.art === 'zwischen') wert = `<input data-f="von" type="number" value="${esc(f.von)}" placeholder="von" class="ae-zahl"> <span class="hinweis">bis</span> <input data-f="bis" type="number" value="${esc(f.bis)}" placeholder="bis (leer = egal)" class="ae-zahl">`;
+      else if (liste && f.art === 'gleich') {
+        const drin = liste.some(([x]) => String(x).toLowerCase() === String(f.wert).toLowerCase());
+        wert = `<select data-f="wert">${!drin ? `<option value="${esc(f.wert)}" selected>${esc(f.wert || '– bitte wählen –')}</option>` : ''}${opt(liste, f.wert)}</select>`;
+      } else wert = `<input data-f="wert" value="${esc(f.wert)}" placeholder="Wert">`;
+      const ja = def && ['janein', 'rolle', 'stufe'].includes(def[2]);
+      return `<div class="ae-filter" data-filter="${j}">
+        <span class="hinweis">nur wenn</span>
+        <select data-f="k">${opt(args, k)}${def ? '' : `<option value="${esc(k)}" selected>${esc(k)}</option>`}<option value="__anders">Anderes Argument …</option></select>
+        ${ja ? '<input type="hidden" data-f="art" value="gleich"><span class="hinweis">ist</span>' : `<select data-f="art">${opt(VERGLEICHE_F, f.art)}</select>`}
+        ${wert}
+        <button data-ae="filter-weg" class="gefahr" title="Bedingung entfernen">✕</button></div>`;
+    };
     return `<div class="ae-karte ${t.enabled === false ? 'aus' : ''}" data-trigger="${i}">
       <div class="ae-kopf">
         <input type="checkbox" data-t="enabled" ${t.enabled === false ? '' : 'checked'} title="an/aus">
         <button data-ae="trigger-wahl" class="ae-ereignis" title="Trigger ändern">${esc(triggerName(t.type) || 'Trigger wählen …')}</button>
         <code class="hinweis">${esc(t.type)}</code>
         <span style="flex:1"></span>
-        <button data-ae="filter-neu" title="Nur auslösen, wenn ein Argument passt">+ Filter</button>
+        <button data-ae="filter-neu" title="Nur auslösen, wenn eine Bedingung passt">+ Bedingung</button>
         <button data-ae="trigger-weg" class="gefahr" title="Trigger entfernen">✕</button>
       </div>
-      ${wert}
-      ${filter.map(([k, v], j) => `<div class="ae-filter" data-filter="${j}">
-        <input data-f="k" value="${esc(k)}" placeholder="Argument"> <span class="hinweis">=</span>
-        <input data-f="v" value="${esc(typeof v === 'string' ? v : JSON.stringify(v))}" placeholder="Wert" ${k === vorschlag && wert ? `list="ae-dl-${i}"` : ''}>
-        <button data-ae="filter-weg" class="gefahr">✕</button></div>`).join('')}
+      ${filter.map(zeile).join('')}
     </div>`;
   }
 
@@ -359,13 +439,26 @@ const ActionEditor = (() => {
       const t = a.triggers[Number(karte.dataset.trigger)];
       karte.querySelector('[data-t="enabled"]').onchange = e => { t.enabled = e.target.checked; karte.classList.toggle('aus', !t.enabled); };
       karte.querySelectorAll('[data-filter]').forEach(zeile => {
-        const [kEl, vEl] = zeile.querySelectorAll('input');
-        const setze = () => {
+        const el = n => zeile.querySelector(`[data-f="${n}"]`);
+        const j = Number(zeile.dataset.filter);
+        const setze = neuZeichnen => {
           const eintraege = Object.entries(t.filter || {});
-          eintraege[Number(zeile.dataset.filter)] = [kEl.value, vEl.value];
+          let k = el('k').value;
+          if (k === '__anders') {
+            k = (prompt('Name des Arguments (z. B. userName):', eintraege[j][0]) || '').trim();
+            if (!k) return zeichne();
+          }
+          const art = el('art').value;
+          const vorher = filterLesen(eintraege[j][1]);
+          const f = { art, wert: el('wert') ? el('wert').value : vorher.wert || '', von: el('von') ? el('von').value : '', bis: el('bis') ? el('bis').value : '' };
+          if (art !== vorher.art && (art === 'zwischen' || vorher.art === 'zwischen')) { f.wert = ''; f.von = ''; f.bis = ''; }
+          eintraege[j] = [k, filterSchreiben(f)];
           t.filter = Object.fromEntries(eintraege);
+          if (neuZeichnen) zeichne();
         };
-        kEl.onchange = vEl.oninput = setze;
+        el('k').onchange = () => { const e = Object.entries(t.filter || {}); e[j] = [e[j][0], '']; t.filter = Object.fromEntries(e); setze(true); };
+        if (el('art').tagName === 'SELECT') el('art').onchange = () => setze(true);
+        for (const n of ['wert', 'von', 'bis']) if (el(n)) { el(n).oninput = () => setze(false); el(n).onchange = () => setze(el(n).tagName === 'SELECT'); }
       });
     });
     ed.querySelectorAll('[data-ae]').forEach(b => b.onclick = versuch(() => knopf(b)));
@@ -418,8 +511,11 @@ const ActionEditor = (() => {
     }
     if (was === 'trigger-weg') { a.triggers.splice(Number(tk.dataset.trigger), 1); return zeichne(); }
     if (was === 'filter-neu') {
+      listenLaden();
       const t = a.triggers[Number(tk.dataset.trigger)];
-      t.filter = { ...(t.filter || {}), [FILTER_VORSCHLAG[t.type] && !(t.filter || {})[FILTER_VORSCHLAG[t.type]] ? FILTER_VORSCHLAG[t.type] : 'user']: '' };
+      const frei = argumente(t.type).map(x => x[0]).find(k => !(k in (t.filter || {})));
+      if (!frei) return toast('Alle Bedingungen für diesen Trigger sind schon da', true);
+      t.filter = { ...(t.filter || {}), [frei]: '' };
       return zeichne();
     }
     if (was === 'filter-weg') {
@@ -572,6 +668,7 @@ const ActionEditor = (() => {
     const [c, t, s] = await Promise.all([api('GET', 'commands').catch(() => []), api('GET', 'timers').catch(() => []), op('sound.list').catch(() => [])]);
     const neu = JSON.stringify([c.length, t.length, s.length]) !== JSON.stringify([befehle.length, timer.length, sounds.length]);
     befehle = c; timer = t; sounds = s;
+    if ((a.triggers || []).some(x => ['Twitch.RewardRedemption', 'Obs.SceneChanged'].includes(x.type))) listenLaden();
     if (neu && !jsonModus && a && a.id === action.id) { sammleOhneFehler(); zeichne(); }
   }
   function sammleOhneFehler() { try { sammle(); } catch { /* bleibt im Feld */ } }

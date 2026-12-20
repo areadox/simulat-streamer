@@ -125,7 +125,7 @@ const Wiki = (() => {
 
     { id: 'editor', gruppe: 'Actions bauen', titel: 'Der Action-Editor', text: `
       <ul>
-        <li><b>+ Trigger</b> öffnet die Auswahl mit Suche. Mit <b>+ Filter</b> am Trigger läuft die Action nur, wenn ein Argument passt, z. B. bei Kanalpunkten nur für die Belohnung „Hydrate“ (${c('rewardName = Hydrate')}).</li>
+        <li><b>+ Trigger</b> öffnet die Auswahl mit Suche. Mit <b>+ Bedingung</b> am Trigger läuft die Action nur, wenn etwas passt: Du wählst aus Listen, z. B. <i>Belohnung ist genau Hydrate</i>, <i>Zuschauerzahl von 5 bis …</i>, <i>Nachricht enthält hallo</i> oder <i>ist VIP: Ja</i>.</li>
         <li><b>+ Schritt</b> bietet alle Schritt-Typen, alle Funktionen (Twitch, OBS, Sound, Punkte …) und fertige <b>Vorlagen</b>.</li>
         <li>Mit den Pfeilen änderst du die Reihenfolge, das Häkchen schaltet einen Schritt aus, ohne ihn zu löschen.</li>
         <li><i>Wenn … dann … sonst</i> und <i>Schleife</i> haben eigene Bereiche, in die du weitere Schritte legst.</li>
@@ -510,7 +510,7 @@ const Wiki = (() => {
     const alle = Object.assign({}, eventArgs || {}, EXTRA_ARGS);
     if (!alle['Twitch.FirstWord'] && alle['Twitch.ChatMessage']) alle['Twitch.FirstWord'] = alle['Twitch.ChatMessage'];
     let h = `<p>Ein Trigger legt fest, <b>wann</b> eine Action läuft. Bei jedem steht, welche Argumente er mitbringt (mit Beispielwerten). Die nutzt du als ${c('%name%')}.</p>
-      <p>Mit einem <b>Filter</b> läuft die Action nur, wenn ein Argument einen bestimmten Wert hat, z. B. ${c('rewardName = Hydrate')}. Beginnt der Wert mit ${c('re:')}, ist er ein regulärer Ausdruck, z. B. ${c('message = re:^!')} für alle Chatbefehle. Mit ${c('zahl:')} prüfst du einen Zahlenbereich, z. B. ${c('viewers = zahl:5-')} für Raids ab 5 Zuschauern oder ${c('bits = zahl:100-999')}. ${c('Twitch.*')} passt auf alle Twitch-Ereignisse.</p>`;
+      <p>Mit einer <b>Bedingung</b> (im Editor über Auswahllisten, gespeichert als Filter) läuft die Action nur, wenn ein Argument einen bestimmten Wert hat, z. B. ${c('rewardName = Hydrate')}. Beginnt der Wert mit ${c('re:')}, ist er ein regulärer Ausdruck, z. B. ${c('message = re:^!')} für alle Chatbefehle. Mit ${c('zahl:')} prüfst du einen Zahlenbereich, z. B. ${c('viewers = zahl:5-')} für Raids ab 5 Zuschauern oder ${c('bits = zahl:100-999')}. ${c('Twitch.*')} passt auf alle Twitch-Ereignisse.</p>`;
     if (!eventArgs) h += `<p class="hinweis">Argumente der Twitch-Ereignisse konnten nicht geladen werden.</p>`;
     h += '<div class="wiki-filter"><input id="wiki-trigger-suche" placeholder="Trigger oder Argument suchen …"></div>';
     for (const [bereich, liste] of AE.BEREICHE) {
