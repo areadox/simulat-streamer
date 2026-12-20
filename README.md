@@ -7,6 +7,7 @@ Kleine Helfer für Twitch-Streams mit OBS und dem Streambot-Server von [Areadox 
 | [`alert-overlay`](alert-overlay) | Alerts für Follows, Subs, Gift-Subs, Bits und Raids im Cyberpunk-Stil – mit Einstellseite, Live-Vorschau, eigenen Sounds und eigenen Alerts |
 | [`shoutout-overlay`](shoutout-overlay) | Shoutout-Karte mit Profilbild in OBS, ausgelöst über `!so`, bei Raids oder wenn befreundete Streamer chatten |
 | [`vip-overlay`](vip-overlay) | Begrüßt VIPs bei ihrer ersten Chatnachricht im Stream mit Profilbild, Krone und eigenem Sound |
+| [`abspann-overlay`](abspann-overlay) | Durchsichtiger Abspann mit allen Followern, Abos, Bits, Raids, Spenden und Chattern seit Streamstart |
 | [`werbe-overlay`](werbe-overlay) | Werbe-Einblendungen für GitHub, Discord, Website & Co. – automatisch im Wechsel oder per Chatbefehl, mit Einstellseite und Live-Vorschau |
 | [`chat-collection`](chat-collection) | Sammelspiel für den Twitch-Chat (z. B. `!eumel`) mit Truhen-Animation in OBS, als eigenes Programm oder OBS-Plugin, ohne Streamer.bot |
 | [`sound-overlay`](sound-overlay) | Spielt Sounds aus Actions des Streambot-Servers als Browserquelle in OBS ab |

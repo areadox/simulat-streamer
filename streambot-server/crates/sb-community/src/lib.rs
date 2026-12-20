@@ -1,9 +1,11 @@
 //! Community-Funktionen: Zuschauerpunkte, Zitate, Discord-Webhooks und Nutzergruppen.
 
 mod config;
+mod credits;
 
 use anyhow::{Result, anyhow, bail};
 pub use config::*;
+pub use credits::Credits;
 use parking_lot::Mutex;
 use sb_core::community::{ViewerDelta, norm_login};
 use sb_core::util::value_to_text;
@@ -30,6 +32,8 @@ struct State {
     /// Abklingzeit der eingebauten Befehle je Befehl
     command_used: HashMap<String, Instant>,
     minutes_since_payout: u32,
+    /// Abspann-Credits seit Streamstart (None = noch nicht aus der Datenbank geladen)
+    credits: Option<Credits>,
 }
 
 fn p(v: &Value, k: &str) -> String {
@@ -94,8 +98,33 @@ impl Community {
         }
     }
 
+    // ---------- Credits ----------
+    fn with_credits<R>(&self, f: impl FnOnce(&mut Credits) -> (R, bool)) -> R {
+        let mut st = self.state.lock();
+        let c = st.credits.get_or_insert_with(|| {
+            self.core
+                .store
+                .setting(credits::SETTINGS_KEY)
+                .unwrap_or_default()
+        });
+        let (r, geaendert) = f(c);
+        if geaendert && let Err(e) = self.core.store.set_setting(credits::SETTINGS_KEY, &*c) {
+            tracing::warn!("Credits speichern: {e:#}");
+        }
+        r
+    }
+
     // ---------- Ereignisse ----------
     async fn on_event(self: &Arc<Self>, ev: &Event) {
+        if ev.source == "Twitch" && ev.kind == "StreamOnline" {
+            // neuer Stream = neuer Abspann
+            self.with_credits(|c| {
+                *c = Credits::default();
+                ((), true)
+            });
+        } else {
+            self.with_credits(|c| ((), c.on_event(ev)));
+        }
         let cfg = self.config();
         let a = &ev.args;
         let arg = |k: &str| a.get(k).map(value_to_text).unwrap_or_default();
@@ -675,6 +704,24 @@ fn register_ops(core: &CoreRef, c: &Arc<Community>) {
             });
         }};
     }
+    // Abspann
+    op!(
+        "credits.get",
+        "Abspann-Credits seit Streamstart (Streamer.bot-Format).",
+        |m, _v| Ok(m.with_credits(|c| (c.to_sb(), false)))
+    );
+    op!("credits.clear", "Abspann-Credits leeren.", |m, _v| {
+        m.with_credits(|c| {
+            *c = Credits::default();
+            ((), true)
+        });
+        Ok(json!({}))
+    });
+    op!(
+        "credits.test",
+        "Beispiel-Credits zum Testen des Abspanns.",
+        |_m, _v| Ok(Credits::demo().to_sb())
+    );
     // Einstellungen
     op!(
         "community.config",

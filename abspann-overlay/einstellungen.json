@@ -1,0 +1,28 @@
+{
+  "titel": "Danke fürs Zuschauen",
+  "untertitel": "",
+  "schluss": "Bis zum nächsten Stream!",
+  "tempo": 70,
+  "farbe": "#05d9e8",
+  "farbe2": "#ff2a6d",
+  "groesse": 34,
+  "breite": 1200,
+  "start": "szene",
+  "szene": "Abspann",
+  "wiederholen": false,
+  "zahlen": true,
+  "abschnitte": [
+    { "id": "raided", "titel": "Raids", "an": true },
+    { "id": "giftbomb", "titel": "Sub-Bomben", "an": true },
+    { "id": "giftsub", "titel": "Verschenkte Subs", "an": true },
+    { "id": "sub", "titel": "Neue Abos", "an": true },
+    { "id": "resub", "titel": "Wieder-Abos", "an": true },
+    { "id": "cheer", "titel": "Bits", "an": true },
+    { "id": "donation", "titel": "Spenden", "an": true },
+    { "id": "follow", "titel": "Neue Follower", "an": true },
+    { "id": "hypeTrain", "titel": "Hype-Train", "an": true },
+    { "id": "moderators", "titel": "Moderatoren", "an": true },
+    { "id": "vips", "titel": "VIPs", "an": true },
+    { "id": "chatters", "titel": "Im Chat dabei", "an": true }
+  ]
+}

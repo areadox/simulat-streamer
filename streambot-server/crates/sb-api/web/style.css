@@ -469,3 +469,6 @@ dialog input:not([type=checkbox]):not([type=radio]):not([type=color]), dialog se
 /* Große Bildschirme: Inhalt nicht endlos breit ziehen */
 main { max-width: 1840px; margin: 0 auto; }
 @media (min-width: 1900px) { body { font-size: 16px; } }
+.ab-liste { display: grid; gap: 6px; margin-top: 6px; }
+.ab-zeile { display: flex; gap: 6px; align-items: center; }
+.ab-zeile input:not([type=checkbox]) { flex: 1; min-width: 0; }
