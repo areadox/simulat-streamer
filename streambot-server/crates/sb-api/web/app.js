@@ -887,6 +887,112 @@ function sbdBearbeiten(alt) {
   });
 }
 
+// ---------- Multistream ----------
+const MS_PLATTFORMEN = {
+  twitch: { name: 'Twitch', url: 'rtmp://live.twitch.tv/app', hilfe: 'Stream-Key: Twitch Creator-Dashboard → Einstellungen → Stream' },
+  youtube: { name: 'YouTube', url: 'rtmp://a.rtmp.youtube.com/live2', hilfe: 'Stream-Key: YouTube Studio → Livestreaming' },
+  kick: { name: 'Kick', url: 'rtmps://fa723fc1b171.global-contribute.live-video.net:443/app/', hilfe: 'Stream-URL und Key: Kick Dashboard → Settings → Stream URL & Key (URL dort prüfen)' },
+  eigen: { name: 'Eigene', url: '', hilfe: 'rtmp://, rtmps:// oder srt://' },
+};
+let msCfg = null, msTimer = null;
+const msZustand = { aus: ['aus', 'aus'], wartet: ['wartet', 'wartet auf OBS'], verbindet: ['verbindet', 'verbindet …'], live: ['an', 'live'], fehler: ['fehler', 'Fehler'] };
+const msMarke = (z, text) => `<span class="ms-marke ${esc((msZustand[z] || ['aus'])[0])}">${esc(text || (msZustand[z] || [, z])[1])}</span>`;
+
+async function ladeMultistream() {
+  msCfg = await op('multistream.config');
+  if (!msCfg.ziele.length) {
+    msCfg.ziele = [
+      { id: crypto.randomUUID(), name: 'Twitch', plattform: 'twitch', url: MS_PLATTFORMEN.twitch.url, key: '', tonspur: 1, an: true },
+      { id: crypto.randomUUID(), name: 'YouTube', plattform: 'youtube', url: MS_PLATTFORMEN.youtube.url, key: '', tonspur: 2, an: true },
+      { id: crypto.randomUUID(), name: 'Kick', plattform: 'kick', url: MS_PLATTFORMEN.kick.url, key: '', tonspur: 1, an: true },
+    ];
+  }
+  $('#ms-an').checked = msCfg.an;
+  $('#ms-port').value = msCfg.port;
+  $('#ms-latenz').value = msCfg.latenz;
+  $('#ms-pass').value = '';
+  $('#ms-pass').placeholder = msCfg.passphraseGesetzt ? 'gespeichert (leer lassen = behalten)' : '';
+  msZieleZeigen();
+  msObs();
+  await msStatus();
+  clearInterval(msTimer);
+  msTimer = setInterval(() => { if ($('#multistream').classList.contains('aktiv')) msStatus().catch(() => {}); else clearInterval(msTimer); }, 3000);
+}
+
+function msZieleZeigen() {
+  $('#ms-ziele').innerHTML = msCfg.ziele.map((z, i) => `<tr data-i="${i}">
+    <td><input type="checkbox" data-f="an" ${z.an ? 'checked' : ''}></td>
+    <td><input data-f="name" value="${esc(z.name)}" class="ms-name"></td>
+    <td><select data-f="plattform">${Object.entries(MS_PLATTFORMEN).map(([k, p]) => `<option value="${k}" ${k === z.plattform ? 'selected' : ''}>${p.name}</option>`).join('')}</select></td>
+    <td><input data-f="url" value="${esc(z.url)}" placeholder="rtmp://…" title="${esc((MS_PLATTFORMEN[z.plattform] || MS_PLATTFORMEN.eigen).hilfe)}"></td>
+    <td><input type="password" data-f="key" value="${esc(z.key || '')}" autocomplete="new-password" placeholder="${z.keyGesetzt ? 'gespeichert' : 'Stream-Key'}" title="${esc((MS_PLATTFORMEN[z.plattform] || MS_PLATTFORMEN.eigen).hilfe)}"></td>
+    <td><select data-f="tonspur">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === z.tonspur ? 'selected' : ''}>Spur ${n}</option>`).join('')}</select></td>
+    <td><span data-zstatus="${esc(z.id)}"></span> <button class="klein gefahr" data-del="${i}">✕</button></td></tr>`).join('');
+  $('#ms-ziele').querySelectorAll('tr').forEach(tr => {
+    const z = msCfg.ziele[Number(tr.dataset.i)];
+    tr.querySelectorAll('[data-f]').forEach(el => el.onchange = () => {
+      const k = el.dataset.f;
+      z[k] = el.type === 'checkbox' ? el.checked : k === 'tonspur' ? Number(el.value) : el.value;
+      if (k === 'plattform') {
+        const p = MS_PLATTFORMEN[el.value];
+        if (p.url) z.url = p.url;
+        if (!z.name || Object.values(MS_PLATTFORMEN).some(x => x.name === z.name)) z.name = p.name;
+        msZieleZeigen();
+      }
+    });
+  });
+  $('#ms-ziele').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { msCfg.ziele.splice(Number(b.dataset.del), 1); msZieleZeigen(); });
+}
+
+function msObs() {
+  const host = location.hostname;
+  const port = $('#ms-port').value || msCfg.port;
+  const lat = Number($('#ms-latenz').value || msCfg.latenz) * 1000;
+  const pass = $('#ms-pass').value || (msCfg.passphraseGesetzt ? 'DEIN-SRT-PASSWORT' : '');
+  const url = `srt://${host}:${port}?mode=caller&latency=${lat}` + (pass ? `&passphrase=${pass}` : '');
+  $('#ms-obs').innerHTML = `<h3>So richtest du OBS ein</h3>
+    <ol>
+      <li><b>Einstellungen → Audio:</b> nichts nötig. <b>Bearbeiten → Erweiterte Audioeigenschaften:</b> bei jeder Quelle anhaken, auf welchen Spuren sie liegt, z. B. Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
+      <li><b>Einstellungen → Ausgabe:</b> Ausgabemodus <i>Erweitert</i>, Reiter <b>Aufnahme</b>: Typ <i>Benutzerdefinierte Ausgabe (FFmpeg)</i>, FFmpeg-Ausgabetyp <i>Ausgabe zu URL</i>.</li>
+      <li>Datei-Pfad oder URL: <code class="ms-url">${esc(url)}</code> <button class="klein" id="ms-url-kopie">kopieren</button></li>
+      <li>Containerformat <b>mpegts</b>, Video-Bitrate z. B. 6000 Kbps, Keyframe-Intervall 60 (bei 30 fps), Videoencoder <i>x264</i> oder <i>NVENC (h264)</i>, Audioencoder <i>aac</i>, Audiobitrate 160. Bei <b>Audiospur</b> die Spuren 1 und 2 anhaken.</li>
+      <li>Zum Starten <b>„Aufnahme starten“</b> drücken. Diese Ausgabe ist dein Multistream, die normale Stream-Taste brauchst du dann nicht.</li>
+    </ol>
+    <p class="hinweis">Läuft der Server bei dir zu Hause, geht jeder Stream einzeln über deine Leitung raus. Rechne mit Bitrate × Anzahl der Ziele an Upload. Der SRT-Port (UDP) muss in Docker freigegeben sein (siehe Hilfe).</p>`;
+  $('#ms-url-kopie').onclick = versuch(async () => { await kopieren(url); toast('Adresse kopiert'); });
+}
+['#ms-port', '#ms-latenz', '#ms-pass'].forEach(s => $(s).oninput = () => msCfg && msObs());
+
+async function msStatus() {
+  const st = await op('multistream.status');
+  const seit = st.seit ? new Date(st.seit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
+  let text;
+  if (!st.ffmpeg) text = msMarke('fehler', 'FFmpeg fehlt') + ' Im Docker-Image ist FFmpeg ab diesem Update dabei. Ohne Docker: <code>apt install ffmpeg</code>.';
+  else if (st.eingang === 'aus') text = msMarke('aus') + ' Multistream ist aus oder hat keine Ziele.';
+  else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte in OBS die Ausgabe (siehe unten).';
+  else if (st.eingang === 'live') text = msMarke('live') + ` OBS sendet seit ${esc(seit)} · ${esc(st.video || '')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}`;
+  else text = msMarke('fehler') + ' ' + esc(st.fehler);
+  const warn = st.eingang === 'live' && msCfg && msCfg.ziele.some(z => z.an && z.tonspur > st.tonspuren)
+    ? `<p class="ms-warn">OBS schickt nur ${st.tonspuren} Tonspur(en), ein Ziel will eine höhere. In OBS bei „Audiospur“ mehr Spuren anhaken.</p>` : '';
+  $('#ms-status').innerHTML = `<div class="ms-zeile"><b>Eingang:</b> ${text}</div>${warn}`;
+  for (const z of st.ziele || []) {
+    const el = document.querySelector(`[data-zstatus="${CSS.escape(z.id)}"]`);
+    if (el) el.innerHTML = msMarke(z.zustand) + (z.fehler ? ` <small class="hinweis" title="${esc(z.fehler)}">${esc(z.fehler.slice(0, 60))}</small>` : '');
+  }
+}
+
+$('#ms-ziel-neu').onclick = () => { msCfg.ziele.push({ id: crypto.randomUUID(), name: '', plattform: 'eigen', url: '', key: '', tonspur: 1, an: true }); msZieleZeigen(); };
+$('#ms-speichern').onclick = versuch(async () => {
+  const body = { ...msCfg, an: $('#ms-an').checked, port: Number($('#ms-port').value), latenz: Number($('#ms-latenz').value), passphrase: $('#ms-pass').value };
+  if (body.an && body.ziele.some(z => z.an && !z.key && !z.keyGesetzt && !/^srt:/.test(z.url))) {
+    if (!confirm('Bei mindestens einem eingeschalteten Ziel fehlt der Stream-Key. Trotzdem speichern?')) return;
+  }
+  msCfg = await op('multistream.setConfig', body);
+  toast('Gespeichert');
+  ladeMultistream();
+});
+$('#ms-neustart').onclick = versuch(async () => { await op('multistream.restart'); toast('Wird neu verbunden'); setTimeout(() => msStatus().catch(() => {}), 1000); });
+
 // ---------- Timer ----------
 async function ladeTimer() {
   const list = await api('GET', 'timers');
@@ -1808,7 +1914,7 @@ $('#gruppe-neu').onclick = versuch(async () => {
   aktuelleGruppe = r.name.trim(); ladeGruppen();
 });
 
-const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
+const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
 
 versuch(async () => { await ladeIch(); await ladeStatus(); })();
 startLog();

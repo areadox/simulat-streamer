@@ -123,6 +123,10 @@ StreamElements und Streamlabs verbindet der Server selbst nach draußen, dafür 
 
 Neue Funktionen brauchen manchmal weitere Twitch-Berechtigungen. Dann zeigt die Übersicht einen Hinweis mit dem Knopf **Kanal neu anmelden**. Einmal neu anmelden, fertig; Actions und Einstellungen bleiben erhalten.
 
+## Multistream
+
+OBS schickt einen Stream mit mehreren Tonspuren per SRT an den Server (UDP-Port 9000, pro Benutzer ein eigener Port 9000–9009). Der Server leitet ihn ohne neu zu kodieren mit FFmpeg an Twitch, YouTube, Kick oder eigene RTMP/SRT-Ziele weiter; pro Ziel wählst du die Tonspur. Einrichtung im Tab *Multistream* und im Wiki. Achtung: Von zu Hause braucht jedes Ziel eigenen Upload.
+
 ## Von Streamer.bot umsteigen
 
 - **Actions** baust du im grafischen Editor: oben die Trigger („Wann?“), darunter die Schritte („Was passiert?“). *+ Schritt* bietet alle Typen, Funktionen von Twitch, OBS und Sound sowie fertige Vorlagen. Über den Schalter *JSON* lässt sich alles auch als Text bearbeiten.

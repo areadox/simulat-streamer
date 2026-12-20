@@ -8,7 +8,7 @@ RUN cargo build --release --locked -p streambot
 
 FROM debian:bookworm-slim
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates tzdata \
+ && apt-get install -y --no-install-recommends ca-certificates tzdata ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/target/release/streambot /usr/local/bin/streambot
 COPY alert-overlay/ /app/overlays/alert-overlay/

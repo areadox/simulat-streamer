@@ -1641,6 +1641,7 @@ dependencies = [
  "sb-core",
  "sb-donations",
  "sb-medien",
+ "sb-multistream",
  "sb-obs",
  "sb-script",
  "sb-twitch",
@@ -1662,6 +1663,21 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "sb-multistream"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "parking_lot",
+ "sb-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

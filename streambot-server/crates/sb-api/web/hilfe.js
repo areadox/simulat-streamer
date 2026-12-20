@@ -53,6 +53,7 @@ const Wiki = (() => {
         ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr')],
         ['Kanalpunkte', 'Kanalpunkte-Belohnungen anlegen und mit einer Action verknüpfen. ' + link('kanalpunkte', 'Mehr')],
         ['Soundboard', 'Sounds mit GIFs per Knopf, Chatbefehl oder Kanalpunkte. ' + link('soundboard', 'Mehr')],
+        ['Multistream', 'Gleichzeitig auf Twitch, YouTube und Kick, mit eigener Tonspur pro Plattform. ' + link('multistream', 'Mehr')],
         ['Timer', 'Actions regelmäßig auslösen. ' + link('timer', 'Mehr')],
         ['Community', 'Punkte, Zitate, Discord, Nutzergruppen. ' + link('community', 'Mehr')],
         ['Variablen', 'Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
@@ -294,6 +295,23 @@ const Wiki = (() => {
       </ol>
       <p>Subs, Gift Subs, Bits und auf Wunsch Follows und Raids verlängern den Timer. Im Chat steuern Mods mit ${c('!sa start')}, ${c('!sa pause')}, ${c('!sa add 10m')}, ${c('!sa set 2h')}, ${c('!sa happy 2 30m')} usw.</p>
       ${tipp('Den Timer nur einmal in OBS verwenden. Die Vorschau im Overlays-Tab zeigt nur eine Beispielzeit und zählt nicht mit.')}` },
+
+    { id: 'multistream', gruppe: 'Overlays & Sounds', titel: 'Multistream', text: `
+      <p>OBS schickt <b>einen</b> Stream mit mehreren Tonspuren an den Server. Der leitet ihn ohne neu zu kodieren an Twitch, YouTube, Kick oder andere Ziele weiter, und pro Ziel wählst du die Tonspur. Typisch: YouTube bekommt Spur 2 ohne Musik, damit das VOD keine Urheberrechts-Probleme hat.</p>
+      <ol>
+        <li>Tab <i>Multistream</i>: bei jedem Ziel den <b>Stream-Key</b> eintragen und die <b>Tonspur</b> wählen. Twitch, YouTube und Kick sind vorbereitet. Prüfe bei Kick die Server-Adresse im Kick-Dashboard.</li>
+        <li><b>Multistream eingeschaltet</b> anhaken und speichern.</li>
+        <li>OBS einrichten, wie es unten im Tab steht: Aufnahme-Ausgabe <i>Benutzerdefiniert (FFmpeg)</i> zur angezeigten <code>srt://</code>-Adresse, Format <b>mpegts</b>, Tonspuren 1 und 2 anhaken.</li>
+        <li>In OBS <b>Aufnahme starten</b>. Oben im Tab steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
+      </ol>
+      ${tabelle(['Wichtig', ''], [
+        ['Upload', 'Läuft der Server zu Hause, geht jedes Ziel einzeln über deine Leitung: Bitrate × Anzahl Ziele. Bei 6000 Kbps und 3 Zielen also etwa 18 Mbit/s Upload.'],
+        ['Port', 'Der SRT-Eingang nutzt UDP-Port 9000 (pro Benutzer ein eigener Port 9000–9009). In der mitgelieferten docker-compose.yml ist er freigegeben. Nicht ins Internet freigeben.'],
+        ['Ausfälle', 'Fällt ein Ziel aus (falscher Key, Plattform weg), laufen die anderen weiter. Das Ziel versucht es alle paar Sekunden neu.'],
+        ['Stream-Keys', 'werden nur auf dem Server gespeichert und nie wieder angezeigt.'],
+      ])}
+      <p>Actions können auf die Trigger ${c('Multistream.Started')} und ${c('Multistream.Stopped')} reagieren.</p>
+      ${tipp('Die Aufnahme-Ausgabe ist durch den Multistream belegt. Wenn du zusätzlich aufnehmen willst, nutze den Replay-Puffer oder ein OBS-Plugin wie „Source Record“.')}` },
 
     { id: 'community', gruppe: 'Community', titel: 'Punkte', text: `
       <p>Zuschauer sammeln Punkte fürs Chatten und Zuschauen. Alles im Tab <i>Community → Punkte</i>.</p>

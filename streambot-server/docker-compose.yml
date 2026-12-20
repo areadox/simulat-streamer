@@ -9,6 +9,7 @@ services:
       - "${STREAMBOT_WS_PORT:-8080}:8080"     # WebSocket für Overlays (wie Streamer.bot)
       - "${STREAMBOT_HTTP_PORT:-8091}:8091"   # Weboberfläche
       - "${STREAMBOT_WEBHOOK_PORT:-8092}:8092" # nur Ko-fi-Webhooks (darf ins Internet)
+      - "9000-9009:9000-9009/udp"              # Multistream: SRT-Eingang von OBS (ein Port pro Benutzer)
     environment:
       STREAMBOT_ADMIN_USER: ${STREAMBOT_ADMIN_USER:-admin}
       STREAMBOT_ADMIN_PASSWORD: ${STREAMBOT_ADMIN_PASSWORD:?Bitte STREAMBOT_ADMIN_PASSWORD in .env setzen}

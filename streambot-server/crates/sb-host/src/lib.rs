@@ -235,6 +235,7 @@ impl Host {
         sb_community::start(&core);
         sb_donations::start(&core);
         sb_medien::start(&core);
+        sb_multistream::start(&core);
         let name = user.name.clone();
         tracing::info!(
             "Instanz für „{name}“ gestartet (Dateien: {:?})",
