@@ -1700,7 +1700,10 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
   const groesseSetzen = () => {
     const eltern = buehne.parentElement, cs = getComputedStyle(eltern);
     const platz = eltern.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
-    const b = Math.max(320, Math.floor(platz / 16) * 16);
+    // auf großen Bildschirmen nicht höher als das Fenster (minus Kopfzeile), damit alles sichtbar bleibt
+    const kopf = document.querySelector('header')?.offsetHeight || 0;
+    const maxB = (innerHeight - kopf - 40) / 9 * 16;
+    const b = Math.max(240, Math.floor(Math.min(platz, maxB) / 16) * 16);
     if (buehne.clientWidth !== b) { buehne.style.width = b + 'px'; buehne.style.height = (b / 16 * 9) + 'px'; }
   };
   groesseSetzen();
@@ -1884,6 +1887,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
   if (!zeigeGesamtvorschau.beobachter) {
     zeigeGesamtvorschau.beobachter = new ResizeObserver(() => zeigeGesamtvorschau.neu && zeigeGesamtvorschau.neu());
     zeigeGesamtvorschau.beobachter.observe(buehne.parentElement);
+    addEventListener('resize', () => zeigeGesamtvorschau.neu && zeigeGesamtvorschau.neu());
   }
   zeigeGesamtvorschau.neu = () => { groesseSetzen(); zeichneLage(); };
   $('#ov-gesamt-los').onclick = starten;
