@@ -93,7 +93,10 @@ details summary { cursor: pointer; color: var(--muted); margin-top: 16px; }
 .ae-ereignis { min-width: 260px; font-weight: 600; text-align: left; font-size: 14px !important; padding: 6px 12px !important; }
 #ae-tliste { max-height: 60vh; overflow: auto; margin-top: 8px; }
 .ae-wahl button[hidden], .ae-wahl[hidden] { display: none; }
-.ae-filter { display: flex; gap: 6px; align-items: center; padding-left: 26px; }
+.ae-filter { display: flex; gap: 6px; align-items: center; padding-left: 26px; flex-wrap: wrap; margin-top: 6px; }
+.ae-filter select { max-width: 260px; }
+.ae-filter input:not([type=hidden]) { min-width: 160px; flex: 1; }
+.ae-filter .ae-zahl { min-width: 90px; max-width: 140px; flex: 0; }
 .ae-felder { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .ae-felder label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 .ae-felder .ae-breit { grid-column: 1 / -1; }
