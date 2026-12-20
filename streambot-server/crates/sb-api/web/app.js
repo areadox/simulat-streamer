@@ -645,7 +645,16 @@ async function bekannteBearbeiten() {
 
   const dlg = document.createElement('dialog');
   dlg.className = 'dialog so-einst';
-  dlg.innerHTML = `<h2>Shoutout: bekannte Streamer</h2>
+  dlg.innerHTML = `<h2>Shoutout-Einstellungen</h2>
+    <form id="so-anzeige" class="so-anzeige">
+      <h3>Anzeige</h3>
+      <label>Szene, in der Shoutouts erscheinen<input name="szene" list="so-szenen" placeholder="leer = immer, wenn die Quelle sichtbar ist" autocomplete="off"><datalist id="so-szenen"></datalist><small class="hinweis" id="so-szenen-info"></small></label>
+      <label>Überschrift<input name="titel" placeholder="Schaut mal vorbei!"></label>
+      <label>Dauer in Sek. (ohne Sound)<input name="dauer" type="number" min="2" max="120"></label>
+      <label>Lautstärke (%)<input name="lautstaerke" type="number" min="0" max="100" step="5"></label>
+      <div class="so-form-knoepfe"><button class="primaer">Anzeige speichern</button><small class="hinweis">Shoutouts in anderen Szenen warten, bis du zurück in dieser Szene bist. Das Overlay übernimmt Änderungen nach spätestens 30 Sekunden.</small></div>
+    </form>
+    <h3>Bekannte Streamer</h3>
     <p class="hinweis">Diese Streamer bekommen beim ersten Chatten im Stream automatisch einen Shoutout, mit deinem Text auf der Karte und ihrem eigenen Sound. Über <code>!so</code> zeigt die Karte Text und Sound ebenfalls.</p>
     <form id="so-form" class="so-form">
       <label>Streamername<input name="login" placeholder="z. B. beispielkanal" autocomplete="off" required></label>
@@ -761,6 +770,33 @@ async function bekannteBearbeiten() {
     await loeschen(ORDNER + 'sounds/standard.mp3'); await laden();
   });
   q('#so-zu').onclick = () => { if (player) player.pause(); dlg.close(); };
+
+  // Anzeige: Szene, Überschrift, Dauer, Lautstärke (shoutout-overlay/einstellungen.json)
+  const EINST = ORDNER + 'einstellungen.json';
+  const fa = q('#so-anzeige');
+  let einst = { szene: 'Game', titel: 'Schaut mal vorbei!', dauer: 12, lautstaerke: 0.8 };
+  try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now()); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
+  fa.elements.szene.value = einst.szene || '';
+  fa.elements.titel.value = einst.titel || '';
+  fa.elements.dauer.value = einst.dauer;
+  fa.elements.lautstaerke.value = Math.round((einst.lautstaerke ?? 0.8) * 100);
+  op('obs.request', { requestType: 'GetSceneList' }).then(r => {
+    const szenen = ((r && (r.scenes || (r.responseData || {}).scenes)) || []).map(x => x.sceneName).filter(Boolean);
+    q('#so-szenen').innerHTML = szenen.map(n => `<option value="${esc(n)}">`).join('');
+    q('#so-szenen-info').textContent = szenen.length ? 'Szenen aus OBS: ' + szenen.join(', ') : '';
+  }).catch(() => { q('#so-szenen-info').textContent = 'OBS nicht verbunden: Szenennamen genau so schreiben wie in OBS.'; });
+  fa.onsubmit = versuch(async e => {
+    e.preventDefault();
+    const neu = {
+      szene: fa.elements.szene.value.trim(),
+      titel: fa.elements.titel.value.trim() || 'Schaut mal vorbei!',
+      dauer: Math.min(120, Math.max(2, Number(fa.elements.dauer.value) || 12)),
+      lautstaerke: Math.min(100, Math.max(0, Number(fa.elements.lautstaerke.value) || 0)) / 100,
+    };
+    const r = await fetch('api/files?path=' + encodeURIComponent(EINST), { method: 'POST', body: JSON.stringify(neu, null, 2) + '\n' });
+    if (!r.ok) throw new Error('Speichern fehlgeschlagen');
+    toast(neu.szene ? `Gespeichert: Shoutouts erscheinen in der Szene „${neu.szene}“` : 'Gespeichert: Shoutouts erscheinen immer, wenn die Quelle sichtbar ist');
+  });
   await laden();
   dlg.showModal();
   f.elements.login.focus();

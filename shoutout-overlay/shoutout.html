@@ -83,6 +83,7 @@
 /* =====================================================================
    EINSTELLUNGEN
    Per URL überschreibbar, z. B.: shoutout.html?dauer=10&szene=Game
+   Beim Streambot-Server auch über Overlays → Shoutout → Einstellungen (einstellungen.json)
    ===================================================================== */
 const CONFIG = {
   streamerbot: "ws://127.0.0.1:8080/",   // WebSocket-Server von Streamer.bot
@@ -301,28 +302,42 @@ document.getElementById("buehne").style.alignItems = POSITION;
 document.getElementById("buehne").style.padding = "60px 0";
 
 /* ======================= Szenen-Erkennung in OBS ====================== */
+// Szene kommt aus ?szene=… oder aus einstellungen.json neben dieser Datei
+// (die schreibt der Streambot-Server über Overlays → Shoutout → Einstellungen).
+let aktuelleSzene = null, quelleAktiv = false;
+function pruefeSzene() {
+  if (!window.obsstudio) return;
+  if (CONFIG.szene && aktuelleSzene !== null) setzeAktiv(aktuelleSzene === CONFIG.szene);
+  else setzeAktiv(quelleAktiv);
+}
 if (window.obsstudio) {
-  let szeneBekannt = false;
-  if (CONFIG.szene) {
-    // Braucht in den Eigenschaften der Browserquelle:
-    // Seitenberechtigungen = "Lesezugriff auf Benutzerinformationen" (oder höher)
-    try {
-      window.obsstudio.getCurrentScene(s => { szeneBekannt = true; setzeAktiv(s.name === CONFIG.szene); });
-    } catch (e) {}
-    window.addEventListener("obsSceneChanged", e => {
-      szeneBekannt = true;
-      setzeAktiv(e.detail.name === CONFIG.szene);
-    });
-  }
-  // Fallback ohne Berechtigung: Quelle ist aktiv, wenn ihre Szene auf Sendung ist
-  // (funktioniert, wenn die Browserquelle nur in der Gaming-Szene liegt)
-  window.addEventListener("obsSourceActiveChanged", e => {
-    if (!szeneBekannt) setzeAktiv(e.detail.active);
-  });
+  // Braucht in den Eigenschaften der Browserquelle:
+  // Seitenberechtigungen = "Lesezugriff auf Benutzerinformationen" (oder höher)
+  try {
+    window.obsstudio.getCurrentScene(s => { aktuelleSzene = s.name; pruefeSzene(); });
+  } catch (e) {}
+  window.addEventListener("obsSceneChanged", e => { aktuelleSzene = e.detail.name; pruefeSzene(); });
+  // Fallback ohne Berechtigung (oder ohne Szene): Quelle ist aktiv, wenn ihre Szene auf Sendung ist
+  window.addEventListener("obsSourceActiveChanged", e => { quelleAktiv = e.detail.active; pruefeSzene(); });
   setTimeout(() => {
-    if (!szeneBekannt && debug) status("Szene nicht lesbar – Seitenberechtigungen prüfen");
+    if (CONFIG.szene && aktuelleSzene === null && debug) status("Szene nicht lesbar – Seitenberechtigungen prüfen");
   }, 1500);
 }
+
+// Einstellungen vom Server (URL-Parameter haben Vorrang), alle 30 s neu laden
+async function ladeEinstellungen() {
+  try {
+    const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const e = await r.json();
+    if (!p.has("szene") && typeof e.szene === "string") CONFIG.szene = e.szene.trim();
+    if (!p.get("dauer") && Number(e.dauer) > 0) CONFIG.dauer = Number(e.dauer);
+    if (!p.get("text") && !p.get("titel") && typeof e.titel === "string" && e.titel.trim()) CONFIG.titel = e.titel.trim();
+    if (!p.get("lautstaerke") && e.lautstaerke !== undefined && !isNaN(Number(e.lautstaerke))) CONFIG.lautstaerke = Math.min(1, Math.max(0, Number(e.lautstaerke)));
+    pruefeSzene();
+  } catch (e) { /* ohne Server (z. B. Streamer.bot) einfach die Standardwerte */ }
+}
+if (location.protocol.startsWith("http")) { ladeEinstellungen(); setInterval(ladeEinstellungen, 30000); }
 
 // Testmodus ohne Streamer.bot: shoutout.html?test=1 oder shoutout.html?test=kanalname
 if (p.get("test")) einreihen({
