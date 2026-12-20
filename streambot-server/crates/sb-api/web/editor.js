@@ -94,6 +94,7 @@ const ActionEditor = (() => {
       'Kofi.Subscription': 'Ko-fi: neue Mitgliedschaft', 'Kofi.Resubscription': 'Ko-fi: Mitgliedschaft verlängert', 'Kofi.ShopOrder': 'Ko-fi: Shop-Bestellung', 'Kofi.Commission': 'Ko-fi: Auftrag' }],
     ['OBS', { 'Obs.Connected': 'OBS verbunden', 'Obs.Disconnected': 'OBS getrennt', 'Obs.SceneChanged': 'Szene gewechselt', 'Obs.StreamingStarted': 'Stream gestartet (OBS)',
       'Obs.StreamingStopped': 'Stream gestoppt (OBS)', 'Obs.RecordingStarted': 'Aufnahme gestartet', 'Obs.RecordingStopped': 'Aufnahme gestoppt', 'Obs.Event': 'beliebiges OBS-Ereignis' }],
+    ['Multistream', { 'Multistream.Started': 'Multistream gestartet (OBS sendet)', 'Multistream.Stopped': 'Multistream beendet' }],
     ['Sonstiges', { 'Custom.CodeTrigger': 'Code-Trigger (aus Skript oder Overlay)', 'General.Custom': 'JSON an Overlays gesendet', 'Twitch.*': 'alle Twitch-Ereignisse', 'Obs.*': 'alle OBS-Ereignisse' }],
   ];
   const NAMEN = Object.assign({}, ...BEREICHE.map(([, l]) => l));

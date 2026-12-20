@@ -17,6 +17,7 @@ sb-obs = { path = "crates/sb-obs" }
 sb-community = { path = "crates/sb-community" }
 sb-donations = { path = "crates/sb-donations" }
 sb-medien = { path = "crates/sb-medien" }
+sb-multistream = { path = "crates/sb-multistream" }
 sb-host = { path = "crates/sb-host" }
 anyhow = "1"
 async-trait = "0.1"

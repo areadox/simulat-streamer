@@ -16,6 +16,7 @@
     <button data-tab="befehle">Befehle</button>
     <button data-tab="kanalpunkte">Kanalpunkte</button>
     <button data-tab="soundboard">Soundboard</button>
+    <button data-tab="multistream">Multistream</button>
     <button data-tab="timer">Timer</button>
     <button data-tab="community">Community</button>
     <button data-tab="globals">Variablen</button>
@@ -171,6 +172,26 @@
     <div id="sbd-liste" class="sbd-raster"></div>
     <p class="hinweis">Jeder Eintrag spielt einen Sound und zeigt auf Wunsch ein Bild, GIF oder Video im Stream. Auslösen per <b>▶</b>, per Chatbefehl oder per Kanalpunkte-Belohnung.
       Wo die Bilder erscheinen, legst du im Tab <i>Overlays</i> unter „Alle Overlays zusammen“ fest.</p>
+  </section>
+
+  <!-- Multistream -->
+  <section id="multistream" class="tab">
+    <div id="ms-status" class="ms-status"></div>
+    <h3>Ziele</h3>
+    <p class="hinweis">Pro Plattform Server-Adresse und Stream-Key eintragen und wählen, welche OBS-Tonspur dort ankommt, z. B. YouTube Spur 2 ohne Musik.</p>
+    <table class="tabelle ms-ziele"><thead><tr><th>An</th><th>Name</th><th>Plattform</th><th>Server</th><th>Stream-Key</th><th>Tonspur</th><th></th></tr></thead><tbody id="ms-ziele"></tbody></table>
+    <div class="knoepfe"><button id="ms-ziel-neu">+ Ziel</button></div>
+    <h3>Eingang (von OBS)</h3>
+    <div class="formular ms-eingang">
+      <label><input type="checkbox" id="ms-an"> Multistream eingeschaltet</label>
+      <div class="sbd-zeile">
+        <label>SRT-Port (UDP) <input type="number" id="ms-port" min="1024" max="65535"></label>
+        <label>SRT-Passwort (optional, 10–79 Zeichen) <input type="password" id="ms-pass" autocomplete="new-password"></label>
+        <label>Latenz in ms <input type="number" id="ms-latenz" min="20" max="8000" step="10"></label>
+      </div>
+    </div>
+    <div class="knoepfe"><button id="ms-speichern" class="primaer">Speichern</button><button id="ms-neustart">Neu verbinden</button></div>
+    <div id="ms-obs" class="ms-obs"></div>
   </section>
 
   <!-- Timer -->
