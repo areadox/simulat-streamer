@@ -372,10 +372,40 @@ const ActionEditor = (() => {
     $('#a-speichern').onclick = versuch(speichere);
     $('#a-test').onclick = versuch(async () => {
       await speichere();
-      const r = await api('POST', `actions/${a.id}/run`, { wait: true, args: {} });
-      toast('Fertig. Argumente: ' + JSON.stringify(r.args).slice(0, 300));
+      testDialog();
     });
     $('#a-loeschen').onclick = versuch(loesche);
+  }
+
+  // „Ausführen“: wie ein echter Auslöser, mit wählbarem Zuschauer und Eingabe.
+  // Ohne Zuschauer wären %user%, %userName% … leer und z. B. „VIP vergeben“ schlägt fehl.
+  let letzterTest = { user: '', eingabe: '' };
+  function testDialog() {
+    const d = $('#dialog'), f = $('#dialog-form');
+    f.innerHTML = `<h2>Action testen</h2>
+      <p class="hinweis">So tun, als hätte dieser Zuschauer die Action ausgelöst (z. B. die Belohnung eingelöst oder den Befehl geschrieben).</p>
+      <label>Zuschauer (für %user%, %userName%)<div class="zs-feld"><input id="at-user" autocomplete="off" placeholder="Zuschauer suchen oder Login eintippen" value="${esc(letzterTest.user)}"><ul class="zs-liste" hidden></ul></div></label>
+      <label>Eingabe (für %input0%, %rawInput%, %message%)<input id="at-eingabe" autocomplete="off" placeholder="z. B. Text nach dem Befehl" value="${esc(letzterTest.eingabe)}"></label>
+      <div class="knoepfe" style="margin-top:12px"><button value="los" class="primaer">▶ Ausführen</button><button value="">Abbrechen</button></div>`;
+    const inp = $('#at-user');
+    if (typeof zuschauerSuche === 'function') zuschauerSuche(inp, [], login => { inp.value = login; });
+    d.onclose = versuch(async () => {
+      if (d.returnValue !== 'los') return;
+      const user = $('#at-user').value.trim().replace(/^@/, ''), eingabe = $('#at-eingabe').value;
+      letzterTest = { user, eingabe };
+      const args = {};
+      if (user) Object.assign(args, { user, userName: user.toLowerCase(), userLogin: user.toLowerCase(), displayName: user });
+      if (eingabe) {
+        const w = eingabe.trim().split(/\s+/);
+        Object.assign(args, { rawInput: eingabe, message: eingabe, input: eingabe });
+        w.forEach((x, i) => { args['input' + i] = x; });
+      }
+      const r = await api('POST', `actions/${a.id}/run`, { wait: true, args });
+      const fehler = r.args && (r.args.__error || r.args.error);
+      toast(fehler ? 'Fehler: ' + fehler : 'Fertig ✔' + (user ? ` (als ${user})` : ''), !!fehler);
+    });
+    d.showModal();
+    $('#at-eingabe').blur();
   }
 
   function knopf(b) {

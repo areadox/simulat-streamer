@@ -58,7 +58,8 @@ aside { display: grid; gap: 8px; align-content: start; }
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; min-width: min(520px, 95vw); }
 dialog::backdrop { background: #000a; }
 #toast { position: fixed; bottom: 20px; right: 20px; background: var(--panel2); border: 1px solid var(--border); padding: 10px 16px; border-radius: 8px; opacity: 0; transition: .25s; pointer-events: none; max-width: 420px; }
-#toast.zeigen { opacity: 1; }
+#toast.zeigen { opacity: 1; pointer-events: auto; }
+#toast.fehler { cursor: pointer; }
 #toast.fehler { border-color: var(--err); }
 #hilfe-inhalt { max-width: 900px; }
 #hilfe-inhalt table { width: 100%; border-collapse: collapse; }
