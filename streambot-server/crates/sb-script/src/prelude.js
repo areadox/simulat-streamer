@@ -127,6 +127,28 @@
     TwitchGetBot: () => twitchAccount('bot'),
     CreateStreamMarker: description => call('twitch.createMarker', { description: description || '' }),
 
+    // Kanalpunkte (Ändern/Löschen nur bei Belohnungen, die hier angelegt wurden; reward = ID oder Name)
+    TwitchGetRewards: () => call('twitch.rewards', {}),
+    CreateReward: (title, cost = 100, prompt = '', enabled = true) => call('twitch.createReward', { title, cost, prompt, enabled }),
+    DeleteReward: reward => { call('twitch.deleteReward', { reward: String(reward) }); return true; },
+    EnableReward: reward => { call('twitch.updateReward', { reward: String(reward), enabled: true }); return true; },
+    DisableReward: reward => { call('twitch.updateReward', { reward: String(reward), enabled: false }); return true; },
+    PauseReward: reward => { call('twitch.updateReward', { reward: String(reward), paused: true }); return true; },
+    UnPauseReward: reward => { call('twitch.updateReward', { reward: String(reward), paused: false }); return true; },
+    UpdateRewardCost: (reward, cost, additive = false) => {
+      let neu = Number(cost);
+      if (additive) {
+        const r = (call('twitch.rewards', {}) || []).find(x => x.id === String(reward) || String(x.title).toLowerCase() === String(reward).toLowerCase());
+        neu += r ? Number(r.cost) : 0;
+      }
+      call('twitch.updateReward', { reward: String(reward), cost: Math.max(1, neu) });
+      return true;
+    },
+    UpdateRewardTitle: (reward, title) => { call('twitch.updateReward', { reward: String(reward), newTitle: title }); return true; },
+    UpdateRewardPrompt: (reward, prompt) => { call('twitch.updateReward', { reward: String(reward), prompt }); return true; },
+    TwitchRedemptionFulfill: (rewardId, redemptionId) => { call('twitch.fulfillRedemption', { rewardId: rewardId ?? args.rewardId, redemptionId: redemptionId ?? args.redemptionId }); return true; },
+    TwitchRedemptionCancel: (rewardId, redemptionId) => { call('twitch.cancelRedemption', { rewardId: rewardId ?? args.rewardId, redemptionId: redemptionId ?? args.redemptionId }); return true; },
+
     // Punkte (Zuschauerpunkte des Servers)
     GetPoints: user => (call('points.get', { user }) || {}).points || 0,
     AddPoints: (user, amount) => call('points.add', { user, amount }).points,

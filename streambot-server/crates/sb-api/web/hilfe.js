@@ -51,6 +51,7 @@ const Wiki = (() => {
         ['Overlays', 'Fertige Overlays installieren, eigene hochladen, Adressen für OBS kopieren. ' + link('overlays', 'Mehr')],
         ['Actions', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr')],
         ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr')],
+        ['Kanalpunkte', 'Kanalpunkte-Belohnungen anlegen und mit einer Action verknüpfen. ' + link('kanalpunkte', 'Mehr')],
         ['Timer', 'Actions regelmäßig auslösen. ' + link('timer', 'Mehr')],
         ['Community', 'Punkte, Zitate, Discord, Nutzergruppen. ' + link('community', 'Mehr')],
         ['Variablen', 'Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
@@ -172,6 +173,24 @@ const Wiki = (() => {
       <h3>Cooldown</h3>
       <p>Gesamt (für alle) und pro Nutzer, jeweils in Sekunden.</p>
       ${tipp('Eingebaute Befehle wie !punkte, !top und !zitat kommen aus dem Tab <i>Community</i> und müssen nicht angelegt werden. Siehe ' + link('community', 'Community') + '.')}` },
+
+    { id: 'kanalpunkte', gruppe: 'Actions bauen', titel: 'Kanalpunkte', text: `
+      <p>Im Tab <i>Kanalpunkte</i> siehst du alle Belohnungen deines Kanals.</p>
+      <ol>
+        <li><b>+ Neue Belohnung</b>: Name, Kosten und auf Wunsch Beschreibung, Farbe, Abklingzeit und Limits eintragen. Die Belohnung erscheint sofort bei Twitch.</li>
+        <li>Rechts bei <b>Beim Einlösen starten</b> eine Action wählen. Mit <i>+ Neue Action anlegen …</i> entsteht eine fertige Action, die im Chat dankt. Die kannst du dann im Editor erweitern, z. B. mit Sound, OBS-Szene oder Overlay.</li>
+        <li><b>Testen</b> tut so, als hätte jemand die Belohnung eingelöst. Die Action läuft dann wirklich.</li>
+      </ol>
+      ${tabelle(['Argument', 'Inhalt'], [
+        [c('user') + ', ' + c('userName'), 'wer eingelöst hat'], [c('rewardName'), 'Name der Belohnung'], [c('rewardCost'), 'Kosten'],
+        [c('rawInput'), 'eingegebener Text (wenn die Belohnung einen Text verlangt)'], [c('rewardId') + ', ' + c('redemptionId'), 'IDs für Skripte'],
+      ])}
+      <h3>Belohnungen aus dem Twitch-Dashboard</h3>
+      <p>Die kannst du genauso mit einer Action verknüpfen. Ändern, pausieren oder löschen lassen sie sich aber nur im Dashboard, weil Twitch das nur der App erlaubt, die sie angelegt hat. Legst du sie hier neu an, geht alles auch hier und per Action.</p>
+      <h3>In Actions und Skripten</h3>
+      <p>Funktion ${c('twitch.updateReward')} (z. B. ${c('{"reward": "Hydrate!", "paused": true}')}) oder im Skript ${c('CPH.PauseReward("Hydrate!")')}, ${c('CPH.UpdateRewardCost("Hydrate!", 50, true)')} usw. Siehe ${link('cph', 'CPH-Befehle')}.</p>
+      ${tipp('Ist „Einlösungen gleich als erledigt markieren“ aus, landen Einlösungen in der Warteschlange im Twitch-Dashboard. Mit ' + c('CPH.TwitchRedemptionFulfill()') + ' (erledigt) oder ' + c('CPH.TwitchRedemptionCancel()') + ' (Punkte zurück) schließt du die aktuelle Einlösung aus der Action heraus ab.')}
+      ${tipp('Kanalpunkte gibt es bei Twitch nur für Affiliates und Partner. Nach dem Update den Kanal in der Übersicht einmal neu anmelden, damit das Recht „Kanalpunkte verwalten“ dazukommt.')}` },
 
     { id: 'timer', gruppe: 'Actions bauen', titel: 'Timer', text: `
       <p>Tab <i>Timer</i> → <i>+ Neuer Timer</i>. Entweder ein <b>Abstand in Sekunden</b> (z. B. 900 = alle 15 Minuten) oder ein <b>Cron-Ausdruck</b> für feste Zeiten (6 Felder: Sekunde Minute Stunde Tag Monat Wochentag, in deiner Ortszeit).</p>
@@ -523,6 +542,10 @@ const Wiki = (() => {
       ['TwitchEmoteOnly(an)', 'Nur-Emote-Modus (auch TwitchSubscriberOnly, TwitchSlowMode(sek), TwitchFollowerMode(min))'],
       ['TwitchAddVip(nutzer)', 'VIP geben (TwitchRemoveVip, TwitchAddModerator, TwitchRemoveModerator)'],
       ['TwitchRunCommercial(sekunden)', 'Werbung starten'], ['TwitchStartRaid(kanal)', 'Raid starten (TwitchCancelRaid)'], ['CreateClip()', 'Clip erstellen'], ['CreateStreamMarker(text)', 'Marker setzen'],
+      ['TwitchGetRewards()', 'alle Kanalpunkte-Belohnungen'], ['CreateReward(name, kosten, beschreibung)', 'Belohnung anlegen'], ['DeleteReward(belohnung)', 'Belohnung löschen'],
+      ['EnableReward(belohnung)', 'einschalten (DisableReward, PauseReward, UnPauseReward); belohnung = Name oder ID'],
+      ['UpdateRewardCost(belohnung, kosten, dazu = false)', 'Kosten ändern, mit dazu = true addieren'], ['UpdateRewardTitle(belohnung, name)', 'umbenennen (UpdateRewardPrompt: Beschreibung)'],
+      ['TwitchRedemptionFulfill()', 'aktuelle Einlösung erledigt (TwitchRedemptionCancel: Punkte zurück)'],
     ]],
     ['Punkte, Zitate, Gruppen, Discord', [
       ['GetPoints(nutzer)', 'Punkte abfragen'], ['AddPoints(nutzer, menge)', 'Punkte geben, liefert neuen Stand'], ['RemovePoints(nutzer, menge)', 'Punkte abziehen'],

@@ -11,16 +11,16 @@ use serde_json::{Value, json};
 use std::future::Future;
 use std::sync::Arc;
 
-fn p(v: &Value, k: &str) -> String {
+pub(crate) fn p(v: &Value, k: &str) -> String {
     v.get(k).map(value_to_text).unwrap_or_default()
 }
 
-fn num(v: &Value, k: &str) -> Option<i64> {
+pub(crate) fn num(v: &Value, k: &str) -> Option<i64> {
     v.get(k)
         .and_then(|x| x.as_i64().or_else(|| x.as_str()?.trim().parse().ok()))
 }
 
-fn flag(v: &Value, k: &str) -> Option<bool> {
+pub(crate) fn flag(v: &Value, k: &str) -> Option<bool> {
     v.get(k).and_then(|x| {
         x.as_bool()
             .or_else(|| match x.as_str()?.to_lowercase().as_str() {
@@ -60,7 +60,7 @@ impl Twitch {
         Ok(u["id"].as_str().unwrap_or_default().to_string())
     }
 
-    async fn call(
+    pub(crate) async fn call(
         &self,
         method: Method,
         path: &str,
