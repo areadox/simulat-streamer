@@ -1537,8 +1537,26 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
   };
   groesseSetzen();
   const k = () => buehne.clientWidth / 1920;
+  // Raster: Einstellungen bleiben im Browser gespeichert
+  const raster = Object.assign({ an: false, abstand: 40, snap: true }, JSON.parse(localStorage.getItem('ovRaster') || '{}'));
+  const rasterAn = $('#ov-raster-an'), rasterAbstand = $('#ov-raster-abstand'), rasterSnap = $('#ov-raster-snap');
+  rasterAn.checked = raster.an; rasterAbstand.value = String(raster.abstand); rasterSnap.checked = raster.snap;
+  const zeichneRaster = () => {
+    let r = $('#ov-raster');
+    if (!r) { r = document.createElement('div'); r.id = 'ov-raster'; buehne.appendChild(r); }
+    r.hidden = !raster.an;
+    const s = raster.abstand * k();
+    r.style.backgroundSize = `${s}px ${s}px, ${s}px ${s}px, 100% 100%, 100% 100%`;
+  };
+  [rasterAn, rasterAbstand, rasterSnap].forEach(el => el.onchange = () => {
+    raster.an = rasterAn.checked; raster.abstand = Number(rasterAbstand.value) || 40; raster.snap = rasterSnap.checked;
+    localStorage.setItem('ovRaster', JSON.stringify(raster));
+    zeichneRaster();
+  });
+  const einrasten = (v, ev) => raster.an && raster.snap && !(ev && ev.altKey) ? Math.round(v / raster.abstand) * raster.abstand : Math.round(v);
   const lage = (f, e) => { f.style.transform = `scale(${k()}) translate(${e.x}px, ${e.y}px) scale(${e.groesse / 100})`; };
   const zeichneLage = () => {
+    zeichneRaster();
     buehne.querySelectorAll('iframe').forEach(f => lage(f, ebenen[Number(f.dataset.ov)]));
     const r = $('#ov-auswahl'), e = ebenen[gewaehlt];
     if (r && e) {
@@ -1604,6 +1622,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
     const r = document.createElement('div');
     r.id = 'ov-auswahl';
     buehne.appendChild(r);
+    zeichneRaster();
     const ecke = document.createElement('div');
     ecke.id = 'ov-ecke';
     ecke.title = 'Ziehen, um die Größe zu ändern';
@@ -1629,11 +1648,17 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
       const r = buehne.getBoundingClientRect();
       const bx = (ev.clientX - r.left - buehne.clientLeft) / k() - e.x;
       const by = (ev.clientY - r.top - buehne.clientTop) / k() - e.y;
-      const g = Math.max(bx / 1920, by / 1080) * 100;
-      e.groesse = Math.round(Math.max(20, Math.min(300, g)) * 10) / 10;
+      let g = Math.max(bx / 1920, by / 1080) * 100;
+      if (raster.an && raster.snap && !ev.altKey) {
+        // Rechte bzw. untere Kante aufs Raster legen, je nachdem welche bestimmt
+        g = bx / 1920 >= by / 1080
+          ? (einrasten(e.x + bx, ev) - e.x) / 1920 * 100
+          : (einrasten(e.y + by, ev) - e.y) / 1080 * 100;
+      }
+      e.groesse = Math.round(Math.max(20, Math.min(300, g)) * 100) / 100;
     } else {
-      e.x = Math.round(zug.x + (ev.clientX - zug.x0) / k());
-      e.y = Math.round(zug.y + (ev.clientY - zug.y0) / k());
+      e.x = einrasten(zug.x + (ev.clientX - zug.x0) / k(), ev);
+      e.y = einrasten(zug.y + (ev.clientY - zug.y0) / k(), ev);
     }
     zeichneLage(); felderAktualisieren();
   };
