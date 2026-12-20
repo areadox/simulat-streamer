@@ -11,7 +11,22 @@ use sb_core::{Args, CoreRef, ScriptRunner};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
+pub mod csharp;
+
 const PRELUDE: &str = include_str!("prelude.js");
+
+/// Nur einlesen, nicht ausführen: ist der Code gültiges JavaScript?
+pub fn check_syntax(code: &str) -> std::result::Result<(), String> {
+    let rt = Runtime::new().map_err(|e| e.to_string())?;
+    let ctx = Context::full(&rt).map_err(|e| e.to_string())?;
+    ctx.with(|ctx| {
+        ctx.globals().set("__src", code.to_string()).map_err(|e| e.to_string())?;
+        let r: String = ctx
+            .eval("(function () { try { new Function(__src); return ''; } catch (e) { return String(e && e.message || e); } })()")
+            .map_err(|e| e.to_string())?;
+        if r.is_empty() { Ok(()) } else { Err(r) }
+    })
+}
 
 pub struct JsRunner {
     pub timeout: Duration,
@@ -37,6 +52,10 @@ impl ScriptRunner for JsRunner {
             run_blocking(handle, core, &name, &code, args, timeout, mem)
         })
         .await?
+    }
+
+    fn translate_csharp(&self, cs: &str) -> Option<sb_core::sbimport::CsTranslation> {
+        Some(csharp::translate(cs, &check_syntax))
     }
 }
 
@@ -139,6 +158,54 @@ mod tests {
         let ev = rx.recv().await.unwrap();
         assert_eq!(ev.name(), "General.Custom");
         assert_eq!(ev.data["areadox"], json!("test"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn translated_csharp_runs() {
+        let c = core();
+        let cs = r#"using System;
+public class CPHInline
+{
+    public bool Execute()
+    {
+        int sdViewerIndex = CPH.GetGlobalVar<int>("idx");
+        int count = Convert.ToInt32(args["count"] ?? 0);
+        CPH.TryGetArg("isFollowing", out bool isFollowing);
+        CPH.TryGetArg("rawInput", out string raw);
+        List<string> words = new List<string>();
+        foreach (string w in raw.Split(' ')) { if (!string.IsNullOrEmpty(w)) words.Add(w.ToUpper()); }
+        CPH.SetGlobalVar("idx", sdViewerIndex + 1 >= count ? 0 : sdViewerIndex + 1);
+        CPH.SetArgument("joined", string.Join("-", words));
+        CPH.SetArgument("n", words.Count);
+        return isFollowing;
+    }
+}"#;
+        let t = csharp::translate(cs, &check_syntax);
+        assert!(t.ok, "{:?}\n{}", t.warnings, t.code);
+        let (ok, out) = JsRunner::default()
+            .run(
+                c.clone(),
+                "T",
+                &t.code,
+                args! { "count" => "3", "isFollowing" => true, "rawInput" => "a  b c" },
+            )
+            .await
+            .unwrap();
+        assert!(ok);
+        assert_eq!(out["joined"], json!("A-B-C"));
+        assert_eq!(out["n"], json!(3));
+        assert_eq!(c.store.get_global("idx", true), Some(json!(1)));
+        // fehlt isFollowing, ist es wie in C# false → Action stoppt
+        let (ok, _) = JsRunner::default()
+            .run(
+                c.clone(),
+                "T",
+                &t.code,
+                args! { "count" => 3, "rawInput" => "x" },
+            )
+            .await
+            .unwrap();
+        assert!(!ok);
     }
 
     #[tokio::test(flavor = "multi_thread")]

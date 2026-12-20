@@ -272,3 +272,9 @@ button.leise { background: transparent; color: var(--muted); }
 .so-anzeige select { width: 100%; height: 38px; box-sizing: border-box; }
 .so-anzeige input[name=szeneFrei] { margin-top: 6px; }
 .so-anzeige { align-items: start; }
+
+/* C# übersetzen */
+.cs-dialog { width: min(860px, 96vw); }
+.cs-dialog textarea { width: 100%; box-sizing: border-box; }
+.cs-dialog #cs-ergebnis { margin-top: 10px; }
+.cs-dialog #cs-ergebnis ul { margin: 4px 0 8px; max-height: 140px; overflow: auto; }
