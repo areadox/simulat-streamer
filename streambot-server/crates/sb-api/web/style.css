@@ -408,3 +408,5 @@ button.leise { background: transparent; color: var(--muted); }
 .ov-raster-leiste label { display: inline-flex; align-items: center; gap: 6px; }
 .ov-raster-leiste .hinweis { margin: 0; }
 .ae-opname { font-family: ui-monospace, monospace; font-size: .8em; opacity: .55; margin-left: 6px; }
+dialog .zs-liste { position: static; margin-top: 4px; }
+.at-feld { display: block; margin-bottom: 10px; } .at-feld input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }

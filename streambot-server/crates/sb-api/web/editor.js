@@ -384,9 +384,9 @@ const ActionEditor = (() => {
     const d = $('#dialog'), f = $('#dialog-form');
     f.innerHTML = `<h2>Action testen</h2>
       <p class="hinweis">So tun, als hätte dieser Zuschauer die Action ausgelöst (z. B. die Belohnung eingelöst oder den Befehl geschrieben).</p>
-      <label>Zuschauer (für %user%, %userName%)<div class="zs-feld"><input id="at-user" autocomplete="off" placeholder="Zuschauer suchen oder Login eintippen" value="${esc(letzterTest.user)}"><ul class="zs-liste" hidden></ul></div></label>
-      <label>Eingabe (für %input0%, %rawInput%, %message%)<input id="at-eingabe" autocomplete="off" placeholder="z. B. Text nach dem Befehl" value="${esc(letzterTest.eingabe)}"></label>
-      <div class="knoepfe" style="margin-top:12px"><button value="los" class="primaer">▶ Ausführen</button><button value="">Abbrechen</button></div>`;
+      <label class="at-feld">Zuschauer (für %user%, %userName%)<div class="zs-feld"><input id="at-user" autocomplete="off" placeholder="Zuschauer suchen oder Login eintippen" value="${esc(letzterTest.user)}"><ul class="zs-liste" hidden></ul></div></label>
+      <label class="at-feld">Eingabe (für %input0%, %rawInput%, %message%)<input id="at-eingabe" autocomplete="off" placeholder="z. B. Text nach dem Befehl" value="${esc(letzterTest.eingabe)}"></label>
+      <div class="knoepfe" style="margin-top:12px"><button value="los" class="primaer" autofocus>▶ Ausführen</button><button value="">Abbrechen</button></div>`;
     const inp = $('#at-user');
     if (typeof zuschauerSuche === 'function') zuschauerSuche(inp, [], login => { inp.value = login; });
     d.onclose = versuch(async () => {
@@ -405,7 +405,6 @@ const ActionEditor = (() => {
       toast(fehler ? 'Fehler: ' + fehler : 'Fertig ✔' + (user ? ` (als ${user})` : ''), !!fehler);
     });
     d.showModal();
-    $('#at-eingabe').blur();
   }
 
   function knopf(b) {
