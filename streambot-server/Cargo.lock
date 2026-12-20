@@ -1640,6 +1640,7 @@ dependencies = [
  "sb-community",
  "sb-core",
  "sb-donations",
+ "sb-medien",
  "sb-obs",
  "sb-script",
  "sb-twitch",
@@ -1648,6 +1649,19 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "sb-medien"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "parking_lot",
+ "reqwest",
+ "sb-core",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

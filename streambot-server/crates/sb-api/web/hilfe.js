@@ -84,6 +84,15 @@ const Wiki = (() => {
       <p>Danach kannst du in Actions Szenen wechseln, Quellen ein- und ausblenden, Filter schalten oder jede andere OBS-Anfrage schicken (${c('obs.request')}). Siehe ${link('funktionen', 'Funktionen')} → OBS.</p>
       ${tipp('Der Server verbindet sich nach einem OBS-Neustart von selbst wieder.')}` },
 
+    { id: 'zugaenge', gruppe: 'Verbindungen', titel: 'Zugänge (Sounds und GIFs)', text: `
+      <p>Mit zwei kostenlosen API-Schlüsseln kannst du im Soundboard direkt nach Sounds und GIFs suchen und sie mit einem Klick übernehmen. Eingetragen werden sie in der <b>Übersicht</b> in der Kachel <b>Zugänge</b>. Beim Speichern prüft der Server den Schlüssel gleich.</p>
+      ${tabelle(['Dienst', 'Wofür', 'Schlüssel holen'], [
+        ['Freesound', 'Sounds, nur mit CC0-Lizenz (frei nutzbar ohne Namensnennung)', 'bei freesound.org anmelden, dann <a href="https://freesound.org/docs/api/authentication.html" target="_blank" rel="noopener">API-Schlüssel beantragen</a> (freesound.org/apiv2/apply)'],
+        ['KLIPY', 'GIFs', 'im <a href="https://klipy.com/blog/klipy-partner-panel" target="_blank" rel="noopener">KLIPY Partner Panel</a> registrieren und eine App anlegen'],
+      ])}
+      <p>Danach im Soundboard-Dialog auf <b>🔍 Freie Sounds suchen</b> oder <b>🔍 GIFs suchen</b> klicken.</p>
+      ${tipp('Freesound erlaubt die kostenlose Schnittstelle für nicht-kommerzielle Nutzung. Bei GIFs gilt: Viele stammen aus Filmen oder Serien, die Rechte daran liegen nicht bei dir.')}` },
+
     { id: 'websocket', gruppe: 'Verbindungen', titel: 'WebSocket für Overlays', text: `
       <p>Overlays verbinden sich wie bei Streamer.bot per WebSocket mit dem Server, Port <b>8080</b>. Alle Overlays und Tools, die mit Streamer.bot reden, funktionieren auch hier.</p>
       ${tabelle(['Anfrage', 'Was sie tut'], [

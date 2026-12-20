@@ -347,3 +347,17 @@ button.leise { background: transparent; color: var(--muted); }
 .sbd-zeile > label { flex: 1; min-width: 160px; }
 .kp-sbd { font-size: 12px; }
 .sbd-raster > .hinweis { grid-column: 1 / -1; }
+
+/* Medien-Suche */
+.medien-suche { width: min(820px, 95vw); }
+.medien-suche .knoepfe input { flex: 1; }
+.medien-suche [data-ergebnis] { max-height: 55vh; overflow: auto; margin-top: 10px; }
+.medien-suche .laedt { opacity: .5; pointer-events: none; }
+.ms-sounds { display: flex; flex-direction: column; gap: 8px; }
+.ms-sound { display: grid; grid-template-columns: 1fr 260px auto; gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid var(--rand, #333); border-radius: 8px; }
+.ms-sound audio { width: 100%; height: 34px; }
+.ms-gifs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.ms-gif { padding: 0; height: 120px; overflow: hidden; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #111; cursor: pointer; }
+.ms-gif img { max-width: 100%; max-height: 100%; }
+.ms-gif:hover { outline: 2px solid var(--akzent, #05d9e8); }
+.ms-gifs > .hinweis, .ms-gifs > button[data-zur-uebersicht] { grid-column: 1 / -1; }
