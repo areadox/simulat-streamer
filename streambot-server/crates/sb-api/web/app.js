@@ -1643,6 +1643,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
     if (v) ebenen.push(Object.assign({}, v, { an: e.an !== false, x: Number(e.x) || 0, y: Number(e.y) || 0, groesse: Number(e.groesse) || 100 }));
   }
   for (const v of verfuegbar) if (!ebenen.some(e => e.pfad === v.pfad)) ebenen.push(Object.assign({}, v, { an: true, x: 0, y: 0, groesse: 100 }));
+  const neuDazu = ebenen.some(e => !gespeichert.some(g => g.pfad === e.pfad));
 
   const buehne = $('#ov-buehne');
   const wahl = $('#ov-gesamt-wahl');
@@ -1664,6 +1665,8 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
     }), 500);
     $('#ov-gesamt-stand').textContent = 'wird gespeichert …';
   };
+  // neu installierte Overlays gleich in overlay-szene.json eintragen, damit OBS sie auch zeigt
+  if (neuDazu && gespeichert.length) speichern();
 
   // Bühne pixelgenau 16:9: Breite ein Vielfaches von 16, Höhe genau 9/16 davon.
   const groesseSetzen = () => {

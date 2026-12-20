@@ -19,7 +19,7 @@
 <body>
 <script>
   // Standard, solange noch nichts eingestellt ist: alle mitgelieferten Overlays, die es gibt
-  const STANDARD = ['alert-overlay/follow-alert.html', 'shoutout-overlay/shoutout.html', 'werbe-overlay/werbung.html', 'sound-overlay/sound.html', 'subathon-overlay/subathon.html', 'soundboard-overlay/soundboard.html'];
+  const STANDARD = ['alert-overlay/follow-alert.html', 'shoutout-overlay/shoutout.html', 'werbe-overlay/werbung.html', 'vip-overlay/vip.html', 'sound-overlay/sound.html', 'subathon-overlay/subathon.html', 'soundboard-overlay/soundboard.html'];
   const suche = location.search.replace(/^\?/, '');
   const ebenen = new Map();   // pfad → iframe
 
@@ -32,7 +32,13 @@
       const r = await fetch('overlay-szene.json?v=' + Date.now(), { cache: 'no-store' });
       if (r.ok) {
         const s = await r.json();
-        if (s && Array.isArray(s.ebenen)) return s.ebenen;
+        if (s && Array.isArray(s.ebenen)) {
+          // später installierte Overlays sind noch nicht in der Datei: hinten anhängen
+          const liste = s.ebenen.slice();
+          for (const pfad of STANDARD)
+            if (!liste.some(e => e && e.pfad === pfad) && await gibtEs(pfad)) liste.push({ pfad, an: true });
+          return liste;
+        }
       }
     } catch {}
     const liste = [];
