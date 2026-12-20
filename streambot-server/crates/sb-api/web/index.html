@@ -76,14 +76,19 @@
 
   <!-- Overlays -->
   <section id="overlays" class="tab">
-    <div class="karten">
-      <div class="karte">
-        <h2>Fertige Overlays</h2>
-        <p class="hinweis">Ein Klick legt das Overlay in deinem Dateiordner an und richtet die passenden Actions ein. Deine Einstellungen (alerts.json, werbung.json) und eigene Sounds bleiben beim Aktualisieren erhalten.</p>
-        <div id="overlay-paket-liste">…</div>
-      </div>
-      <div class="karte">
-        <h2>Eigenes Overlay hochladen</h2>
+    <ol class="ov-schritte">
+      <li><b>Installieren</b>: ein Klick richtet Overlay und passende Actions ein.</li>
+      <li><b>Adresse kopieren</b> beim Overlay unter „Für OBS“.</li>
+      <li>In OBS eine <b>Browserquelle</b> anlegen (1920 × 1080) und die Adresse einfügen.</li>
+    </ol>
+    <h2 class="ov-titel">Fertige Overlays</h2>
+    <div id="overlay-paket-liste" class="ov-karten">…</div>
+
+    <h2 class="ov-titel">Eigene Overlays</h2>
+    <div class="karte">
+      <table class="tabelle ov-eigene"><thead><tr><th>Seite</th><th></th></tr></thead><tbody id="overlay-seiten"></tbody></table>
+      <details class="ov-upload">
+        <summary>Eigenes Overlay hochladen</summary>
         <p class="hinweis">HTML-Dateien, Bilder, Sounds oder ganze Ordner. Einfach auf das Feld ziehen oder auswählen.</p>
         <form id="upload-form" class="formular">
           <label>In Ordner <input name="ziel" placeholder="z. B. mein-overlay (leer = Hauptordner)"></label>
@@ -96,11 +101,9 @@
           </div>
         </div>
         <div id="upload-status" class="hinweis"></div>
-      </div>
+      </details>
     </div>
-    <h2 style="margin-top:20px">Deine Overlay-Adressen für OBS</h2>
-    <p class="hinweis">In OBS eine <b>Browserquelle</b> anlegen und die Adresse einfügen. Server, Port, dein Benutzername (<code>endpoint=/u/…</code>) und ggf. dein WebSocket-Passwort stehen schon drin, so findet das Overlay immer zu dir, auch ohne Passwort. Nach einer Änderung des WebSocket-Passworts die Adresse in OBS neu eintragen.</p>
-    <table class="tabelle"><thead><tr><th>Seite</th><th>Adresse</th><th></th></tr></thead><tbody id="overlay-seiten"></tbody></table>
+    <p class="hinweis">In den Adressen stehen Server, Port, dein Benutzername und ggf. dein WebSocket-Passwort schon drin. Nach einer Änderung des WebSocket-Passworts die Adressen in OBS neu eintragen. Einstellseiten öffnest du im normalen Browser, nicht in OBS.</p>
     <details>
       <summary>Alle Dateien im Dateiordner</summary>
       <table class="tabelle"><thead><tr><th>Datei</th><th>Größe</th><th></th></tr></thead><tbody id="datei-liste"></tbody></table>

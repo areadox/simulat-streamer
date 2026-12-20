@@ -634,55 +634,188 @@ const EINSTELLUNGEN = {
   'shoutout-overlay': bekannteBearbeiten,
 };
 
-// Shoutout: bekannte Streamer (bekommen beim ersten Chatten automatisch einen Shoutout)
+// Shoutout: bekannte Streamer mit eigenem Text und Sound.
+// Gespeichert in shoutout-overlay/bekannte.json ({login: text}) und shoutout-overlay/sounds/<login>.mp3
 async function bekannteBearbeiten() {
-  const datei = 'shoutout-overlay/bekannte.json';
-  let liste = {};
-  try { liste = await (await fetch(overlayBasis() + datei + '?v=' + Date.now())).json(); } catch {}
-  const text = Object.entries(liste).map(([k, v]) => v ? `${k} = ${v}` : k).join('\n');
-  const r = await formDialog('Shoutout: bekannte Streamer', [
-    { name: 'liste', type: 'textarea', label: 'Ein Streamer pro Zeile: Login-Name, optional „= Text auf der Karte“. Sie bekommen beim ersten Chatten im Stream automatisch einen Shoutout.', placeholder: 'beispielkanal = Mein Lieblings-Streamer!\nnochjemand' },
-  ], { liste: text });
-  if (!r) return;
-  const neu = {};
-  for (const zeile of r.liste.split('\n')) {
-    const [login, ...rest] = zeile.split('=');
-    const l = login.trim().replace(/^@/, '').toLowerCase();
-    if (l) neu[l] = rest.join('=').trim();
+  const ORDNER = 'shoutout-overlay/';
+  const DATEI = ORDNER + 'bekannte.json';
+  const soundPfad = login => ORDNER + 'sounds/' + login + '.mp3';
+  const normLogin = t => t.trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?twitch\.tv\//i, '').replace(/\/.*$/, '').toLowerCase();
+  let liste = {}, sounds = new Set(), bearbeite = null;
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  dlg.innerHTML = `<h2>Shoutout: bekannte Streamer</h2>
+    <p class="hinweis">Diese Streamer bekommen beim ersten Chatten im Stream automatisch einen Shoutout, mit deinem Text auf der Karte und ihrem eigenen Sound. Über <code>!so</code> zeigt die Karte Text und Sound ebenfalls.</p>
+    <form id="so-form" class="so-form">
+      <label>Streamername<input name="login" placeholder="z. B. beispielkanal" autocomplete="off" required></label>
+      <label>Text auf der Karte<input name="text" placeholder="z. B. Mein Lieblings-Streamer!" autocomplete="off"></label>
+      <label>Sound (MP3)<input name="sound" type="file" accept=".mp3,audio/mpeg"><small id="so-sound-info" class="hinweis"></small></label>
+      <div class="so-form-knoepfe"><button class="primaer" id="so-speichern">Hinzufügen</button><button type="button" id="so-abbrechen" hidden>Abbrechen</button></div>
+    </form>
+    <div class="so-tabelle"><table class="tabelle"><thead><tr><th>Streamer</th><th>Text</th><th>Sound</th><th></th></tr></thead><tbody id="so-liste"></tbody></table></div>
+    <div class="so-standard"><b>Standard-Sound</b> für alle ohne eigenen Sound:
+      <span id="so-standard-info"></span>
+      <label class="knopf">Hochladen <input type="file" id="so-standard-datei" accept=".mp3,audio/mpeg" hidden></label>
+      <button type="button" id="so-standard-weg" class="gefahr" hidden>Entfernen</button></div>
+    <div class="knoepfe" style="margin-top:12px"><button type="button" id="so-zu">Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  const q = sel => dlg.querySelector(sel);
+  const f = q('#so-form');
+  let player = null;
+  const spiele = pfad => { if (player) player.pause(); player = new Audio(overlayBasis() + pfadUrl(pfad) + '?v=' + Date.now()); player.play().catch(() => {}); };
+  const hochladen = async (pfad, datei) => {
+    if (!/\.mp3$/i.test(datei.name) && datei.type !== 'audio/mpeg') throw new Error('Bitte eine MP3-Datei wählen');
+    const r = await fetch('api/files?path=' + encodeURIComponent(pfad), { method: 'POST', body: datei });
+    if (!r.ok) throw new Error('Hochladen fehlgeschlagen: ' + (await r.text()));
+  };
+  const loeschen = pfad => api('DELETE', 'files?path=' + encodeURIComponent(pfad)).catch(() => {});
+  const speichereListe = async () => {
+    const sortiert = Object.fromEntries(Object.entries(liste).sort(([a], [b]) => a.localeCompare(b)));
+    const r = await fetch('api/files?path=' + encodeURIComponent(DATEI), { method: 'POST', body: JSON.stringify(sortiert, null, 2) + '\n' });
+    if (!r.ok) throw new Error('Speichern fehlgeschlagen');
+  };
+
+  async function laden() {
+    try { liste = await (await fetch(overlayBasis() + DATEI + '?v=' + Date.now())).json() || {}; } catch { liste = {}; }
+    const dateien = await api('GET', 'files');
+    sounds = new Set(dateien.map(d => d.path).filter(p => p.startsWith(ORDNER + 'sounds/')));
+    zeichnen();
   }
-  const res = await fetch('api/files?path=' + encodeURIComponent(datei), { method: 'POST', body: JSON.stringify(neu, null, 2) + '\n' });
-  if (!res.ok) throw new Error('Speichern fehlgeschlagen');
-  toast(`${Object.keys(neu).length} bekannte Streamer gespeichert`);
+  function zeichnen() {
+    const logins = Object.keys(liste).sort((a, b) => a.localeCompare(b));
+    q('#so-liste').innerHTML = logins.map(l => `<tr class="${l === bearbeite ? 'aktiv' : ''}">
+        <td><b>${esc(l)}</b><br><a class="hinweis" href="https://twitch.tv/${encodeURIComponent(l)}" target="_blank" rel="noopener">twitch.tv/${esc(l)}</a></td>
+        <td>${liste[l] ? esc(liste[l]) : '<span class="hinweis">kein Text</span>'}</td>
+        <td>${sounds.has(soundPfad(l)) ? `<button type="button" data-hoeren="${esc(l)}" title="Anhören">▶ ${esc(l)}.mp3</button>` : '<span class="hinweis">Standard-Sound</span>'}</td>
+        <td class="so-aktionen"><button type="button" data-bearb="${esc(l)}">Bearbeiten</button> <button type="button" class="gefahr" data-weg="${esc(l)}">Löschen</button></td></tr>`).join('')
+      || '<tr><td colspan="4" class="hinweis">Noch keine Streamer eingetragen.</td></tr>';
+    const std = ORDNER + 'sounds/standard.mp3';
+    q('#so-standard-info').innerHTML = sounds.has(std) ? `<button type="button" data-hoeren="standard">▶ standard.mp3</button>` : '<span class="hinweis">keiner, Karte ohne Ton</span>';
+    q('#so-standard-weg').hidden = !sounds.has(std);
+    dlg.querySelectorAll('[data-hoeren]').forEach(b => b.onclick = () => spiele(soundPfad(b.dataset.hoeren)));
+    dlg.querySelectorAll('[data-bearb]').forEach(b => b.onclick = () => starteBearbeiten(b.dataset.bearb));
+    dlg.querySelectorAll('[data-weg]').forEach(b => b.onclick = versuch(async () => {
+      const l = b.dataset.weg;
+      if (!confirm(`„${l}“ aus der Liste löschen?` + (sounds.has(soundPfad(l)) ? ' Der Sound wird auch gelöscht.' : ''))) return;
+      delete liste[l];
+      await speichereListe();
+      if (sounds.has(soundPfad(l))) await loeschen(soundPfad(l));
+      if (bearbeite === l) formLeeren();
+      toast(l + ' gelöscht');
+      await laden();
+    }));
+  }
+  function formLeeren() {
+    bearbeite = null; f.reset();
+    q('#so-speichern').textContent = 'Hinzufügen';
+    q('#so-abbrechen').hidden = true;
+    q('#so-sound-info').textContent = '';
+    zeichnen();
+  }
+  function starteBearbeiten(l) {
+    bearbeite = l;
+    f.elements.login.value = l;
+    f.elements.text.value = liste[l] || '';
+    f.elements.sound.value = '';
+    q('#so-sound-info').textContent = sounds.has(soundPfad(l)) ? 'Vorhanden: ' + l + '.mp3 (leer lassen = behalten)' : 'noch kein eigener Sound';
+    q('#so-speichern').textContent = 'Änderungen speichern';
+    q('#so-abbrechen').hidden = false;
+    zeichnen();
+    f.elements.login.focus();
+  }
+  q('#so-abbrechen').onclick = formLeeren;
+  f.onsubmit = versuch(async e => {
+    e.preventDefault();
+    const login = normLogin(f.elements.login.value);
+    if (!/^[a-z0-9_]{2,25}$/.test(login)) throw new Error('Bitte einen gültigen Twitch-Namen eingeben (Buchstaben, Zahlen, _)');
+    if (login !== bearbeite && login in liste) throw new Error(login + ' steht schon in der Liste. Zum Ändern auf „Bearbeiten“ klicken.');
+    const datei = f.elements.sound.files[0];
+    if (datei) await hochladen(soundPfad(login), datei);
+    // umbenannt: alten Eintrag entfernen, Sound mitnehmen
+    if (bearbeite && bearbeite !== login) {
+      delete liste[bearbeite];
+      if (sounds.has(soundPfad(bearbeite))) {
+        if (!datei) {
+          const alt = await (await fetch(overlayBasis() + pfadUrl(soundPfad(bearbeite)) + '?v=' + Date.now())).blob();
+          await hochladen(soundPfad(login), new File([alt], login + '.mp3', { type: 'audio/mpeg' }));
+        }
+        await loeschen(soundPfad(bearbeite));
+      }
+    }
+    liste[login] = f.elements.text.value.trim();
+    await speichereListe();
+    toast(bearbeite ? login + ' gespeichert' : login + ' hinzugefügt');
+    bearbeite = null;
+    await laden();
+    formLeeren();
+  });
+  q('#so-standard-datei').onchange = versuch(async e => {
+    const d = e.target.files[0]; if (!d) return;
+    await hochladen(ORDNER + 'sounds/standard.mp3', d); e.target.value = '';
+    toast('Standard-Sound gespeichert'); await laden();
+  });
+  q('#so-standard-weg').onclick = versuch(async () => {
+    if (!confirm('Standard-Sound löschen?')) return;
+    await loeschen(ORDNER + 'sounds/standard.mp3'); await laden();
+  });
+  q('#so-zu').onclick = () => { if (player) player.pause(); dlg.close(); };
+  await laden();
+  dlg.showModal();
+  f.elements.login.focus();
 }
 
 async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
-  $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => `<div class="paket">
-      <div><b>${esc(p.name)}</b>${p.installed ? ' <span class="ok">✔ installiert</span>' : ''}<small>${esc(p.description)}</small></div>
-      <div class="knoepfe" style="margin:0;flex-wrap:nowrap">${p.installed && EINSTELLUNGEN[p.name] ? `<button data-einst="${esc(p.name)}">Einstellungen</button>` : ''}
-      <button data-install="${esc(p.name)}" class="${p.installed ? '' : 'primaer'}">${p.installed ? 'Aktualisieren' : 'Installieren'}</button></div>
-    </div>`).join('') : '<p class="hinweis">Keine mitgelieferten Overlays gefunden.</p>';
-  $('#overlay-paket-liste').querySelectorAll('[data-einst]').forEach(b => b.onclick = versuch(() => EINSTELLUNGEN[b.dataset.einst]()));
+  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung' };
+  const istEinst = pfad => /einstellungen/i.test(pfad);
+  const seitenName = pfad => pfad.split('/').pop().replace(/\.html?$/i, '');
+  $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => {
+    const obs = (p.pages || []).filter(x => !istEinst(x));
+    const einstSeite = (p.pages || []).find(istEinst);
+    const hatEinst = EINSTELLUNGEN[p.name] || einstSeite;
+    const links = p.installed ? `<div class="ov-obs"><div class="ov-label">Für OBS</div>${obs.map(x => {
+        const url = overlayUrl(p.name + '/' + x);
+        return `<div class="ov-link"><span>${esc(seitenName(x))}</span><button class="primaer klein" data-kopie="${esc(url)}">Adresse kopieren</button><a class="knopf klein" href="${esc(url)}" target="_blank" rel="noopener">Vorschau</a></div>`;
+      }).join('')}</div>` : '';
+    return `<div class="ov-karte ${p.installed ? 'installiert' : ''}">
+      <div class="ov-kopf"><h3>${esc(NAMEN[p.name] || p.title || p.name)}</h3><span class="ov-marke">${p.installed ? '✔ installiert' : 'nicht installiert'}</span></div>
+      <p class="ov-text">${esc(p.description)}</p>
+      ${links}
+      <div class="ov-knoepfe">
+        ${p.installed && hatEinst ? `<button data-einst="${esc(p.name)}" data-seite="${esc(einstSeite || '')}">⚙ Einstellungen</button>` : ''}
+        <button data-install="${esc(p.name)}" class="${p.installed ? 'klein leise' : 'primaer'}">${p.installed ? 'Aktualisieren' : 'Installieren'}</button>
+      </div>
+    </div>`;
+  }).join('') : '<p class="hinweis">Keine mitgelieferten Overlays gefunden.</p>';
+  $('#overlay-paket-liste').querySelectorAll('[data-einst]').forEach(b => b.onclick = versuch(() => {
+    const f = EINSTELLUNGEN[b.dataset.einst];
+    if (f) return f();
+    window.open(overlayUrl(b.dataset.einst + '/' + b.dataset.seite), '_blank');
+  }));
   $('#overlay-paket-liste').querySelectorAll('[data-install]').forEach(b => b.onclick = versuch(async () => {
     b.disabled = true;
     try {
       const r = await api('POST', 'overlays/' + encodeURIComponent(b.dataset.install) + '/install');
-      toast(`${b.dataset.install}: ${r.copied} Dateien` + (r.actions.length ? `, neu: ${r.actions.join(', ')}` : ''));
+      toast(`${NAMEN[b.dataset.install] || b.dataset.install}: ${r.copied} Dateien` + (r.actions.length ? `, neu: ${r.actions.join(', ')}` : ''));
     } finally { b.disabled = false; }
     ladeOverlays();
   }));
 
-  const seiten = dateien.filter(d => /\.html?$/i.test(d.path));
+  // eigene Seiten: alles außerhalb der mitgelieferten Overlay-Ordner
+  const paketOrdner = pakete.map(p => p.name + '/');
+  const seiten = dateien.filter(d => /\.html?$/i.test(d.path) && !paketOrdner.some(o => d.path.startsWith(o)));
   $('#overlay-seiten').innerHTML = seiten.length ? seiten.map(d => {
     const url = overlayUrl(d.path);
-    const einst = /einstellungen/i.test(d.path) ? '<small class="hinweis"><br>Einstellseite: im Browser öffnen, nicht in OBS</small>' : '';
-    return `<tr><td>${esc(d.path)}${einst}</td><td class="url">${esc(url)}</td>
-      <td><button data-kopie="${esc(url)}">Kopieren</button> <a class="knopf" href="${esc(url)}" target="_blank" rel="noopener">Öffnen</a></td></tr>`;
-  }).join('') : '<tr><td colspan="3" class="hinweis">Noch keine Overlays. Oben eins installieren oder hochladen.</td></tr>';
-  $('#overlay-seiten').querySelectorAll('[data-kopie]').forEach(b => b.onclick = versuch(async () => {
-    await kopieren(b.dataset.kopie); toast('Adresse kopiert');
+    const einst = istEinst(d.path);
+    return `<tr><td><b>${esc(d.path)}</b>${einst ? '<br><span class="hinweis">Einstellseite: im Browser öffnen, nicht in OBS</span>' : ''}</td>
+      <td class="ov-aktionen">${einst ? '' : `<button class="primaer klein" data-kopie="${esc(url)}">Adresse kopieren</button> `}<a class="knopf klein" href="${esc(url)}" target="_blank" rel="noopener">${einst ? 'Öffnen' : 'Vorschau'}</a></td></tr>`;
+  }).join('') : '<tr><td colspan="2" class="hinweis">Noch keine eigenen Overlays. Unten kannst du welche hochladen.</td></tr>';
+  document.querySelectorAll('#overlays [data-kopie]').forEach(b => b.onclick = versuch(async () => {
+    await kopieren(b.dataset.kopie); toast('Adresse kopiert, jetzt in OBS als Browserquelle einfügen');
   }));
 
   $('#datei-liste').innerHTML = dateien.map(d => `<tr><td>${esc(d.path)}</td><td>${groesse(d.size)}</td>

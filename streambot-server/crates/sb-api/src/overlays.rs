@@ -304,22 +304,40 @@ fn html_files(dir: &FsPath) -> Vec<String> {
     v
 }
 
-fn readme_title(dir: &FsPath) -> String {
-    std::fs::read_to_string(dir.join("README.md"))
-        .ok()
-        .and_then(|t| {
-            let mut lines = t.lines().filter(|l| !l.trim().is_empty());
-            let _title = lines.next();
-            lines.next().map(|l| {
-                let t = strip_markdown(l.trim());
-                // nur der erste Satz
-                match t.find(". ") {
-                    Some(i) => t[..=i].to_string(),
-                    None => t,
-                }
-            })
-        })
-        .unwrap_or_default()
+/// Titel (erste Zeile) und erster Satz der README eines Overlays.
+fn readme_info(dir: &FsPath) -> (String, String) {
+    let Ok(t) = std::fs::read_to_string(dir.join("README.md")) else {
+        return (String::new(), String::new());
+    };
+    let mut lines = t.lines().filter(|l| !l.trim().is_empty());
+    let title = lines
+        .next()
+        .map(|l| l.trim_start_matches('#').trim().to_string())
+        .unwrap_or_default();
+    let desc = lines
+        .next()
+        .map(|l| first_sentence(&strip_markdown(l.trim())))
+        .unwrap_or_default();
+    (title, desc)
+}
+
+/// Erster Satz; Abkürzungen wie „z. B.“ oder „bzw.“ beenden ihn nicht.
+fn first_sentence(t: &str) -> String {
+    const ABK: &[&str] = &[
+        "bzw", "ca", "usw", "evtl", "inkl", "ggf", "vgl", "bspw", "etc",
+    ];
+    for (i, _) in t.match_indices(". ") {
+        let word = t[..i]
+            .rsplit(|c: char| c.is_whitespace() || c == '(')
+            .next()
+            .unwrap_or("");
+        let w = word.trim_end_matches('.');
+        if w.chars().count() <= 1 || ABK.contains(&w.to_lowercase().as_str()) {
+            continue;
+        }
+        return t[..=i].to_string();
+    }
+    t.to_string()
 }
 
 /// Entfernt `**fett**` und macht aus `[Text](url)` einfach `Text`.
@@ -350,9 +368,11 @@ pub async fn list_bundled(
     let list: Vec<Value> = bundled(&host)
         .into_iter()
         .map(|(name, dir)| {
+            let (title, description) = readme_info(&dir);
             json!({
                 "name": name,
-                "description": readme_title(&dir),
+                "title": title,
+                "description": description,
                 "pages": html_files(&dir),
                 "installed": files_root.join(&name).is_dir(),
             })
