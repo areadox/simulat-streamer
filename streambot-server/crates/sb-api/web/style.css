@@ -387,3 +387,6 @@ button.leise { background: transparent; color: var(--muted); }
 .ms-obs li { margin-bottom: 6px; }
 .ms-url { word-break: break-all; }
 .ms-ziele td:nth-child(6), .ms-ziele td:nth-child(7) { min-width: 100px; }
+.ms-zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ms-obs details { margin: 8px 0; }
+.ms-obs summary { cursor: pointer; color: var(--akzent, #05d9e8); }
