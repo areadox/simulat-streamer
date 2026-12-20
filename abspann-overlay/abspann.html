@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Abspann (Streambot-Server)</title>
+<!--
+  Abspann für OBS (Browserquelle, 1920×1080, durchsichtig): lässt alle Follower, Abos, Bits,
+  Raids, Spenden und Chatter seit Streamstart als Rolltext durchlaufen.
+  Die Liste sammelt der Streambot-Server (WebSocket-Anfrage „GetCredits“, wie bei Streamer.bot).
+  Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+  Anleitung und URL-Parameter: README.md
+-->
+<style>
+  :root { --farbe: #05d9e8; --farbe2: #ff2a6d; --groesse: 34px; --breite: 1200px; }
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; background: transparent; overflow: hidden;
+    font-family: "Segoe UI", "Inter", Arial, sans-serif; color: #fff; }
+  .rahmen { position: absolute; left: 50%; top: 0; bottom: 0; width: var(--breite); transform: translateX(-50%); overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 110px, #000 calc(100% - 110px), transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0, #000 110px, #000 calc(100% - 110px), transparent 100%); }
+  .rolle { position: absolute; left: 0; right: 0; top: 0; text-align: center; will-change: transform; }
+  .schatten, .rolle, .schluss { text-shadow: 0 2px 4px rgba(0,0,0,.9), 0 0 18px rgba(0,0,0,.7); }
+  .kopf { padding: 20px 0 110px; }
+  .kopf .titel { font-size: calc(var(--groesse) * 2.4); font-weight: 900; letter-spacing: 2px; line-height: 1.05; }
+  .kopf .titel { background: linear-gradient(90deg, var(--farbe), #fff, var(--farbe2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,.9)); text-shadow: none; }
+  .kopf .unter { margin-top: 14px; font-size: calc(var(--groesse) * .8); color: #e8ecf4; letter-spacing: 3px; }
+  .abschnitt { margin: 0 auto 90px; }
+  .abschnitt h2 { display: inline-block; margin: 0 0 22px; padding: 0 0 8px; font-size: calc(var(--groesse) * .75); letter-spacing: 6px; text-transform: uppercase;
+    color: var(--farbe); border-bottom: 3px solid var(--farbe2); }
+  .namen { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 44px; }
+  .namen .n { font-size: var(--groesse); font-weight: 700; white-space: nowrap; }
+  .namen.viele .n { font-size: calc(var(--groesse) * .78); }
+  .namen.sehrviele .n { font-size: calc(var(--groesse) * .6); }
+  .namen .zahl { margin-left: 10px; font-size: .6em; font-weight: 600; color: var(--farbe2); }
+  .leer { font-size: calc(var(--groesse) * .8); color: #e8ecf4; }
+  .schluss { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.96); text-align: center; opacity: 0; transition: opacity 1.2s, transform 1.2s; width: 1600px; }
+  .schluss.an { opacity: 1; transform: translate(-50%, -50%); }
+  .schluss .gross { font-size: calc(var(--groesse) * 2.2); font-weight: 900; color: var(--farbe); }
+  .schluss .klein { margin-top: 16px; font-size: calc(var(--groesse) * .9); color: #fff; letter-spacing: 2px; }
+  .weg { opacity: 0; transition: opacity .8s; }
+</style>
+</head>
+<body>
+<div class="rahmen" id="rahmen"><div class="rolle" id="rolle"></div></div>
+<div class="schluss" id="schluss"><div class="gross" id="schlussGross"></div><div class="klein" id="schlussKlein"></div></div>
+<script>
+/* =====================================================================
+   EINSTELLUNGEN – beim Streambot-Server unter Overlays → Abspann → Einstellungen
+   (einstellungen.json neben dieser Datei). URL-Parameter haben Vorrang.
+   ===================================================================== */
+const STANDARD = {
+  titel: "Danke fürs Zuschauen", untertitel: "", schluss: "Bis zum nächsten Stream!",
+  tempo: 70, farbe: "#05d9e8", farbe2: "#ff2a6d", groesse: 34, breite: 1200,
+  start: "szene",            // szene = wenn die OBS-Szene aktiv wird · laden = sofort beim Laden · knopf = nur per Test/Action
+  szene: "Abspann", wiederholen: false, zahlen: true,
+  abschnitte: [
+    { id: "raided", titel: "Raids", an: true }, { id: "giftbomb", titel: "Sub-Bomben", an: true },
+    { id: "giftsub", titel: "Verschenkte Subs", an: true }, { id: "sub", titel: "Neue Abos", an: true },
+    { id: "resub", titel: "Wieder-Abos", an: true }, { id: "cheer", titel: "Bits", an: true },
+    { id: "donation", titel: "Spenden", an: true }, { id: "follow", titel: "Neue Follower", an: true },
+    { id: "hypeTrain", titel: "Hype-Train", an: true }, { id: "moderators", titel: "Moderatoren", an: true },
+    { id: "vips", titel: "VIPs", an: true }, { id: "chatters", titel: "Im Chat dabei", an: true },
+  ],
+};
+let CFG = Object.assign({}, STANDARD);
+const p = new URLSearchParams(location.search);
+let WS_URL = "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + (p.get("endpoint") || "/");
+if (p.get("sb")) WS_URL = p.get("sb");
+const PASSWORT = p.get("passwort") || p.get("password") || "";
+const TEST = p.get("test") === "1";
+const debug = p.get("debug");
+const log = (...a) => { if (debug) console.log("[Abspann]", ...a); };
+
+async function ladeEinstellungen() {
+  if (!location.protocol.startsWith("http")) return;
+  try {
+    const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" });
+    if (r.ok) CFG = Object.assign({}, STANDARD, await r.json());
+  } catch {}
+  for (const k of ["titel", "untertitel", "schluss", "szene", "start"]) if (p.get(k) != null) CFG[k] = p.get(k);
+  for (const k of ["tempo", "groesse", "breite"]) if (p.get(k)) CFG[k] = Number(p.get(k));
+  if (p.get("wiederholen")) CFG.wiederholen = p.get("wiederholen") === "1";
+  const farbe = f => /^#[0-9a-f]{6}$/i.test(f || "") ? f : null;
+  const s = document.documentElement.style;
+  s.setProperty("--farbe", farbe(CFG.farbe) || STANDARD.farbe);
+  s.setProperty("--farbe2", farbe(CFG.farbe2) || STANDARD.farbe2);
+  s.setProperty("--groesse", Math.min(80, Math.max(14, Number(CFG.groesse) || 34)) + "px");
+  s.setProperty("--breite", Math.min(1900, Math.max(400, Number(CFG.breite) || 1200)) + "px");
+}
+
+/* ====================== Liste aufbereiten ====================== */
+// Streamer.bot-Format: {credits:{events:{follow:[...]}, users:{chatters:[...]}}}; Einträge als Text oder {name, amount}
+function listen(antwort) {
+  const c = (antwort && antwort.credits) || {};
+  const alle = {};
+  for (const gruppe of ["events", "users"]) {
+    const g = c[gruppe] || {};
+    for (const k of Object.keys(g)) if (Array.isArray(g[k])) alle[k.toLowerCase()] = g[k];
+  }
+  return alle;
+}
+function eintrag(e) {
+  if (e == null) return null;
+  if (typeof e === "string" || typeof e === "number") return { name: String(e), zahl: null };
+  const name = e.name || e.displayName || e.user || e.userName;
+  if (!name) return null;
+  const z = Number(e.amount ?? e.bits ?? e.viewers ?? e.gifts ?? e.months);
+  return { name: String(name), zahl: isFinite(z) && z > 0 ? z : null };
+}
+const EINHEIT = { raided: "Zuschauer", giftbomb: "Subs", giftsub: "Subs", resub: "Monate", cheer: "Bits", donation: "€" };
+
+function baue(antwort) {
+  const l = listen(antwort);
+  const rolle = document.getElementById("rolle");
+  rolle.replaceChildren();
+  const neu = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
+
+  const kopf = neu("div", "kopf");
+  kopf.append(neu("div", "titel", CFG.titel || ""));
+  if (CFG.untertitel) kopf.append(neu("div", "unter", CFG.untertitel));
+  rolle.append(kopf);
+
+  let anzahl = 0;
+  for (const a of CFG.abschnitte || []) {
+    if (a.an === false) continue;
+    const eintraege = (l[String(a.id).toLowerCase()] || []).map(eintrag).filter(Boolean);
+    if (!eintraege.length) continue;
+    if (eintraege.some(e => e.zahl != null)) eintraege.sort((x, y) => (y.zahl || 0) - (x.zahl || 0));
+    anzahl += eintraege.length;
+    const box = neu("div", "abschnitt");
+    box.append(neu("h2", "", a.titel || a.id));
+    const namen = neu("div", "namen" + (eintraege.length > 60 ? " sehrviele" : eintraege.length > 24 ? " viele" : ""));
+    for (const e of eintraege) {
+      const n = neu("span", "n", e.name);
+      if (CFG.zahlen !== false && e.zahl != null && EINHEIT[a.id]) n.append(neu("span", "zahl", e.zahl + " " + EINHEIT[a.id]));
+      namen.append(n);
+    }
+    box.append(namen);
+    rolle.append(box);
+  }
+  if (!anzahl) rolle.append(neu("div", "leer", "Danke an alle, die heute da waren!"));
+  const luft = neu("div"); luft.style.height = "200px"; rolle.append(luft);
+  document.getElementById("schlussGross").textContent = CFG.schluss || "";
+  document.getElementById("schlussKlein").textContent = "";
+}
+
+/* ====================== Rollen ====================== */
+let raf = null, laeuft = false, wiederTimer = null;
+function rollen() {
+  const rolle = document.getElementById("rolle"), rahmen = document.getElementById("rahmen");
+  const schluss = document.getElementById("schluss");
+  schluss.classList.remove("an"); rahmen.classList.remove("weg");
+  cancelAnimationFrame(raf); clearTimeout(wiederTimer);
+  const h = rolle.scrollHeight, start = rahmen.clientHeight;
+  const tempo = Math.min(400, Math.max(10, Number(CFG.tempo) || 70));
+  let y = start, zuletzt = performance.now();
+  laeuft = true;
+  const schritt = jetzt => {
+    y -= tempo * Math.min(0.1, (jetzt - zuletzt) / 1000); zuletzt = jetzt;
+    rolle.style.transform = "translateY(" + y + "px)";
+    if (y < -h) {
+      laeuft = false;
+      if (CFG.schluss) schluss.classList.add("an");
+      if (CFG.wiederholen) wiederTimer = setTimeout(starten, 10000);
+      return;
+    }
+    raf = requestAnimationFrame(schritt);
+  };
+  raf = requestAnimationFrame(schritt);
+}
+function stoppen() {
+  cancelAnimationFrame(raf); clearTimeout(wiederTimer); laeuft = false;
+  document.getElementById("rahmen").classList.add("weg");
+  document.getElementById("schluss").classList.remove("an");
+}
+
+/* ===================== Verbindung (Streambot-Server / Streamer.bot) ===================== */
+// SHA-256 für die Passwort-Anmeldung (crypto.subtle fehlt in OBS über http://)
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+  return out;
+}
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = u => btoa(String.fromCharCode(...u));
+
+let ws = null, bereit = false, warten = [];
+function anfrage(request) {
+  return new Promise((ok, fehler) => {
+    const id = "abspann-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+    const los = () => {
+      const t = setTimeout(() => fehler(new Error("keine Antwort")), 5000);
+      offen.set(id, d => { clearTimeout(t); ok(d); });
+      ws.send(JSON.stringify({ request, id }));
+    };
+    bereit ? los() : warten.push(los);
+  });
+}
+const offen = new Map();
+function verbinden() {
+  ws = new WebSocket(WS_URL);
+  bereit = false;
+  let fertig = false;
+  const angemeldet = () => {
+    if (fertig) return; fertig = true; bereit = true;
+    ws.send(JSON.stringify({ request: "Subscribe", id: "abspann-sub", events: { General: ["Custom"] } }));
+    log("verbunden");
+    warten.splice(0).forEach(f => f());
+  };
+  ws.onopen = () => setTimeout(angemeldet, 1500);   // falls kein „Hello“ kommt
+  ws.onmessage = ev => {
+    let d; try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.request === "Hello") {
+      if (d.authentication) {
+        fertig = true;
+        const secret = b64(sha256(utf8(PASSWORT + d.authentication.salt)));
+        ws.send(JSON.stringify({ request: "Authenticate", id: "abspann-auth", authentication: b64(sha256(utf8(secret + d.authentication.challenge))) }));
+      } else angemeldet();
+      return;
+    }
+    if (d.id === "abspann-auth") { if (d.status === "ok") { fertig = false; angemeldet(); } else log("Passwort falsch"); return; }
+    if (d.id && offen.has(d.id)) { offen.get(d.id)(d); offen.delete(d.id); return; }
+    let inhalt = d.areadox ? d : d.data;
+    if (typeof inhalt === "string") { try { inhalt = JSON.parse(inhalt); } catch { return; } }
+    if (inhalt && inhalt.areadox === "abspann") inhalt.aktion === "stop" ? stoppen() : starten(!!inhalt.test);
+  };
+  ws.onclose = () => { bereit = false; setTimeout(verbinden, 3000); };
+  ws.onerror = () => ws.close();
+}
+
+async function starten(test) {
+  await ladeEinstellungen();
+  let daten = {};
+  try { daten = await anfrage(test || TEST ? "TestCredits" : "GetCredits"); } catch (e) { log("Credits:", e.message); }
+  baue(daten);
+  rollen();
+}
+
+// OBS: starten, wenn die eingestellte Szene aktiv wird; beim Verlassen ausblenden
+window.addEventListener("obsSceneChanged", e => {
+  if (CFG.start !== "szene") return;
+  const name = e.detail && e.detail.name;
+  if (name && CFG.szene && name.trim().toLowerCase() === String(CFG.szene).trim().toLowerCase()) starten(false);
+  else if (laeuft || document.getElementById("schluss").classList.contains("an")) stoppen();
+});
+
+(async () => {
+  await ladeEinstellungen();
+  verbinden();
+  document.getElementById("rahmen").classList.add("weg");
+  if (TEST || CFG.start === "laden") starten(TEST);
+  else if (CFG.start === "szene" && window.obsstudio && window.obsstudio.getCurrentScene)
+    window.obsstudio.getCurrentScene(s => { if (s && String(s.name).trim().toLowerCase() === String(CFG.szene).trim().toLowerCase()) starten(false); });
+})();
+</script>
+</body>
+</html>

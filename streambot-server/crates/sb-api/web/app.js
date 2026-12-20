@@ -1242,6 +1242,92 @@ function overlayUrl(pfad) {
   if (ich.wsPassword) q.set('passwort', ich.wsPassword);
   return overlayBasis() + pfadUrl(pfad) + '?' + q.toString().replace(/%2F/g, '/');
 }
+// Abspann: Texte, Tempo, Farben, Abschnitte, Start (abspann-overlay/einstellungen.json)
+async function abspannEinstellungen() {
+  const EINST = 'abspann-overlay/einstellungen.json';
+  const ABSCHNITTE = [['raided', 'Raids'], ['giftbomb', 'Sub-Bomben'], ['giftsub', 'Verschenkte Subs'], ['sub', 'Neue Abos'], ['resub', 'Wieder-Abos'],
+    ['cheer', 'Bits'], ['donation', 'Spenden'], ['follow', 'Neue Follower'], ['hypeTrain', 'Hype-Train'], ['moderators', 'Moderatoren'], ['vips', 'VIPs'],
+    ['chatters', 'Im Chat dabei'], ['subscribers', 'Abonnenten im Chat']];
+  const STD = { titel: 'Danke fürs Zuschauen', untertitel: '', schluss: 'Bis zum nächsten Stream!', tempo: 70, farbe: '#05d9e8', farbe2: '#ff2a6d',
+    groesse: 34, breite: 1200, start: 'szene', szene: 'Abspann', wiederholen: false, zahlen: true, abschnitte: [] };
+  let einst = Object.assign({}, STD);
+  try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
+  // Abschnitte: gespeicherte Reihenfolge, fehlende hinten an (aus)
+  const abschnitte = (Array.isArray(einst.abschnitte) ? einst.abschnitte : []).filter(a => a && ABSCHNITTE.some(([id]) => id === a.id)).map(a => Object.assign({}, a));
+  for (const [id, titel] of ABSCHNITTE) if (!abschnitte.some(a => a.id === id)) abschnitte.push({ id, titel, an: !einst.abschnitte.length && id !== 'subscribers' });
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  dlg.innerHTML = `<h2>Abspann</h2>
+    <p class="hinweis">Der Server sammelt ab Streamstart, wer gefolgt, abonniert, gecheert, gespendet, geraidet oder geschrieben hat. Bei jedem neuen Stream beginnt die Liste von vorn. Das Overlay ist durchsichtig und liegt über deiner Szene.</p>
+    <form id="ab-form" class="vip-form">
+      <label>Überschrift<input name="titel"></label>
+      <label>Untertitel (optional)<input name="untertitel"></label>
+      <label class="vip-voll">Schlusstext am Ende (leer = keiner)<input name="schluss"></label>
+      <label>Wann starten?<select name="start">
+        <option value="szene">Wenn die OBS-Szene aktiv wird</option>
+        <option value="laden">Sofort beim Laden der Browserquelle</option>
+        <option value="knopf">Nur per Test-Knopf oder Action</option></select></label>
+      <label>OBS-Szene<input name="szene" list="ab-szenen" autocomplete="off"><datalist id="ab-szenen"></datalist></label>
+      <label>Tempo (Pixel pro Sekunde)<input name="tempo" type="number" min="10" max="400" step="5"></label>
+      <label>Schriftgröße (px)<input name="groesse" type="number" min="14" max="80"></label>
+      <label>Breite (px)<input name="breite" type="number" min="400" max="1900" step="10"></label>
+      <label>Farbe Überschriften<input name="farbe" type="color"></label>
+      <label>Farbe Linien und Zahlen<input name="farbe2" type="color"></label>
+      <label class="check"><input name="zahlen" type="checkbox"> Zahlen zeigen (Bits, Monate, Raid-Zuschauer …)</label>
+      <label class="check"><input name="wiederholen" type="checkbox"> endlos wiederholen</label>
+      <div class="vip-voll"><b>Abschnitte</b> <span class="hinweis">Haken = anzeigen, Reihenfolge mit ▲▼</span><div id="ab-liste" class="ab-liste"></div></div>
+      <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button> <button type="button" id="ab-test">Speichern und in OBS testen</button> <button type="button" id="ab-leeren" class="gefahr">Gesammelte Liste leeren</button></div>
+    </form>
+    <div class="knoepfe" style="margin-top:12px"><button type="button" id="ab-zu">Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  const q = sel => dlg.querySelector(sel);
+  const f = q('#ab-form');
+  for (const k of ['titel', 'untertitel', 'schluss', 'start', 'szene', 'tempo', 'groesse', 'breite', 'farbe', 'farbe2']) f.elements[k].value = einst[k] ?? '';
+  f.elements.zahlen.checked = einst.zahlen !== false;
+  f.elements.wiederholen.checked = !!einst.wiederholen;
+  const szeneAn = () => { f.elements.szene.disabled = f.elements.start.value !== 'szene'; };
+  f.elements.start.onchange = szeneAn; szeneAn();
+  op('obs.request', { requestType: 'GetSceneList' }).then(r => {
+    const szenen = ((r && (r.scenes || (r.responseData || {}).scenes)) || []).map(x => x.sceneName).filter(Boolean);
+    q('#ab-szenen').innerHTML = szenen.map(n => `<option value="${esc(n)}">`).join('');
+  }).catch(() => {});
+
+  const liste = () => {
+    q('#ab-liste').innerHTML = abschnitte.map((a, i) => `<div class="ab-zeile">
+      <input type="checkbox" data-an="${i}" ${a.an !== false ? 'checked' : ''} title="anzeigen">
+      <input data-titel="${i}" value="${esc(a.titel || '')}" placeholder="${esc(ABSCHNITTE.find(([id]) => id === a.id)[1])}">
+      <button type="button" class="klein" data-hoch="${i}" ${i ? '' : 'disabled'}>▲</button>
+      <button type="button" class="klein" data-runter="${i}" ${i < abschnitte.length - 1 ? '' : 'disabled'}>▼</button></div>`).join('');
+    q('#ab-liste').querySelectorAll('[data-an]').forEach(c => c.onchange = () => { abschnitte[+c.dataset.an].an = c.checked; });
+    q('#ab-liste').querySelectorAll('[data-titel]').forEach(c => c.oninput = () => { abschnitte[+c.dataset.titel].titel = c.value; });
+    const tausch = (i, j) => { [abschnitte[i], abschnitte[j]] = [abschnitte[j], abschnitte[i]]; liste(); };
+    q('#ab-liste').querySelectorAll('[data-hoch]').forEach(b => b.onclick = () => tausch(+b.dataset.hoch, +b.dataset.hoch - 1));
+    q('#ab-liste').querySelectorAll('[data-runter]').forEach(b => b.onclick = () => tausch(+b.dataset.runter, +b.dataset.runter + 1));
+  };
+  liste();
+
+  const zahl = (k, min, max, std) => Math.min(max, Math.max(min, Number(f.elements[k].value) || std));
+  const speichern = async () => {
+    await jsonSchreiben(EINST, {
+      titel: f.elements.titel.value.trim(), untertitel: f.elements.untertitel.value.trim(), schluss: f.elements.schluss.value.trim(),
+      start: f.elements.start.value, szene: f.elements.szene.value.trim(),
+      tempo: zahl('tempo', 10, 400, 70), groesse: zahl('groesse', 14, 80, 34), breite: zahl('breite', 400, 1900, 1200),
+      farbe: f.elements.farbe.value, farbe2: f.elements.farbe2.value,
+      zahlen: f.elements.zahlen.checked, wiederholen: f.elements.wiederholen.checked,
+      abschnitte: abschnitte.map(a => ({ id: a.id, titel: (a.titel || '').trim() || ABSCHNITTE.find(([id]) => id === a.id)[1], an: a.an !== false })),
+    });
+  };
+  f.onsubmit = versuch(async e => { e.preventDefault(); await speichern(); toast('Abspann gespeichert'); });
+  q('#ab-test').onclick = versuch(async () => { await speichern(); await overlayTesten('abspann-overlay'); });
+  q('#ab-leeren').onclick = versuch(async () => {
+    if (!confirm('Die bisher gesammelten Namen löschen? Beim nächsten Streamstart passiert das sowieso automatisch.')) return;
+    await op('credits.clear', {}); toast('Liste geleert');
+  });
+  q('#ab-zu').onclick = () => dlg.close();
+  dlg.showModal();
+}
 const pfadUrl = p => p.split('/').map(encodeURIComponent).join('/');
 
 // Einstellungen der mitgelieferten Overlays: Einstellseite öffnen (verbindet sich mit diesem Server)
@@ -1250,6 +1336,7 @@ const EINSTELLUNGEN = {
   'werbe-overlay': () => window.open(overlayUrl('werbe-overlay/einstellungen.html'), '_blank'),
   'shoutout-overlay': bekannteBearbeiten,
   'vip-overlay': vipEinstellungen,
+  'abspann-overlay': abspannEinstellungen,
   'subathon-overlay': () => window.open(overlayUrl('subathon-overlay/subathon-dock.html'), '_blank'),
   'soundboard-overlay': () => zumTab('soundboard'),
 };
@@ -1564,6 +1651,7 @@ const OV_TEST = {
   'shoutout-overlay': async () => ({ typ: 'areadox-so', login: 'beispielkanal', name: 'Beispielkanal', avatar: '', spiel: 'Just Chatting', notiz: 'Test vom Streambot-Server', test: true }),
   'werbe-overlay': async () => ({ areadox: 'werbung', test: true }),
   'vip-overlay': async () => ({ areadox: 'vip', login: 'glitch_queen', name: 'Glitch_Queen', avatar: '', nachricht: 'Test vom Streambot-Server', test: true }),
+  'abspann-overlay': async () => ({ areadox: 'abspann', aktion: 'start', test: true }),
   'soundboard-overlay': async () => {
     const e = (await sbdLaden()).eintraege.find(x => x.sound || x.bild || x.text);
     if (!e) throw new Error('Im Soundboard ist noch kein Eintrag');
@@ -1586,7 +1674,7 @@ async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
-  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard' };
+  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'abspann-overlay': 'Abspann', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard' };
   const istEinst = pfad => /einstellungen|-dock\.html$/i.test(pfad);
   const seitenName = pfad => pfad.split('/').pop().replace(/\.html?$/i, '');
   $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => {
@@ -1624,11 +1712,11 @@ async function ladeOverlays() {
     ladeOverlays();
   }));
 
-  zeigeGesamtvorschau(pakete, istEinst, NAMEN);
-
   // eigene Seiten: alles außerhalb der mitgelieferten Overlay-Ordner
   const paketOrdner = pakete.map(p => p.name + '/');
-  const seiten = dateien.filter(d => /\.html?$/i.test(d.path) && !paketOrdner.some(o => d.path.startsWith(o)));
+  const seiten = dateien.filter(d => /\.html?$/i.test(d.path) && !paketOrdner.some(o => d.path.startsWith(o)) && d.path !== 'alle-overlays.html');
+
+  zeigeGesamtvorschau(pakete, istEinst, NAMEN, seiten.filter(d => !istEinst(d.path)).map(d => d.path));
   $('#overlay-seiten').innerHTML = seiten.length ? seiten.map(d => {
     const url = overlayUrl(d.path);
     const einst = istEinst(d.path);
@@ -1649,13 +1737,16 @@ async function ladeOverlays() {
 
 // Alle Overlays zusammen: Vorschau, Position/Größe pro Overlay und ein gemeinsamer OBS-Link.
 // Gespeichert in overlay-szene.json (liest alle-overlays.html).
-async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
+async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
   const verfuegbar = [];
   for (const p of pakete) {
     if (!p.installed) continue;
     for (const x of (p.pages || []).filter(x => !istEinst(x)))
       verfuegbar.push({ name: NAMEN[p.name] || p.title || p.name, pfad: p.name + '/' + x, unsichtbar: p.name === 'sound-overlay' });
   }
+  // eigene hochgeladene Seiten (oft ganze Szenen mit Hintergrund) – darum anfangs ausgeschaltet
+  for (const pfad of eigene)
+    verfuegbar.push({ name: pfad.replace(/\.html?$/i, '').split('/').pop(), pfad, eigen: true });
   const box = $('#ov-gesamt');
   box.hidden = !verfuegbar.length;
   if (!verfuegbar.length) return;
@@ -1671,7 +1762,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
     const v = verfuegbar.find(x => x.pfad === e.pfad);
     if (v) ebenen.push(Object.assign({}, v, { an: e.an !== false, x: Number(e.x) || 0, y: Number(e.y) || 0, groesse: Number(e.groesse) || 100 }));
   }
-  for (const v of verfuegbar) if (!ebenen.some(e => e.pfad === v.pfad)) ebenen.push(Object.assign({}, v, { an: true, x: 0, y: 0, groesse: 100 }));
+  for (const v of verfuegbar) if (!ebenen.some(e => e.pfad === v.pfad)) ebenen.push(Object.assign({}, v, { an: !v.eigen, x: 0, y: 0, groesse: 100 }));
   const neuDazu = ebenen.some(e => !gespeichert.some(g => g.pfad === e.pfad));
 
   const buehne = $('#ov-buehne');
@@ -1788,7 +1879,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
   const zeichneWahl = () => {
     wahl.innerHTML = ebenen.map((e, i) => `<div class="ov-chip ${i === gewaehlt ? 'gewaehlt' : ''}" data-wahl="${i}">
         <input type="checkbox" data-an="${i}" ${e.an ? 'checked' : ''} title="anzeigen">
-        <span>${esc(e.name)}${e.unsichtbar ? ' <small>(nur Ton)</small>' : ''}</span></div>`).join('');
+        <span>${esc(e.name)}${e.eigen ? " <small>(eigene)</small>" : ""}${e.unsichtbar ? ' <small>(nur Ton)</small>' : ''}</span></div>`).join('');
     const e = ebenen[gewaehlt];
     $('#ov-gesamt-felder').innerHTML = e && !e.unsichtbar ? `<b>${esc(e.name)}</b>
       <label>X <input type="number" step="10" data-feld="x" value="${e.x}"></label>

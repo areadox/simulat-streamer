@@ -454,8 +454,17 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 .publish(Event::new("Custom", "CodeTrigger", args).internal());
             ok(&id, json!({}))
         }
-        "GetCredits" | "TestCredits" => ok(&id, json!({ "credits": {} })),
-        "ClearCredits" => ok(&id, json!({})),
+        "GetCredits" | "TestCredits" | "ClearCredits" => {
+            let op = match request {
+                "GetCredits" => "credits.get",
+                "TestCredits" => "credits.test",
+                _ => "credits.clear",
+            };
+            match core.call_op(op, json!({})).await {
+                Ok(v) => ok(&id, v),
+                Err(e) => err(&id, e),
+            }
+        }
         "" => err(&id, "Feld „request“ fehlt"),
         other => err(&id, format!("Request {other} wird noch nicht unterstützt")),
     }
