@@ -122,6 +122,16 @@ fn trigger_matches(t: &Trigger, ev: &Event) -> bool {
                 .build()
                 .is_ok_and(|r| r.is_match(&have));
         }
+        // „zahl:5-100“, „zahl:5-“ oder „zahl:-100“ = Zahlenbereich (Grenzen eingeschlossen)
+        if let Some(bereich) = want.strip_prefix("zahl:") {
+            let (von, bis) = bereich.split_once('-').unwrap_or((bereich, bereich));
+            let Ok(x) = have.trim().parse::<f64>() else {
+                return false;
+            };
+            let ok_von = von.trim().parse::<f64>().map_or(true, |v| x >= v);
+            let ok_bis = bis.trim().parse::<f64>().map_or(true, |b| x <= b);
+            return ok_von && ok_bis;
+        }
         want.eq_ignore_ascii_case(&have)
     })
 }
@@ -997,6 +1007,23 @@ mod tests {
     use super::*;
     use crate::model::*;
     use crate::{Config, Core, Store, args};
+
+    #[test]
+    fn zahlenbereich_filter() {
+        let t = |f: &str| Trigger {
+            id: uuid::Uuid::new_v4(),
+            enabled: true,
+            kind: "Twitch.Raid".into(),
+            filter: serde_json::from_value(json!({ "viewers": f })).unwrap(),
+        };
+        let mut a = Args::new();
+        a.insert("viewers".into(), json!(12));
+        let ev = Event::new("Twitch", "Raid", a);
+        assert!(trigger_matches(&t("zahl:5-"), &ev));
+        assert!(trigger_matches(&t("zahl:5-12"), &ev));
+        assert!(!trigger_matches(&t("zahl:13-"), &ev));
+        assert!(!trigger_matches(&t("zahl:-10"), &ev));
+    }
 
     fn test_core() -> CoreRef {
         let mut cfg = Config::from_env();
