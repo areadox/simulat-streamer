@@ -1229,6 +1229,7 @@ const EINSTELLUNGEN = {
   'alert-overlay': () => window.open(overlayUrl('alert-overlay/alerts-einstellungen.html'), '_blank'),
   'werbe-overlay': () => window.open(overlayUrl('werbe-overlay/einstellungen.html'), '_blank'),
   'shoutout-overlay': bekannteBearbeiten,
+  'vip-overlay': vipEinstellungen,
   'subathon-overlay': () => window.open(overlayUrl('subathon-overlay/subathon-dock.html'), '_blank'),
   'soundboard-overlay': () => zumTab('soundboard'),
 };
@@ -1422,12 +1423,118 @@ async function bekannteBearbeiten() {
   f.elements.login.focus();
 }
 
+// VIP-Begrüßung: Texte, wer begrüßt wird, Chatnachricht, Farbe, Sounds (vip-overlay/einstellungen.json, vip-overlay/sounds/)
+async function vipEinstellungen() {
+  const ORDNER = 'vip-overlay/';
+  const EINST = ORDNER + 'einstellungen.json';
+  const STD = { wer: 'vip', zusaetzlich: '', titel: 'VIP im Chat', text: 'ist jetzt da – Platz machen!', nachricht: true, chat: '', dauer: 8, lautstaerke: 0.8, farbe: '#ffd34d' };
+  let einst = Object.assign({}, STD);
+  try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
+  if (Array.isArray(einst.zusaetzlich)) einst.zusaetzlich = einst.zusaetzlich.join(', ');
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  dlg.innerHTML = `<h2>VIP-Begrüßung</h2>
+    <p class="hinweis">Wer zum ersten Mal im Stream schreibt und zur gewählten Gruppe gehört, bekommt im VIP-Overlay eine Karte mit Profilbild. Platzhalter: <code>{name}</code>.</p>
+    <form id="vip-form" class="vip-form">
+      <label>Wer wird begrüßt?<select name="wer">
+        <option value="vip">VIPs</option><option value="vip_mod">VIPs und Moderatoren</option><option value="vip_mod_abo">VIPs, Moderatoren und Abonnenten</option></select></label>
+      <label>Zusätzlich diese Zuschauer<input name="zusaetzlich" placeholder="login1, login2" autocomplete="off"></label>
+      <label>Überschrift<input name="titel"></label>
+      <label>Text unter dem Namen<input name="text"></label>
+      <label class="vip-voll">Chatnachricht (leer = keine)<input name="chat" placeholder="z. B. 💎 Willkommen, @{name}!"></label>
+      <label>Dauer ohne Sound (Sek.)<input name="dauer" type="number" min="2" max="60"></label>
+      <label>Lautstärke %<input name="lautstaerke" type="number" min="0" max="100" step="5"></label>
+      <label>Farbe<input name="farbe" type="color"></label>
+      <label class="check"><input name="nachricht" type="checkbox"> erste Chatnachricht auf der Karte zeigen</label>
+      <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button></div>
+    </form>
+    <h3>Sounds</h3>
+    <p class="hinweis">Jeder VIP kann einen eigenen Sound bekommen, sonst spielt der Standard-Sound. Mit Sound bleibt die Karte so lange, wie er läuft.</p>
+    <div class="so-tabelle"><table class="tabelle"><thead><tr><th>Für</th><th>Sound</th><th></th></tr></thead><tbody id="vip-sounds"></tbody></table></div>
+    <form id="vip-sound-form" class="vip-sound-form">
+      <label>Loginname (leer = Standard-Sound)<input name="login" placeholder="z. B. glitch_queen" autocomplete="off"></label>
+      <label>MP3<input name="datei" type="file" accept=".mp3,audio/mpeg" required></label>
+      <button class="primaer">Hochladen</button>
+    </form>
+    <h3>Testen</h3>
+    <form id="vip-test" class="vip-sound-form">
+      <label>Twitch-Name<input name="login" placeholder="z. B. ein VIP aus deinem Chat" autocomplete="off" required></label>
+      <button class="primaer">Mit echtem Profilbild zeigen</button>
+      <small class="hinweis">Speichere vorher. Der Test zeigt nur die Karte, ohne Chatnachricht.</small>
+    </form>
+    <div class="knoepfe" style="margin-top:12px"><button type="button" id="vip-zu">Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  let player = null;
+  dlg.addEventListener('close', () => { if (player) player.pause(); dlg.remove(); });
+  const q = sel => dlg.querySelector(sel);
+  const f = q('#vip-form');
+  for (const k of ['wer', 'zusaetzlich', 'titel', 'text', 'chat', 'dauer', 'farbe']) f.elements[k].value = einst[k] ?? '';
+  f.elements.lautstaerke.value = Math.round((einst.lautstaerke ?? 0.8) * 100);
+  f.elements.nachricht.checked = einst.nachricht !== false;
+  f.onsubmit = versuch(async e => {
+    e.preventDefault();
+    const neu = {
+      wer: f.elements.wer.value,
+      zusaetzlich: f.elements.zusaetzlich.value.split(/[\s,;]+/).map(n => n.replace(/^@/, '').toLowerCase()).filter(Boolean),
+      titel: f.elements.titel.value.trim(),
+      text: f.elements.text.value.trim(),
+      nachricht: f.elements.nachricht.checked,
+      chat: f.elements.chat.value.trim(),
+      dauer: Math.min(60, Math.max(2, Number(f.elements.dauer.value) || 8)),
+      lautstaerke: Math.min(100, Math.max(0, Number(f.elements.lautstaerke.value) || 0)) / 100,
+      farbe: f.elements.farbe.value,
+    };
+    const r = await fetch('api/files?path=' + encodeURIComponent(EINST), { method: 'POST', body: JSON.stringify(neu, null, 2) + '\n' });
+    if (!r.ok) throw new Error('Speichern fehlgeschlagen');
+    toast('VIP-Begrüßung gespeichert');
+  });
+
+  async function sounds() {
+    const liste = (await api('GET', 'files')).map(d => d.path).filter(x => x.startsWith(ORDNER + 'sounds/') && /\.mp3$/i.test(x));
+    q('#vip-sounds').innerHTML = liste.map(x => {
+      const datei = x.split('/').pop(), name = datei.replace(/\.mp3$/i, '');
+      return `<tr><td>${name === 'standard' ? '<b>Standard</b> (alle VIPs)' : esc(name)}</td><td>${esc(datei)}</td>
+        <td class="so-aktionen"><button type="button" data-hoeren="${esc(x)}">▶ Anhören</button> <button type="button" class="gefahr" data-weg="${esc(x)}">Löschen</button></td></tr>`;
+    }).join('') || '<tr><td colspan="3" class="hinweis">Noch keine Sounds, die Karte kommt ohne Ton.</td></tr>';
+    dlg.querySelectorAll('[data-hoeren]').forEach(b => b.onclick = () => {
+      if (player) player.pause();
+      player = new Audio(overlayBasis() + pfadUrl(b.dataset.hoeren) + '?v=' + Date.now()); player.play().catch(() => {});
+    });
+    dlg.querySelectorAll('[data-weg]').forEach(b => b.onclick = versuch(async () => {
+      if (!confirm('Sound „' + b.dataset.weg.split('/').pop() + '“ löschen?')) return;
+      await api('DELETE', 'files?path=' + encodeURIComponent(b.dataset.weg));
+      await sounds();
+    }));
+  }
+  q('#vip-sound-form').onsubmit = versuch(async e => {
+    e.preventDefault();
+    const sf = e.target, datei = sf.elements.datei.files[0];
+    const login = sf.elements.login.value.trim().replace(/^@/, '').toLowerCase() || 'standard';
+    if (!/^[a-z0-9_]{2,25}$/.test(login)) throw new Error('Bitte einen gültigen Twitch-Namen eingeben (Buchstaben, Zahlen, _)');
+    if (!datei || (!/\.mp3$/i.test(datei.name) && datei.type !== 'audio/mpeg')) throw new Error('Bitte eine MP3-Datei wählen');
+    const r = await fetch('api/files?path=' + encodeURIComponent(ORDNER + 'sounds/' + login + '.mp3'), { method: 'POST', body: datei });
+    if (!r.ok) throw new Error('Hochladen fehlgeschlagen: ' + (await r.text()));
+    sf.reset(); toast('Sound gespeichert'); await sounds();
+  });
+  q('#vip-test').onsubmit = versuch(async e => {
+    e.preventDefault();
+    const login = e.target.elements.login.value.trim().replace(/^@/, '').toLowerCase();
+    await api('POST', 'actions/' + encodeURIComponent('VIP Begrüßung') + '/run', { wait: true, args: { vipLogin: login } });
+    toast('Test gesendet, schau in OBS');
+  });
+  q('#vip-zu').onclick = () => dlg.close();
+  await sounds();
+  dlg.showModal();
+}
+
 // Test pro Overlay: schickt nur dem Overlay eine Beispiel-Nachricht, ohne Actions auszulösen
 // (also keine Chat-Nachricht, keine Punkte, kein Subathon-Timer).
 const OV_TEST = {
   'alert-overlay': async () => ({ areadox: 'alert', type: 'follow', user: (ich && ich.name) || 'Testzuschauer', test: true }),
   'shoutout-overlay': async () => ({ typ: 'areadox-so', login: 'beispielkanal', name: 'Beispielkanal', avatar: '', spiel: 'Just Chatting', notiz: 'Test vom Streambot-Server', test: true }),
   'werbe-overlay': async () => ({ areadox: 'werbung', test: true }),
+  'vip-overlay': async () => ({ areadox: 'vip', login: 'glitch_queen', name: 'Glitch_Queen', avatar: '', nachricht: 'Test vom Streambot-Server', test: true }),
   'soundboard-overlay': async () => {
     const e = (await sbdLaden()).eintraege.find(x => x.sound || x.bild || x.text);
     if (!e) throw new Error('Im Soundboard ist noch kein Eintrag');
@@ -1450,7 +1557,7 @@ async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
-  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard' };
+  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard' };
   const istEinst = pfad => /einstellungen|-dock\.html$/i.test(pfad);
   const seitenName = pfad => pfad.split('/').pop().replace(/\.html?$/i, '');
   $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => {

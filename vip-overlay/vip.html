@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>VIP-Begrüßung (Streambot-Server / Streamer.bot)</title>
+<!--
+  VIP-Begrüßung für OBS (Browserquelle): begrüßt VIPs bei ihrer ersten Nachricht im Stream
+  mit Profilbild, Name und eigenem Sound.
+  Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+  Anleitung und URL-Parameter: README.md
+-->
+<style>
+  :root {
+    --gold: #ffd34d;
+    --gold2: #ff9f1c;
+    --lila: #b026ff;
+    --hintergrund: rgba(14, 10, 24, 0.94);
+    --text: #ffffff;
+    --text2: #d8cfe8;
+  }
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", "Inter", Arial, sans-serif; }
+  #buehne { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 60px 0; box-sizing: border-box; }
+  .karte {
+    position: relative;
+    display: flex; align-items: center; gap: 26px;
+    min-width: 560px; max-width: 820px;
+    padding: 22px 36px 22px 22px;
+    background: var(--hintergrund);
+    border: 3px solid var(--gold);
+    border-radius: 22px;
+    box-shadow: 0 0 30px color-mix(in srgb, var(--gold) 55%, transparent), inset 0 0 26px color-mix(in srgb, var(--lila) 30%, transparent);
+    color: var(--text);
+    opacity: 0;
+    transform: translateY(-40px) scale(.85);
+  }
+  .karte.rein { animation: rein .7s cubic-bezier(.2,1.5,.4,1) forwards; }
+  .karte.raus { animation: raus .45s ease-in forwards; }
+  @keyframes rein { to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes raus { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(30px) scale(.9); } }
+
+  /* Glanz, der über die Karte läuft */
+  .karte::after {
+    content: ""; position: absolute; inset: 0; border-radius: 20px; pointer-events: none;
+    background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.18) 50%, transparent 65%);
+    background-size: 250% 100%; background-position: 150% 0;
+    animation: glanz 2.6s ease-in-out .5s infinite;
+  }
+  @keyframes glanz { to { background-position: -150% 0; } }
+
+  .avatar-wrap { position: relative; flex: 0 0 auto; width: 128px; height: 128px; }
+  .avatar-wrap::before {
+    content: ""; position: absolute; inset: -7px; border-radius: 50%;
+    background: conic-gradient(var(--gold), var(--gold2), var(--lila), var(--gold));
+    animation: dreh 3s linear infinite;
+  }
+  @keyframes dreh { to { transform: rotate(360deg); } }
+  .avatar { position: relative; width: 128px; height: 128px; border-radius: 50%; object-fit: cover; border: 4px solid #0e0a18; background: #2a2238; }
+  .krone {
+    position: absolute; top: -34px; left: 50%; transform: translateX(-50%) rotate(-8deg);
+    font-size: 44px; filter: drop-shadow(0 0 8px var(--gold));
+    animation: wippen 1.6s ease-in-out infinite;
+  }
+  @keyframes wippen { 50% { transform: translateX(-50%) rotate(8deg) translateY(-4px); } }
+  .infos { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .titel { font-size: 18px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); }
+  .name {
+    font-size: 44px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: linear-gradient(90deg, #fff, var(--gold), #fff); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--gold) 60%, transparent));
+  }
+  .text { font-size: 21px; color: var(--text2); }
+  .nachricht { font-size: 19px; font-style: italic; color: var(--text); opacity: .9; max-width: 600px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .leer { display: none; }
+  .funke { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); pointer-events: none; animation: funke 1.4s ease-out forwards; }
+  @keyframes funke { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="buehne"></div>
+
+<script>
+/* =====================================================================
+   EINSTELLUNGEN – beim Streambot-Server unter Overlays → VIP → Einstellungen
+   (einstellungen.json neben dieser Datei). URL-Parameter haben Vorrang.
+   ===================================================================== */
+const CONFIG = {
+  streamerbot: "ws://127.0.0.1:8080/",
+  titel: "VIP im Chat",
+  text: "ist jetzt da – Platz machen!",
+  nachricht: true,         // erste Chatnachricht unter dem Namen zeigen
+  dauer: 8,                // Sekunden, wenn es keinen Sound gibt
+  mindestDauer: 4,         // Sekunden, auch bei kurzem Sound
+  lautstaerke: 0.8,
+  farbe: "#ffd34d",
+  soundOrdner: "sounds/",  // sounds/<loginname>.mp3, sonst sounds/standard.mp3
+};
+const p = new URLSearchParams(location.search);
+if (p.get("host") || p.get("port") || p.get("endpoint"))
+  CONFIG.streamerbot = "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + (p.get("endpoint") || "/");
+if (p.get("sb")) CONFIG.streamerbot = p.get("sb");
+const PASSWORT = p.get("passwort") || p.get("password") || "";
+const debug = p.get("debug");
+
+function setzeFarbe(f) {
+  if (/^#[0-9a-f]{6}$/i.test(f || "")) document.documentElement.style.setProperty("--gold", f);
+}
+if (/^[0-9a-f]{6}$/i.test(p.get("farbe") || "")) CONFIG.farbe = "#" + p.get("farbe");
+setzeFarbe(CONFIG.farbe);
+
+function spieleSound(login) {
+  if (p.get("sound") === "0") return Promise.resolve(false);
+  const kandidaten = [CONFIG.soundOrdner + login + ".mp3", CONFIG.soundOrdner + "standard.mp3"];
+  return new Promise(fertig => {
+    const versuch = i => {
+      if (i >= kandidaten.length) return fertig(false);
+      const audio = new Audio(kandidaten[i] + "?v=" + Date.now());
+      audio.volume = CONFIG.lautstaerke;
+      audio.onerror = () => versuch(i + 1);
+      audio.onended = () => fertig(true);
+      audio.play().catch(() => fertig(false));
+    };
+    versuch(0);
+  });
+}
+const warte = ms => new Promise(r => setTimeout(r, ms));
+const fuelle = (s, d) => String(s || "").split("{name}").join(d.name || d.login || "");
+
+/* ====================== Warteschlange & Anzeige ====================== */
+const warteschlange = [];
+let laeuft = false;
+function einreihen(d) { warteschlange.push(d); if (!laeuft) naechste(); }
+
+function funken(karte) {
+  for (let i = 0; i < 18; i++) {
+    const f = document.createElement("div");
+    f.className = "funke";
+    f.style.left = (60 + Math.random() * 30) + "px";
+    f.style.top = (60 + Math.random() * 30) + "px";
+    const w = Math.random() * Math.PI * 2, r = 90 + Math.random() * 120;
+    f.style.setProperty("--dx", Math.cos(w) * r + "px");
+    f.style.setProperty("--dy", Math.sin(w) * r + "px");
+    karte.appendChild(f);
+    setTimeout(() => f.remove(), 1500);
+  }
+}
+
+async function naechste() {
+  const d = warteschlange.shift();
+  if (!d) { laeuft = false; return; }
+  laeuft = true;
+  await ladeEinstellungen();
+  const login = String(d.login || "").toLowerCase().replace(/[^a-z0-9_]/g, "");
+  const karte = document.createElement("div");
+  karte.className = "karte";
+  karte.innerHTML = `
+    <div class="avatar-wrap"><div class="krone">👑</div><img class="avatar" alt=""></div>
+    <div class="infos"><div class="titel"></div><div class="name"></div><div class="text"></div><div class="nachricht"></div></div>`;
+  karte.querySelector(".titel").textContent = fuelle(CONFIG.titel, d);
+  karte.querySelector(".name").textContent = d.name || login;
+  const text = karte.querySelector(".text");
+  const t = fuelle(CONFIG.text, d);
+  t ? (text.textContent = t) : text.classList.add("leer");
+  const n = karte.querySelector(".nachricht");
+  CONFIG.nachricht && d.nachricht ? (n.textContent = "„" + String(d.nachricht).slice(0, 120) + "“") : n.classList.add("leer");
+
+  const img = karte.querySelector(".avatar");
+  const avatar = /^https:\/\//.test(d.avatar || "") ? d.avatar : "";
+  await new Promise(res => {
+    img.onload = img.onerror = res;
+    if (!avatar) return res();
+    img.src = avatar;
+    setTimeout(res, 3000);
+  });
+
+  document.getElementById("buehne").appendChild(karte);
+  requestAnimationFrame(() => { karte.classList.add("rein"); setTimeout(() => funken(karte), 350); });
+  const start = Date.now();
+  const hatteSound = await Promise.race([spieleSound(login), warte(60000).then(() => true)]);
+  const soll = (hatteSound ? CONFIG.mindestDauer : CONFIG.dauer) * 1000;
+  const rest = soll - (Date.now() - start);
+  if (rest > 0) await warte(rest);
+  karte.classList.remove("rein");
+  karte.style.opacity = "1"; karte.style.transform = "none";
+  karte.classList.add("raus");
+  setTimeout(() => { karte.remove(); setTimeout(naechste, 300); }, 500);
+}
+
+/* ===================== Verbindung (Streambot-Server / Streamer.bot) ===================== */
+const statusEl = document.createElement("div");
+statusEl.style.cssText = "position:absolute;top:10px;left:10px;padding:6px 12px;background:#000c;color:#fff;font:16px monospace;border-radius:6px;white-space:pre";
+if (debug) document.body.appendChild(statusEl);
+function status(text) { statusEl.textContent = text; if (debug) console.log("[VIP]", text); }
+
+function findeVip(d) {
+  if (!d || typeof d !== "object") return null;
+  if (d.areadox === "vip") return d;
+  let inhalt = d.data;
+  if (typeof inhalt === "string") { try { inhalt = JSON.parse(inhalt); } catch { return null; } }
+  return inhalt && inhalt.areadox === "vip" ? inhalt : null;
+}
+
+// SHA-256 für die Passwort-Anmeldung (crypto.subtle fehlt in OBS über http://)
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+  return out;
+}
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = u => btoa(String.fromCharCode(...u));
+
+function verbinden() {
+  status("Verbinde mit " + CONFIG.streamerbot + " …");
+  const ws = new WebSocket(CONFIG.streamerbot);
+  let abonniert = false;
+  const abonnieren = () => {
+    if (abonniert || ws.readyState !== WebSocket.OPEN) return;
+    abonniert = true;
+    ws.send(JSON.stringify({ request: "Subscribe", id: "areadox-vip-sub", events: { General: ["Custom"] } }));
+    status("Verbunden ✔ – warte auf VIPs");
+  };
+  ws.onopen = () => setTimeout(abonnieren, 1500);
+  ws.onmessage = ev => {
+    let d;
+    try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.request === "Hello") {
+      if (d.authentication) {
+        abonniert = true;
+        const secret = b64(sha256(utf8(PASSWORT + d.authentication.salt)));
+        ws.send(JSON.stringify({ request: "Authenticate", id: "areadox-vip-auth", authentication: b64(sha256(utf8(secret + d.authentication.challenge))) }));
+      } else abonnieren();
+      return;
+    }
+    if (d.id === "areadox-vip-auth") {
+      if (d.status === "ok") { abonniert = false; abonnieren(); }
+      else status("Passwort falsch – ?passwort=… angeben");
+      return;
+    }
+    const v = findeVip(d);
+    if (v) einreihen(v);
+  };
+  ws.onclose = () => { status("Keine Verbindung ✘ – neuer Versuch in 3 s"); setTimeout(verbinden, 3000); };
+  ws.onerror = () => ws.close();
+}
+
+// Einstellungen vom Server (URL-Parameter haben Vorrang); vor jeder Karte neu gelesen
+async function ladeEinstellungen() {
+  if (!location.protocol.startsWith("http")) return;
+  try {
+    const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const e = await r.json();
+    if (!p.get("titel") && typeof e.titel === "string") CONFIG.titel = e.titel;
+    if (!p.get("text") && typeof e.text === "string") CONFIG.text = e.text;
+    if (typeof e.nachricht === "boolean") CONFIG.nachricht = e.nachricht;
+    if (!p.get("dauer") && Number(e.dauer) > 0) CONFIG.dauer = Number(e.dauer);
+    if (!p.get("lautstaerke") && e.lautstaerke !== undefined && !isNaN(Number(e.lautstaerke))) CONFIG.lautstaerke = Math.min(1, Math.max(0, Number(e.lautstaerke)));
+    if (!p.get("farbe") && typeof e.farbe === "string") { CONFIG.farbe = e.farbe; setzeFarbe(e.farbe); }
+  } catch (e) { /* ohne Server: Standardwerte */ }
+}
+if (p.get("titel")) CONFIG.titel = p.get("titel");
+if (p.get("text")) CONFIG.text = p.get("text");
+if (p.get("dauer")) CONFIG.dauer = Number(p.get("dauer"));
+if (p.get("lautstaerke")) CONFIG.lautstaerke = Number(p.get("lautstaerke"));
+
+ladeEinstellungen();
+verbinden();
+
+// Testmodus: vip.html?test=1
+if (p.get("test")) einreihen({ areadox: "vip", login: "glitch_queen", name: "Glitch_Queen", avatar: "", nachricht: "Hallo zusammen, da bin ich!", test: true });
+</script>
+</body>
+</html>

@@ -161,7 +161,6 @@
       <ul class="liste" id="liste"></ul>
       <div class="reihe">
         <button class="klein" id="btnNeu" title="Eigener Alert mit Chatbefehl, Kanalpunkten oder erster Nachricht als Auslöser">+ Eigener Alert</button>
-        <button class="klein gelb" id="btnVip" title="Begrüßt VIPs bei ihrer ersten Nachricht im Stream mit Profilbild">+ VIP-Begrüßung</button>
       </div>
     </div>
 
@@ -231,10 +230,6 @@ const AUSLOESER = [
 const VORLAGEN = {
   leer: () => ({ name: 'Eigener Alert', ausloeser: { art: 'befehl', wert: '!hallo' }, avatar: false, abklingzeit: 30,
     titel: 'CUSTOM SIGNAL', system: 'USER_EVENT', text: 'HAT {nachricht} GESCHICKT', textOhne: 'MELDET SICH', chat: '' }),
-  vip: () => ({ name: 'VIP-Begrüßung', ausloeser: { art: 'erste_vip', wert: '' }, avatar: true, abklingzeit: 0,
-    titel: 'VIP ONLINE', system: 'ELITE_ACCESS', status: 'IDENTITY CONFIRMED', kanjiLinks: '特別', kanjiRechts: '歓迎',
-    kopf: 'lila', kopftext: 'weiss', rahmen: 'gelb', dauer: 8, sound: 'synth:sub', text: 'IST JETZT IM CHAT',
-    gross: true, chat: 'Achtung, VIP im Chat: Willkommen @{name}! 💎' }),
 };
 function neuerAlert(vorlage) {
   let id;
@@ -884,7 +879,6 @@ function testdaten() {
 
 $('btnSpeichern').onclick = speichern;
 $('btnNeu').onclick = () => neuerAlert('leer');
-$('btnVip').onclick = () => neuerAlert('vip');
 $('btnSb').onclick = () => mitStreamerbot(false);
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (dirty) speichern(); }
