@@ -959,7 +959,7 @@ function msObs() {
       <li><button id="ms-profil" class="primaer">OBS-Profil herunterladen</button> und die ZIP-Datei entpacken. Vorher oben speichern, das Profil enthält Port und Passwort.</li>
       <li>In OBS: Menü <b>Profil → Importieren</b> und den entpackten Ordner <i>Streambot_Multistream</i> wählen.</li>
       <li><b>Bearbeiten → Erweiterte Audioeigenschaften:</b> bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
-      <li>Fertig. Starten und stoppen kannst du oben mit <b>Multistream starten</b> oder per Stream Deck (Action mit der Funktion <i>multistream.start</i> bzw. <i>multistream.stop</i>). Der Server wechselt dafür in OBS kurz in das Profil und danach zurück.</li>
+      <li>Fertig. Starten und stoppen kannst du oben mit <b>Multistream starten</b> oder per Stream Deck (Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> bzw. <i>Multistream beenden</i>). Der Server wechselt dafür in OBS kurz in das Profil und danach zurück.</li>
     </ol>
     <details><summary>Lieber von Hand einrichten?</summary>
     <ol>

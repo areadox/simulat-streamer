@@ -406,3 +406,4 @@ button.leise { background: transparent; color: var(--muted); }
 .ov-raster-leiste { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
 .ov-raster-leiste label { display: inline-flex; align-items: center; gap: 6px; }
 .ov-raster-leiste .hinweis { margin: 0; }
+.ae-opname { font-family: ui-monospace, monospace; font-size: .8em; opacity: .55; margin-left: 6px; }
