@@ -466,3 +466,6 @@ dialog input:not([type=checkbox]):not([type=radio]):not([type=color]), dialog se
 }
 .formular input, .formular select, .formular label { min-width: 0; max-width: 100%; }
 .sbd-zeile > label { min-width: min(160px, 100%); }
+/* Große Bildschirme: Inhalt nicht endlos breit ziehen */
+main { max-width: 1840px; margin: 0 auto; }
+@media (min-width: 1900px) { body { font-size: 16px; } }
