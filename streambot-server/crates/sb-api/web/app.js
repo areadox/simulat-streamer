@@ -132,6 +132,13 @@ async function ladeStatus() {
     anyOn ? '' : '<a class="knopf" href="#hilfe/spenden">Anleitung</a>');
   $('#k-spenden').querySelectorAll('[data-spende]').forEach(b => b.onclick = versuch(() => spendeEinrichten(b.dataset.spende, d)));
 
+  // Zugänge (API-Schlüssel für die Soundboard-Suche)
+  const z = m.medien || {};
+  const zugang = (key, name, an, wofuer) => `<p class="zeile"><span>${an ? punkt(true) : '<span class="punkt aus"></span>'}${name} <span class="hinweis">${an ? 'eingetragen' : wofuer}</span></span><button class="klein" data-zugang="${key}">${an ? 'ändern' : 'eintragen'}</button></p>`;
+  kachel('#k-zugaenge', 'Zugänge', null, zugang('freesound', 'Freesound', z.freesound, 'freie Sounds') + zugang('klipy', 'KLIPY', z.klipy, 'GIFs'),
+    '<a class="knopf" href="#hilfe/zugaenge">Anleitung</a>');
+  $('#k-zugaenge').querySelectorAll('[data-zugang]').forEach(b => b.onclick = () => zugangEintragen(b.dataset.zugang, !!z[b.dataset.zugang]));
+
   $('#ue-hinweise').innerHTML = hinweise.join('');
   document.querySelectorAll('#uebersicht [data-login]').forEach(b => b.onclick = versuch(async () => { await op('twitch.startLogin', { role: b.dataset.login }); ladeStatus(); }));
   document.querySelectorAll('#uebersicht [data-logout]').forEach(b => b.onclick = versuch(async () => {
@@ -608,6 +615,94 @@ const kpBearbeiten = versuch(async r => {
 $('#kp-neu').onclick = () => kpBearbeiten(null);
 $('#kp-laden').onclick = versuch(ladeKanalpunkte);
 
+// ---------- Zugänge ----------
+const ZUGAENGE = {
+  freesound: { name: 'Freesound', link: 'https://freesound.org/docs/api/authentication.html',
+    text: 'Bei freesound.org anmelden, dann unter „API credentials“ (freesound.org/apiv2/apply) einen Schlüssel beantragen. Hier den „Client secret/Api key“ einfügen. Gesucht werden nur Sounds mit CC0-Lizenz, die darfst du ohne Namensnennung nutzen.' },
+  klipy: { name: 'KLIPY', link: 'https://klipy.com/blog/klipy-partner-panel',
+    text: 'Im KLIPY Partner Panel kostenlos registrieren, eine App anlegen und den API-Key hier einfügen.' },
+};
+function zugangEintragen(dienst, vorhanden) {
+  const z = ZUGAENGE[dienst];
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog';
+  dlg.innerHTML = `<h2>${esc(z.name)}-Zugang</h2>
+    <p class="hinweis">${esc(z.text)} <a href="${esc(z.link)}" target="_blank" rel="noopener">Anleitung bei ${esc(z.name)}</a></p>
+    <div class="formular"><label>API-Schlüssel <input type="password" data-k autocomplete="off" placeholder="${vorhanden ? 'leer lassen = entfernen' : ''}"></label></div>
+    <div class="knoepfe" style="margin-top:12px"><button class="primaer" data-ok>Speichern und prüfen</button><button data-zu>Abbrechen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.showModal();
+  dlg.querySelector('[data-zu]').onclick = () => dlg.close();
+  dlg.querySelector('[data-ok]').onclick = versuch(async () => {
+    const k = dlg.querySelector('[data-k]').value.trim();
+    if (!k && !vorhanden) throw new Error('Bitte einen Schlüssel einfügen');
+    const b = dlg.querySelector('[data-ok]'); b.disabled = true;
+    try { await op('medien.setZugang', { dienst, schluessel: k }); } finally { b.disabled = false; }
+    toast(k ? `${z.name}: Schlüssel funktioniert ✔` : `${z.name}: Schlüssel entfernt`);
+    dlg.close(); ladeStatus();
+  });
+}
+
+// Suche nach Sounds (Freesound) oder GIFs (KLIPY); liefert den Pfad der übernommenen Datei
+function medienSuche(art, vorschlag) {
+  return new Promise(fertig => {
+    const sound = art === 'sound';
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dialog medien-suche';
+    dlg.innerHTML = `<h2>${sound ? 'Freie Sounds suchen' : 'GIFs suchen'}</h2>
+      <p class="hinweis">${sound ? 'Freesound, nur CC0-Sounds (frei nutzbar ohne Namensnennung). Suchbegriffe am besten auf Englisch, z. B. „airhorn“, „applause“, „fail“.' : 'GIFs von KLIPY. Leer lassen zeigt beliebte GIFs. Achtung: Viele GIFs stammen aus Filmen oder Serien, die Rechte daran liegen nicht bei dir.'}</p>
+      <div class="knoepfe"><input data-q placeholder="${sound ? 'airhorn' : 'party'}" value="${esc(vorschlag || '')}"><button class="primaer" data-los>Suchen</button></div>
+      <div data-ergebnis class="${sound ? 'ms-sounds' : 'ms-gifs'}"><p class="hinweis">Suchbegriff eingeben.</p></div>
+      <div class="knoepfe" style="margin-top:10px"><button data-mehr hidden>Mehr laden</button><button data-zu>Schließen</button></div>`;
+    document.body.appendChild(dlg);
+    let ergebnis = null;
+    dlg.addEventListener('close', () => { dlg.remove(); fertig(ergebnis); });
+    dlg.showModal();
+    const q = s => dlg.querySelector(s);
+    let seite = 1, begriff = '';
+    const box = q('[data-ergebnis]');
+    const uebernehmen = versuch(async (url, name, endung) => {
+      const slug = String(name || art).toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || art;
+      const pfad = 'medien/' + Date.now().toString(36) + '-' + slug + endung;
+      box.classList.add('laedt');
+      try { await op('medien.laden', { url, path: SBD_ORDNER + '/' + pfad }); } finally { box.classList.remove('laedt'); }
+      ergebnis = { pfad, name };
+      dlg.close();
+    });
+    const suche = versuch(async neu => {
+      if (neu) { seite = 1; begriff = q('[data-q]').value.trim(); box.innerHTML = '<p class="hinweis">Suche …</p>'; }
+      if (sound && !begriff) { box.innerHTML = '<p class="hinweis">Bitte einen Suchbegriff eingeben.</p>'; return; }
+      let r;
+      try { r = await op(sound ? 'medien.sounds' : 'medien.gifs', { q: begriff, page: seite }); }
+      catch (e) {
+        box.innerHTML = `<p class="hinweis">${esc(e.message)}</p>` + (/Schlüssel/.test(e.message) ? '<button data-zur-uebersicht>Zur Übersicht (Zugänge)</button>' : '');
+        const zb = q('[data-zur-uebersicht]'); if (zb) zb.onclick = () => { dlg.close(); zumTab('uebersicht'); };
+        return;
+      }
+      if (neu) box.innerHTML = '';
+      const html = r.treffer.map((t, i) => sound
+        ? `<div class="ms-sound"><div><b>${esc(t.name)}</b><br><small class="hinweis">${Number(t.dauer).toFixed(1)} s · von ${esc(t.von)} · CC0</small></div>
+             <audio src="${esc(t.url)}" controls preload="none"></audio><button class="primaer klein" data-nimm="${i}">Übernehmen</button></div>`
+        : `<button class="ms-gif" data-nimm="${i}" title="${esc(t.titel || '')}"><img src="${esc(t.vorschau)}" alt="" loading="lazy"></button>`).join('');
+      const start = box.querySelectorAll('[data-nimm]').length;
+      box.insertAdjacentHTML('beforeend', html || (neu ? '<p class="hinweis">Nichts gefunden.</p>' : ''));
+      box.querySelectorAll('[data-nimm]').forEach((b, j) => {
+        if (j < start) return;
+        const t = r.treffer[Number(b.dataset.nimm)];
+        b.onclick = () => uebernehmen(t.url, sound ? t.name : (t.titel || begriff || 'gif'), sound ? '.mp3' : '.gif');
+      });
+      q('[data-mehr]').hidden = !r.weiter;
+    });
+    q('[data-los]').onclick = () => suche(true);
+    q('[data-q]').onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); suche(true); } };
+    q('[data-mehr]').onclick = () => { seite++; suche(false); };
+    q('[data-zu]').onclick = () => dlg.close();
+    if (vorschlag || !sound) suche(true);
+    setTimeout(() => q('[data-q]').focus(), 0);
+  });
+}
+
 // ---------- Soundboard ----------
 const SBD_ORDNER = 'soundboard-overlay';
 const SBD_DATEI = SBD_ORDNER + '/soundboard.json';
@@ -683,8 +778,8 @@ function sbdBearbeiten(alt) {
     <div class="formular">
       <label>Name <input data-f="name" value="${esc(e.name)}" placeholder="z. B. Airhorn"></label>
       <div class="sbd-dateien">
-        <div class="sbd-drop" data-art="sound"><b>Sound</b><span data-anzeige="sound"></span><small>MP3, WAV oder OGG hierher ziehen oder klicken</small><input type="file" accept="audio/*" hidden></div>
-        <div class="sbd-drop" data-art="bild"><b>Bild / GIF / Video</b><span data-anzeige="bild"></span><small>PNG, GIF, WEBP, MP4 oder WEBM</small><input type="file" accept="image/*,video/mp4,video/webm" hidden></div>
+        <div class="sbd-drop" data-art="sound"><b>Sound</b><span data-anzeige="sound"></span><small>MP3, WAV oder OGG hierher ziehen oder klicken</small><button class="klein" data-suche="sound">🔍 Freie Sounds suchen</button><input type="file" accept="audio/*" hidden></div>
+        <div class="sbd-drop" data-art="bild"><b>Bild / GIF / Video</b><span data-anzeige="bild"></span><small>PNG, GIF, WEBP, MP4 oder WEBM</small><button class="klein" data-suche="bild">🔍 GIFs suchen</button><input type="file" accept="image/*,video/mp4,video/webm" hidden></div>
       </div>
       <label>Text unter dem Bild (optional, %user% = wer es ausgelöst hat) <input data-f="text" value="${esc(e.text)}" placeholder="%user% drückt auf die Hupe!"></label>
       <div class="sbd-zeile">
@@ -736,6 +831,14 @@ function sbdBearbeiten(alt) {
       zeigeDatei(art);
     });
     z.onclick = ev => { if (!ev.target.closest('audio,video,button')) inp.click(); };
+    z.querySelector('[data-suche]').onclick = versuch(async ev => {
+      ev.stopPropagation();
+      const r = await medienSuche(art, f('name').value.trim());
+      if (!r) return;
+      e[art] = r.pfad;
+      if (!f('name').value.trim() && r.name) f('name').value = String(r.name).replace(/\.[^.]+$/, '');
+      zeigeDatei(art);
+    });
     inp.onchange = () => hoch(inp.files[0]);
     z.ondragover = ev => { ev.preventDefault(); z.classList.add('drueber'); };
     z.ondragleave = () => z.classList.remove('drueber');
