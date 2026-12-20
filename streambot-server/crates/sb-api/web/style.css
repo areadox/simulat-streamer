@@ -419,3 +419,50 @@ button.leise { background: transparent; color: var(--muted); }
 .ae-opname { font-family: ui-monospace, monospace; font-size: .8em; opacity: .55; margin-left: 6px; }
 dialog .zs-liste { position: static; margin-top: 4px; }
 .at-feld { display: block; margin-bottom: 10px; } .at-feld input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
+
+/* Kleinere Auflösungen: Kopfzeile in einer Reihe, Tabellen scrollen, Editor bricht um */
+header { flex-wrap: nowrap; gap: 16px; position: sticky; top: 0; z-index: 20; }
+header h1 { white-space: nowrap; flex: none; }
+nav { min-width: 0; flex: 1; }
+nav button { white-space: nowrap; flex: none; }
+#ich { flex: none; white-space: nowrap; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; }
+.karten { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+#toast { max-width: min(420px, calc(100vw - 40px)); }
+dialog { max-width: 95vw; max-height: 92vh; overflow: auto; }
+dialog input:not([type=checkbox]):not([type=radio]):not([type=color]), dialog select, dialog textarea { max-width: 100%; }
+.ae-kopf { flex-wrap: wrap; }
+.ae-kopf > code, .ae-kopf > .hinweis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ae-kopf button { white-space: nowrap; }
+.ae-ereignis { min-width: min(260px, 100%); }
+.ae-filter select { max-width: 100%; }
+.ae-filter input:not([type=hidden]) { min-width: min(160px, 100%); }
+.editor { min-width: 0; }
+.editor .zeile > label { min-width: 0; }
+.editor input, .editor select { max-width: 100%; }
+.spalten > * { min-width: 0; }
+@media (max-width: 1200px) { .spalten { grid-template-columns: 240px 1fr; } }
+@media (max-width: 1500px) { header { gap: 14px; } nav { gap: 2px; } nav button { padding: 7px 9px; font-size: 13.5px; } }
+@media (max-width: 1100px) {
+  .tabelle { display: block; overflow-x: auto; }
+}
+@media (max-width: 800px) {
+  .spalten { grid-template-columns: 1fr; }
+  .spalten .liste { max-height: 40vh; }
+  header { padding: 8px 12px; gap: 10px; }
+  header h1 { font-size: 17px; }
+  header h1 span { display: none; }
+  #ich { display: none; }
+  nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  nav button { padding: 7px 9px; }
+  main { padding: 12px; }
+  .karte, .editor { padding: 12px; }
+  .log li { grid-template-columns: 70px 1fr; }
+  .log li > :nth-child(3) { grid-column: 1 / -1; }
+  .ae-filter { padding-left: 0; }
+  .ae-kopf > code { display: none; }
+  .ae-ereignis { flex: 1; }
+  .wiki { grid-template-columns: 1fr; }
+  .zs-feld { min-width: 0; }
+}
+.formular input, .formular select, .formular label { min-width: 0; max-width: 100%; }
+.sbd-zeile > label { min-width: min(160px, 100%); }

@@ -57,6 +57,7 @@ function anhoeren(pfad) {
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button, .tab').forEach(x => x.classList.remove('aktiv'));
   b.classList.add('aktiv');
+  b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // auf dem Handy scrollt die Leiste mit
   $('#' + b.dataset.tab).classList.add('aktiv');
   const f = laden[b.dataset.tab]; if (f) versuch(f)();
   if (!location.hash.startsWith('#' + b.dataset.tab + '/')) location.hash = b.dataset.tab;
