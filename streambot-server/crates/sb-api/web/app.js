@@ -864,6 +864,8 @@ async function ladeOverlays() {
     ladeOverlays();
   }));
 
+  zeigeGesamtvorschau(pakete, istEinst, NAMEN);
+
   // eigene Seiten: alles außerhalb der mitgelieferten Overlay-Ordner
   const paketOrdner = pakete.map(p => p.name + '/');
   const seiten = dateien.filter(d => /\.html?$/i.test(d.path) && !paketOrdner.some(o => d.path.startsWith(o)));
@@ -883,6 +885,49 @@ async function ladeOverlays() {
     if (!confirm(`„${b.dataset.loesch}“ löschen?`)) return;
     await api('DELETE', 'files?path=' + encodeURIComponent(b.dataset.loesch)); ladeOverlays();
   }));
+}
+
+// Alle installierten Overlays übereinander im Testmodus, damit man sieht, wo was liegt
+function zeigeGesamtvorschau(pakete, istEinst, NAMEN) {
+  const seiten = [];
+  for (const p of pakete) {
+    if (!p.installed || p.name === 'sound-overlay') continue;   // Sounds sind unsichtbar
+    for (const x of (p.pages || []).filter(x => !istEinst(x)))
+      seiten.push({ name: NAMEN[p.name] || p.title || p.name, pfad: p.name + '/' + x });
+  }
+  const box = $('#ov-gesamt');
+  box.hidden = !seiten.length;
+  if (!seiten.length) return;
+  const buehne = $('#ov-buehne');
+  const wahl = $('#ov-gesamt-wahl');
+  wahl.innerHTML = seiten.map((x, i) => `<label class="ov-chip"><input type="checkbox" data-ov="${i}" checked> ${esc(x.name)}</label>`).join('');
+  const skaliere = () => {
+    const t = 'scale(' + (buehne.clientWidth / 1920) + ')';
+    buehne.querySelectorAll('iframe').forEach(f => f.style.transform = t);
+  };
+  if (!zeigeGesamtvorschau.beobachter) {
+    zeigeGesamtvorschau.beobachter = new ResizeObserver(() => zeigeGesamtvorschau.skaliere && zeigeGesamtvorschau.skaliere());
+    zeigeGesamtvorschau.beobachter.observe(buehne);
+  }
+  zeigeGesamtvorschau.skaliere = skaliere;
+  const starten = () => {
+    buehne.innerHTML = '';
+    seiten.forEach((x, i) => {
+      const f = document.createElement('iframe');
+      f.src = overlayUrl(x.pfad) + '&test=1&sound=0';
+      f.title = x.name;
+      f.dataset.ov = i;
+      f.hidden = !wahl.querySelector(`[data-ov="${i}"]`).checked;
+      buehne.appendChild(f);
+    });
+    skaliere();
+    $('#ov-gesamt-los').textContent = '↻ Neu starten';
+  };
+  $('#ov-gesamt-los').onclick = starten;
+  wahl.querySelectorAll('[data-ov]').forEach(c => c.onchange = () => {
+    const f = buehne.querySelector(`iframe[data-ov="${c.dataset.ov}"]`);
+    if (f) f.hidden = !c.checked;
+  });
 }
 
 async function kopieren(text) {

@@ -1,6 +1,6 @@
 // Streamer.bot-Action „Alerts speichern“ für die Einstellseite des Alert-Overlays (follow-alert.html).
-// Liest und schreibt alerts.json, listet die Sounds im Sound-Ordner, nimmt neue Sounds entgegen
-// und kann einen Test-Alert im Overlay auslösen. Beim Speichern legt sie außerdem die Chatnachrichten
+// Liest und schreibt alerts.json, listet die Sounds im Sound-Ordner, nimmt neue Sounds entgegen,
+// speichert eigene Bilder (alerts\<art>\bild.png, rahmen.png) und kann einen Test-Alert im Overlay auslösen. Beim Speichern legt sie außerdem die Chatnachrichten
 // als globale Variablen alertChat_<art> ab – die liest die Action „Alerts Chat“.
 //
 // Einrichten: Action „Alerts speichern“ anlegen (genau dieser Name), Sub-Action
@@ -8,8 +8,9 @@
 // „Compile“ klicken. Die Action braucht keinen Auslöser – die Einstellseite ruft sie über den
 // WebSocket-Server auf.
 //
-// Aus Sicherheitsgründen schreibt die Action nur alerts.json in ORDNER und nur Audiodateien
-// (.mp3, .wav, .ogg) in SOUNDORDNER. Löschen kann sie nichts.
+// Aus Sicherheitsgründen schreibt die Action nur alerts.json in ORDNER, bild.png und rahmen.png in
+// ORDNER\alerts\<art> und nur Audiodateien (.mp3, .wav, .ogg) in SOUNDORDNER. Löschen kann sie nur
+// bild.png und rahmen.png.
 
 using System;
 using System.Collections.Generic;
@@ -28,7 +29,8 @@ public class CPHInline
     // =================================================
 
     private static readonly string[] ENDUNGEN = { ".mp3", ".wav", ".ogg" };
-    private static readonly string[] TYPEN = { "follow", "sub", "resub", "giftsub", "giftbomb", "cheer", "raid" };
+    private static readonly string[] TYPEN = { "follow", "sub", "resub", "giftsub", "giftbomb", "cheer", "raid", "spende" };
+    private static readonly string[] BILDER = { "bild.png", "rahmen.png" };
     private const int MAX_BYTES = 15 * 1024 * 1024;
 
     public bool Execute()
@@ -81,6 +83,30 @@ public class CPHInline
                     Directory.CreateDirectory(SOUNDORDNER);
                     File.WriteAllBytes(Path.Combine(SOUNDORDNER, name), daten);
                     extra = ",\"datei\":" + Str(name) + ",\"sounds\":" + Sounds();
+                    break;
+                }
+
+                case "dateien":
+                    extra = ",\"dateien\":" + Bilder(Arg("alertTyp"));
+                    break;
+
+                case "datei":
+                {
+                    string ordner = BildOrdner(Arg("alertTyp"));
+                    string name = BildDatei(Arg("alertDatei"));
+                    byte[] daten = Convert.FromBase64String(Arg("alertDaten"));
+                    if (daten.Length > MAX_BYTES) throw new Exception("Datei zu groß (max. 15 MB)");
+                    Directory.CreateDirectory(ordner);
+                    File.WriteAllBytes(Path.Combine(ordner, name), daten);
+                    extra = ",\"dateien\":" + Bilder(Arg("alertTyp"));
+                    break;
+                }
+
+                case "loeschen":
+                {
+                    string datei = Path.Combine(BildOrdner(Arg("alertTyp")), BildDatei(Arg("alertDatei")));
+                    if (File.Exists(datei)) File.Delete(datei);
+                    extra = ",\"dateien\":" + Bilder(Arg("alertTyp"));
                     break;
                 }
 
@@ -139,6 +165,34 @@ public class CPHInline
         if (Array.IndexOf(ENDUNGEN, Path.GetExtension(name).ToLowerInvariant()) < 0)
             throw new Exception("Nur .mp3, .wav und .ogg erlaubt");
         return name;
+    }
+
+    // eigene Bilder einer Alert-Art: ORDNER\alerts\<art>
+    private static string BildOrdner(string typ)
+    {
+        if (Array.IndexOf(TYPEN, typ) < 0) throw new Exception("Unbekannte Alert-Art: " + typ);
+        return Path.Combine(ORDNER, "alerts", typ);
+    }
+
+    private static string BildDatei(string name)
+    {
+        if (Array.IndexOf(BILDER, name) < 0) throw new Exception("Dateiname nicht erlaubt: " + name);
+        return name;
+    }
+
+    private static string Bilder(string typ)
+    {
+        string ordner = BildOrdner(typ);
+        var sb = new StringBuilder("[");
+        bool erstes = true;
+        foreach (string name in BILDER)
+        {
+            if (!File.Exists(Path.Combine(ordner, name))) continue;
+            if (!erstes) sb.Append(',');
+            sb.Append(Str(name));
+            erstes = false;
+        }
+        return sb.Append(']').ToString();
     }
 
     private string Sounds()

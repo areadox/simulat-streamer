@@ -113,6 +113,7 @@ const POSITION = { oben: "flex-start", mitte: "center", unten: "flex-end" }[p.ge
 // Liefert ein Promise, das erfüllt wird, wenn der Sound zu Ende ist
 // (true) bzw. sofort, wenn es keinen Sound gibt (false).
 function spieleSound(login) {
+  if (p.get("sound") === "0") return Promise.resolve(false);   // z. B. in der Gesamtvorschau
   const kandidaten = [
     CONFIG.soundOrdner + login + ".mp3",
     CONFIG.soundOrdner + "standard.mp3",
