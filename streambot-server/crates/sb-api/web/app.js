@@ -470,7 +470,7 @@ async function ladeKanalpunkte() {
   info.textContent = 'Lade Belohnungen von Twitch …';
   let rewards, acts;
   try {
-    [rewards, acts] = await Promise.all([op('twitch.rewards'), api('GET', 'actions')]);
+    [rewards, acts] = await Promise.all([op('twitch.rewards'), api('GET', 'actions'), sbdLaden()]);
   } catch (e) {
     liste.innerHTML = '';
     info.innerHTML = /nicht verbunden/.test(e.message)
@@ -502,7 +502,8 @@ async function ladeKanalpunkte() {
           ${sortiert.map(a => `<option value="${a.id}" ${aktiv && aktiv.id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
           <option value="__neu">+ Neue Action anlegen …</option>
         </select>
-        ${verkn.length > 1 ? `<br><small class="hinweis">und ${verkn.length - 1} weitere: ${esc(verkn.slice(1).map(a => a.name).join(', '))}</small>` : ''}</td>
+        ${verkn.length > 1 ? `<br><small class="hinweis">und ${verkn.length - 1} weitere: ${esc(verkn.slice(1).map(a => a.name).join(', '))}</small>` : ''}
+        ${sbdDaten.eintraege.filter(e => e.rewardId === r.id).map(e => `<br><small class="kp-sbd">🔊 Soundboard: ${esc(e.name)}</small>`).join('')}</td>
       <td class="kp-knoepfe">
         ${aktiv ? `<button class="klein" data-kp-oeffnen="${aktiv.id}">Action öffnen</button>` : ''}
         <button class="klein" data-kp-test="${i}" title="So tun, als hätte jemand die Belohnung eingelöst">Testen</button>
@@ -606,6 +607,182 @@ const kpBearbeiten = versuch(async r => {
 });
 $('#kp-neu').onclick = () => kpBearbeiten(null);
 $('#kp-laden').onclick = versuch(ladeKanalpunkte);
+
+// ---------- Soundboard ----------
+const SBD_ORDNER = 'soundboard-overlay';
+const SBD_DATEI = SBD_ORDNER + '/soundboard.json';
+const sbdIstVideo = f => /\.(mp4|webm|mov|m4v)$/i.test(f || '');
+const sbdUrl = pfad => overlayBasis() + SBD_ORDNER + '/' + pfad.split('/').map(encodeURIComponent).join('/');
+let sbdDaten = { eintraege: [] };
+
+async function sbdLaden() {
+  try {
+    const r = await fetch(overlayBasis() + SBD_DATEI + '?v=' + Date.now(), { cache: 'no-store' });
+    sbdDaten = r.ok ? await r.json() : { eintraege: [] };
+  } catch { sbdDaten = { eintraege: [] }; }
+  if (!Array.isArray(sbdDaten.eintraege)) sbdDaten.eintraege = [];
+  return sbdDaten;
+}
+async function sbdSpeichern() {
+  const r = await fetch('api/files?path=' + encodeURIComponent(SBD_DATEI), { method: 'POST', body: JSON.stringify(sbdDaten, null, 2) + '\n' });
+  if (!r.ok) throw new Error('Speichern fehlgeschlagen: ' + (await r.text()));
+}
+const sbdNachricht = (e, extra) => JSON.stringify(Object.assign({
+  areadox: 'soundboard', id: e.id, name: e.name, sound: e.sound || '', bild: e.bild || '', dauer: Number(e.dauer) || 0,
+  lautstaerke: e.lautstaerke == null ? 1 : Number(e.lautstaerke), groesse: Number(e.groesse) || 100, text: e.text || '', user: (ich && ich.name) || '',
+}, extra || {}));
+
+async function ladeSoundboard() {
+  const [pakete] = await Promise.all([api('GET', 'overlays'), sbdLaden()]);
+  const p = pakete.find(x => x.name === SBD_ORDNER);
+  $('#sbd-installieren').hidden = !p || p.installed;
+  const q = ($('#sbd-suche').value || '').toLowerCase();
+  const liste = sbdDaten.eintraege.filter(e => !q || (e.name + ' ' + (e.befehl || '') + ' ' + (e.rewardTitle || '')).toLowerCase().includes(q));
+  $('#sbd-liste').innerHTML = liste.map(e => {
+    const i = sbdDaten.eintraege.indexOf(e);
+    const vorschau = e.bild ? (sbdIstVideo(e.bild) ? `<video src="${esc(sbdUrl(e.bild))}" muted loop autoplay playsinline></video>` : `<img src="${esc(sbdUrl(e.bild))}" alt="">`) : '<span class="sbd-ohne">🔊</span>';
+    const marken = [e.befehl ? `<span class="sbd-marke">💬 !${esc(String(e.befehl).replace(/^!/, ''))}</span>` : '',
+      e.rewardTitle ? `<span class="sbd-marke kp">⭐ ${esc(e.rewardTitle)}</span>` : ''].join('');
+    return `<div class="sbd-kachel ${e.an === false ? 'aus' : ''}">
+      <button class="sbd-spielen" data-sbd-play="${i}" title="Jetzt im Stream abspielen">${vorschau}<span class="sbd-play">▶</span></button>
+      <div class="sbd-name">${esc(e.name)}</div>
+      <div class="sbd-marken">${marken || '<span class="hinweis">nur per Knopf</span>'}</div>
+      <div class="sbd-knoepfe"><button class="klein" data-sbd-edit="${i}">Bearbeiten</button><button class="klein gefahr" data-sbd-del="${i}">✕</button></div>
+    </div>`;
+  }).join('') || '<p class="hinweis">Noch keine Einträge. Klick auf „+ Neuer Eintrag“.</p>';
+  $('#sbd-liste').querySelectorAll('[data-sbd-play]').forEach(b => b.onclick = versuch(async () => {
+    const e = sbdDaten.eintraege[Number(b.dataset.sbdPlay)];
+    await op('core.broadcastJson', { json: sbdNachricht(e) });
+    toast(`„${e.name}“ läuft im Stream`);
+  }));
+  $('#sbd-liste').querySelectorAll('[data-sbd-edit]').forEach(b => b.onclick = () => sbdBearbeiten(sbdDaten.eintraege[Number(b.dataset.sbdEdit)]));
+  $('#sbd-liste').querySelectorAll('[data-sbd-del]').forEach(b => b.onclick = versuch(async () => {
+    const e = sbdDaten.eintraege[Number(b.dataset.sbdDel)];
+    if (!confirm(`„${e.name}“ löschen?`)) return;
+    sbdDaten.eintraege = sbdDaten.eintraege.filter(x => x !== e);
+    await sbdSpeichern();
+    for (const f of [e.sound, e.bild]) {
+      if (f && !sbdDaten.eintraege.some(x => x.sound === f || x.bild === f)) await api('DELETE', 'files?path=' + encodeURIComponent(SBD_ORDNER + '/' + f)).catch(() => {});
+    }
+    ladeSoundboard();
+  }));
+}
+$('#sbd-suche').oninput = () => ladeSoundboard().catch(e => toast(e.message, true));
+$('#sbd-stop').onclick = versuch(async () => { await op('core.broadcastJson', { json: JSON.stringify({ areadox: 'soundboard', aktion: 'stop' }) }); toast('Gestoppt'); });
+$('#sbd-install').onclick = versuch(async () => {
+  await api('POST', 'overlays/' + SBD_ORDNER + '/install');
+  toast('Soundboard installiert'); ladeSoundboard();
+});
+$('#sbd-neu').onclick = () => sbdBearbeiten(null);
+
+function sbdBearbeiten(alt) {
+  const e = Object.assign({ id: 'e' + Date.now().toString(36), name: '', sound: '', bild: '', text: '', lautstaerke: 0.8, groesse: 100, dauer: 0, befehl: '', cooldown: 10, rewardId: '', rewardTitle: '', an: true }, alt || {});
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog sbd-dialog';
+  dlg.innerHTML = `<h2>${alt ? 'Eintrag bearbeiten' : 'Neuer Soundboard-Eintrag'}</h2>
+    <div class="formular">
+      <label>Name <input data-f="name" value="${esc(e.name)}" placeholder="z. B. Airhorn"></label>
+      <div class="sbd-dateien">
+        <div class="sbd-drop" data-art="sound"><b>Sound</b><span data-anzeige="sound"></span><small>MP3, WAV oder OGG hierher ziehen oder klicken</small><input type="file" accept="audio/*" hidden></div>
+        <div class="sbd-drop" data-art="bild"><b>Bild / GIF / Video</b><span data-anzeige="bild"></span><small>PNG, GIF, WEBP, MP4 oder WEBM</small><input type="file" accept="image/*,video/mp4,video/webm" hidden></div>
+      </div>
+      <label>Text unter dem Bild (optional, %user% = wer es ausgelöst hat) <input data-f="text" value="${esc(e.text)}" placeholder="%user% drückt auf die Hupe!"></label>
+      <div class="sbd-zeile">
+        <label>Lautstärke <input type="range" min="0" max="100" data-f="lautstaerke" value="${Math.round((e.lautstaerke ?? 1) * 100)}"></label>
+        <label>Größe % <input type="number" min="20" max="300" step="10" data-f="groesse" value="${e.groesse}"></label>
+        <label>Dauer in Sek. (0 = so lang wie der Sound) <input type="number" min="0" max="120" data-f="dauer" value="${e.dauer}"></label>
+      </div>
+      <div class="sbd-zeile">
+        <label>Chatbefehl (optional) <input data-f="befehl" value="${esc(e.befehl ? '!' + String(e.befehl).replace(/^!/, '') : '')}" placeholder="!airhorn"></label>
+        <label>Abklingzeit Chat (Sek.) <input type="number" min="0" data-f="cooldown" value="${e.cooldown}"></label>
+      </div>
+      <label>Kanalpunkte-Belohnung (optional)
+        <select data-f="reward"><option value="">– keine –</option><option value="__lade" disabled>lade Belohnungen …</option></select></label>
+      <div class="sbd-zeile" data-neu-reward hidden>
+        <label>Name der neuen Belohnung <input data-f="rewardNeuName" value="${esc(e.name)}"></label>
+        <label>Kosten <input type="number" min="1" data-f="rewardNeuKosten" value="500"></label>
+      </div>
+      <label><input type="checkbox" data-f="an" ${e.an !== false ? 'checked' : ''}> eingeschaltet</label>
+    </div>
+    <div class="knoepfe" style="margin-top:12px"><button class="primaer" data-ok>Speichern</button><button data-probe>▶ Im Stream testen</button><button data-zu>Abbrechen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.showModal();
+  const q = s => dlg.querySelector(s);
+  const f = n => q(`[data-f="${n}"]`);
+
+  const zeigeDatei = art => {
+    const v = e[art];
+    q(`[data-anzeige="${art}"]`).innerHTML = v
+      ? (art === 'bild' ? (sbdIstVideo(v) ? `<video src="${esc(sbdUrl(v))}" muted autoplay loop playsinline></video>` : `<img src="${esc(sbdUrl(v))}" alt="">`) : `<audio src="${esc(sbdUrl(v))}" controls></audio>`) + `<button class="klein gefahr" data-weg="${art}">entfernen</button>`
+      : '';
+    const weg = q(`[data-weg="${art}"]`);
+    if (weg) weg.onclick = ev => { ev.stopPropagation(); e[art] = ''; zeigeDatei(art); };
+  };
+  ['sound', 'bild'].forEach(zeigeDatei);
+  dlg.querySelectorAll('.sbd-drop').forEach(z => {
+    const art = z.dataset.art, inp = z.querySelector('input');
+    const hoch = versuch(async datei => {
+      if (!datei) return;
+      const name = datei.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+/, '') || 'datei';
+      const pfad = 'medien/' + Date.now().toString(36) + '-' + name;
+      z.classList.add('laedt');
+      try {
+        const r = await fetch('api/files?path=' + encodeURIComponent(SBD_ORDNER + '/' + pfad), { method: 'POST', body: datei });
+        if (!r.ok) throw new Error(await r.text());
+      } finally { z.classList.remove('laedt'); }
+      e[art] = pfad;
+      if (art === 'sound' && !f('name').value.trim()) f('name').value = datei.name.replace(/\.[^.]+$/, '');
+      zeigeDatei(art);
+    });
+    z.onclick = ev => { if (!ev.target.closest('audio,video,button')) inp.click(); };
+    inp.onchange = () => hoch(inp.files[0]);
+    z.ondragover = ev => { ev.preventDefault(); z.classList.add('drueber'); };
+    z.ondragleave = () => z.classList.remove('drueber');
+    z.ondrop = ev => { ev.preventDefault(); z.classList.remove('drueber'); hoch(ev.dataTransfer.files[0]); };
+  });
+
+  // Belohnungen laden
+  let rewards = [];
+  op('twitch.rewards').then(r => {
+    rewards = r || [];
+    f('reward').innerHTML = `<option value="">– keine –</option>` + rewards.map(x => `<option value="${esc(x.id)}" ${x.id === e.rewardId ? 'selected' : ''}>${esc(x.title)} (${x.cost})</option>`).join('') +
+      (e.rewardId && !rewards.some(x => x.id === e.rewardId) ? `<option value="${esc(e.rewardId)}" selected>${esc(e.rewardTitle || e.rewardId)}</option>` : '') +
+      `<option value="__neu">+ Neue Belohnung anlegen …</option>`;
+  }).catch(err => {
+    f('reward').innerHTML = `<option value="">– keine –</option>` + (e.rewardId ? `<option value="${esc(e.rewardId)}" selected>${esc(e.rewardTitle)}</option>` : '');
+    f('reward').title = err.message;
+  });
+  f('reward').onchange = () => { q('[data-neu-reward]').hidden = f('reward').value !== '__neu'; if (f('reward').value === '__neu' && !f('rewardNeuName').value) f('rewardNeuName').value = f('name').value; };
+
+  const werte = () => ({
+    ...e, name: f('name').value.trim(), text: f('text').value.trim(), lautstaerke: Number(f('lautstaerke').value) / 100,
+    groesse: Number(f('groesse').value) || 100, dauer: Number(f('dauer').value) || 0,
+    befehl: f('befehl').value.trim().replace(/^!+/, '').split(/\s+/)[0] || '', cooldown: Number(f('cooldown').value) || 0, an: f('an').checked,
+  });
+  q('[data-zu]').onclick = () => dlg.close();
+  q('[data-probe]').onclick = versuch(async () => { await op('core.broadcastJson', { json: sbdNachricht(werte()) }); toast('Läuft im Stream'); });
+  q('[data-ok]').onclick = versuch(async () => {
+    const neu = werte();
+    if (!neu.name) throw new Error('Bitte einen Namen eingeben');
+    if (!neu.sound && !neu.bild) throw new Error('Bitte einen Sound oder ein Bild hochladen');
+    if (neu.befehl && sbdDaten.eintraege.some(x => x.id !== neu.id && x.befehl && x.befehl.toLowerCase() === neu.befehl.toLowerCase())) throw new Error(`!${neu.befehl} gibt es schon`);
+    const rw = f('reward').value;
+    if (rw === '__neu') {
+      const r = await op('twitch.createReward', { title: f('rewardNeuName').value.trim() || neu.name, cost: Number(f('rewardNeuKosten').value) || 500, skipQueue: true, enabled: true });
+      neu.rewardId = r.id; neu.rewardTitle = r.title;
+    } else if (rw && rw !== '__lade') {
+      neu.rewardId = rw; neu.rewardTitle = (rewards.find(x => x.id === rw) || {}).title || e.rewardTitle || '';
+    } else { neu.rewardId = ''; neu.rewardTitle = ''; }
+    await sbdLaden();
+    const i = sbdDaten.eintraege.findIndex(x => x.id === neu.id);
+    if (i >= 0) sbdDaten.eintraege[i] = neu; else sbdDaten.eintraege.push(neu);
+    await sbdSpeichern();
+    dlg.close();
+    toast('Gespeichert');
+    ladeSoundboard();
+  });
+}
 
 // ---------- Timer ----------
 async function ladeTimer() {
@@ -785,7 +962,10 @@ const EINSTELLUNGEN = {
   'alert-overlay': () => window.open(overlayUrl('alert-overlay/alerts-einstellungen.html'), '_blank'),
   'werbe-overlay': () => window.open(overlayUrl('werbe-overlay/einstellungen.html'), '_blank'),
   'shoutout-overlay': bekannteBearbeiten,
+  'subathon-overlay': () => window.open(overlayUrl('subathon-overlay/subathon-dock.html'), '_blank'),
+  'soundboard-overlay': () => zumTab('soundboard'),
 };
+const EINST_TEXT = { 'subathon-overlay': '⏱ Steuerung', 'soundboard-overlay': '🔊 Einträge' };
 
 // Shoutout: bekannte Streamer mit eigenem Text und Sound.
 // Gespeichert in shoutout-overlay/bekannte.json ({login: text}) und shoutout-overlay/sounds/<login>.mp3
@@ -979,8 +1159,8 @@ async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
-  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung' };
-  const istEinst = pfad => /einstellungen/i.test(pfad);
+  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard' };
+  const istEinst = pfad => /einstellungen|-dock\.html$/i.test(pfad);
   const seitenName = pfad => pfad.split('/').pop().replace(/\.html?$/i, '');
   $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => {
     const obs = (p.pages || []).filter(x => !istEinst(x));
@@ -995,7 +1175,8 @@ async function ladeOverlays() {
       <p class="ov-text">${esc(p.description)}</p>
       ${links}
       <div class="ov-knoepfe">
-        ${p.installed && hatEinst ? `<button data-einst="${esc(p.name)}" data-seite="${esc(einstSeite || '')}">⚙ Einstellungen</button>` : ''}
+        ${p.installed && hatEinst ? `<button data-einst="${esc(p.name)}" data-seite="${esc(einstSeite || '')}">${EINST_TEXT[p.name] || '⚙ Einstellungen'}</button>` : ''}
+        ${p.installed && p.name === 'subathon-overlay' ? `<button class="klein" data-kopie="${esc(overlayUrl('subathon-overlay/subathon-dock.html'))}" title="In OBS: Docks → Benutzerdefinierte Browser-Docks">Dock-Adresse für OBS</button>` : ''}
         <button data-install="${esc(p.name)}" class="${p.installed ? 'klein leise' : 'primaer'}">${p.installed ? 'Aktualisieren' : 'Installieren'}</button>
       </div>
     </div>`;
@@ -1482,7 +1663,7 @@ $('#gruppe-neu').onclick = versuch(async () => {
   aktuelleGruppe = r.name.trim(); ladeGruppen();
 });
 
-const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
+const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
 
 versuch(async () => { await ladeIch(); await ladeStatus(); })();
 startLog();

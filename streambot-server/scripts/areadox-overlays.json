@@ -130,6 +130,48 @@
           "code": "// Action „Werbung speichern“ für die Einstellseite des Werbe-Overlays.\n// JavaScript-Fassung von werbe-overlay/streamerbot-werbung-speichern.cs.\n//\n// Liest und schreibt werbung.json sowie bild.png / rahmen.png / sound.mp3 in werbung/<id>/\n// und schreibt die Chatnachricht einer Werbung in den Chat, wenn das Overlay sie einblendet.\n// ORDNER ist relativ zum Dateiordner des Servers (STREAMBOT_FILES_DIR).\n// Copyright (C) 2026 areadox – GPL-3.0-or-later\n\nconst ORDNER = 'werbe-overlay';\n\nconst ERLAUBT = ['bild.png', 'rahmen.png', 'sound.mp3'];\nconst MAX_BYTES = 15 * 1024 * 1024;\n\nconst arg = n => (args[n] === undefined || args[n] === null ? '' : String(args[n]));\nconst idOk = id => /^[a-z0-9_-]+$/.test(id || '');\nfunction idOrdner(id) {\n  if (!idOk(id)) throw new Error('Ungültige ID: ' + id);\n  return ORDNER + '/werbung/' + id;\n}\nfunction datei(name) {\n  if (!ERLAUBT.includes(name)) throw new Error('Dateiname nicht erlaubt: ' + name);\n  return name;\n}\nfunction liste(ordner) {\n  const da = CPH.ListFiles(ordner, []);\n  return ERLAUBT.filter(n => da.includes(n));\n}\n\nfunction execute() {\n  const modus = arg('werbungModus');\n  if (modus === 'chat') {\n    // Chatnachricht zur Werbung (kommt vom Overlay beim Einblenden)\n    let text = arg('werbungText').trim();\n    if (text) CPH.SendMessage(text.slice(0, 480), true);\n    return true;   // keine Antwort nötig\n  }\n\n  const antwort = { areadox: 'werbung-antwort', anfrage: arg('werbungAnfrage'), ok: true };\n  try {\n    if (!CPH.DirectoryExists(ORDNER)) throw new Error('Ordner nicht gefunden: ' + ORDNER + ' – bitte im Skript anpassen');\n    switch (modus) {\n      case 'lesen': {\n        antwort.json = CPH.ReadFile(ORDNER + '/werbung.json');\n        const dateien = {};\n        for (const d of CPH.ListDirectories(ORDNER + '/werbung')) dateien[d] = liste(ORDNER + '/werbung/' + d);\n        antwort.dateien = dateien;\n        break;\n      }\n      case 'dateien':\n        antwort.dateien = liste(idOrdner(arg('werbungId')));\n        break;\n      case 'speichern': {\n        const json = arg('werbungJson').trim();\n        if (!json.startsWith('{') || !json.endsWith('}')) throw new Error('Ungültige Daten');\n        CPH.WriteFile(ORDNER + '/werbung.json', json + '\\n');\n        break;\n      }\n      case 'datei': {\n        const d = idOrdner(arg('werbungId'));\n        CPH.WriteFileBase64(d + '/' + datei(arg('werbungDatei')), arg('werbungDaten'), MAX_BYTES);\n        antwort.dateien = liste(d);\n        break;\n      }\n      case 'loeschen': {\n        const d = idOrdner(arg('werbungId'));\n        CPH.DeleteFile(d + '/' + datei(arg('werbungDatei')));\n        antwort.dateien = liste(d);\n        break;\n      }\n      case 'test': {\n        const id = arg('werbungId');\n        if (!idOk(id)) throw new Error('Ungültige ID: ' + id);\n        CPH.WebsocketBroadcastJson(JSON.stringify({ areadox: 'werbung', id, test: true }));\n        break;\n      }\n      case 'umbenennen': {\n        const alt = idOrdner(arg('werbungId'));\n        const neu = idOrdner(arg('werbungNeu'));\n        if (CPH.DirectoryExists(alt)) {\n          if (CPH.DirectoryExists(neu)) throw new Error('Es gibt schon einen Ordner mit dieser ID');\n          CPH.MoveFile(alt, neu);\n        }\n        break;\n      }\n      default:\n        throw new Error('Unbekannter Modus: ' + modus);\n    }\n  } catch (e) {\n    antwort.ok = false;\n    antwort.fehler = String(e.message || e);\n    delete antwort.json; delete antwort.dateien;\n  }\n  CPH.WebsocketBroadcastJson(JSON.stringify(antwort));\n  return true;\n}\n"
         }
       ]
+    },
+    {
+      "id": "11111111-0000-4000-8000-000000000005",
+      "name": "Subathon Bus",
+      "group": "areadox",
+      "enabled": true,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "type": "script",
+          "name": "subathon-bus.js",
+          "code": "// Action „Subathon Bus“ für das Subathon-Overlay.\n// JavaScript-Fassung von SubathonBus.cs aus dem Subathon-Tool.\n// Overlay und Dock rufen diese Action per WebSocket auf (DoAction) und übergeben „payload“\n// (JSON-Text). Die Action schickt es an alle verbundenen Overlays weiter.\n// Copyright (C) 2026 areadox – GPL-3.0-or-later\n\nfunction execute() {\n  const payload = args.payload == null ? '' : String(args.payload);\n  if (!payload.trim()) return false;\n  CPH.WebsocketBroadcastJson(payload);\n  return true;\n}\n"
+        }
+      ]
+    },
+    {
+      "id": "11111111-0000-4000-8000-000000000006",
+      "name": "Soundboard",
+      "group": "areadox",
+      "enabled": true,
+      "triggers": [
+        {
+          "id": "22222222-0000-4000-8000-000000000060",
+          "type": "Twitch.ChatMessage",
+          "filter": {
+            "message": "re:^\\s*!"
+          }
+        },
+        {
+          "id": "22222222-0000-4000-8000-000000000061",
+          "type": "Twitch.RewardRedemption"
+        }
+      ],
+      "subActions": [
+        {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "type": "script",
+          "name": "soundboard.js",
+          "code": "// Action „Soundboard“ für das Soundboard-Overlay.\n// Läuft bei jeder Chatnachricht und jeder Kanalpunkte-Einlösung. Passt ein Eintrag aus\n// soundboard.json (Chatbefehl oder Belohnung), bekommt das Overlay Sound und Bild/GIF/Video.\n// Einträge legst du im Streambot-Server im Tab „Soundboard“ an.\n// ORDNER ist relativ zum Dateiordner des Servers.\n// Copyright (C) 2026 areadox – GPL-3.0-or-later\n\nconst ORDNER = 'soundboard-overlay';\n\nfunction eintraege() {\n  const text = CPH.ReadFile(ORDNER + '/soundboard.json');\n  if (!text) return [];\n  try {\n    const d = JSON.parse(text);\n    return (d.eintraege || []).filter(e => e && e.an !== false);\n  } catch (e) {\n    CPH.LogWarn('Soundboard: soundboard.json ist kaputt: ' + e.message);\n    return [];\n  }\n}\n\nfunction passend(liste) {\n  if (args.triggerType === 'Twitch.RewardRedemption') {\n    const id = String(args.rewardId || '');\n    const name = String(args.rewardName || '').toLowerCase();\n    return liste.find(e => (e.rewardId && e.rewardId === id) || (!e.rewardId && e.rewardTitle && e.rewardTitle.toLowerCase() === name));\n  }\n  if (args.triggerType === 'Twitch.ChatMessage') {\n    const wort = String(args.message || '').trim().split(/\\s+/)[0].toLowerCase();\n    if (!wort.startsWith('!')) return null;\n    return liste.find(e => e.befehl && ('!' + String(e.befehl).replace(/^!/, '').toLowerCase()) === wort);\n  }\n  return null;\n}\n\nfunction execute() {\n  const e = passend(eintraege());\n  if (!e) return true;\n  // Abklingzeit pro Eintrag (nur für Chatbefehle; Kanalpunkte regelt Twitch selbst)\n  if (args.triggerType === 'Twitch.ChatMessage' && Number(e.cooldown) > 0) {\n    const key = 'soundboard.zuletzt.' + e.id;\n    const zuletzt = Number(CPH.GetGlobalVar(key, false) || 0);\n    if (Date.now() - zuletzt < Number(e.cooldown) * 1000) return true;\n    CPH.SetGlobalVar(key, Date.now(), false);\n  }\n  CPH.WebsocketBroadcastJson(JSON.stringify({\n    areadox: 'soundboard', id: e.id, name: e.name, sound: e.sound || '', bild: e.bild || '',\n    dauer: Number(e.dauer) || 0, lautstaerke: e.lautstaerke == null ? 1 : Number(e.lautstaerke),\n    groesse: Number(e.groesse) || 100, text: e.text || '', user: args.user || '',\n  }));\n  CPH.LogInfo('Soundboard: ' + e.name + (args.user ? ' (von ' + args.user + ')' : ''));\n  return true;\n}\n"
+        }
+      ]
     }
   ],
   "commands": [

@@ -15,6 +15,7 @@
     <button data-tab="actions">Actions</button>
     <button data-tab="befehle">Befehle</button>
     <button data-tab="kanalpunkte">Kanalpunkte</button>
+    <button data-tab="soundboard">Soundboard</button>
     <button data-tab="timer">Timer</button>
     <button data-tab="community">Community</button>
     <button data-tab="globals">Variablen</button>
@@ -156,6 +157,19 @@
     <table class="tabelle kp-tabelle"><thead><tr><th></th><th>Belohnung</th><th>Kosten</th><th>Status</th><th>Beim Einlösen starten</th><th></th></tr></thead><tbody id="kp-liste"></tbody></table>
     <p class="hinweis">Wähle rechts eine Action, dann läuft sie bei jeder Einlösung. In der Action stehen dir u. a. <code>%user%</code>, <code>%rewardName%</code>, <code>%rewardCost%</code> und <code>%rawInput%</code> (eingegebener Text) zur Verfügung.
       Belohnungen aus dem Twitch-Dashboard kannst du verknüpfen, ändern aber nur dort. Hier angelegte Belohnungen kannst du hier und per Action ändern, pausieren und abschalten.</p>
+  </section>
+
+  <!-- Soundboard -->
+  <section id="soundboard" class="tab">
+    <div id="sbd-installieren" class="ue-hinweis" hidden>Das Soundboard-Overlay ist noch nicht installiert. <button id="sbd-install" class="primaer">Jetzt installieren</button></div>
+    <div class="knoepfe">
+      <button id="sbd-neu" class="primaer">+ Neuer Eintrag</button>
+      <button id="sbd-stop">■ Alles stoppen</button>
+      <input id="sbd-suche" placeholder="Suchen …">
+    </div>
+    <div id="sbd-liste" class="sbd-raster"></div>
+    <p class="hinweis">Jeder Eintrag spielt einen Sound und zeigt auf Wunsch ein Bild, GIF oder Video im Stream. Auslösen per <b>▶</b>, per Chatbefehl oder per Kanalpunkte-Belohnung.
+      Wo die Bilder erscheinen, legst du im Tab <i>Overlays</i> unter „Alle Overlays zusammen“ fest.</p>
   </section>
 
   <!-- Timer -->

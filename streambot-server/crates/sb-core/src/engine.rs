@@ -114,7 +114,15 @@ fn trigger_matches(t: &Trigger, ev: &Event) -> bool {
     }
     t.filter.iter().all(|(k, want)| {
         let have = ev.args.get(k).map(value_to_text).unwrap_or_default();
-        value_to_text(want).eq_ignore_ascii_case(&have)
+        let want = value_to_text(want);
+        // „re:…“ = regulärer Ausdruck (ohne Groß-/Kleinschreibung), z. B. „re:^!“ für Befehle
+        if let Some(muster) = want.strip_prefix("re:") {
+            return regex::RegexBuilder::new(muster)
+                .case_insensitive(true)
+                .build()
+                .is_ok_and(|r| r.is_match(&have));
+        }
+        want.eq_ignore_ascii_case(&have)
     })
 }
 

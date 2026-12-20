@@ -39,6 +39,18 @@ const data = {
       id: '11111111-0000-4000-8000-000000000004', name: 'Werbung speichern', group: 'areadox', enabled: true,
       triggers: [], subActions: script('000000000004', 'werbung-speichern.js'),
     },
+    {
+      id: '11111111-0000-4000-8000-000000000005', name: 'Subathon Bus', group: 'areadox', enabled: true,
+      triggers: [], subActions: script('000000000005', 'subathon-bus.js'),
+    },
+    {
+      id: '11111111-0000-4000-8000-000000000006', name: 'Soundboard', group: 'areadox', enabled: true,
+      triggers: [
+        { id: '22222222-0000-4000-8000-000000000060', type: 'Twitch.ChatMessage', filter: { message: 're:^\\s*!' } },
+        { id: '22222222-0000-4000-8000-000000000061', type: 'Twitch.RewardRedemption' },
+      ],
+      subActions: script('000000000006', 'soundboard.js'),
+    },
   ],
   commands: [
     {
