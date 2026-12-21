@@ -972,7 +972,7 @@ function msZieleZeigen() {
   $('#ms-ziele').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { msCfg.ziele.splice(Number(b.dataset.del), 1); msZieleZeigen(); });
 }
 
-const MS_PLUGIN_URL = 'https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-windows.zip';
+const MS_PLUGIN_URL = 'https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-setup.exe';
 
 function msObs() {
   const host = location.hostname;
@@ -983,7 +983,7 @@ function msObs() {
   $('#ms-obs').innerHTML = `<h3>So richtest du OBS ein (einmalig)</h3>
     <div id="ms-plugin" class="ms-zeile"></div>
     <ol>
-      <li><a class="knopf primaer" href="${MS_PLUGIN_URL}" target="_blank" rel="noopener">OBS-Plugin herunterladen</a> (Windows). OBS beenden, den Inhalt der ZIP nach <code>C:\\ProgramData\\obs-studio\\plugins\\</code> entpacken und OBS wieder starten.</li>
+      <li><a class="knopf primaer" href="${MS_PLUGIN_URL}" target="_blank" rel="noopener">OBS-Plugin herunterladen</a> (Windows-Installer). OBS schließen, die Datei ausführen und OBS wieder starten. Windows fragt beim ersten Mal evtl. nach („Weitere Informationen → Trotzdem ausführen“), weil der Installer nicht signiert ist.</li>
       <li>OBS muss mit dem Server verbunden sein (Übersicht → OBS). Dann hier oben <b>Speichern</b>: der Server schickt dem Plugin Adresse, Passwort und die Anzahl der Tonspuren. In OBS musst du am Plugin nichts einstellen.</li>
       <li><b>Bearbeiten → Erweiterte Audioeigenschaften:</b> bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
       <li>Das Bild kommt vom Encoder aus <b>Einstellungen → Ausgabe → Streaming</b> (Encoder, Bitrate, Keyframe-Intervall 2 s). Den kannst du wie gewohnt einstellen.</li>

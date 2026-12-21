@@ -32,10 +32,20 @@ jobs:
           Get-ChildItem -Recurse -Filter *.pdb | Remove-Item
           Compress-Archive -Path * -DestinationPath "$env:GITHUB_WORKSPACE/streambot-multistream-windows.zip" -Force
 
+      - name: Installer bauen
+        working-directory: obs-plugin/installer
+        run: |
+          $Version = (Get-Content ../buildspec.json -Raw | ConvertFrom-Json).version
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DVersion=$Version" "/DQuelle=$PWD\..\release\RelWithDebInfo" streambot-multistream.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup fehlgeschlagen" }
+          Move-Item streambot-multistream-setup.exe "$env:GITHUB_WORKSPACE/streambot-multistream-setup.exe" -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: streambot-multistream-windows
-          path: streambot-multistream-windows.zip
+          path: |
+            streambot-multistream-windows.zip
+            streambot-multistream-setup.exe
 
       - name: Als Release bereitstellen
         if: github.ref == 'refs/heads/main'
@@ -44,6 +54,6 @@ jobs:
         run: |
           gh release view obs-plugin *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create obs-plugin --target $env:GITHUB_SHA --title "Streambot Multistream (OBS-Plugin)" --notes "Windows-Plugin für den Multistream über den Streambot-Server. Installation: siehe obs-plugin/README.md"
+            gh release create obs-plugin --target $env:GITHUB_SHA --title "Streambot Multistream (OBS-Plugin)" --notes "Windows-Plugin für den Multistream über den Streambot-Server. Installation: streambot-multistream-setup.exe ausführen (oder ZIP von Hand entpacken, siehe obs-plugin/README.md)"
           }
-          gh release upload obs-plugin streambot-multistream-windows.zip --clobber
+          gh release upload obs-plugin streambot-multistream-setup.exe streambot-multistream-windows.zip --clobber

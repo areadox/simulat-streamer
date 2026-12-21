@@ -301,7 +301,7 @@ const Wiki = (() => {
       <ol>
         <li>Tab <i>Multistream</i>: bei jedem Ziel den <b>Stream-Key</b> eintragen und die <b>Tonspur</b> wählen. Twitch, YouTube und Kick sind vorbereitet. Prüfe bei Kick die Server-Adresse im Kick-Dashboard.</li>
         <li><b>Multistream eingeschaltet</b> anhaken und speichern.</li>
-        <li>Unten im Tab das <b>OBS-Plugin herunterladen</b> und nach <code>C:\\ProgramData\\obs-studio\\plugins\\</code> entpacken, OBS neu starten. Wenn OBS mit dem Server verbunden ist, im Tab noch einmal speichern: das Plugin bekommt Adresse und Tonspuren vom Server. In OBS unter <i>Bearbeiten → Erweiterte Audioeigenschaften</i> festlegen, welche Quelle auf welcher Spur liegt.</li>
+        <li>Unten im Tab das <b>OBS-Plugin herunterladen</b> (Installer), bei geschlossenem OBS ausführen und OBS neu starten. Wenn OBS mit dem Server verbunden ist, im Tab noch einmal speichern: das Plugin bekommt Adresse und Tonspuren vom Server. In OBS unter <i>Bearbeiten → Erweiterte Audioeigenschaften</i> festlegen, welche Quelle auf welcher Spur liegt.</li>
         <li>Oben im Tab <b>Multistream starten</b> (oder in OBS: <i>Werkzeuge → Streambot Multistream starten/stoppen</i>, Hotkey, oder zusammen mit „Stream starten“, wenn angehakt). Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
         <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> (bzw. <i>Multistream beenden</i>) anlegen.</li>
       </ol>
