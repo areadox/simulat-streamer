@@ -933,6 +933,7 @@ async function ladeMultistream() {
   $('#ms-an').checked = msCfg.an;
   $('#ms-port').value = msCfg.port;
   $('#ms-latenz').value = msCfg.latenz;
+  $('#ms-host').value = msCfg.obsHost || (/^(localhost|127\.)/.test(location.hostname) ? '' : location.hostname);
   $('#ms-mitstream').checked = !!msCfg.mitStream;
   $('#ms-pass').value = '';
   $('#ms-pass').placeholder = msCfg.passphraseGesetzt ? 'gespeichert (leer lassen = behalten)' : '';
@@ -976,7 +977,7 @@ function msZieleZeigen() {
 const MS_PLUGIN_URL = 'https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-setup.exe';
 
 function msObs() {
-  const host = location.hostname;
+  const host = $('#ms-host').value.trim() || location.hostname;
   const port = $('#ms-port').value || msCfg.port;
   const lat = Number($('#ms-latenz').value || msCfg.latenz) * 1000;
   const pass = $('#ms-pass').value || (msCfg.passphraseGesetzt ? 'DEIN-SRT-PASSWORT' : '');
@@ -998,14 +999,14 @@ function msObs() {
     </details>
     <details><summary>Adresse zum Nachschauen</summary>
       <p>Das Plugin verbindet sich mit <code class="ms-url">${esc(url)}</code> <button class="klein" id="ms-url-kopie">kopieren</button></p>
-      <p class="hinweis">Wenn OBS den Server unter einem anderen Namen erreicht als dein Browser, öffne diese Seite einmal über diese Adresse und speichere.</p>
+      <p class="hinweis">Die Adresse stellst du oben bei „Server-Adresse für OBS“ ein (IP der VM, so wie der OBS-PC sie erreicht).</p>
     </details>
     <p class="hinweis">Die Aufnahme bleibt frei und du kannst wie gewohnt aufnehmen.</p>
     <p class="hinweis">Läuft der Server bei dir zu Hause, geht jeder Stream einzeln über deine Leitung raus. Rechne mit Bitrate × Anzahl der Ziele an Upload. Der SRT-Port (UDP) muss in Docker freigegeben sein (siehe Hilfe).</p>`;
   $('#ms-url-kopie').onclick = versuch(async () => { await kopieren(url); toast('Adresse kopiert'); });
   $('#ms-dock-kopie').onclick = versuch(async () => { await kopieren(dockUrl); toast('Dock-Adresse kopiert'); });
 }
-['#ms-port', '#ms-latenz', '#ms-pass'].forEach(s => $(s).oninput = () => msCfg && msObs());
+['#ms-host', '#ms-port', '#ms-latenz', '#ms-pass'].forEach(s => $(s).oninput = () => msCfg && msObs());
 
 async function msPluginZeigen() {
   const el = $('#ms-plugin');
@@ -1062,7 +1063,7 @@ async function msStatus() {
 
 $('#ms-ziel-neu').onclick = () => { msCfg.ziele.push({ id: uuid(), name: '', plattform: 'eigen', url: '', key: '', tonspur: 1, an: true }); msZieleZeigen(); };
 $('#ms-speichern').onclick = versuch(async () => {
-  const body = { ...msCfg, an: $('#ms-an').checked, port: Number($('#ms-port').value), latenz: Number($('#ms-latenz').value), passphrase: $('#ms-pass').value, obsHost: location.hostname, mitStream: $('#ms-mitstream').checked };
+  const body = { ...msCfg, an: $('#ms-an').checked, port: Number($('#ms-port').value), latenz: Number($('#ms-latenz').value), passphrase: $('#ms-pass').value, obsHost: $('#ms-host').value.trim() || location.hostname, mitStream: $('#ms-mitstream').checked };
   if (body.an && body.ziele.some(z => z.an && !z.key && !z.keyGesetzt && !/^srt:/.test(z.url))) {
     if (!confirm('Bei mindestens einem eingeschalteten Ziel fehlt der Stream-Key. Trotzdem speichern?')) return;
   }
