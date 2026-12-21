@@ -989,12 +989,12 @@ function msObs() {
     <ol>
       <li><a class="knopf primaer" href="${MS_PLUGIN_URL}" target="_blank" rel="noopener">OBS-Plugin herunterladen</a> (Windows-Installer). OBS schließen, die Datei ausführen und OBS wieder starten. Windows fragt beim ersten Mal evtl. nach („Weitere Informationen → Trotzdem ausführen“), weil der Installer nicht signiert ist.</li>
       <li>OBS muss mit dem Server verbunden sein (Übersicht → OBS). Dann hier oben <b>Speichern</b>: der Server schickt dem Plugin Adresse, Passwort und die Anzahl der Tonspuren. In OBS musst du am Plugin nichts einstellen.</li>
-      <li><b>Bearbeiten → Erweiterte Audioeigenschaften:</b> bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
-      <li>Das Bild kommt vom Encoder aus <b>Einstellungen → Ausgabe → Streaming</b> (Encoder, Bitrate, Keyframe-Intervall 2 s). Den kannst du wie gewohnt einstellen.</li>
+      <li><b>Tonspuren:</b> im Dock unter Einstellungen (oder in OBS unter Bearbeiten → Erweiterte Audioeigenschaften) bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
+      <li>Mit welchen Werten das Bild gesendet wird, stellst du oben unter <b>Übertragung</b> ein: wie „Stream“ in OBS, automatisch nach Plattform oder eigene Werte.</li>
       <li>Starten und stoppen: oben mit <b>Multistream starten</b>, in OBS im Menü <b>Werkzeuge → Streambot Multistream starten/stoppen</b>, per Hotkey (OBS-Einstellungen → Hotkeys) oder per Stream Deck (Action mit <i>Funktion aufrufen → Multistream starten</i>). Mit dem Haken oben startet es auch zusammen mit „Stream starten“.</li>
     </ol>
     <h3>Dock in OBS</h3>
-    <p>Das Plugin bringt ein eigenes Dock mit: in OBS <b>Docks → Streambot Multistream</b> anhaken. Es zeigt Live-Zeit, Bitrate, Tonspuren, jedes Ziel mit Zustand und hat einen Start/Stopp-Knopf.</p>
+    <p>Das Plugin bringt ein eigenes Dock mit: in OBS <b>Docks → Streambot Multistream</b> anhaken. Reiter <b>Info</b>: Live-Zeit, Bitrate, jedes Ziel mit Zustand, Start/Stopp- und Test-Knopf. Reiter <b>Einstellungen</b>: Verbindung, Bildwerte, „auch aufnehmen“ und die Häkchen-Tabelle, welche Quelle auf welcher Tonspur liegt.</p>
     <details><summary>Dasselbe als Browser-Dock (z. B. für einen zweiten Rechner)</summary>
       <p>In OBS: <b>Docks → Benutzerdefinierte Browser-Docks</b> und diese Adresse eintragen: <code class="ms-url">${esc(dockUrl)}</code> <button class="klein" id="ms-dock-kopie">kopieren</button></p>
     </details>

@@ -485,3 +485,5 @@ main { max-width: 1840px; margin: 0 auto; }
 .ms-vorschau[hidden] { display: none; }
 .ms-modus { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .ms-vinfo { margin-top: 8px; line-height: 1.5; }
+.ms-modus label { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.ms-modus input[type="radio"] { width: auto; margin: 0; }
