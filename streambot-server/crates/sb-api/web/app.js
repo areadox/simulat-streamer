@@ -1074,6 +1074,7 @@ $('#ms-neustart').onclick = versuch(async () => { await op('multistream.restart'
 
 // ---------- Titel, Spiel, Tags (alle Plattformen) ----------
 let siDaten = null, siSuche = null, siYtTimer = null;
+const KICK_REDIRECT = 'https://localhost/streambot-kick';
 async function siLaden() {
   siDaten = await op('streaminfo.get');
   let { titel, spiel, tags } = siDaten;
@@ -1096,7 +1097,8 @@ function siZieleZeigen() {
 }
 function siKontenZeigen() {
   const yt = siDaten.youtube, k = siDaten.kick;
-  const redirect = location.origin + '/';
+  // Kick verlangt eine https-Adresse. Die Seite muss nicht laden: die Adresse mit dem Code wird danach hier eingefügt.
+  const redirect = KICK_REDIRECT;
   const status = x => x.verbunden ? msMarke('live', 'verbunden') + (x.name ? ' als <b>' + esc(x.name) + '</b>' : '') : msMarke('aus', 'nicht verbunden');
   let ytAnm = '';
   if (yt.anmeldung && yt.anmeldung.code) ytAnm = `<p>Öffne <a href="${esc(yt.anmeldung.url)}" target="_blank" rel="noopener">${esc(yt.anmeldung.url)}</a> und gib diesen Code ein:</p><p class="ms-code">${esc(yt.anmeldung.code)}</p><p class="hinweis">Diese Seite merkt automatisch, wenn du fertig bist.</p>`;
@@ -1117,13 +1119,13 @@ function siKontenZeigen() {
     </div>
     <div class="ms-konto"><h4>Kick ${status(k)}</h4>
       ${k.clientGesetzt ? `<div class="knoepfe">${k.verbunden ? '<button data-si-ab="kick">Trennen</button>' : ''}<button class="primaer" id="si-kick-an">${k.verbunden ? 'Neu verbinden' : 'Mit Kick verbinden'}</button></div>
-        <p class="hinweis">Falls Kick nach der Anmeldung eine Seite zeigt, die nicht lädt: Adresse aus der Adresszeile kopieren und hier einfügen.</p>
+        <p class="hinweis">Nach der Anmeldung bei Kick landet der Browser auf einer Seite, die nicht lädt („localhost“). Das ist richtig so: <b>die ganze Adresse oben aus der Adresszeile kopieren</b> und hier einfügen.</p>
         <div class="sbd-zeile"><label>Adresse nach der Anmeldung <input id="si-kick-url" placeholder="${esc(redirect)}?code=…"></label></div><button id="si-kick-fertig">Anmeldung abschließen</button>` : ''}
       <details ${k.clientGesetzt ? '' : 'open'}><summary>Zugang einrichten (einmalig)</summary>
         <ol>
           <li>Auf kick.com: <b>Einstellungen → Developer → Create App</b>.</li>
-          <li>Redirect URL: <code>${esc(redirect)}</code> <button class="klein" id="si-kick-redirect">kopieren</button></li>
-          <li>Berechtigungen: <i>Read user information</i>, <i>Read channel information</i>, <i>Update channel information</i>.</li>
+          <li>Weiterleitungs-URL: <code>${esc(redirect)}</code> <button class="klein" id="si-kick-redirect">kopieren</button></li>
+          <li>Scopes: <i>Benutzerinformationen lesen</i>, <i>Kanal-Informationen lesen</i> und <i>Kanal-Informationen aktualisieren</i>. Webhooks bleiben aus.</li>
           <li>Client-ID und Client-Secret hier eintragen:</li>
         </ol>
         <div class="sbd-zeile"><label>Client-ID <input id="si-kick-id" value="${esc(k.clientId || '')}"></label><label>Client-Secret <input type="password" id="si-kick-secret" placeholder="${k.clientGesetzt ? 'gespeichert' : ''}" autocomplete="new-password"></label></div>
@@ -1155,7 +1157,8 @@ function siKontenZeigen() {
   });
   if ($('#si-kick-an')) $('#si-kick-an').onclick = versuch(async () => {
     const r = await op('streaminfo.kickAnmelden', { redirect });
-    location.href = r.url;
+    window.open(r.url, '_blank', 'noopener');
+    setTimeout(() => $('#si-kick-url') && $('#si-kick-url').focus(), 300);
   });
   if ($('#si-kick-fertig')) $('#si-kick-fertig').onclick = versuch(async () => {
     const r = await op('streaminfo.kickCode', { url: $('#si-kick-url').value.trim() });
