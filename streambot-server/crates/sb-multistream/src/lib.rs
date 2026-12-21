@@ -1,4 +1,5 @@
-//! Multistream: OBS schickt einen Stream (SRT, MPEG-TS) mit mehreren Tonspuren an den Server,
+//! Multistream: OBS schickt einen Stream (SRT, MPEG-TS) mit mehreren Tonspuren an den Server
+//! (eigenes OBS-Plugin „Streambot Multistream“ im Repo-Ordner obs-plugin/),
 //! der ihn ohne neu zu kodieren an Twitch, YouTube, Kick usw. weiterleitet. Pro Ziel wird
 //! eine Tonspur gewählt (z. B. YouTube ohne Musik).
 //!
@@ -66,6 +67,12 @@ pub struct Einstellungen {
     pub latenz: u32,
     #[serde(default)]
     pub ziele: Vec<Ziel>,
+    /// Rechnername/IP des Servers aus Sicht von OBS (merkt sich der Tab beim Speichern)
+    #[serde(default)]
+    pub obs_host: String,
+    /// Plugin startet und stoppt zusammen mit „Stream starten“ in OBS
+    #[serde(default)]
+    pub mit_stream: bool,
 }
 
 fn neue_id() -> String {
@@ -95,6 +102,8 @@ impl Default for Einstellungen {
             passphrase: String::new(),
             latenz: standard_latenz(),
             ziele: Vec::new(),
+            obs_host: String::new(),
+            mit_stream: false,
         }
     }
 }
@@ -126,12 +135,7 @@ pub struct Multistream {
     core: CoreRef,
     zustand: Mutex<Zustand>,
     neu: watch::Sender<u64>,
-    /// OBS-Profil vor dem Start, um es nach dem Stopp zurückzustellen
-    vorher: Mutex<Option<String>>,
 }
-
-/// Name des OBS-Profils, das der Tab zum Herunterladen anbietet.
-pub const OBS_PROFIL: &str = "Streambot Multistream";
 
 fn ffmpeg_bin() -> String {
     std::env::var("STREAMBOT_FFMPEG").unwrap_or_else(|_| "ffmpeg".into())
@@ -447,21 +451,15 @@ pub fn srt_adresse(c: &Einstellungen, host: &str) -> String {
     u
 }
 
-/// basic.ini eines OBS-Profils: Ausgabe „Erweitert“, Aufnahme als benutzerdefinierte
-/// FFmpeg-Ausgabe an die SRT-Adresse, Tonspuren 1 und 2.
-pub fn obs_profil(c: &Einstellungen, host: &str) -> String {
-    let url = srt_adresse(c, host);
-    format!(
-        "[General]\r\nName={OBS_PROFIL}\r\n\r\n\
-[Output]\r\nMode=Advanced\r\n\r\n\
-[AdvOut]\r\nRecType=FFmpeg\r\nFFOutputToFile=false\r\nFFURL={url}\r\n\
-FFFormat=mpegts\r\nFFFormatMimeType=video/MP2T\r\nFFExtension=ts\r\nFFMCustom=\r\n\
-FFVBitrate=6000\r\nFFVGOPSize=60\r\nFFRescale=false\r\nFFIgnoreCompat=false\r\n\
-FFVEncoder=libx264\r\nFFVEncoderId=27\r\nFFVCustom=preset=veryfast\r\n\
-FFABitrate=160\r\nFFAudioMixes=3\r\nFFAEncoder=aac\r\nFFAEncoderId=86018\r\nFFACustom=\r\n\
-Track1Name=Live (mit Musik)\r\nTrack2Name=VOD (ohne Musik)\r\n\r\n\
-[Video]\r\nBaseCX=1920\r\nBaseCY=1080\r\nOutputCX=1920\r\nOutputCY=1080\r\nFPSType=0\r\nFPSCommon=30\r\n"
-    )
+/// So viele Tonspuren muss OBS schicken: die höchste, die ein aktives Ziel braucht.
+fn benoetigte_spuren(c: &Einstellungen) -> u32 {
+    c.ziele
+        .iter()
+        .filter(|z| z.an)
+        .map(|z| z.tonspur.max(z.vodspur))
+        .max()
+        .unwrap_or(1)
+        .clamp(1, 6)
 }
 
 /// Einstellungen für die Oberfläche: Stream-Keys werden nicht zurückgegeben.
@@ -484,7 +482,6 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         core: core.clone(),
         zustand: Mutex::new(Zustand::default()),
         neu: tx,
-        vorher: Mutex::new(None),
     });
     m.veroeffentlichen();
     core.spawn_task(m.clone().laufen());
@@ -540,9 +537,21 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                         z.vodspur = 0;
                     }
                 }
+                let host = neu.obs_host.trim().to_string();
+                if host.contains(['/', '?', '#', ' ', '&', '\n']) {
+                    bail!("Ungültiger Rechnername");
+                }
+                neu.obs_host = host;
                 me.core.store.set_setting(SETTINGS_KEY, &neu)?;
                 me.neu.send_modify(|n| *n += 1);
-                Ok(ohne_keys(&neu))
+                // Plugin gleich mit einstellen, falls OBS verbunden ist
+                let plugin = match me.plugin_einstellen().await {
+                    Ok(()) => "eingestellt".to_string(),
+                    Err(e) => e.to_string(),
+                };
+                let mut v = ohne_keys(&neu);
+                v["plugin"] = json!(plugin);
+                Ok(v)
             }
         },
     );
@@ -569,23 +578,17 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     );
     let me = m.clone();
     core.register_op(
-        "multistream.obsProfil",
-        "Fertiges OBS-Profil (basic.ini) für den Multistream. {host}",
-        move |_, v| {
+        "multistream.plugin",
+        "Zustand des OBS-Plugins „Streambot Multistream“.",
+        move |_, _| {
             let me = me.clone();
-            async move {
-                let host = v["host"].as_str().unwrap_or("").trim().to_string();
-                if host.is_empty() || host.contains(['/', '?', '#', ' ', '\n']) {
-                    bail!("Ungültiger Rechnername");
-                }
-                Ok(json!({ "ordner": "Streambot_Multistream", "ini": obs_profil(&me.einstellungen(), &host) }))
-            }
+            async move { Ok(me.plugin_status().await) }
         },
     );
     let me = m.clone();
     core.register_op(
         "multistream.start",
-        "Multistream starten: OBS wechselt ins Profil „Streambot Multistream“ (falls vorhanden) und startet dessen Ausgabe.",
+        "Multistream starten: das OBS-Plugin „Streambot Multistream“ verbindet sich mit dem Server.",
         move |_, _| {
             let me = me.clone();
             async move { me.obs_start().await }
@@ -594,7 +597,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let me = m.clone();
     core.register_op(
         "multistream.stop",
-        "Multistream beenden und das vorherige OBS-Profil wieder einstellen.",
+        "Multistream beenden: das OBS-Plugin trennt die Verbindung.",
         move |_, _| {
             let me = me.clone();
             async move { me.obs_stop().await }
@@ -621,59 +624,73 @@ impl Multistream {
             })
     }
 
-    async fn aufnahme_aktiv(&self) -> bool {
-        self.obs("GetRecordStatus", json!({}))
+    /// Anfrage an das eigene OBS-Plugin (obs-websocket CallVendorRequest, Vendor „streambot“).
+    async fn plugin(&self, typ: &str, daten: Value) -> Result<Value> {
+        match self
+            .obs(
+                "CallVendorRequest",
+                json!({ "vendorName": "streambot", "requestType": typ, "requestData": daten }),
+            )
             .await
-            .ok()
-            .and_then(|v| v["outputActive"].as_bool())
-            .unwrap_or(false)
+        {
+            Ok(v) => Ok(v["responseData"].clone()),
+            Err(e) => {
+                let t = e.to_string();
+                if t.to_lowercase().contains("vendor") {
+                    bail!(
+                        "Das OBS-Plugin „Streambot Multistream“ ist nicht installiert (Anleitung im Tab Multistream)"
+                    )
+                }
+                Err(e)
+            }
+        }
+    }
+
+    async fn plugin_einstellen(&self) -> Result<()> {
+        let c = self.einstellungen();
+        if c.obs_host.is_empty() {
+            bail!("Bitte den Tab Multistream einmal speichern");
+        }
+        self.plugin(
+            "einstellen",
+            json!({
+                "url": srt_adresse(&c, &c.obs_host),
+                "spuren": benoetigte_spuren(&c),
+                "mitStream": c.mit_stream,
+            }),
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn plugin_status(&self) -> Value {
+        match self.plugin("status", json!({})).await {
+            Ok(mut v) => {
+                v["installiert"] = json!(true);
+                v["spurenNoetig"] = json!(benoetigte_spuren(&self.einstellungen()));
+                v
+            }
+            Err(e) => json!({ "installiert": false, "fehler": e.to_string() }),
+        }
     }
 
     async fn obs_start(&self) -> Result<Value> {
         if !self.einstellungen().an {
             bail!("Multistream ist im Tab ausgeschaltet");
         }
-        if self.aufnahme_aktiv().await {
-            return Ok(json!({ "ok": true, "hinweis": "läuft schon" }));
-        }
-        let liste = self.obs("GetProfileList", json!({})).await?;
-        let aktuell = liste["currentProfileName"]
-            .as_str()
-            .unwrap_or("")
-            .to_string();
-        let gibt_es = liste["profiles"]
-            .as_array()
-            .is_some_and(|p| p.iter().any(|x| x.as_str() == Some(OBS_PROFIL)));
-        let mut hinweis = String::new();
-        if gibt_es && aktuell != OBS_PROFIL {
-            self.obs("SetCurrentProfile", json!({ "profileName": OBS_PROFIL }))
-                .await?;
-            *self.vorher.lock() = Some(aktuell);
-            tokio::time::sleep(Duration::from_millis(800)).await;
-        } else if !gibt_es {
-            hinweis = format!(
-                "OBS-Profil „{OBS_PROFIL}“ nicht gefunden, starte die Aufnahme-Ausgabe im Profil „{aktuell}“"
+        self.plugin_einstellen().await?;
+        let r = self.plugin("start", json!({})).await?;
+        if r["ok"].as_bool() != Some(true) {
+            bail!(
+                "OBS-Plugin: {}",
+                r["fehler"].as_str().unwrap_or("Start fehlgeschlagen")
             );
         }
-        self.obs("StartRecord", json!({})).await?;
-        Ok(json!({ "ok": true, "hinweis": hinweis }))
+        Ok(json!({ "ok": true }))
     }
 
     async fn obs_stop(&self) -> Result<Value> {
-        if self.aufnahme_aktiv().await {
-            self.obs("StopRecord", json!({})).await?;
-        }
-        let vorher = self.vorher.lock().take();
-        if let Some(p) = vorher {
-            for _ in 0..20 {
-                if !self.aufnahme_aktiv().await {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(500)).await;
-            }
-            self.obs("SetCurrentProfile", json!({ "profileName": p }))
-                .await?;
-        }
+        self.plugin("stop", json!({})).await?;
         Ok(json!({ "ok": true }))
     }
 }
@@ -681,6 +698,19 @@ impl Multistream {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spuren_zaehlen() {
+        let mut c: Einstellungen = serde_json::from_value(json!({})).unwrap();
+        assert_eq!(benoetigte_spuren(&c), 1);
+        c.ziele = serde_json::from_value(json!([
+            { "tonspur": 2, "an": true },
+            { "tonspur": 1, "vodspur": 3, "an": true },
+            { "tonspur": 5, "an": false }
+        ]))
+        .unwrap();
+        assert_eq!(benoetigte_spuren(&c), 3);
+    }
 
     #[test]
     fn url_und_schwaerzen() {
