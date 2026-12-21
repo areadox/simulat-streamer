@@ -485,6 +485,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     });
     m.veroeffentlichen();
     core.spawn_task(m.clone().laufen());
+    core.spawn_task(m.clone().melden());
 
     let me = m.clone();
     core.register_op(
@@ -683,6 +684,39 @@ impl Multistream {
         )
         .await?;
         Ok(())
+    }
+
+    /// Meldet dem OBS-Plugin alle 2 s den Zustand der Ziele (für sein Dock in OBS).
+    async fn melden(self: Arc<Self>) {
+        loop {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            let c = self.einstellungen();
+            if !c.an {
+                continue;
+            }
+            let st = self.zustand.lock().clone();
+            let ziele: Vec<Value> = c
+                .ziele
+                .iter()
+                .filter(|z| z.an)
+                .map(|z| {
+                    let s = st.ziele.iter().find(|x| x.id == z.id);
+                    json!({
+                        "name": if z.name.is_empty() { &z.plattform } else { &z.name },
+                        "tonspur": z.tonspur,
+                        "vodspur": z.vodspur,
+                        "zustand": s.map(|x| x.zustand.as_str()).unwrap_or("wartet"),
+                        "fehler": s.map(|x| x.fehler.as_str()).unwrap_or(""),
+                    })
+                })
+                .collect();
+            let _ = self
+                .plugin(
+                    "melden",
+                    json!({ "eingang": st.eingang, "tonspuren": st.tonspuren, "ziele": ziele }),
+                )
+                .await;
+        }
     }
 
     async fn plugin_status(&self) -> Value {

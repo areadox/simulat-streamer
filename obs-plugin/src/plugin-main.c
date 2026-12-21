@@ -27,7 +27,9 @@ with this program. If not, see <https://www.gnu.org/licenses/>
 #include <obs-frontend-api.h>
 #include <util/platform.h>
 #include <util/dstr.h>
+#include <util/threading.h>
 #include <plugin-support.h>
+#include "streambot.h"
 #include "obs-websocket-api.h"
 
 OBS_DECLARE_MODULE()
@@ -51,10 +53,17 @@ static obs_hotkey_pair_id hotkeys = OBS_INVALID_HOTKEY_PAIR_ID;
 static obs_websocket_vendor vendor = NULL;
 static char letzter_fehler[512] = "";
 static bool beendet = false;
+static volatile uint64_t start_zeit = 0;
+/* Zustand der Ziele, den der Server meldet (Vendor-Anfrage „melden“) */
+static char *server_json = NULL;
+static uint64_t server_zeit = 0;
+static pthread_mutex_t sperre;
 
 static void fehler_setzen(const char *text)
 {
+	pthread_mutex_lock(&sperre);
 	snprintf(letzter_fehler, sizeof(letzter_fehler), "%s", text ? text : "");
+	pthread_mutex_unlock(&sperre);
 	if (text && *text)
 		obs_log(LOG_WARNING, "%s", text);
 }
@@ -173,9 +182,17 @@ static obs_encoder_t *video_encoder_holen(void)
 	return e;
 }
 
+static void bei_start(void *data, calldata_t *cd)
+{
+	UNUSED_PARAMETER(data);
+	UNUSED_PARAMETER(cd);
+	start_zeit = os_gettime_ns();
+}
+
 static void bei_stopp(void *data, calldata_t *cd)
 {
 	UNUSED_PARAMETER(data);
+	start_zeit = 0;
 	long long code = calldata_int(cd, "code");
 	if (code != OBS_OUTPUT_SUCCESS) {
 		const char *err = ausgabe ? obs_output_get_last_error(ausgabe) : NULL;
@@ -242,6 +259,7 @@ static bool starten(void)
 		obs_output_set_audio_encoder(ausgabe, audio_enc[i], (size_t)i);
 	obs_output_set_reconnect_settings(ausgabe, 20, 3);
 	signal_handler_connect(obs_output_get_signal_handler(ausgabe), "stop", bei_stopp, NULL);
+	signal_handler_connect(obs_output_get_signal_handler(ausgabe), "start", bei_start, NULL);
 
 	if (!obs_output_start(ausgabe)) {
 		const char *err = obs_output_get_last_error(ausgabe);
@@ -250,6 +268,7 @@ static bool starten(void)
 		fehler_setzen(t.array);
 		dstr_free(&t);
 		signal_handler_disconnect(obs_output_get_signal_handler(ausgabe), "stop", bei_stopp, NULL);
+		signal_handler_disconnect(obs_output_get_signal_handler(ausgabe), "start", bei_start, NULL);
 		aufraeumen();
 		return false;
 	}
@@ -261,6 +280,64 @@ static void stoppen(void)
 {
 	if (aktiv())
 		obs_output_stop(ausgabe);
+}
+
+/* ---------- Für das Dock ---------- */
+
+bool sb_ms_aktiv(void)
+{
+	return aktiv();
+}
+
+bool sb_ms_verbindet(void)
+{
+	return ausgabe && obs_output_reconnecting(ausgabe);
+}
+
+bool sb_ms_eingestellt(void)
+{
+	return cfg_url && *cfg_url;
+}
+
+int sb_ms_spuren(void)
+{
+	return cfg_spuren;
+}
+
+uint64_t sb_ms_bytes(void)
+{
+	return aktiv() ? obs_output_get_total_bytes(ausgabe) : 0;
+}
+
+uint64_t sb_ms_seit(void)
+{
+	return aktiv() ? start_zeit : 0;
+}
+
+void sb_ms_fehler(char *puffer, size_t laenge)
+{
+	pthread_mutex_lock(&sperre);
+	snprintf(puffer, laenge, "%s", letzter_fehler);
+	pthread_mutex_unlock(&sperre);
+}
+
+void sb_ms_server(char *puffer, size_t laenge, uint64_t *zeit_ns)
+{
+	pthread_mutex_lock(&sperre);
+	snprintf(puffer, laenge, "%s", server_json ? server_json : "");
+	if (zeit_ns)
+		*zeit_ns = server_zeit;
+	pthread_mutex_unlock(&sperre);
+}
+
+bool sb_ms_starten(void)
+{
+	return starten();
+}
+
+void sb_ms_stoppen(void)
+{
+	stoppen();
 }
 
 /* Start/Stopp immer im UI-Thread von OBS ausführen */
@@ -389,6 +466,18 @@ static void ws_status(obs_data_t *req, obs_data_t *res, void *p)
 	obs_data_set_string(res, "fehler", letzter_fehler);
 }
 
+static void ws_melden(obs_data_t *req, obs_data_t *res, void *p)
+{
+	UNUSED_PARAMETER(p);
+	const char *json = obs_data_get_json(req);
+	pthread_mutex_lock(&sperre);
+	bfree(server_json);
+	server_json = bstrdup(json ? json : "");
+	server_zeit = os_gettime_ns();
+	pthread_mutex_unlock(&sperre);
+	obs_data_set_bool(res, "ok", true);
+}
+
 static void ws_start(obs_data_t *req, obs_data_t *res, void *p)
 {
 	UNUSED_PARAMETER(req);
@@ -409,6 +498,7 @@ static void ws_stop(obs_data_t *req, obs_data_t *res, void *p)
 
 bool obs_module_load(void)
 {
+	pthread_mutex_init(&sperre, NULL);
 	einstellungen_laden();
 	obs_frontend_add_event_callback(bei_ereignis, NULL);
 	obs_frontend_add_tools_menu_item("Streambot Multistream starten/stoppen", menue_umschalten, NULL);
@@ -417,6 +507,7 @@ bool obs_module_load(void)
 						    hotkey_stop, NULL, NULL);
 	if (cfg_hotkey_start || cfg_hotkey_stop)
 		obs_hotkey_pair_load(hotkeys, cfg_hotkey_start, cfg_hotkey_stop);
+	sb_dock_anlegen();
 	obs_log(LOG_INFO, "Streambot Multistream geladen (Version %s)", PLUGIN_VERSION);
 	return true;
 }
@@ -432,6 +523,7 @@ void obs_module_post_load(void)
 	obs_websocket_vendor_register_request(vendor, "status", ws_status, NULL);
 	obs_websocket_vendor_register_request(vendor, "start", ws_start, NULL);
 	obs_websocket_vendor_register_request(vendor, "stop", ws_stop, NULL);
+	obs_websocket_vendor_register_request(vendor, "melden", ws_melden, NULL);
 }
 
 void obs_module_unload(void)
@@ -445,6 +537,9 @@ void obs_module_unload(void)
 	obs_data_array_release(cfg_hotkey_start);
 	obs_data_array_release(cfg_hotkey_stop);
 	cfg_hotkey_start = cfg_hotkey_stop = NULL;
+	bfree(server_json);
+	server_json = NULL;
+	pthread_mutex_destroy(&sperre);
 }
 
 const char *obs_module_name(void)
