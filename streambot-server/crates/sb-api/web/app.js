@@ -990,9 +990,11 @@ function msObs() {
       <li>Das Bild kommt vom Encoder aus <b>Einstellungen → Ausgabe → Streaming</b> (Encoder, Bitrate, Keyframe-Intervall 2 s). Den kannst du wie gewohnt einstellen.</li>
       <li>Starten und stoppen: oben mit <b>Multistream starten</b>, in OBS im Menü <b>Werkzeuge → Streambot Multistream starten/stoppen</b>, per Hotkey (OBS-Einstellungen → Hotkeys) oder per Stream Deck (Action mit <i>Funktion aufrufen → Multistream starten</i>). Mit dem Haken oben startet es auch zusammen mit „Stream starten“.</li>
     </ol>
-    <h3>Dock in OBS (Zustand und Start-Knopf)</h3>
-    <p>In OBS: <b>Docks → Benutzerdefinierte Browser-Docks</b>, Name z. B. <i>Multistream</i>, und diese Adresse eintragen: <code class="ms-url">${esc(dockUrl)}</code> <button class="klein" id="ms-dock-kopie">kopieren</button></p>
-    <p class="hinweis">Das Dock zeigt, ob du live bist und wie lange, die Tonspuren, jedes Ziel mit Zustand und das Plugin. Zum Stoppen zweimal klicken, damit nichts aus Versehen endet.</p>
+    <h3>Dock in OBS</h3>
+    <p>Das Plugin bringt ein eigenes Dock mit: in OBS <b>Docks → Streambot Multistream</b> anhaken. Es zeigt Live-Zeit, Bitrate, Tonspuren, jedes Ziel mit Zustand und hat einen Start/Stopp-Knopf.</p>
+    <details><summary>Dasselbe als Browser-Dock (z. B. für einen zweiten Rechner)</summary>
+      <p>In OBS: <b>Docks → Benutzerdefinierte Browser-Docks</b> und diese Adresse eintragen: <code class="ms-url">${esc(dockUrl)}</code> <button class="klein" id="ms-dock-kopie">kopieren</button></p>
+    </details>
     <details><summary>Adresse zum Nachschauen</summary>
       <p>Das Plugin verbindet sich mit <code class="ms-url">${esc(url)}</code> <button class="klein" id="ms-url-kopie">kopieren</button></p>
       <p class="hinweis">Wenn OBS den Server unter einem anderen Namen erreicht als dein Browser, öffne diese Seite einmal über diese Adresse und speichere.</p>

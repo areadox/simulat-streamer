@@ -29,7 +29,9 @@ Voraussetzung: OBS 31 oder neuer, obs-websocket eingeschaltet und mit dem Server
 - **Bild:** Das Plugin benutzt den Video-Encoder aus OBS → Einstellungen → Ausgabe → Streaming
   (Encoder, Bitrate, Keyframe-Intervall). Läuft der normale OBS-Stream gleichzeitig, wird nur
   einmal kodiert.
-- **Starten/Stoppen:** im Streambot-Tab Multistream, im Menü Werkzeuge, per Hotkey
+- **Dock:** OBS → Docks → „Streambot Multistream“. Zeigt Live-Zeit, Bitrate, Tonspuren und den
+  Zustand jedes Ziels (meldet der Server alle 2 Sekunden) und hat einen Start/Stopp-Knopf.
+- **Starten/Stoppen:** im Dock, im Streambot-Tab Multistream, im Menü Werkzeuge, per Hotkey
   (Einstellungen → Hotkeys → „Streambot Multistream starten/stoppen“) oder automatisch mit
   „Stream starten“, wenn das im Tab angehakt ist.
 - Bricht die Verbindung ab, verbindet das Plugin bis zu 20 Mal neu.
@@ -46,6 +48,7 @@ Vendor `streambot`, Aufruf mit `CallVendorRequest`:
 | `start` | – | `{ok, fehler}` |
 | `stop` | – | `{ok}` |
 | `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
+| `melden` | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok}` (für das Dock) |
 
 ## Bauen
 
