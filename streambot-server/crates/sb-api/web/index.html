@@ -183,6 +183,18 @@
   <!-- Multistream -->
   <section id="multistream" class="tab">
     <div id="ms-status" class="ms-status"></div>
+    <h3>Titel, Spiel und Tags</h3>
+    <div class="formular ms-info">
+      <label>Titel <input id="si-titel" maxlength="140" placeholder="Worum geht es heute?"></label>
+      <div class="sbd-zeile">
+        <label>Spiel / Kategorie <input id="si-spiel" list="si-spiele" placeholder="z. B. Minecraft oder Just Chatting" autocomplete="off"><datalist id="si-spiele"></datalist></label>
+        <label>Tags (mit Komma getrennt, höchstens 10) <input id="si-tags" placeholder="Deutsch, Chill, Community"></label>
+      </div>
+      <div class="ms-info-ziele" id="si-ziele"></div>
+      <div class="knoepfe"><button id="si-setzen" class="primaer">Für alle übernehmen</button><button id="si-twitch">Von Twitch holen</button></div>
+      <div id="si-ergebnis"></div>
+    </div>
+    <details class="ms-konten" id="si-konten"><summary>YouTube und Kick verbinden</summary><div id="si-konten-inhalt"></div></details>
     <h3>Ziele</h3>
     <p class="hinweis">Pro Plattform Server-Adresse und Stream-Key eintragen und wählen, welche OBS-Tonspur dort ankommt, z. B. YouTube Spur 2 ohne Musik.</p>
     <table class="tabelle ms-ziele"><thead><tr><th>An</th><th>Name</th><th>Plattform</th><th>Server</th><th>Stream-Key</th><th>Tonspur</th><th>VOD-Spur</th><th></th></tr></thead><tbody id="ms-ziele"></tbody></table>

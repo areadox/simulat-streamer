@@ -472,3 +472,12 @@ main { max-width: 1840px; margin: 0 auto; }
 .ab-liste { display: grid; gap: 6px; margin-top: 6px; }
 .ab-zeile { display: flex; gap: 6px; align-items: center; }
 .ab-zeile input:not([type=checkbox]) { flex: 1; min-width: 0; }
+.ms-info-ziele { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0; }
+.ms-konten { margin: 10px 0 16px; padding: 10px 14px; border: 1px solid var(--rand, #333); border-radius: 10px; }
+.ms-konten summary { cursor: pointer; font-weight: 600; }
+.ms-konto { margin: 12px 0; padding-top: 10px; border-top: 1px solid var(--rand, #333); }
+.ms-konto:first-of-type { border-top: 0; }
+.ms-code { font-size: 1.6em; font-weight: 700; letter-spacing: 3px; font-family: monospace; }
+.ms-pegel { font-family: monospace; letter-spacing: 1px; }
+.ms-ergebnis div { margin: 2px 0; }
+.ms-marke.test { background: rgba(0,200,230,.18); color: #22d3ee; }

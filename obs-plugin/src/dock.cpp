@@ -268,15 +268,15 @@ void aktualisieren(Dock *d)
 	d->test->setVisible(test);
 	if (test)
 		d->test->setText(test_html(meldung));
-	QString titel;
+	QString streamtitel;
 	if (meldung) {
 		const QString t = QString::fromUtf8(obs_data_get_string(meldung, "titel")).toHtmlEscaped();
 		const QString s = QString::fromUtf8(obs_data_get_string(meldung, "spiel")).toHtmlEscaped();
 		if (!t.isEmpty() || !s.isEmpty())
-			titel = QString("<b>%1</b><br><span style='color:#8d93a5'>%2</span>").arg(t, s);
+			streamtitel = QString("<b>%1</b><br><span style='color:#8d93a5'>%2</span>").arg(t, s);
 	}
-	d->titel->setText(titel);
-	d->titel->setVisible(!titel.isEmpty());
+	d->titel->setText(streamtitel);
+	d->titel->setVisible(!streamtitel.isEmpty());
 	obs_data_release(meldung);
 
 	char f[512];

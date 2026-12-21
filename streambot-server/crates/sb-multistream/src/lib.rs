@@ -401,7 +401,8 @@ impl Multistream {
         }
         let mut filter = String::new();
         let mut cmd = Command::new(ffmpeg_bin());
-        cmd.args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
+        // die Messwerte von ebur128 (framelog=verbose) erscheinen nur mit -loglevel verbose
+        cmd.args(["-hide_banner", "-nostats", "-loglevel", "verbose", "-i"])
             .arg(format!(
                 "udp://127.0.0.1:{port}?fifo_size=200000&overrun_nonfatal=1&timeout=10000000"
             ));
@@ -529,7 +530,11 @@ pub fn srt_adresse(c: &Einstellungen, host: &str) -> String {
 /// „[Parsed_ebur128_1 @ 0x…] t: 1.2 TARGET:-23 LUFS M: -31.4 S: …“ → (Spur 1, -31.4)
 fn pegel_zeile(z: &str) -> Option<(usize, f64)> {
     let i = z.find("Parsed_ebur128_")? + "Parsed_ebur128_".len();
-    let spur: usize = z[i..].split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()?;
+    let spur: usize = z[i..]
+        .split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()?;
     let m = z.find(" M:")? + 3;
     let wert: f64 = z[m..].split_whitespace().next()?.parse().ok()?;
     Some((spur, wert))
@@ -785,7 +790,10 @@ impl Multistream {
             let pegel: Vec<Value> = st
                 .pegel
                 .iter()
-                .map(|p| p.map(|v| json!({ "value": v })).unwrap_or_else(|| json!({})))
+                .map(|p| {
+                    p.map(|v| json!({ "value": v }))
+                        .unwrap_or_else(|| json!({}))
+                })
                 .collect();
             let ziele: Vec<Value> = c
                 .ziele
@@ -850,7 +858,9 @@ mod tests {
     #[test]
     fn pegel_lesen() {
         assert_eq!(
-            pegel_zeile("[Parsed_ebur128_1 @ 0x55d] t: 1.2      TARGET:-23 LUFS    M: -31.4 S:-120.7     I: -31.5 LUFS"),
+            pegel_zeile(
+                "[Parsed_ebur128_1 @ 0x55d] t: 1.2      TARGET:-23 LUFS    M: -31.4 S:-120.7     I: -31.5 LUFS"
+            ),
             Some((1, -31.4))
         );
         assert_eq!(

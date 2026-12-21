@@ -98,7 +98,14 @@ pub fn tags_lesen(v: Option<&Value>) -> Vec<String> {
 pub fn youtube_kategorie(spiel: &str) -> &'static str {
     let s = spiel.trim().to_lowercase();
     if s.is_empty()
-        || ["just chatting", "talk shows & podcasts", "irl", "music", "art"].contains(&s.as_str())
+        || [
+            "just chatting",
+            "talk shows & podcasts",
+            "irl",
+            "music",
+            "art",
+        ]
+        .contains(&s.as_str())
     {
         "22"
     } else {
@@ -123,7 +130,10 @@ impl StreamInfo {
     }
 
     async fn json(&self, r: reqwest::RequestBuilder, was: &str) -> Result<Value> {
-        let r = r.send().await.with_context(|| format!("{was}: keine Verbindung"))?;
+        let r = r
+            .send()
+            .await
+            .with_context(|| format!("{was}: keine Verbindung"))?;
         let status = r.status();
         let text = r.text().await.unwrap_or_default();
         let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
@@ -200,10 +210,7 @@ impl StreamInfo {
                     continue;
                 }
                 Some("access_denied") => bail!("Anmeldung abgelehnt"),
-                Some(e) => bail!(
-                    "YouTube: {}",
-                    v["error_description"].as_str().unwrap_or(e)
-                ),
+                Some(e) => bail!("YouTube: {}", v["error_description"].as_str().unwrap_or(e)),
                 None => {}
             }
             let access = p(&v, "access_token");
@@ -286,11 +293,19 @@ impl StreamInfo {
                 .await?;
             let ids: Vec<String> = v["items"]
                 .as_array()
-                .map(|a| a.iter().filter_map(|x| x["id"].as_str().map(String::from)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x["id"].as_str().map(String::from))
+                        .collect()
+                })
                 .unwrap_or_default();
             if !ids.is_empty() {
                 // geplant: nur den nächsten
-                return Ok(if status == "active" { ids } else { ids.into_iter().take(1).collect() });
+                return Ok(if status == "active" {
+                    ids
+                } else {
+                    ids.into_iter().take(1).collect()
+                });
             }
         }
         Ok(Vec::new())
@@ -395,7 +410,9 @@ impl StreamInfo {
         let token = self.daten().kick.access_token;
         let name = self
             .json(
-                self.http.get(format!("{KICK_API}/v1/users")).bearer_auth(&token),
+                self.http
+                    .get(format!("{KICK_API}/v1/users"))
+                    .bearer_auth(&token),
                 "Kick-Benutzer",
             )
             .await
@@ -469,7 +486,11 @@ impl StreamInfo {
             let liste = v["data"].as_array().cloned().unwrap_or_default();
             let treffer = liste
                 .iter()
-                .find(|c| c["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(&d.spiel)))
+                .find(|c| {
+                    c["name"]
+                        .as_str()
+                        .is_some_and(|n| n.eq_ignore_ascii_case(&d.spiel))
+                })
                 .or_else(|| liste.first());
             match treffer.and_then(|c| c["id"].as_u64()) {
                 Some(id) => body["category_id"] = json!(id),
@@ -495,19 +516,17 @@ impl StreamInfo {
         let will = |p: &str| alle || plattformen.iter().any(|x| x == p);
         let mut out = json!({});
         if will("twitch") {
-            out["twitch"] = json!(
-                match self
-                    .core
-                    .call_op(
-                        "twitch.updateChannel",
-                        json!({ "title": d.titel, "game": d.spiel, "tags": d.tags }),
-                    )
-                    .await
-                {
-                    Ok(_) => "ok".to_string(),
-                    Err(e) => e.to_string(),
-                }
-            );
+            out["twitch"] = json!(match self
+                .core
+                .call_op(
+                    "twitch.updateChannel",
+                    json!({ "title": d.titel, "game": d.spiel, "tags": d.tags }),
+                )
+                .await
+            {
+                Ok(_) => "ok".to_string(),
+                Err(e) => e.to_string(),
+            });
         }
         if will("youtube") && !d.youtube.refresh_token.is_empty() {
             out["youtube"] = json!(match self.yt_setzen(&d).await {
@@ -665,7 +684,8 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
                 let (mut code, mut state) = (p(&v, "code"), p(&v, "state"));
                 let url = p(&v, "url");
                 if !url.is_empty() {
-                    let u = reqwest::Url::parse(&url).map_err(|_| anyhow!("Das ist keine Adresse"))?;
+                    let u =
+                        reqwest::Url::parse(&url).map_err(|_| anyhow!("Das ist keine Adresse"))?;
                     for (k, w) in u.query_pairs() {
                         match k.as_ref() {
                             "code" => code = w.to_string(),
@@ -690,7 +710,11 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
             async move {
                 let pl = p(&v, "plattform");
                 me.aendern(|d| {
-                    let k = if pl == "youtube" { &mut d.youtube } else { &mut d.kick };
+                    let k = if pl == "youtube" {
+                        &mut d.youtube
+                    } else {
+                        &mut d.kick
+                    };
                     k.access_token.clear();
                     k.refresh_token.clear();
                     k.ablauf = 0;

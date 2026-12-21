@@ -183,7 +183,9 @@ fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
                 let (title, game) = (p(&v, "title"), p(&v, "game"));
                 let tags: Option<Vec<String>> = match v.get("tags") {
                     Some(Value::Array(a)) => Some(a.iter().map(value_to_text).collect()),
-                    Some(Value::String(s)) => Some(s.split(',').map(|x| x.trim().to_string()).collect()),
+                    Some(Value::String(s)) => {
+                        Some(s.split(',').map(|x| x.trim().to_string()).collect())
+                    }
                     _ => None,
                 };
                 t.update_channel(Some(&title), Some(&game), tags.as_deref())

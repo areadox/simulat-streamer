@@ -918,7 +918,7 @@ const MS_PLATTFORMEN = {
   eigen: { name: 'Eigene', url: '', hilfe: 'rtmp://, rtmps:// oder srt://' },
 };
 let msCfg = null, msTimer = null;
-const msZustand = { aus: ['aus', 'aus'], wartet: ['wartet', 'wartet auf OBS'], verbindet: ['verbindet', 'verbindet …'], live: ['an', 'live'], fehler: ['fehler', 'Fehler'] };
+const msZustand = { test: ['test', 'Test'], aus: ['aus', 'aus'], wartet: ['wartet', 'wartet auf OBS'], verbindet: ['verbindet', 'verbindet …'], live: ['an', 'live'], fehler: ['fehler', 'Fehler'] };
 const msMarke = (z, text) => `<span class="ms-marke ${esc((msZustand[z] || ['aus'])[0])}">${esc(text || (msZustand[z] || [, z])[1])}</span>`;
 
 async function ladeMultistream() {
@@ -938,6 +938,7 @@ async function ladeMultistream() {
   $('#ms-pass').placeholder = msCfg.passphraseGesetzt ? 'gespeichert (leer lassen = behalten)' : '';
   msZieleZeigen();
   msObs();
+  siLaden().catch(e => toast(e.message, true));
   await msStatus();
   clearInterval(msTimer);
   msTimer = setInterval(() => { if ($('#multistream').classList.contains('aktiv')) msStatus().catch(() => {}); else clearInterval(msTimer); }, 3000);
@@ -1036,14 +1037,21 @@ async function msStatus() {
   if (!st.ffmpeg) text = msMarke('fehler', 'FFmpeg fehlt') + ' Im Docker-Image ist FFmpeg ab diesem Update dabei. Ohne Docker: <code>apt install ffmpeg</code>.';
   else if (st.eingang === 'aus') text = msMarke('aus') + ' Multistream ist aus oder hat keine Ziele.';
   else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte mit dem Knopf rechts oder in OBS.';
+  else if (st.eingang === 'test') text = msMarke('test', 'Test von OBS') + ` Kommt an: ${esc(st.video || '?')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}. Es wird nichts an die Plattformen gesendet.`
+    + '<div class="ms-pegel">' + (st.pegel || []).map((p, i) => {
+      const stumm = p == null || p < -60, stufen = p == null ? 0 : Math.max(0, Math.min(20, Math.round((p + 60) / 2.5)));
+      return `<div>Spur ${i + 1}: <span style="color:${stumm ? '#888' : '#4ade80'}">${'▮'.repeat(stufen)}${'▯'.repeat(20 - stufen)}</span> ${stumm ? 'stumm' : p.toFixed(1) + ' LUFS'}</div>`;
+    }).join('') + '</div>';
   else if (st.eingang === 'live') text = msMarke('live') + ` OBS sendet seit ${esc(seit)} · ${esc(st.video || '')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}`;
   else text = msMarke('fehler') + ' ' + esc(st.fehler);
   const warn = st.eingang === 'live' && msCfg && msCfg.ziele.some(z => z.an && Math.max(z.tonspur, z.plattform === 'twitch' ? z.vodspur || 0 : 0) > st.tonspuren)
     ? `<p class="ms-warn">OBS schickt nur ${st.tonspuren} Tonspur(en), ein Ziel will eine höhere. Bitte unten speichern, während OBS verbunden ist, und den Multistream neu starten.</p>` : '';
   const knopf = st.eingang === 'live' ? '<button id="ms-stopp" class="gefahr">■ Multistream stoppen</button>'
-    : st.eingang === 'wartet' ? '<button id="ms-start" class="primaer">▶ Multistream starten</button>' : '';
+    : st.eingang === 'test' ? '<button id="ms-stopp">■ Test beenden</button>'
+    : st.eingang === 'wartet' ? '<span><button id="ms-test" title="Bild und Ton nur bis zum Server schicken, nicht an die Plattformen">Test</button> <button id="ms-start" class="primaer">▶ Multistream starten</button></span>' : '';
   $('#ms-status').innerHTML = `<div class="ms-zeile"><span><b>Eingang:</b> ${text}</span>${knopf}</div>${warn}`;
   if ($('#ms-start')) $('#ms-start').onclick = versuch(() => msStartStopp(true));
+  if ($('#ms-test')) $('#ms-test').onclick = versuch(async () => { await op('multistream.start', { test: true }); toast('Test startet …'); setTimeout(() => msStatus().catch(() => {}), 2500); });
   if ($('#ms-stopp')) $('#ms-stopp').onclick = versuch(() => msStartStopp(false));
   msPluginZeigen().catch(() => {});
   for (const z of st.ziele || []) {
@@ -1063,6 +1071,130 @@ $('#ms-speichern').onclick = versuch(async () => {
   ladeMultistream();
 });
 $('#ms-neustart').onclick = versuch(async () => { await op('multistream.restart'); toast('Wird neu verbunden'); setTimeout(() => msStatus().catch(() => {}), 1000); });
+
+// ---------- Titel, Spiel, Tags (alle Plattformen) ----------
+let siDaten = null, siSuche = null, siYtTimer = null;
+async function siLaden() {
+  siDaten = await op('streaminfo.get');
+  let { titel, spiel, tags } = siDaten;
+  if (!titel && !spiel) {
+    const t = await op('twitch.getChannel').catch(() => null);
+    if (t) { titel = t.title || ''; spiel = t.game || ''; tags = t.tags || []; }
+  }
+  $('#si-titel').value = titel || '';
+  $('#si-spiel').value = spiel || '';
+  $('#si-tags').value = (tags || []).join(', ');
+  siZieleZeigen();
+  siKontenZeigen();
+}
+function siZieleZeigen() {
+  const yt = siDaten.youtube, k = siDaten.kick;
+  const box = (id, name, an, hinweis) => `<label title="${esc(hinweis)}"><input type="checkbox" data-si="${id}" ${an ? 'checked' : 'disabled'}> ${name}${an ? '' : ' <small class="hinweis">(nicht verbunden)</small>'}</label>`;
+  $('#si-ziele').innerHTML = box('twitch', 'Twitch', true, 'über die Twitch-Anmeldung in der Übersicht')
+    + box('youtube', 'YouTube' + (yt.name ? ' (' + esc(yt.name) + ')' : ''), yt.verbunden, 'unten „YouTube und Kick verbinden“')
+    + box('kick', 'Kick' + (k.name ? ' (' + esc(k.name) + ')' : ''), k.verbunden, 'unten „YouTube und Kick verbinden“');
+}
+function siKontenZeigen() {
+  const yt = siDaten.youtube, k = siDaten.kick;
+  const redirect = location.origin + '/';
+  const status = x => x.verbunden ? msMarke('live', 'verbunden') + (x.name ? ' als <b>' + esc(x.name) + '</b>' : '') : msMarke('aus', 'nicht verbunden');
+  let ytAnm = '';
+  if (yt.anmeldung && yt.anmeldung.code) ytAnm = `<p>Öffne <a href="${esc(yt.anmeldung.url)}" target="_blank" rel="noopener">${esc(yt.anmeldung.url)}</a> und gib diesen Code ein:</p><p class="ms-code">${esc(yt.anmeldung.code)}</p><p class="hinweis">Diese Seite merkt automatisch, wenn du fertig bist.</p>`;
+  else if (yt.anmeldung && yt.anmeldung.fehler) ytAnm = `<p class="ms-warn">${esc(yt.anmeldung.fehler)}</p>`;
+  $('#si-konten-inhalt').innerHTML = `
+    <div class="ms-konto"><h4>YouTube ${status(yt)}</h4>
+      ${yt.clientGesetzt ? `<div class="knoepfe">${yt.verbunden ? '<button data-si-ab="youtube">Trennen</button>' : ''}<button class="primaer" id="si-yt-an">${yt.verbunden ? 'Neu verbinden' : 'Mit YouTube verbinden'}</button></div>${ytAnm}` : ''}
+      <details ${yt.clientGesetzt ? '' : 'open'}><summary>Zugang einrichten (einmalig)</summary>
+        <ol>
+          <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a>: ein Projekt anlegen (Name egal).</li>
+          <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> aktivieren.</li>
+          <li><b>Google Auth Platform</b> einrichten: Zielgruppe <i>Extern</i>, dich selbst als Testnutzer eintragen. Danach auf <b>App veröffentlichen</b> („In Produktion“), sonst läuft die Anmeldung nach 7 Tagen ab. Die Warnung „nicht überprüft“ bei der Anmeldung ist dann normal.</li>
+          <li><b>Clients → Client erstellen</b>, Typ <b>Fernseher und Geräte mit begrenzter Eingabe</b>. Client-ID und Client-Secret hier eintragen:</li>
+        </ol>
+        <div class="sbd-zeile"><label>Client-ID <input id="si-yt-id" value="${esc(yt.clientId || '')}"></label><label>Client-Secret <input type="password" id="si-yt-secret" placeholder="${yt.clientGesetzt ? 'gespeichert' : ''}" autocomplete="new-password"></label></div>
+        <button id="si-yt-speichern">Speichern</button>
+      </details>
+    </div>
+    <div class="ms-konto"><h4>Kick ${status(k)}</h4>
+      ${k.clientGesetzt ? `<div class="knoepfe">${k.verbunden ? '<button data-si-ab="kick">Trennen</button>' : ''}<button class="primaer" id="si-kick-an">${k.verbunden ? 'Neu verbinden' : 'Mit Kick verbinden'}</button></div>
+        <p class="hinweis">Falls Kick nach der Anmeldung eine Seite zeigt, die nicht lädt: Adresse aus der Adresszeile kopieren und hier einfügen.</p>
+        <div class="sbd-zeile"><label>Adresse nach der Anmeldung <input id="si-kick-url" placeholder="${esc(redirect)}?code=…"></label></div><button id="si-kick-fertig">Anmeldung abschließen</button>` : ''}
+      <details ${k.clientGesetzt ? '' : 'open'}><summary>Zugang einrichten (einmalig)</summary>
+        <ol>
+          <li>Auf kick.com: <b>Einstellungen → Developer → Create App</b>.</li>
+          <li>Redirect URL: <code>${esc(redirect)}</code> <button class="klein" id="si-kick-redirect">kopieren</button></li>
+          <li>Berechtigungen: <i>Read user information</i>, <i>Read channel information</i>, <i>Update channel information</i>.</li>
+          <li>Client-ID und Client-Secret hier eintragen:</li>
+        </ol>
+        <div class="sbd-zeile"><label>Client-ID <input id="si-kick-id" value="${esc(k.clientId || '')}"></label><label>Client-Secret <input type="password" id="si-kick-secret" placeholder="${k.clientGesetzt ? 'gespeichert' : ''}" autocomplete="new-password"></label></div>
+        <button id="si-kick-speichern">Speichern</button>
+      </details>
+    </div>
+    <p class="hinweis">YouTube: gesetzt werden Titel, Tags und die Kategorie (Gaming bei einem Spiel, sonst „Menschen &amp; Blogs“). Das genaue Spiel lässt YouTube nicht über die Schnittstelle setzen. Gibt es noch keinen YouTube-Stream, übernimmt der Server die Angaben kurz nach dem Start.</p>`;
+  const zugang = pl => versuch(async () => {
+    siDaten = await op('streaminfo.zugang', { plattform: pl, clientId: $(`#si-${pl === 'youtube' ? 'yt' : 'kick'}-id`).value.trim(), clientSecret: $(`#si-${pl === 'youtube' ? 'yt' : 'kick'}-secret`).value.trim() });
+    toast('Gespeichert'); siZieleZeigen(); siKontenZeigen(); $('#si-konten').open = true;
+  });
+  $('#si-yt-speichern').onclick = zugang('youtube');
+  $('#si-kick-speichern').onclick = zugang('kick');
+  $('#si-kick-redirect').onclick = versuch(async () => { await kopieren(redirect); toast('Adresse kopiert'); });
+  document.querySelectorAll('[data-si-ab]').forEach(b => b.onclick = versuch(async () => { siDaten = await op('streaminfo.abmelden', { plattform: b.dataset.siAb }); siZieleZeigen(); siKontenZeigen(); }));
+  if ($('#si-yt-an')) $('#si-yt-an').onclick = versuch(async () => {
+    await op('streaminfo.youtubeAnmelden');
+    siDaten = await op('streaminfo.get'); siKontenZeigen();
+    clearInterval(siYtTimer);
+    siYtTimer = setInterval(async () => {
+      const d = await op('streaminfo.get').catch(() => null);
+      if (!d) return;
+      if (!d.youtube.anmeldung || d.youtube.anmeldung.fehler) {
+        clearInterval(siYtTimer);
+        siDaten = d; siZieleZeigen(); siKontenZeigen();
+        if (d.youtube.verbunden && !d.youtube.anmeldung) toast('YouTube verbunden');
+      }
+    }, 3000);
+  });
+  if ($('#si-kick-an')) $('#si-kick-an').onclick = versuch(async () => {
+    const r = await op('streaminfo.kickAnmelden', { redirect });
+    location.href = r.url;
+  });
+  if ($('#si-kick-fertig')) $('#si-kick-fertig').onclick = versuch(async () => {
+    const r = await op('streaminfo.kickCode', { url: $('#si-kick-url').value.trim() });
+    toast('Kick verbunden' + (r.name ? ' als ' + r.name : ''));
+    await siLaden();
+  });
+}
+$('#si-spiel').oninput = () => {
+  clearTimeout(siSuche);
+  const q = $('#si-spiel').value.trim();
+  if (q.length < 2) return;
+  siSuche = setTimeout(async () => {
+    const namen = await op('twitch.searchCategories', { query: q }).catch(() => []);
+    $('#si-spiele').innerHTML = namen.map(n => `<option value="${esc(n)}">`).join('');
+  }, 350);
+};
+$('#si-twitch').onclick = versuch(async () => {
+  const t = await op('twitch.getChannel');
+  $('#si-titel').value = t.title || ''; $('#si-spiel').value = t.game || ''; $('#si-tags').value = (t.tags || []).join(', ');
+  toast('Von Twitch übernommen');
+});
+$('#si-setzen').onclick = versuch(async () => {
+  const plattformen = [...document.querySelectorAll('[data-si]:checked')].map(c => c.dataset.si);
+  if (!plattformen.length) return toast('Keine Plattform ausgewählt', true);
+  $('#si-ergebnis').innerHTML = '<p class="hinweis">Wird übernommen …</p>';
+  const r = await op('streaminfo.setzen', { titel: $('#si-titel').value.trim(), spiel: $('#si-spiel').value.trim(), tags: $('#si-tags').value, plattformen });
+  const namen = { twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick' };
+  $('#si-ergebnis').innerHTML = '<div class="ms-ergebnis">' + Object.entries(r).map(([k, v]) => `<div>${msMarke(String(v).startsWith('ok') ? 'live' : /beim Start/.test(v) ? 'wartet' : 'fehler', namen[k] || k)} ${esc(v === 'ok' ? 'übernommen' : String(v).replace(/^ok/, 'übernommen'))}</div>`).join('') + '</div>';
+});
+// Rückkehr von der Kick-Anmeldung (?code=…&state=…)
+(async () => {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || !q.get('state')) return;
+  history.replaceState(null, '', location.pathname + '#multistream');
+  try {
+    const r = await op('streaminfo.kickCode', { code: q.get('code'), state: q.get('state') });
+    toast('Kick verbunden' + (r.name ? ' als ' + r.name : ''));
+  } catch (e) { toast('Kick: ' + e.message, true); }
+})();
 
 // ---------- Timer ----------
 async function ladeTimer() {

@@ -197,7 +197,12 @@ impl Twitch {
             // Twitch: höchstens 10 Tags, je bis 25 Zeichen, nur Buchstaben und Ziffern
             let t: Vec<String> = t
                 .iter()
-                .map(|x| x.chars().filter(|c| c.is_alphanumeric()).take(25).collect::<String>())
+                .map(|x| {
+                    x.chars()
+                        .filter(|c| c.is_alphanumeric())
+                        .take(25)
+                        .collect::<String>()
+                })
                 .filter(|x| !x.is_empty())
                 .take(10)
                 .collect();
