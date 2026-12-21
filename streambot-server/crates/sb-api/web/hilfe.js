@@ -303,6 +303,8 @@ const Wiki = (() => {
         <li><b>Multistream eingeschaltet</b> anhaken und speichern.</li>
         <li>Unten im Tab das <b>OBS-Plugin herunterladen</b> (Installer), bei geschlossenem OBS ausführen und OBS neu starten. Wenn OBS mit dem Server verbunden ist, im Tab noch einmal speichern: das Plugin bekommt Adresse und Tonspuren vom Server. In OBS unter <i>Bearbeiten → Erweiterte Audioeigenschaften</i> festlegen, welche Quelle auf welcher Spur liegt.</li>
         <li>Oben im Tab <b>Multistream starten</b> (oder in OBS: <i>Werkzeuge → Streambot Multistream starten/stoppen</i>, Hotkey, oder zusammen mit „Stream starten“, wenn angehakt). Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
+        <li><b>Testen:</b> im Dock in OBS „Test: nur bis zum Server senden“ (oder im Tab „Test“). Der Server zeigt dann, welches Bild ankommt und wie laut jede Tonspur ist, und sendet nichts an die Plattformen.</li>
+        <li><b>Titel, Spiel und Tags</b> oben im Tab eintragen und „Für alle übernehmen“. Twitch geht über die normale Twitch-Anmeldung, YouTube und Kick verbindest du einmalig unter „YouTube und Kick verbinden“ (mit Schritt-für-Schritt-Anleitung).</li>
         <li><b>Dock in OBS:</b> unter <i>Docks → Streambot Multistream</i> einschalten. Dort siehst du Live-Zeit, Bitrate, Tonspuren und die Ziele und hast einen Start/Stopp-Knopf.</li>
         <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> (bzw. <i>Multistream beenden</i>) anlegen.</li>
       </ol>
