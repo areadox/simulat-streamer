@@ -1031,6 +1031,36 @@ async function msStartStopp(start) {
   setTimeout(() => msStatus().catch(() => {}), 2500);
 }
 
+function msPegelHtml(pegel) {
+  return (pegel || []).map((p, i) => {
+    const stumm = p == null || p < -60, stufen = p == null ? 0 : Math.max(0, Math.min(20, Math.round((p + 60) / 2.5)));
+    return `<div>Spur ${i + 1}: <span style="color:${stumm ? '#888' : '#4ade80'}">${'▮'.repeat(stufen)}${'▯'.repeat(20 - stufen)}</span> ${stumm ? 'stumm' : p.toFixed(1) + ' LUFS'}</div>`;
+  }).join('');
+}
+
+// Test: Standbild jede Sekunde, Pegel viermal pro Sekunde
+let msVorschauTimer = null, msPegelTimer = null;
+function msVorschau(an) {
+  const img = $('#ms-vorschau');
+  if (!img) return;
+  if (!an) { clearInterval(msVorschauTimer); clearInterval(msPegelTimer); msVorschauTimer = msPegelTimer = null; img.hidden = true; return; }
+  if (msVorschauTimer) return;
+  const holen = async () => {
+    if (!document.body.contains(img) || img.parentElement.closest('[hidden]')) return;
+    try {
+      const r = await op('multistream.vorschau');
+      if (r.bild) { img.src = r.bild; img.hidden = false; }
+    } catch { /* nächster Versuch */ }
+  };
+  holen();
+  msVorschauTimer = setInterval(holen, 1000);
+  msPegelTimer = setInterval(async () => {
+    const el = document.querySelector('#ms-status .ms-pegel');
+    if (!el || img.parentElement.closest('[hidden]')) return;
+    try { const st = await op('multistream.status'); if (st.eingang === 'test') el.innerHTML = msPegelHtml(st.pegel); } catch { /* egal */ }
+  }, 250);
+}
+
 async function msStatus() {
   const st = await op('multistream.status');
   const seit = st.seit ? new Date(st.seit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -1039,10 +1069,7 @@ async function msStatus() {
   else if (st.eingang === 'aus') text = msMarke('aus') + ' Multistream ist aus oder hat keine Ziele.';
   else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte mit dem Knopf rechts oder in OBS.' + (st.fehler ? `<p class="ms-warn">${esc(st.fehler)}</p>` : '');
   else if (st.eingang === 'test') text = msMarke('test', 'Test von OBS') + ` Kommt an: ${esc(st.video || '?')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}. Es wird nichts an die Plattformen gesendet.`
-    + '<div class="ms-pegel">' + (st.pegel || []).map((p, i) => {
-      const stumm = p == null || p < -60, stufen = p == null ? 0 : Math.max(0, Math.min(20, Math.round((p + 60) / 2.5)));
-      return `<div>Spur ${i + 1}: <span style="color:${stumm ? '#888' : '#4ade80'}">${'▮'.repeat(stufen)}${'▯'.repeat(20 - stufen)}</span> ${stumm ? 'stumm' : p.toFixed(1) + ' LUFS'}</div>`;
-    }).join('') + '</div>';
+    + '<div class="ms-pegel">' + msPegelHtml(st.pegel) + '</div>';
   else if (st.eingang === 'live') text = msMarke('live') + ` OBS sendet seit ${esc(seit)} · ${esc(st.video || '')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}`;
   else text = msMarke('fehler') + ' ' + esc(st.fehler);
   const warn = st.eingang === 'live' && msCfg && msCfg.ziele.some(z => z.an && Math.max(z.tonspur, z.plattform === 'twitch' ? z.vodspur || 0 : 0) > st.tonspuren)
@@ -1051,6 +1078,7 @@ async function msStatus() {
     : st.eingang === 'test' ? '<button id="ms-stopp">■ Test beenden</button>'
     : st.eingang === 'wartet' ? '<span><button id="ms-test" title="Bild und Ton nur bis zum Server schicken, nicht an die Plattformen">Test</button> <button id="ms-start" class="primaer">▶ Multistream starten</button></span>' : '';
   $('#ms-status').innerHTML = `<div class="ms-zeile"><span><b>Eingang:</b> ${text}</span>${knopf}</div>${warn}`;
+  msVorschau(st.eingang === 'test');
   if ($('#ms-start')) $('#ms-start').onclick = versuch(() => msStartStopp(true));
   if ($('#ms-test')) $('#ms-test').onclick = versuch(async () => { await op('multistream.start', { test: true }); toast('Test startet …'); setTimeout(() => msStatus().catch(() => {}), 2500); });
   if ($('#ms-stopp')) $('#ms-stopp').onclick = versuch(() => msStartStopp(false));
