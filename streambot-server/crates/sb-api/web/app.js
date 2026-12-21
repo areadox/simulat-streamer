@@ -1037,7 +1037,7 @@ async function msStatus() {
   let text;
   if (!st.ffmpeg) text = msMarke('fehler', 'FFmpeg fehlt') + ' Im Docker-Image ist FFmpeg ab diesem Update dabei. Ohne Docker: <code>apt install ffmpeg</code>.';
   else if (st.eingang === 'aus') text = msMarke('aus') + ' Multistream ist aus oder hat keine Ziele.';
-  else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte mit dem Knopf rechts oder in OBS.';
+  else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte mit dem Knopf rechts oder in OBS.' + (st.fehler ? `<p class="ms-warn">${esc(st.fehler)}</p>` : '');
   else if (st.eingang === 'test') text = msMarke('test', 'Test von OBS') + ` Kommt an: ${esc(st.video || '?')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}. Es wird nichts an die Plattformen gesendet.`
     + '<div class="ms-pegel">' + (st.pegel || []).map((p, i) => {
       const stumm = p == null || p < -60, stufen = p == null ? 0 : Math.max(0, Math.min(20, Math.round((p + 60) / 2.5)));

@@ -299,6 +299,7 @@ impl Multistream {
             .map(|p| format!("[f=mpegts:onfail=ignore]udp://127.0.0.1:{p}?pkt_size=1316"))
             .collect::<Vec<_>>()
             .join("|");
+        tracing::info!("Multistream: warte auf OBS (SRT, UDP-Port {})", cfg.port);
         let mut kind = Command::new(ffmpeg_bin())
             .args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
             .arg(&srt)
@@ -830,7 +831,7 @@ impl Multistream {
         }
     }
 
-    async fn obs_start(&self, test: bool) -> Result<Value> {
+    async fn obs_start(self: &Arc<Self>, test: bool) -> Result<Value> {
         if !self.einstellungen().an {
             bail!("Multistream ist im Tab ausgeschaltet");
         }
@@ -842,6 +843,26 @@ impl Multistream {
                 r["fehler"].as_str().unwrap_or("Start fehlgeschlagen")
             );
         }
+        self.setze(|s| s.fehler.clear());
+        // Kommt nach dem Start nichts an, sagen woran es liegen kann
+        let me = self.clone();
+        self.core.spawn_task(async move {
+            tokio::time::sleep(Duration::from_secs(15)).await;
+            if me.zustand.lock().eingang != "wartet" {
+                return;
+            }
+            let c = me.einstellungen();
+            let pl = me.plugin_status().await;
+            let mut text = format!(
+                "Das OBS-Plugin sendet an {}:{}, aber am Server kommt nichts an. Prüfe die Server-Adresse für OBS, den Port (mit Docker nur 9000–9009) und eine Firewall auf der VM (ufw/Proxmox).",
+                c.obs_host, c.port
+            );
+            if let Some(f) = pl["fehler"].as_str().filter(|f| !f.is_empty()) {
+                text.push_str(&format!(" Plugin meldet: {f}"));
+            }
+            tracing::warn!("Multistream: {text}");
+            me.setze(|s| s.fehler = text);
+        });
         Ok(json!({ "ok": true }))
     }
 
