@@ -412,7 +412,7 @@ impl crate::Core {
         args.insert("actionId".into(), json!(action.id));
         args.insert("actionName".into(), json!(action.name));
         args.insert("runningActionId".into(), json!(uuid::Uuid::new_v4()));
-        tracing::info!("Action „{}“ startet", action.name);
+        tracing::debug!("Action „{}“ startet", action.name);
         let text = |k: &str| args.get(k).map(value_to_text).unwrap_or_default();
         let mut rec = RunRecord {
             action: action.name.clone(),
