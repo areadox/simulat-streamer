@@ -1752,7 +1752,7 @@ async function ladeOverlays() {
 // Alle Overlays zusammen: Vorschau, Position/Größe pro Overlay und ein gemeinsamer OBS-Link.
 // Gespeichert in overlay-szene.json (liest alle-overlays.html).
 // Overlays mit mehreren Ebenen: Namen je Seite
-const SEITEN_NAMEN = { 'subathon-overlay/subathon.html': 'Subathon-Timer', 'subathon-overlay/subathon-feuerwerk.html': 'Subathon-Feuerwerk' };
+const SEITEN_NAMEN = { 'subathon-overlay/subathon.html': 'Subathon-Timer', 'subathon-overlay/subathon-feuerwerk.html': 'Subathon-Feuerwerk', 'subathon-overlay/subathon-legende.html': 'Subathon-Legende' };
 async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
   const verfuegbar = [];
   for (const p of pakete) {
