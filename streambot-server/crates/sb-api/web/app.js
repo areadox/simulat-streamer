@@ -935,6 +935,7 @@ async function ladeMultistream() {
   $('#ms-latenz').value = msCfg.latenz;
   $('#ms-host').value = msCfg.obsHost || (/^(localhost|127\.)/.test(location.hostname) ? '' : location.hostname);
   $('#ms-mitstream').checked = !!msCfg.mitStream;
+  msVideoLaden();
   $('#ms-pass').value = '';
   $('#ms-pass').placeholder = msCfg.passphraseGesetzt ? 'gespeichert (leer lassen = behalten)' : '';
   msZieleZeigen();
@@ -988,12 +989,12 @@ function msObs() {
     <ol>
       <li><a class="knopf primaer" href="${MS_PLUGIN_URL}" target="_blank" rel="noopener">OBS-Plugin herunterladen</a> (Windows-Installer). OBS schließen, die Datei ausführen und OBS wieder starten. Windows fragt beim ersten Mal evtl. nach („Weitere Informationen → Trotzdem ausführen“), weil der Installer nicht signiert ist.</li>
       <li>OBS muss mit dem Server verbunden sein (Übersicht → OBS). Dann hier oben <b>Speichern</b>: der Server schickt dem Plugin Adresse, Passwort und die Anzahl der Tonspuren. In OBS musst du am Plugin nichts einstellen.</li>
-      <li><b>Bearbeiten → Erweiterte Audioeigenschaften:</b> bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
-      <li>Das Bild kommt vom Encoder aus <b>Einstellungen → Ausgabe → Streaming</b> (Encoder, Bitrate, Keyframe-Intervall 2 s). Den kannst du wie gewohnt einstellen.</li>
+      <li><b>Tonspuren:</b> im Dock unter Einstellungen (oder in OBS unter Bearbeiten → Erweiterte Audioeigenschaften) bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
+      <li>Mit welchen Werten das Bild gesendet wird, stellst du oben unter <b>Übertragung</b> ein: wie „Stream“ in OBS, automatisch nach Plattform oder eigene Werte.</li>
       <li>Starten und stoppen: oben mit <b>Multistream starten</b>, in OBS im Menü <b>Werkzeuge → Streambot Multistream starten/stoppen</b>, per Hotkey (OBS-Einstellungen → Hotkeys) oder per Stream Deck (Action mit <i>Funktion aufrufen → Multistream starten</i>). Mit dem Haken oben startet es auch zusammen mit „Stream starten“.</li>
     </ol>
     <h3>Dock in OBS</h3>
-    <p>Das Plugin bringt ein eigenes Dock mit: in OBS <b>Docks → Streambot Multistream</b> anhaken. Es zeigt Live-Zeit, Bitrate, Tonspuren, jedes Ziel mit Zustand und hat einen Start/Stopp-Knopf.</p>
+    <p>Das Plugin bringt ein eigenes Dock mit: in OBS <b>Docks → Streambot Multistream</b> anhaken. Reiter <b>Info</b>: Live-Zeit, Bitrate, jedes Ziel mit Zustand, Start/Stopp- und Test-Knopf. Reiter <b>Einstellungen</b>: Verbindung, Bildwerte, „auch aufnehmen“ und die Häkchen-Tabelle, welche Quelle auf welcher Tonspur liegt.</p>
     <details><summary>Dasselbe als Browser-Dock (z. B. für einen zweiten Rechner)</summary>
       <p>In OBS: <b>Docks → Benutzerdefinierte Browser-Docks</b> und diese Adresse eintragen: <code class="ms-url">${esc(dockUrl)}</code> <button class="klein" id="ms-dock-kopie">kopieren</button></p>
     </details>
@@ -1037,6 +1038,60 @@ function msPegelHtml(pegel) {
     return `<div>Spur ${i + 1}: <span style="color:${stumm ? '#888' : '#4ade80'}">${'▮'.repeat(stufen)}${'▯'.repeat(20 - stufen)}</span> ${stumm ? 'stumm' : p.toFixed(1) + ' LUFS'}</div>`;
   }).join('');
 }
+
+// ---------- Übertragung (Bild und Ton) ----------
+// Höchste empfohlene Bitrate je Plattform (wie plattform_max_bitrate im Server)
+const MS_MAX_BITRATE = { twitch: 6000, kick: 8000, youtube: 12000 };
+function msVideoWerte() {
+  return {
+    modus: (document.querySelector('input[name="ms-vmodus"]:checked') || {}).value || 'obs',
+    aufloesung: $('#ms-vaufl').value,
+    fps: Number($('#ms-vfps').value),
+    bitrate: Number($('#ms-vbitrate').value) || 6000,
+    encoder: $('#ms-venc').value,
+    abitrate: Number($('#ms-abitrate').value) || 160,
+  };
+}
+function msVideoLaden() {
+  const v = msCfg.video || {};
+  const modus = v.modus || 'obs';
+  document.querySelectorAll('input[name="ms-vmodus"]').forEach(r => { r.checked = r.value === modus; });
+  $('#ms-vaufl').value = v.aufloesung || '';
+  $('#ms-vfps').value = String(v.fps || 0);
+  $('#ms-vbitrate').value = v.bitrate || 6000;
+  $('#ms-venc').value = v.encoder || 'auto';
+  $('#ms-abitrate').value = String(v.abitrate || 160);
+  msVideoInfo();
+}
+function msVideoInfo() {
+  const v = msVideoWerte();
+  const eigen = v.modus === 'eigen';
+  ['#ms-vaufl', '#ms-vfps', '#ms-vbitrate', '#ms-venc'].forEach(id => { $(id).disabled = !eigen; });
+  const ziele = (msCfg.ziele || []).filter(z => z.an);
+  let text;
+  if (v.modus === 'obs') {
+    text = 'OBS nimmt Encoder, Auflösung und Bitrate aus <i>Einstellungen → Ausgabe → Streaming</i>. Läuft der normale Stream nicht, legt das Plugin einen eigenen Encoder mit denselben Werten an.';
+  } else if (v.modus === 'auto') {
+    const grenzen = ziele.map(z => MS_MAX_BITRATE[z.plattform]).filter(Boolean);
+    const max = grenzen.length ? Math.min(...grenzen) : 6000;
+    const aufl = max >= 4500 ? '1920x1080' : '1280x720';
+    text = `Gesendet wird mit <b>${aufl}, 60 fps, ${max} kbit/s</b> (H.264, Keyframe alle 2 s).`
+      + '<br>Grenzen: ' + ziele.map(z => `${esc(z.name || z.plattform)} ${MS_MAX_BITRATE[z.plattform] ? MS_MAX_BITRATE[z.plattform] + ' kbit/s' : 'keine'}`).join(' · ')
+      + '<br><small>Empfehlungen: Twitch bis 6000, Kick bis 8000, YouTube 1080p60 bis 12000 kbit/s. Die niedrigste gilt, weil alle dasselbe Bild bekommen.</small>';
+  } else {
+    const zuViel = ziele.filter(z => MS_MAX_BITRATE[z.plattform] && v.bitrate > MS_MAX_BITRATE[z.plattform]);
+    text = `Gesendet wird mit <b>${v.aufloesung || 'OBS-Ausgabeauflösung'}, ${v.fps || 'OBS-'} fps, ${v.bitrate} kbit/s</b> (Keyframe alle 2 s).`
+      + (zuViel.length ? `<p class="ms-warn">Mehr als empfohlen für: ${zuViel.map(z => `${esc(z.name || z.plattform)} (max. ${MS_MAX_BITRATE[z.plattform]})`).join(', ')}. Das kann dort ruckeln oder abgewiesen werden.</p>` : '');
+  }
+  const gesamt = v.modus === 'obs' ? '' : (() => {
+    const vb = v.modus === 'auto' ? Math.min(...(ziele.map(z => MS_MAX_BITRATE[z.plattform]).filter(Boolean).concat(6000))) : v.bitrate;
+    const spuren = Math.max(1, ...ziele.map(z => Math.max(z.tonspur || 1, z.vodspur || 0)));
+    return `<br><small>Upload vom PC zum Server: ca. ${Math.round((vb + spuren * v.abitrate) / 100) / 10} Mbit/s. Vom Server ins Internet: ${ziele.length} × so viel.</small>`;
+  })();
+  $('#ms-vinfo').innerHTML = text + gesamt + '<br><small>Änderungen gelten ab dem nächsten Start (Speichern, während OBS verbunden ist).</small>';
+}
+document.querySelectorAll('input[name="ms-vmodus"]').forEach(r => r.addEventListener('change', msVideoInfo));
+['#ms-vaufl', '#ms-vfps', '#ms-vbitrate', '#ms-venc', '#ms-abitrate'].forEach(id => $(id).addEventListener('input', msVideoInfo));
 
 // Test: Standbild jede Sekunde, Pegel viermal pro Sekunde
 let msVorschauTimer = null, msPegelTimer = null;
@@ -1091,7 +1146,7 @@ async function msStatus() {
 
 $('#ms-ziel-neu').onclick = () => { msCfg.ziele.push({ id: uuid(), name: '', plattform: 'eigen', url: '', key: '', tonspur: 1, an: true }); msZieleZeigen(); };
 $('#ms-speichern').onclick = versuch(async () => {
-  const body = { ...msCfg, an: $('#ms-an').checked, port: Number($('#ms-port').value), latenz: Number($('#ms-latenz').value), passphrase: $('#ms-pass').value, obsHost: $('#ms-host').value.trim() || location.hostname, mitStream: $('#ms-mitstream').checked };
+  const body = { ...msCfg, an: $('#ms-an').checked, port: Number($('#ms-port').value), latenz: Number($('#ms-latenz').value), passphrase: $('#ms-pass').value, obsHost: $('#ms-host').value.trim() || location.hostname, mitStream: $('#ms-mitstream').checked, video: msVideoWerte() };
   if (body.an && body.ziele.some(z => z.an && !z.key && !z.keyGesetzt && !/^srt:/.test(z.url))) {
     if (!confirm('Bei mindestens einem eingeschalteten Ziel fehlt der Stream-Key. Trotzdem speichern?')) return;
   }

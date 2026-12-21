@@ -74,6 +74,90 @@ pub struct Einstellungen {
     /// Plugin startet und stoppt zusammen mit „Stream starten“ in OBS
     #[serde(default)]
     pub mit_stream: bool,
+    /// Mit welchen Werten OBS an den Server sendet (gilt für alle Ziele, der Server kopiert nur)
+    #[serde(default)]
+    pub video: VideoWerte,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoWerte {
+    /// obs = wie „Stream“ in OBS | eigen = Werte unten | auto = nach den Plattformen der Ziele
+    #[serde(default = "modus_obs")]
+    pub modus: String,
+    /// "" = wie die OBS-Ausgabeauflösung, sonst z. B. "1920x1080"
+    #[serde(default)]
+    pub aufloesung: String,
+    /// 0 = wie OBS
+    #[serde(default)]
+    pub fps: u32,
+    /// Videobitrate in kbit/s
+    #[serde(default = "standard_vbitrate")]
+    pub bitrate: u32,
+    /// auto (Hardware, wenn vorhanden) | hardware | x264
+    #[serde(default = "encoder_auto")]
+    pub encoder: String,
+    /// Audiobitrate pro Spur in kbit/s
+    #[serde(default = "standard_abitrate")]
+    pub abitrate: u32,
+}
+
+fn modus_obs() -> String {
+    "obs".into()
+}
+fn encoder_auto() -> String {
+    "auto".into()
+}
+fn standard_vbitrate() -> u32 {
+    6000
+}
+fn standard_abitrate() -> u32 {
+    160
+}
+
+impl Default for VideoWerte {
+    fn default() -> Self {
+        VideoWerte {
+            modus: modus_obs(),
+            aufloesung: String::new(),
+            fps: 0,
+            bitrate: standard_vbitrate(),
+            encoder: encoder_auto(),
+            abitrate: standard_abitrate(),
+        }
+    }
+}
+
+/// Höchste empfohlene Videobitrate (kbit/s) einer Plattform für H.264.
+/// Twitch: 6000 (Creator Camp), Kick: 8000, YouTube 1080p60: 12000 (YouTube-Hilfe „Live-Encoder-Einstellungen“).
+fn plattform_max_bitrate(plattform: &str) -> Option<u32> {
+    match plattform {
+        "twitch" => Some(6000),
+        "kick" => Some(8000),
+        "youtube" => Some(12000),
+        _ => None,
+    }
+}
+
+/// Die Werte, die das Plugin wirklich bekommt (bei „auto“ aus den eingeschalteten Zielen berechnet).
+pub fn video_wirksam(c: &Einstellungen) -> VideoWerte {
+    let mut v = c.video.clone();
+    if v.modus == "auto" {
+        let max = c
+            .ziele
+            .iter()
+            .filter(|z| z.an)
+            .filter_map(|z| plattform_max_bitrate(&z.plattform))
+            .min()
+            .unwrap_or(6000);
+        v.bitrate = max;
+        v.aufloesung = if max >= 4500 { "1920x1080" } else { "1280x720" }.into();
+        v.fps = 60;
+        v.encoder = "auto".into();
+    }
+    v.bitrate = v.bitrate.clamp(500, 50000);
+    v.abitrate = v.abitrate.clamp(64, 320);
+    v
 }
 
 fn neue_id() -> String {
@@ -105,6 +189,7 @@ impl Default for Einstellungen {
             ziele: Vec::new(),
             obs_host: String::new(),
             mit_stream: false,
+            video: VideoWerte::default(),
         }
     }
 }
@@ -597,6 +682,7 @@ fn ohne_keys(c: &Einstellungen) -> Value {
     }
     v["passphraseGesetzt"] = json!(!c.passphrase.is_empty());
     v["passphrase"] = json!("");
+    v["videoWirksam"] = json!(video_wirksam(c));
     v
 }
 
@@ -669,6 +755,22 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                     bail!("Ungültiger Rechnername");
                 }
                 neu.obs_host = host;
+                if v.get("video").is_none() {
+                    neu.video = alt.video.clone();
+                }
+                let a = &neu.video.aufloesung;
+                if !a.is_empty() {
+                    let ok = a.split_once('x').is_some_and(|(b, h)| {
+                        b.parse::<u32>().is_ok_and(|b| (320..=7680).contains(&b))
+                            && h.parse::<u32>().is_ok_and(|h| (240..=4320).contains(&h))
+                    });
+                    if !ok {
+                        bail!("Auflösung bitte als Breite x Höhe, z. B. 1920x1080");
+                    }
+                }
+                if !["obs", "eigen", "auto"].contains(&neu.video.modus.as_str()) {
+                    neu.video.modus = "obs".into();
+                }
                 me.core.store.set_setting(SETTINGS_KEY, &neu)?;
                 me.neu.send_modify(|n| *n += 1);
                 // Plugin gleich mit einstellen, falls OBS verbunden ist
@@ -815,6 +917,8 @@ impl Multistream {
                 "url": srt_adresse(&c, &c.obs_host),
                 "spuren": benoetigte_spuren(&c),
                 "mitStream": c.mit_stream,
+                "video": video_wirksam(&c),
+                "abitrate": video_wirksam(&c).abitrate,
             }),
         )
         .await?;

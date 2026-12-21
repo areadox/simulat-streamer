@@ -24,6 +24,9 @@ uint64_t sb_ms_bytes(void);
 /* Zeitpunkt des Starts (os_gettime_ns), 0 = läuft nicht */
 uint64_t sb_ms_seit(void);
 void sb_ms_fehler(char *puffer, size_t laenge);
+/* Bildwerte laut Server als Text, und womit gerade wirklich gesendet wird ("" wenn aus) */
+void sb_ms_video_text(char *puffer, size_t laenge);
+void sb_ms_gesendet(char *puffer, size_t laenge);
 /* Letzte Meldung des Servers als JSON ({eingang, tonspuren, ziele:[{name, tonspur, zustand, fehler}]}) und ihr Alter */
 void sb_ms_server(char *puffer, size_t laenge, uint64_t *zeit_ns);
 /* Starten/Stoppen, nur im UI-Thread aufrufen */
