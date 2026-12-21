@@ -301,8 +301,8 @@ const Wiki = (() => {
       <ol>
         <li>Tab <i>Multistream</i>: bei jedem Ziel den <b>Stream-Key</b> eintragen und die <b>Tonspur</b> wählen. Twitch, YouTube und Kick sind vorbereitet. Prüfe bei Kick die Server-Adresse im Kick-Dashboard.</li>
         <li><b>Multistream eingeschaltet</b> anhaken und speichern.</li>
-        <li>Unten im Tab <b>OBS-Profil herunterladen</b>, entpacken und in OBS über <i>Profil → Importieren</i> den Ordner <i>Streambot_Multistream</i> wählen. In OBS unter <i>Bearbeiten → Erweiterte Audioeigenschaften</i> festlegen, welche Quelle auf welcher Spur liegt.</li>
-        <li>Oben im Tab <b>Multistream starten</b>. Der Server stellt OBS dafür auf das Profil um und startet dessen Ausgabe. Beim Stoppen stellt er dein vorheriges Profil wieder ein. Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
+        <li>Unten im Tab das <b>OBS-Plugin herunterladen</b> und nach <code>C:\\ProgramData\\obs-studio\\plugins\\</code> entpacken, OBS neu starten. Wenn OBS mit dem Server verbunden ist, im Tab noch einmal speichern: das Plugin bekommt Adresse und Tonspuren vom Server. In OBS unter <i>Bearbeiten → Erweiterte Audioeigenschaften</i> festlegen, welche Quelle auf welcher Spur liegt.</li>
+        <li>Oben im Tab <b>Multistream starten</b> (oder in OBS: <i>Werkzeuge → Streambot Multistream starten/stoppen</i>, Hotkey, oder zusammen mit „Stream starten“, wenn angehakt). Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
         <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> (bzw. <i>Multistream beenden</i>) anlegen.</li>
       </ol>
       ${tabelle(['Wichtig', ''], [
@@ -313,8 +313,8 @@ const Wiki = (() => {
         ['Stream-Keys', 'werden nur auf dem Server gespeichert und nie wieder angezeigt.'],
       ])}
       <p>Actions können auf die Trigger ${c('Multistream.Started')} und ${c('Multistream.Stopped')} reagieren.</p>
-      <p>Der Umweg über die Aufnahme-Ausgabe kommt von OBS: Über „Stream starten“ kann OBS nur eine Tonspur senden.</p>
-      ${tipp('Die Aufnahme-Ausgabe ist durch den Multistream belegt. Wenn du zusätzlich aufnehmen willst, nutze den Replay-Puffer oder ein OBS-Plugin wie „Source Record“.')}` },
+      <p>Das eigene Plugin gibt es, weil OBS über „Stream starten“ nur eine Tonspur senden kann. Das Plugin schickt alle Tonspuren über eine Verbindung und benutzt den Video-Encoder aus <i>Einstellungen → Ausgabe → Streaming</i>.</p>
+      ${tipp('Die Aufnahme bleibt frei, du kannst ganz normal aufnehmen.')}` },
 
     { id: 'community', gruppe: 'Community', titel: 'Punkte', text: `
       <p>Zuschauer sammeln Punkte fürs Chatten und Zuschauen. Alles im Tab <i>Community → Punkte</i>.</p>

@@ -18,7 +18,7 @@ main { padding: 20px; }
 .karte { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
 button, .knopf { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 14px; cursor: pointer; font-size: 14px; text-decoration: none; display: inline-block; }
 button:hover, .knopf:hover { border-color: var(--accent); }
-button.primaer { background: var(--accent); color: #001; border-color: var(--accent); font-weight: 600; }
+button.primaer, .knopf.primaer { background: var(--accent); color: #001; border-color: var(--accent); font-weight: 600; }
 button.gefahr { color: var(--err); }
 input, select, textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: inherit; }
 textarea { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; width: 100%; min-height: 120px; resize: vertical; }

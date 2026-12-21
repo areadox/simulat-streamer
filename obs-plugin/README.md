@@ -1,0 +1,57 @@
+# Streambot Multistream – OBS-Plugin
+
+Schickt Bild und bis zu 6 Tonspuren über **eine** SRT-Verbindung an den Streambot-Server.
+Der Server verteilt den Stream an Twitch, YouTube, Kick usw. und gibt jedem Ziel die
+gewünschte Tonspur (z. B. YouTube ohne Musik, Twitch-VOD-Spur).
+
+Das Plugin braucht keine eigenen Einstellungen in OBS: Server-Adresse und Anzahl der
+Tonspuren schickt der Server über obs-websocket, sobald du im Tab **Multistream** speicherst.
+
+## Installation (Windows)
+
+1. [streambot-multistream-windows.zip](https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-windows.zip) herunterladen.
+2. OBS beenden.
+3. Den Inhalt der ZIP nach `C:\ProgramData\obs-studio\plugins\` entpacken, sodass es
+   `C:\ProgramData\obs-studio\plugins\streambot-multistream\bin\64bit\streambot-multistream.dll` gibt.
+4. OBS starten. Im Menü **Werkzeuge** steht jetzt „Streambot Multistream starten/stoppen“.
+
+Voraussetzung: OBS 31 oder neuer, obs-websocket eingeschaltet und mit dem Server verbunden
+(Streambot → Übersicht → OBS).
+
+## Benutzung
+
+- **Tonspuren festlegen:** OBS → Bearbeiten → Erweiterte Audioeigenschaften. Dort anhaken,
+  welche Quelle auf welcher Spur liegt (z. B. Musik nur auf Spur 1).
+- **Bild:** Das Plugin benutzt den Video-Encoder aus OBS → Einstellungen → Ausgabe → Streaming
+  (Encoder, Bitrate, Keyframe-Intervall). Läuft der normale OBS-Stream gleichzeitig, wird nur
+  einmal kodiert.
+- **Starten/Stoppen:** im Streambot-Tab Multistream, im Menü Werkzeuge, per Hotkey
+  (Einstellungen → Hotkeys → „Streambot Multistream starten/stoppen“) oder automatisch mit
+  „Stream starten“, wenn das im Tab angehakt ist.
+- Bricht die Verbindung ab, verbindet das Plugin bis zu 20 Mal neu.
+
+Die Aufnahme bleibt frei und kann ganz normal benutzt werden.
+
+## Steuerung über obs-websocket
+
+Vendor `streambot`, Aufruf mit `CallVendorRequest`:
+
+| requestType | Daten | Antwort |
+|---|---|---|
+| `einstellen` | `{url, spuren, abitrate?, mitStream?}` | `{ok}` |
+| `start` | – | `{ok, fehler}` |
+| `stop` | – | `{ok}` |
+| `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
+
+## Bauen
+
+Wird bei jeder Änderung in diesem Ordner von GitHub Actions gebaut
+(`.github/workflows/obs-plugin.yaml`). Lokal unter Windows mit Visual Studio 2022 und CMake ≥ 3.28:
+
+```
+cmake --preset windows-x64
+cmake --build --preset windows-x64 --config RelWithDebInfo
+```
+
+Aufbau nach der offiziellen [obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate)
+(GPL-2.0). `src/obs-websocket-api.h` stammt aus [obs-websocket](https://github.com/obsproject/obs-websocket) (GPL-2.0).

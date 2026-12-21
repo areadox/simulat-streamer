@@ -933,6 +933,7 @@ async function ladeMultistream() {
   $('#ms-an').checked = msCfg.an;
   $('#ms-port').value = msCfg.port;
   $('#ms-latenz').value = msCfg.latenz;
+  $('#ms-mitstream').checked = !!msCfg.mitStream;
   $('#ms-pass').value = '';
   $('#ms-pass').placeholder = msCfg.passphraseGesetzt ? 'gespeichert (leer lassen = behalten)' : '';
   msZieleZeigen();
@@ -971,6 +972,8 @@ function msZieleZeigen() {
   $('#ms-ziele').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { msCfg.ziele.splice(Number(b.dataset.del), 1); msZieleZeigen(); });
 }
 
+const MS_PLUGIN_URL = 'https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-windows.zip';
+
 function msObs() {
   const host = location.hostname;
   const port = $('#ms-port').value || msCfg.port;
@@ -978,62 +981,44 @@ function msObs() {
   const pass = $('#ms-pass').value || (msCfg.passphraseGesetzt ? 'DEIN-SRT-PASSWORT' : '');
   const url = `srt://${host}:${port}?mode=caller&latency=${lat}` + (pass ? `&passphrase=${pass}` : '');
   $('#ms-obs').innerHTML = `<h3>So richtest du OBS ein (einmalig)</h3>
+    <div id="ms-plugin" class="ms-zeile"></div>
     <ol>
-      <li><button id="ms-profil" class="primaer">OBS-Profil herunterladen</button> und die ZIP-Datei entpacken. Vorher oben speichern, das Profil enthält Port und Passwort.</li>
-      <li>In OBS: Menü <b>Profil → Importieren</b> und den entpackten Ordner <i>Streambot_Multistream</i> wählen.</li>
+      <li><a class="knopf primaer" href="${MS_PLUGIN_URL}" target="_blank" rel="noopener">OBS-Plugin herunterladen</a> (Windows). OBS beenden, den Inhalt der ZIP nach <code>C:\\ProgramData\\obs-studio\\plugins\\</code> entpacken und OBS wieder starten.</li>
+      <li>OBS muss mit dem Server verbunden sein (Übersicht → OBS). Dann hier oben <b>Speichern</b>: der Server schickt dem Plugin Adresse, Passwort und die Anzahl der Tonspuren. In OBS musst du am Plugin nichts einstellen.</li>
       <li><b>Bearbeiten → Erweiterte Audioeigenschaften:</b> bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
-      <li>Fertig. Starten und stoppen kannst du oben mit <b>Multistream starten</b> oder per Stream Deck (Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> bzw. <i>Multistream beenden</i>). Der Server wechselt dafür in OBS kurz in das Profil und danach zurück.</li>
+      <li>Das Bild kommt vom Encoder aus <b>Einstellungen → Ausgabe → Streaming</b> (Encoder, Bitrate, Keyframe-Intervall 2 s). Den kannst du wie gewohnt einstellen.</li>
+      <li>Starten und stoppen: oben mit <b>Multistream starten</b>, in OBS im Menü <b>Werkzeuge → Streambot Multistream starten/stoppen</b>, per Hotkey (OBS-Einstellungen → Hotkeys) oder per Stream Deck (Action mit <i>Funktion aufrufen → Multistream starten</i>). Mit dem Haken oben startet es auch zusammen mit „Stream starten“.</li>
     </ol>
-    <details><summary>Lieber von Hand einrichten?</summary>
-    <ol>
-      <li><b>Einstellungen → Ausgabe:</b> Ausgabemodus <i>Erweitert</i>, Reiter <b>Aufnahme</b>: Typ <i>Benutzerdefinierte Ausgabe (FFmpeg)</i>, FFmpeg-Ausgabetyp <i>Ausgabe zu URL</i>.</li>
-      <li>Datei-Pfad oder URL: <code class="ms-url">${esc(url)}</code> <button class="klein" id="ms-url-kopie">kopieren</button></li>
-      <li>Containerformat <b>mpegts</b>, Video-Bitrate z. B. 6000 Kbps, Keyframe-Intervall 60 (bei 30 fps), Videoencoder <i>x264</i> oder <i>NVENC (h264)</i>, Audioencoder <i>aac</i>, Audiobitrate 160. Bei <b>Audiospur</b> die Spuren 1 und 2 anhaken.</li>
-      <li>Zum Starten <b>„Aufnahme starten“</b> drücken. Diese Ausgabe ist dein Multistream, die normale Stream-Taste brauchst du dann nicht.</li>
-    </ol></details>
-    <p class="hinweis">Das Profil stellt 1920×1080 mit 30 fps, x264 und 6000 Kbps ein. Das kannst du danach in OBS unter Einstellungen → Ausgabe → Aufnahme und → Video ändern.</p>
+    <details><summary>Adresse zum Nachschauen</summary>
+      <p>Das Plugin verbindet sich mit <code class="ms-url">${esc(url)}</code> <button class="klein" id="ms-url-kopie">kopieren</button></p>
+      <p class="hinweis">Wenn OBS den Server unter einem anderen Namen erreicht als dein Browser, öffne diese Seite einmal über diese Adresse und speichere.</p>
+    </details>
+    <p class="hinweis">Die Aufnahme bleibt frei und du kannst wie gewohnt aufnehmen.</p>
     <p class="hinweis">Läuft der Server bei dir zu Hause, geht jeder Stream einzeln über deine Leitung raus. Rechne mit Bitrate × Anzahl der Ziele an Upload. Der SRT-Port (UDP) muss in Docker freigegeben sein (siehe Hilfe).</p>`;
   $('#ms-url-kopie').onclick = versuch(async () => { await kopieren(url); toast('Adresse kopiert'); });
-  $('#ms-profil').onclick = versuch(async () => {
-    const p = await op('multistream.obsProfil', { host: location.hostname });
-    const zip = zipErstellen([[p.ordner + '/basic.ini', new TextEncoder().encode(p.ini)]]);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
-    a.download = p.ordner + '.zip';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  });
 }
 ['#ms-port', '#ms-latenz', '#ms-pass'].forEach(s => $(s).oninput = () => msCfg && msObs());
 
-// Kleine ZIP-Datei ohne Kompression (für das OBS-Profil).
-function zipErstellen(dateien) {
-  const crcTab = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-  const crc32 = d => { let c = 0xFFFFFFFF; for (const b of d) c = crcTab[(c ^ b) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-  const teile = [], zentral = [];
-  let pos = 0;
-  for (const [name, daten] of dateien) {
-    const n = new TextEncoder().encode(name), crc = crc32(daten);
-    const kopf = new DataView(new ArrayBuffer(30));
-    kopf.setUint32(0, 0x04034b50, true); kopf.setUint16(4, 20, true); kopf.setUint16(6, 0x0800, true); kopf.setUint16(12, 33, true);
-    kopf.setUint32(14, crc, true); kopf.setUint32(18, daten.length, true); kopf.setUint32(22, daten.length, true); kopf.setUint16(26, n.length, true);
-    teile.push(new Uint8Array(kopf.buffer), n, daten);
-    const z = new DataView(new ArrayBuffer(46));
-    z.setUint32(0, 0x02014b50, true); z.setUint16(4, 20, true); z.setUint16(6, 20, true); z.setUint16(8, 0x0800, true); z.setUint16(14, 33, true);
-    z.setUint32(16, crc, true); z.setUint32(20, daten.length, true); z.setUint32(24, daten.length, true); z.setUint16(28, n.length, true); z.setUint32(42, pos, true);
-    zentral.push(new Uint8Array(z.buffer), n);
-    pos += 30 + n.length + daten.length;
+async function msPluginZeigen() {
+  const el = $('#ms-plugin');
+  if (!el) return;
+  const p = await op('multistream.plugin').catch(e => ({ installiert: false, fehler: e.message }));
+  let text;
+  if (p.installiert) {
+    const zustand = p.aktiv ? (p.verbindet ? msMarke('verbindet', 'verbindet neu') : msMarke('live', 'sendet')) : msMarke('wartet', 'bereit');
+    text = `<span><b>OBS-Plugin:</b> ${zustand} Version ${esc(p.version || '?')} · ${p.spuren} Tonspur${p.spuren === 1 ? '' : 'en'}`
+      + (!p.urlGesetzt ? ' · <b>noch nicht eingestellt, bitte oben speichern</b>' : p.spurenNoetig > p.spuren ? ' · <b>braucht mehr Tonspuren, bitte oben speichern</b>' : '')
+      + (p.fehler ? ` · <small class="hinweis">${esc(p.fehler)}</small>` : '') + '</span>';
+  } else {
+    text = `<span><b>OBS-Plugin:</b> ${msMarke('aus', 'nicht gefunden')} <small class="hinweis">${esc(p.fehler || '')}</small></span>`;
   }
-  const groesse = zentral.reduce((s, x) => s + x.length, 0);
-  const ende = new DataView(new ArrayBuffer(22));
-  ende.setUint32(0, 0x06054b50, true); ende.setUint16(8, dateien.length, true); ende.setUint16(10, dateien.length, true);
-  ende.setUint32(12, groesse, true); ende.setUint32(16, pos, true);
-  return new Blob([...teile, ...zentral, new Uint8Array(ende.buffer)]);
+  el.innerHTML = text;
 }
 
 async function msStartStopp(start) {
   const r = await op(start ? 'multistream.start' : 'multistream.stop');
   toast(r.hinweis || (start ? 'Multistream startet …' : 'Multistream gestoppt'));
+  setTimeout(() => msPluginZeigen().catch(() => {}), 1500);
   setTimeout(() => msStatus().catch(() => {}), 2500);
 }
 
@@ -1043,16 +1028,17 @@ async function msStatus() {
   let text;
   if (!st.ffmpeg) text = msMarke('fehler', 'FFmpeg fehlt') + ' Im Docker-Image ist FFmpeg ab diesem Update dabei. Ohne Docker: <code>apt install ffmpeg</code>.';
   else if (st.eingang === 'aus') text = msMarke('aus') + ' Multistream ist aus oder hat keine Ziele.';
-  else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte mit dem Knopf rechts.';
+  else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte mit dem Knopf rechts oder in OBS.';
   else if (st.eingang === 'live') text = msMarke('live') + ` OBS sendet seit ${esc(seit)} · ${esc(st.video || '')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}`;
   else text = msMarke('fehler') + ' ' + esc(st.fehler);
   const warn = st.eingang === 'live' && msCfg && msCfg.ziele.some(z => z.an && Math.max(z.tonspur, z.plattform === 'twitch' ? z.vodspur || 0 : 0) > st.tonspuren)
-    ? `<p class="ms-warn">OBS schickt nur ${st.tonspuren} Tonspur(en), ein Ziel will eine höhere. In OBS bei „Audiospur“ mehr Spuren anhaken.</p>` : '';
+    ? `<p class="ms-warn">OBS schickt nur ${st.tonspuren} Tonspur(en), ein Ziel will eine höhere. Bitte unten speichern, während OBS verbunden ist, und den Multistream neu starten.</p>` : '';
   const knopf = st.eingang === 'live' ? '<button id="ms-stopp" class="gefahr">■ Multistream stoppen</button>'
     : st.eingang === 'wartet' ? '<button id="ms-start" class="primaer">▶ Multistream starten</button>' : '';
   $('#ms-status').innerHTML = `<div class="ms-zeile"><span><b>Eingang:</b> ${text}</span>${knopf}</div>${warn}`;
   if ($('#ms-start')) $('#ms-start').onclick = versuch(() => msStartStopp(true));
   if ($('#ms-stopp')) $('#ms-stopp').onclick = versuch(() => msStartStopp(false));
+  msPluginZeigen().catch(() => {});
   for (const z of st.ziele || []) {
     const el = document.querySelector(`[data-zstatus="${CSS.escape(z.id)}"]`);
     if (el) el.innerHTML = msMarke(z.zustand) + (z.fehler ? ` <small class="hinweis" title="${esc(z.fehler)}">${esc(z.fehler.slice(0, 60))}</small>` : '');
@@ -1061,12 +1047,12 @@ async function msStatus() {
 
 $('#ms-ziel-neu').onclick = () => { msCfg.ziele.push({ id: uuid(), name: '', plattform: 'eigen', url: '', key: '', tonspur: 1, an: true }); msZieleZeigen(); };
 $('#ms-speichern').onclick = versuch(async () => {
-  const body = { ...msCfg, an: $('#ms-an').checked, port: Number($('#ms-port').value), latenz: Number($('#ms-latenz').value), passphrase: $('#ms-pass').value };
+  const body = { ...msCfg, an: $('#ms-an').checked, port: Number($('#ms-port').value), latenz: Number($('#ms-latenz').value), passphrase: $('#ms-pass').value, obsHost: location.hostname, mitStream: $('#ms-mitstream').checked };
   if (body.an && body.ziele.some(z => z.an && !z.key && !z.keyGesetzt && !/^srt:/.test(z.url))) {
     if (!confirm('Bei mindestens einem eingeschalteten Ziel fehlt der Stream-Key. Trotzdem speichern?')) return;
   }
   msCfg = await op('multistream.setConfig', body);
-  toast('Gespeichert');
+  toast(msCfg.plugin === 'eingestellt' ? 'Gespeichert, OBS-Plugin eingestellt' : 'Gespeichert. OBS-Plugin: ' + msCfg.plugin);
   ladeMultistream();
 });
 $('#ms-neustart').onclick = versuch(async () => { await op('multistream.restart'); toast('Wird neu verbunden'); setTimeout(() => msStatus().catch(() => {}), 1000); });
