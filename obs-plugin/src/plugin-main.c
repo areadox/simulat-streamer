@@ -230,7 +230,8 @@ static bool starten(bool test)
 		return true;
 	test_modus = test;
 	if (!cfg_url || !*cfg_url) {
-		fehler_setzen("Noch keine Server-Adresse. Im Streambot-Tab „Multistream“ speichern, während OBS verbunden ist.");
+		fehler_setzen(
+			"Noch keine Server-Adresse. Im Streambot-Tab „Multistream“ speichern, während OBS verbunden ist.");
 		return false;
 	}
 	aufraeumen();
@@ -283,7 +284,8 @@ static bool starten(bool test)
 	if (!obs_output_start(ausgabe)) {
 		const char *err = obs_output_get_last_error(ausgabe);
 		struct dstr t = {0};
-		dstr_printf(&t, "Start fehlgeschlagen%s%s", err ? ": " : " (Details im OBS-Log unter Hilfe → Protokolldateien)", err ? err : "");
+		dstr_printf(&t, "Start fehlgeschlagen%s%s",
+			    err ? ": " : " (Details im OBS-Log unter Hilfe → Protokolldateien)", err ? err : "");
 		fehler_setzen(t.array);
 		dstr_free(&t);
 		signal_handler_disconnect(obs_output_get_signal_handler(ausgabe), "stop", bei_stopp, NULL);
@@ -338,6 +340,23 @@ void sb_ms_fehler(char *puffer, size_t laenge)
 	pthread_mutex_lock(&sperre);
 	snprintf(puffer, laenge, "%s", letzter_fehler);
 	pthread_mutex_unlock(&sperre);
+}
+
+void sb_ms_url(char *puffer, size_t laenge)
+{
+	pthread_mutex_lock(&sperre);
+	snprintf(puffer, laenge, "%s", cfg_url ? cfg_url : "");
+	pthread_mutex_unlock(&sperre);
+}
+
+int sb_ms_abitrate(void)
+{
+	return cfg_abitrate;
+}
+
+bool sb_ms_mit_stream(void)
+{
+	return cfg_mit_stream;
 }
 
 void sb_ms_server(char *puffer, size_t laenge, uint64_t *zeit_ns)
@@ -461,8 +480,10 @@ static void ws_einstellen(obs_data_t *req, obs_data_t *res, void *p)
 	UNUSED_PARAMETER(p);
 	const char *url = obs_data_get_string(req, "url");
 	if (url && *url) {
+		pthread_mutex_lock(&sperre);
 		bfree(cfg_url);
 		cfg_url = bstrdup(url);
+		pthread_mutex_unlock(&sperre);
 	}
 	if (obs_data_has_user_value(req, "spuren")) {
 		int n = (int)obs_data_get_int(req, "spuren");

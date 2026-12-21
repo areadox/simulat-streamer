@@ -13,6 +13,10 @@ bool sb_ms_aktiv(void);
 bool sb_ms_verbindet(void);
 bool sb_ms_eingestellt(void);
 int sb_ms_spuren(void);
+/* Vom Server eingestellt: SRT-Adresse, Audio-Bitrate (kbps), mit „Stream starten“ zusammen */
+void sb_ms_url(char *puffer, size_t laenge);
+int sb_ms_abitrate(void);
+bool sb_ms_mit_stream(void);
 uint64_t sb_ms_bytes(void);
 /* Zeitpunkt des Starts (os_gettime_ns), 0 = läuft nicht */
 uint64_t sb_ms_seit(void);
