@@ -108,6 +108,7 @@ pub async fn serve(
     let gelesen = match tokio::fs::read(&file).await {
         // die gemeinsame OBS-Seite liefert der Server selbst, solange es keine eigene gibt
         Err(_) if path == ALLE_SEITE => Ok(ALLE_HTML.as_bytes().to_vec()),
+        Err(_) if path == MULTISTREAM_DOCK => Ok(MULTISTREAM_DOCK_HTML.as_bytes().to_vec()),
         x => x,
     };
     match gelesen {
@@ -138,6 +139,9 @@ pub async fn serve(
 /// Eine Browserquelle für alle Overlays: `/o/<schlüssel>/alle-overlays.html`
 pub const ALLE_SEITE: &str = "alle-overlays.html";
 const ALLE_HTML: &str = include_str!("alle-overlays.html");
+/// OBS-Dock für den Multistream (Zustand + Start/Stopp): `/o/<schlüssel>/multistream-dock.html`
+pub const MULTISTREAM_DOCK: &str = "multistream-dock.html";
+const MULTISTREAM_DOCK_HTML: &str = include_str!("multistream-dock.html");
 
 const INJECT: &str = r#"<script>
 window.STREAMBOT_SERVER = true;

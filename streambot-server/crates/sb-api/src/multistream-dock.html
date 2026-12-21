@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multistream</title>
+<!-- OBS-Dock für den Multistream des Streambot-Servers.
+     In OBS: Docks → Benutzerdefinierte Browser-Docks, Adresse aus dem Tab Multistream. -->
+<style>
+  :root { --bg:#14161c; --panel:#1d2029; --rand:#2c303c; --text:#e8eaf0; --leise:#8d93a5; --gruen:#2ecc71; --gelb:#f1c40f; --rot:#ff5c5c; --blau:#00e5ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:10px; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  .kopf { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--rand); border-radius:10px; background:var(--panel); }
+  .punkt { width:14px; height:14px; border-radius:50%; background:var(--leise); flex:none; }
+  .punkt.live { background:var(--rot); box-shadow:0 0 10px var(--rot); animation:puls 1.6s infinite; }
+  .punkt.bereit { background:var(--gelb); }
+  .punkt.fehler { background:var(--rot); }
+  @keyframes puls { 50% { opacity:.45; } }
+  .titel { font-size:18px; font-weight:700; letter-spacing:.5px; }
+  .zeit { margin-left:auto; font-variant-numeric:tabular-nums; font-size:18px; font-weight:600; }
+  .info { color:var(--leise); font-size:12px; margin:6px 2px 0; min-height:16px; }
+  .fehlertext { color:var(--rot); font-size:12px; margin:6px 2px 0; word-break:break-word; }
+  button { width:100%; margin:10px 0; padding:14px; font-size:16px; font-weight:700; border-radius:10px; border:0; cursor:pointer; color:#001; background:var(--blau); }
+  button.stopp { background:var(--rot); color:#fff; }
+  button.sicher { background:#b30000; color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--leise); margin:12px 2px 6px; }
+  .ziel { display:flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--rand); border-radius:8px; background:var(--panel); margin-bottom:6px; }
+  .ziel .name { font-weight:600; }
+  .ziel .spur { color:var(--leise); font-size:12px; }
+  .ziel .zst { margin-left:auto; font-size:12px; font-weight:600; }
+  .zst.live { color:var(--gruen); } .zst.verbindet { color:var(--gelb); } .zst.fehler { color:var(--rot); } .zst.aus, .zst.wartet { color:var(--leise); }
+  .ziel .grund { width:100%; color:var(--rot); font-size:11px; }
+  .ziel.mit-grund { flex-wrap:wrap; }
+  .zeile { display:flex; justify-content:space-between; gap:8px; color:var(--leise); font-size:12px; padding:2px; }
+  .zeile b { color:var(--text); font-weight:600; }
+  .getrennt { color:var(--gelb); font-size:12px; text-align:center; margin-top:8px; }
+</style>
+</head>
+<body>
+  <div class="kopf"><span class="punkt" id="punkt"></span><span class="titel" id="titel">Multistream</span><span class="zeit" id="zeit"></span></div>
+  <div class="info" id="info"></div>
+  <div class="fehlertext" id="fehler"></div>
+  <button id="knopf" disabled>…</button>
+  <h2>Ziele</h2>
+  <div id="ziele"></div>
+  <h2>OBS-Plugin</h2>
+  <div id="plugin"></div>
+  <div class="getrennt" id="getrennt"></div>
+<script>
+const P = new URLSearchParams(location.search);
+const WS_URL = "ws://" + (P.get("host") || "127.0.0.1") + ":" + (P.get("port") || "8080") + (P.get("endpoint") || "/");
+const PASSWORT = P.get("passwort") || "";
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+  return out;
+}
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = u => btoa(String.fromCharCode(...u));
+const $ = id => document.getElementById(id);
+
+let ws = null, bereit = false, letzte = null, sicherBis = 0, beschaeftigt = false;
+const offen = new Map();
+function anfrage(request) {
+  return new Promise((ok, fehler) => {
+    if (!bereit) return fehler(new Error("Nicht mit dem Streambot-Server verbunden"));
+    const id = "msdock-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+    const t = setTimeout(() => { offen.delete(id); fehler(new Error("Keine Antwort vom Server")); }, 15000);
+    offen.set(id, d => { clearTimeout(t); d.status === "ok" ? ok(d) : fehler(new Error(d.error || "Fehler")); });
+    ws.send(JSON.stringify({ request, id }));
+  });
+}
+function verbinden() {
+  ws = new WebSocket(WS_URL);
+  bereit = false;
+  let fertig = false;
+  const angemeldet = () => { if (fertig) return; fertig = true; bereit = true; $("getrennt").textContent = ""; holen(); };
+  ws.onopen = () => setTimeout(angemeldet, 1500);
+  ws.onmessage = ev => {
+    let d; try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.request === "Hello") {
+      if (d.authentication) {
+        fertig = true;
+        const secret = b64(sha256(utf8(PASSWORT + d.authentication.salt)));
+        ws.send(JSON.stringify({ request: "Authenticate", id: "msdock-auth", authentication: b64(sha256(utf8(secret + d.authentication.challenge))) }));
+      } else angemeldet();
+      return;
+    }
+    if (d.id === "msdock-auth") { if (d.status === "ok") { fertig = false; angemeldet(); } else $("getrennt").textContent = "Passwort falsch – Adresse im Tab Multistream neu kopieren"; return; }
+    if (d.id && offen.has(d.id)) { offen.get(d.id)(d); offen.delete(d.id); }
+  };
+  ws.onclose = () => { bereit = false; $("getrennt").textContent = "Keine Verbindung zum Streambot-Server, versuche es erneut …"; setTimeout(verbinden, 3000); };
+  ws.onerror = () => ws.close();
+}
+
+const ZST = { live: "live", verbindet: "verbindet …", fehler: "Fehler", wartet: "bereit", aus: "aus" };
+function dauer(seit) {
+  if (!seit) return "";
+  let s = Math.max(0, Math.floor((Date.now() - new Date(seit).getTime()) / 1000));
+  const h = Math.floor(s / 3600); s %= 3600;
+  const m = Math.floor(s / 60); s %= 60;
+  return (h ? h + ":" : "") + String(m).padStart(h ? 2 : 1, "0") + ":" + String(s).padStart(2, "0");
+}
+function text(el, t) { el.textContent = t; return el; }
+function neu(tag, cls, t) { const e = document.createElement(tag); if (cls) e.className = cls; if (t != null) e.textContent = t; return e; }
+
+function zeigen() {
+  const d = letzte;
+  if (!d) return;
+  const st = d.zustand || {}, pl = d.plugin || {};
+  const live = st.eingang === "live";
+  const sendet = live || pl.aktiv;
+  let punkt = "", titel = "Multistream aus";
+  if (!st.ffmpeg) { punkt = "fehler"; titel = "FFmpeg fehlt"; }
+  else if (live) { punkt = "live"; titel = "LIVE"; }
+  else if (pl.aktiv) { punkt = "bereit"; titel = "Verbindet …"; }
+  else if (st.eingang === "wartet") { punkt = "bereit"; titel = "Bereit"; }
+  else if (st.eingang === "fehler") { punkt = "fehler"; titel = "Fehler"; }
+  $("punkt").className = "punkt " + punkt;
+  text($("titel"), titel);
+  text($("zeit"), live ? dauer(st.seit) : "");
+  text($("info"), live ? [st.video, st.tonspuren + " Tonspur" + (st.tonspuren === 1 ? "" : "en")].filter(Boolean).join(" · ")
+    : st.eingang === "aus" ? "Im Streambot-Tab Multistream einschalten und Ziele anlegen." : "");
+  text($("fehler"), st.eingang === "fehler" ? st.fehler || "" : (pl.fehler && pl.installiert ? "Plugin: " + pl.fehler : ""));
+
+  const k = $("knopf");
+  if (!beschaeftigt) {
+    if (sendet) {
+      const sicher = Date.now() < sicherBis;
+      k.className = sicher ? "sicher" : "stopp";
+      text(k, sicher ? "Wirklich stoppen? Nochmal klicken" : "■ Multistream stoppen");
+      k.disabled = false;
+    } else {
+      k.className = "";
+      text(k, "▶ Multistream starten");
+      k.disabled = !(d.an && st.eingang === "wartet" && pl.installiert);
+    }
+  }
+
+  const liste = $("ziele");
+  liste.replaceChildren();
+  const zs = new Map((st.ziele || []).map(z => [z.id, z]));
+  const aktive = (d.ziele || []).filter(z => z.an);
+  if (!aktive.length) liste.append(neu("div", "info", "Keine Ziele eingeschaltet."));
+  for (const z of aktive) {
+    const s = zs.get(z.id) || {};
+    const zeile = neu("div", "ziel");
+    zeile.append(neu("span", "name", z.name || z.plattform), neu("span", "spur", "Spur " + z.tonspur + (z.vodspur ? " · VOD " + z.vodspur : "")));
+    const zst = s.zustand || "wartet";
+    zeile.append(neu("span", "zst " + zst, ZST[zst] || zst));
+    if (s.fehler && zst !== "live") { zeile.classList.add("mit-grund"); zeile.append(neu("span", "grund", s.fehler)); }
+    liste.append(zeile);
+  }
+
+  const p = $("plugin");
+  p.replaceChildren();
+  if (!pl.installiert) {
+    p.append(neu("div", "fehlertext", pl.fehler || "Plugin nicht gefunden"));
+  } else {
+    const z1 = neu("div", "zeile"); z1.append(neu("span", "", "Version"), neu("b", "", pl.version || "?"));
+    const z2 = neu("div", "zeile"); z2.append(neu("span", "", "Tonspuren"), neu("b", "", String(pl.spuren) + (pl.spurenNoetig > pl.spuren ? " (braucht " + pl.spurenNoetig + ", im Tab speichern)" : "")));
+    const z3 = neu("div", "zeile"); z3.append(neu("span", "", "Mit „Stream starten“"), neu("b", "", pl.mitStream ? "ja" : "nein"));
+    p.append(z1, z2, z3);
+    if (!pl.urlGesetzt) p.append(neu("div", "fehlertext", "Noch nicht eingestellt: im Streambot-Tab Multistream speichern, während OBS verbunden ist."));
+  }
+}
+
+async function holen() {
+  try { letzte = await anfrage("GetMultistream"); zeigen(); } catch (e) { if (bereit) text($("fehler"), e.message); }
+}
+
+$("knopf").addEventListener("click", async () => {
+  if (!letzte) return;
+  const pl = letzte.plugin || {}, sendet = (letzte.zustand || {}).eingang === "live" || pl.aktiv;
+  if (sendet && Date.now() > sicherBis) { sicherBis = Date.now() + 3000; zeigen(); setTimeout(zeigen, 3100); return; }
+  sicherBis = 0;
+  beschaeftigt = true;
+  const k = $("knopf");
+  k.disabled = true;
+  text(k, sendet ? "Stoppe …" : "Starte …");
+  try { await anfrage(sendet ? "StopMultistream" : "StartMultistream"); text($("fehler"), ""); }
+  catch (e) { text($("fehler"), e.message); }
+  beschaeftigt = false;
+  setTimeout(holen, 1500);
+});
+
+verbinden();
+setInterval(() => { if (bereit) holen(); }, 2000);
+setInterval(() => { if (letzte && (letzte.zustand || {}).eingang === "live") text($("zeit"), dauer(letzte.zustand.seit)); }, 1000);
+</script>
+</body>
+</html>

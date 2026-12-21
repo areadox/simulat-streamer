@@ -465,6 +465,17 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 Err(e) => err(&id, e),
             }
         }
+        "GetMultistream" | "StartMultistream" | "StopMultistream" => {
+            let op = match request {
+                "GetMultistream" => "multistream.dock",
+                "StartMultistream" => "multistream.start",
+                _ => "multistream.stop",
+            };
+            match core.call_op(op, json!({})).await {
+                Ok(v) => ok(&id, v),
+                Err(e) => err(&id, e),
+            }
+        }
         "" => err(&id, "Feld „request“ fehlt"),
         other => err(&id, format!("Request {other} wird noch nicht unterstützt")),
     }

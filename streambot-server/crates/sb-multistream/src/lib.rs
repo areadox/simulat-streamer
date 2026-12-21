@@ -578,6 +578,28 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     );
     let me = m.clone();
     core.register_op(
+        "multistream.dock",
+        "Alles für das OBS-Dock: Zustand, Plugin und Ziele (ohne Adressen und Keys).",
+        move |_, _| {
+            let me = me.clone();
+            async move {
+                let c = me.einstellungen();
+                let ziele: Vec<Value> = c
+                    .ziele
+                    .iter()
+                    .map(|z| json!({ "id": z.id, "name": z.name, "plattform": z.plattform, "tonspur": z.tonspur, "vodspur": z.vodspur, "an": z.an }))
+                    .collect();
+                Ok(json!({
+                    "an": c.an,
+                    "zustand": me.status_json(),
+                    "plugin": me.plugin_status().await,
+                    "ziele": ziele,
+                }))
+            }
+        },
+    );
+    let me = m.clone();
+    core.register_op(
         "multistream.plugin",
         "Zustand des OBS-Plugins „Streambot Multistream“.",
         move |_, _| {
