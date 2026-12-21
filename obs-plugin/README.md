@@ -9,11 +9,15 @@ Tonspuren schickt der Server über obs-websocket, sobald du im Tab **Multistream
 
 ## Installation (Windows)
 
-1. [streambot-multistream-windows.zip](https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-windows.zip) herunterladen.
-2. OBS beenden.
-3. Den Inhalt der ZIP nach `C:\ProgramData\obs-studio\plugins\` entpacken, sodass es
-   `C:\ProgramData\obs-studio\plugins\streambot-multistream\bin\64bit\streambot-multistream.dll` gibt.
-4. OBS starten. Im Menü **Werkzeuge** steht jetzt „Streambot Multistream starten/stoppen“.
+1. [streambot-multistream-setup.exe](https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-setup.exe) herunterladen.
+2. OBS schließen und die Datei ausführen. Der Installer ist nicht signiert, Windows fragt deshalb
+   evtl. nach: „Weitere Informationen → Trotzdem ausführen“.
+3. OBS starten. Im Menü **Werkzeuge** steht jetzt „Streambot Multistream starten/stoppen“.
+
+Deinstallieren geht über Windows → Einstellungen → Apps.
+
+Von Hand geht es auch: [ZIP](https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-windows.zip)
+nach `C:\ProgramData\obs-studio\plugins\` entpacken.
 
 Voraussetzung: OBS 31 oder neuer, obs-websocket eingeschaltet und mit dem Server verbunden
 (Streambot → Übersicht → OBS).
