@@ -20,6 +20,7 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QTabWidget>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -47,6 +48,7 @@ struct Dock {
 	QString raster_kennung;
 	std::vector<std::vector<QCheckBox *>> haken;
 	std::vector<QString> haken_quellen;
+	QLabel *verbindung = nullptr;
 	uint64_t letzte_bytes = 0;
 	uint64_t letzte_zeit = 0;
 	double kbps = 0.0;
@@ -193,7 +195,7 @@ QString spuren_html(obs_data_t *d)
 				.arg(name && *name ? QString(" – %1").arg(QString::fromUtf8(name).toHtmlEscaped())
 						   : QString())
 				.arg(q.spuren[(size_t)i].isEmpty() ? QString("<i>keine (stumm)</i>")
-								    : q.spuren[(size_t)i].join(", "))
+								   : q.spuren[(size_t)i].join(", "))
 				.arg(ziele.isEmpty() ? QString("<i>kein Ziel</i>") : ziele);
 	}
 	return html;
@@ -235,10 +237,11 @@ void verteilung_aktualisieren(Dock *d)
 	std::sort(quellen.begin(), quellen.end(), [](const AudioQuelle &a, const AudioQuelle &b) {
 		return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
 	});
-	int n = sb_ms_spuren();
-	n = n < 1 ? 1 : (n > 6 ? 6 : n);
+	/* immer alle 6 Spuren von OBS; die an den Server gesendeten sind hervorgehoben */
+	const int n = 6;
+	const int gesendet = sb_ms_spuren();
 
-	QString kennung = QString::number(n);
+	QString kennung = QString::number(gesendet);
 	for (const auto &q : quellen)
 		kennung += "\n" + q.name;
 
@@ -255,10 +258,15 @@ void verteilung_aktualisieren(Dock *d)
 			const QString schluessel = QString("Track%1Name").arg(s + 1);
 			const char *tn = profil ? config_get_string(profil, "AdvOut", schluessel.toUtf8().constData())
 						: nullptr;
-			auto *kopf = new QLabel(QString("<b>%1</b>").arg(s + 1), d->verteilung);
+			const bool geht_raus = s < gesendet;
+			auto *kopf = new QLabel(geht_raus ? QString("<b>%1</b>").arg(s + 1) : QString::number(s + 1),
+						d->verteilung);
 			kopf->setAlignment(Qt::AlignCenter);
-			if (tn && *tn)
-				kopf->setToolTip(QString::fromUtf8(tn));
+			if (!geht_raus)
+				kopf->setStyleSheet("color:#8d93a5");
+			QString tip = tn && *tn ? QString::fromUtf8(tn) : QString("Spur %1").arg(s + 1);
+			tip += geht_raus ? " – geht an den Streambot-Server" : " – wird nicht an den Server gesendet";
+			kopf->setToolTip(tip);
 			d->raster->addWidget(kopf, 0, s + 1);
 		}
 		int zeile = 1;
@@ -296,6 +304,38 @@ void verteilung_aktualisieren(Dock *d)
 			}
 		}
 	}
+}
+
+QString server_adresse(const QString &url)
+{
+	/* srt://host:port?…passphrase=… → host:port, Passwort nie anzeigen */
+	QString t = url;
+	if (t.startsWith("srt://"))
+		t = t.mid(6);
+	const int frage = t.indexOf('?');
+	return frage >= 0 ? t.left(frage) : t;
+}
+
+void verbindung_aktualisieren(Dock *d)
+{
+	char url[1024];
+	sb_ms_url(url, sizeof(url));
+	const QString u = QString::fromUtf8(url);
+	const bool pass = u.contains("passphrase=");
+	const QString grau = "<span style='color:#8d93a5'>%1</span>";
+	QString html = "<table cellspacing='0' cellpadding='2'>";
+	auto zeile = [&](const QString &k, const QString &v) {
+		html += QString("<tr><td>%1</td><td><b>%2</b></td></tr>").arg(grau.arg(k), v);
+	};
+	zeile("Server", u.isEmpty() ? QString("<i>noch nicht eingestellt</i>") : server_adresse(u).toHtmlEscaped());
+	zeile("Verschlüsselt", pass ? "ja (Passwort gesetzt)" : "nein");
+	zeile("Tonspuren", QString::number(sb_ms_spuren()));
+	zeile("Audio-Bitrate", QString("%1 kbps").arg(sb_ms_abitrate()));
+	zeile("Mit „Stream starten“", sb_ms_mit_stream() ? "ja, startet und stoppt mit" : "nein, eigener Knopf");
+	zeile("Video",
+	      sb_ms_aktiv() ? "wie beim Stream (läuft)" : "Encoder und Bitrate vom Stream aus den OBS-Einstellungen");
+	html += "</table>";
+	d->verbindung->setText(html);
 }
 
 /* Testergebnis vom Server: Bild und Pegel pro Tonspur */
@@ -374,6 +414,7 @@ void aktualisieren(Dock *d)
 	d->ziele->setText(ziele_html(meldung));
 	d->spuren->setText(spuren_html(meldung));
 	verteilung_aktualisieren(d);
+	verbindung_aktualisieren(d);
 	const bool test = sb_ms_test();
 	d->test->setVisible(test);
 	if (test)
@@ -427,8 +468,9 @@ extern "C" void sb_dock_anlegen(void)
 	d->knopf = new QPushButton(d->w);
 	d->knopf->setMinimumHeight(40);
 	d->testKnopf = new QPushButton("Test: nur bis zum Server senden", d->w);
-	d->testKnopf->setToolTip("Schickt Bild und Ton an den Streambot-Server, aber nicht an Twitch, YouTube oder Kick. "
-				 "Der Server zeigt, was ankommt, und den Pegel jeder Tonspur.");
+	d->testKnopf->setToolTip(
+		"Schickt Bild und Ton an den Streambot-Server, aber nicht an Twitch, YouTube oder Kick. "
+		"Der Server zeigt, was ankommt, und den Pegel jeder Tonspur.");
 	d->test = new QLabel(d->w);
 	d->test->setTextFormat(Qt::RichText);
 	d->test->setWordWrap(true);
@@ -464,28 +506,12 @@ extern "C" void sb_dock_anlegen(void)
 	lay->addWidget(linie2);
 	lay->addWidget(spurenTitel);
 	lay->addWidget(d->spuren);
-	auto *linie3 = new QFrame(d->w);
-	linie3->setFrameShape(QFrame::HLine);
-	auto *vTitel = new QLabel("<b>Tonspuren verteilen</b>", d->w);
-	auto *vInfo = new QLabel("Häkchen = Quelle ist auf dieser Tonspur (wie in OBS unter „Erweiterte "
-				 "Audioeigenschaften“). Grau = gerade in keiner aktiven Szene.",
-				 d->w);
-	vInfo->setWordWrap(true);
-	vInfo->setStyleSheet("color:#8d93a5");
-	d->verteilung = new QWidget(d->w);
-	d->raster = new QGridLayout(d->verteilung);
-	d->raster->setContentsMargins(0, 0, 0, 0);
-	lay->addWidget(linie3);
-	lay->addWidget(vTitel);
-	lay->addWidget(vInfo);
-	lay->addWidget(d->verteilung);
 	lay->addStretch(1);
 
 	QObject::connect(d->knopf, &QPushButton::clicked, d->w, [d]() {
 		if (sb_ms_aktiv()) {
-			if (!sb_ms_test() &&
-			    QMessageBox::question(d->w, "Streambot Multistream", "Multistream wirklich stoppen?") !=
-				    QMessageBox::Yes)
+			if (!sb_ms_test() && QMessageBox::question(d->w, "Streambot Multistream",
+								   "Multistream wirklich stoppen?") != QMessageBox::Yes)
 				return;
 			sb_ms_stoppen();
 		} else {
@@ -503,13 +529,53 @@ extern "C" void sb_dock_anlegen(void)
 	QObject::connect(timer, &QTimer::timeout, d->w, [d]() { aktualisieren(d); });
 	timer->start(1000);
 	QObject::connect(d->w, &QObject::destroyed, [d]() { delete d; });
-	aktualisieren(d);
 
-	auto *rahmen = new QScrollArea();
-	rahmen->setObjectName("streambotMultistreamDockRahmen");
-	rahmen->setWidgetResizable(true);
-	rahmen->setFrameShape(QFrame::NoFrame);
-	rahmen->setWidget(d->w);
-	if (!obs_frontend_add_dock_by_id("streambot_multistream", "Streambot Multistream", rahmen))
+	/* Reiter „Einstellungen“: Verbindung (vom Server) und Tonspuren verteilen */
+	auto *einst = new QWidget();
+	auto *el = new QVBoxLayout(einst);
+	auto *vbTitel = new QLabel("<b>Verbindung</b>", einst);
+	d->verbindung = new QLabel(einst);
+	d->verbindung->setTextFormat(Qt::RichText);
+	d->verbindung->setWordWrap(true);
+	auto *vbInfo = new QLabel("Diese Werte kommen vom Streambot-Server. Ändern kannst du sie in der Weboberfläche "
+				  "im Tab „Multistream“ (dort speichern, während OBS verbunden ist).",
+				  einst);
+	vbInfo->setWordWrap(true);
+	vbInfo->setStyleSheet("color:#8d93a5");
+	auto *linie3 = new QFrame(einst);
+	linie3->setFrameShape(QFrame::HLine);
+	auto *vTitel = new QLabel("<b>Tonspuren verteilen</b>", einst);
+	auto *vInfo = new QLabel(
+		"Häkchen = Quelle ist auf dieser Tonspur (wie in OBS unter „Erweiterte "
+		"Audioeigenschaften“). Fette Spurnummern gehen an den Server. Graue Quelle = gerade in keiner "
+		"aktiven Szene.",
+		einst);
+	vInfo->setWordWrap(true);
+	vInfo->setStyleSheet("color:#8d93a5");
+	d->verteilung = new QWidget(einst);
+	d->raster = new QGridLayout(d->verteilung);
+	d->raster->setContentsMargins(0, 0, 0, 0);
+	el->addWidget(vbTitel);
+	el->addWidget(d->verbindung);
+	el->addWidget(vbInfo);
+	el->addWidget(linie3);
+	el->addWidget(vTitel);
+	el->addWidget(vInfo);
+	el->addWidget(d->verteilung);
+	el->addStretch(1);
+
+	auto rollbar = [](QWidget *seite) {
+		auto *r = new QScrollArea();
+		r->setWidgetResizable(true);
+		r->setFrameShape(QFrame::NoFrame);
+		r->setWidget(seite);
+		return r;
+	};
+	auto *reiter = new QTabWidget();
+	reiter->setObjectName("streambotMultistreamDockReiter");
+	reiter->addTab(rollbar(d->w), "Info");
+	reiter->addTab(rollbar(einst), "Einstellungen");
+	aktualisieren(d);
+	if (!obs_frontend_add_dock_by_id("streambot_multistream", "Streambot Multistream", reiter))
 		blog(LOG_WARNING, "[streambot-multistream] Dock konnte nicht angelegt werden");
 }
