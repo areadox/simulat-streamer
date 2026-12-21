@@ -54,6 +54,8 @@ static obs_websocket_vendor vendor = NULL;
 static char letzter_fehler[512] = "";
 static bool beendet = false;
 static volatile uint64_t start_zeit = 0;
+/* Testmodus: der Server leitet nichts an die Plattformen weiter, misst nur */
+static volatile bool test_modus = false;
 /* Zustand der Ziele, den der Server meldet (Vendor-Anfrage „melden“) */
 static char *server_json = NULL;
 static uint64_t server_zeit = 0;
@@ -206,10 +208,11 @@ static void bei_stopp(void *data, calldata_t *cd)
 	}
 }
 
-static bool starten(void)
+static bool starten(bool test)
 {
 	if (aktiv())
 		return true;
+	test_modus = test;
 	if (!cfg_url || !*cfg_url) {
 		fehler_setzen("Noch keine Server-Adresse. Im Streambot-Tab „Multistream“ speichern, während OBS verbunden ist.");
 		return false;
@@ -272,7 +275,7 @@ static bool starten(void)
 		aufraeumen();
 		return false;
 	}
-	obs_log(LOG_INFO, "Multistream gestartet (%d Tonspuren)", spuren);
+	obs_log(LOG_INFO, "Multistream %s (%d Tonspuren)", test ? "Test gestartet" : "gestartet", spuren);
 	return true;
 }
 
@@ -330,9 +333,14 @@ void sb_ms_server(char *puffer, size_t laenge, uint64_t *zeit_ns)
 	pthread_mutex_unlock(&sperre);
 }
 
-bool sb_ms_starten(void)
+bool sb_ms_starten(bool test)
 {
-	return starten();
+	return starten(test);
+}
+
+bool sb_ms_test(void)
+{
+	return aktiv() && test_modus;
 }
 
 void sb_ms_stoppen(void)
@@ -343,6 +351,7 @@ void sb_ms_stoppen(void)
 /* Start/Stopp immer im UI-Thread von OBS ausführen */
 struct auftrag {
 	bool start;
+	bool test;
 	bool ok;
 };
 
@@ -350,28 +359,28 @@ static void auftrag_ausfuehren(void *p)
 {
 	struct auftrag *a = p;
 	if (a->start) {
-		a->ok = starten();
+		a->ok = starten(a->test);
 	} else {
 		stoppen();
 		a->ok = true;
 	}
 }
 
-static bool im_ui(bool start, bool warten)
+static bool im_ui(bool start, bool test, bool warten)
 {
 	if (beendet)
 		return false;
 	if (obs_in_task_thread(OBS_TASK_UI)) {
-		struct auftrag a = {start, false};
+		struct auftrag a = {start, test, false};
 		auftrag_ausfuehren(&a);
 		return a.ok;
 	}
 	if (warten) {
-		struct auftrag a = {start, false};
+		struct auftrag a = {start, test, false};
 		obs_queue_task(OBS_TASK_UI, auftrag_ausfuehren, &a, true);
 		return a.ok;
 	}
-	static struct auftrag an = {true, false}, aus = {false, false};
+	static struct auftrag an = {true, false, false}, aus = {false, false, false};
 	obs_queue_task(OBS_TASK_UI, auftrag_ausfuehren, start ? &an : &aus, false);
 	return true;
 }
@@ -384,7 +393,7 @@ static void menue_umschalten(void *data)
 	if (aktiv())
 		stoppen();
 	else
-		starten();
+		starten(false);
 }
 
 static bool hotkey_start(void *data, obs_hotkey_pair_id id, obs_hotkey_t *hk, bool pressed)
@@ -394,7 +403,7 @@ static bool hotkey_start(void *data, obs_hotkey_pair_id id, obs_hotkey_t *hk, bo
 	UNUSED_PARAMETER(hk);
 	if (!pressed || aktiv())
 		return false;
-	return im_ui(true, false);
+	return im_ui(true, false, false);
 }
 
 static bool hotkey_stop(void *data, obs_hotkey_pair_id id, obs_hotkey_t *hk, bool pressed)
@@ -404,7 +413,7 @@ static bool hotkey_stop(void *data, obs_hotkey_pair_id id, obs_hotkey_t *hk, boo
 	UNUSED_PARAMETER(hk);
 	if (!pressed || !aktiv())
 		return false;
-	return im_ui(false, false);
+	return im_ui(false, false, false);
 }
 
 static void bei_ereignis(enum obs_frontend_event e, void *data)
@@ -413,7 +422,7 @@ static void bei_ereignis(enum obs_frontend_event e, void *data)
 	switch (e) {
 	case OBS_FRONTEND_EVENT_STREAMING_STARTED:
 		if (cfg_mit_stream)
-			starten();
+			starten(false);
 		break;
 	case OBS_FRONTEND_EVENT_STREAMING_STOPPING:
 		if (cfg_mit_stream)
@@ -464,6 +473,7 @@ static void ws_status(obs_data_t *req, obs_data_t *res, void *p)
 	obs_data_set_int(res, "spuren", cfg_spuren);
 	obs_data_set_bool(res, "mitStream", cfg_mit_stream);
 	obs_data_set_string(res, "fehler", letzter_fehler);
+	obs_data_set_bool(res, "test", aktiv() && test_modus);
 }
 
 static void ws_melden(obs_data_t *req, obs_data_t *res, void *p)
@@ -480,9 +490,8 @@ static void ws_melden(obs_data_t *req, obs_data_t *res, void *p)
 
 static void ws_start(obs_data_t *req, obs_data_t *res, void *p)
 {
-	UNUSED_PARAMETER(req);
 	UNUSED_PARAMETER(p);
-	bool ok = im_ui(true, true);
+	bool ok = im_ui(true, obs_data_get_bool(req, "test"), true);
 	obs_data_set_bool(res, "ok", ok);
 	obs_data_set_string(res, "fehler", ok ? "" : letzter_fehler);
 }
@@ -491,7 +500,7 @@ static void ws_stop(obs_data_t *req, obs_data_t *res, void *p)
 {
 	UNUSED_PARAMETER(req);
 	UNUSED_PARAMETER(p);
-	obs_data_set_bool(res, "ok", im_ui(false, true));
+	obs_data_set_bool(res, "ok", im_ui(false, false, true));
 }
 
 /* ---------- Modul ---------- */
