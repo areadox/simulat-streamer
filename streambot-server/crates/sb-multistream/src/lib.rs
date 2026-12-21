@@ -139,6 +139,8 @@ pub struct Multistream {
     info: Arc<streaminfo::StreamInfo>,
     zustand: Mutex<Zustand>,
     neu: watch::Sender<u64>,
+    /// Testmodus: Datei mit dem letzten Standbild vom Eingang
+    vorschau: Mutex<Option<std::path::PathBuf>>,
 }
 
 fn ffmpeg_bin() -> String {
@@ -417,6 +419,21 @@ impl Multistream {
         for i in 0..spuren {
             cmd.args(["-map", &format!("[p{i}]"), "-f", "null", "-"]);
         }
+        // Vorschau: jede Sekunde ein kleines Standbild
+        let bild = std::env::temp_dir().join(format!("streambot-vorschau-{port}.jpg"));
+        cmd.args([
+            "-map",
+            "0:v:0",
+            "-vf",
+            "fps=1,scale=640:-2",
+            "-q:v",
+            "5",
+            "-update",
+            "1",
+            "-y",
+        ])
+        .arg(&bild);
+        *self.vorschau.lock() = Some(bild.clone());
         let kind = cmd
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -435,6 +452,23 @@ impl Multistream {
             }
         }
         let _ = kind.wait().await;
+        *self.vorschau.lock() = None;
+        let _ = tokio::fs::remove_file(&bild).await;
+    }
+
+    /// Letztes Standbild vom Eingang (nur im Test) als data:-URL.
+    async fn vorschau_bild(&self) -> Value {
+        let pfad = self.vorschau.lock().clone();
+        let Some(pfad) = pfad else {
+            return json!({ "bild": null });
+        };
+        match tokio::fs::read(&pfad).await {
+            Ok(b) if !b.is_empty() => {
+                use base64::Engine as _;
+                json!({ "bild": format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(b)) })
+            }
+            _ => json!({ "bild": null }),
+        }
     }
 
     /// Ein Ziel: Bild + gewählte Tonspur per RTMP(S) weiterschicken, bei Fehlern neu verbinden.
@@ -573,6 +607,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         info: streaminfo::start(core),
         zustand: Mutex::new(Zustand::default()),
         neu: tx,
+        vorschau: Mutex::new(None),
     });
     m.veroeffentlichen();
     core.spawn_task(m.clone().laufen());
@@ -645,6 +680,15 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                 v["plugin"] = json!(plugin);
                 Ok(v)
             }
+        },
+    );
+    let me = m.clone();
+    core.register_op(
+        "multistream.vorschau",
+        "Standbild vom Eingang (nur im Test, jede Sekunde neu).",
+        move |_, _| {
+            let me = me.clone();
+            async move { Ok(me.vorschau_bild().await) }
         },
     );
     let me = m.clone();
@@ -780,7 +824,13 @@ impl Multistream {
     /// Meldet dem OBS-Plugin alle 2 s den Zustand der Ziele (für sein Dock in OBS).
     async fn melden(self: Arc<Self>) {
         loop {
-            tokio::time::sleep(Duration::from_secs(2)).await;
+            // im Test öfter, damit die Pegel im OBS-Dock flüssig laufen
+            let takt = if self.zustand.lock().eingang == "test" {
+                500
+            } else {
+                2000
+            };
+            tokio::time::sleep(Duration::from_millis(takt)).await;
             let c = self.einstellungen();
             if !c.an {
                 continue;
