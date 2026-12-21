@@ -10,12 +10,16 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <util/platform.h>
 #include <util/config-file.h>
 
+#include <algorithm>
 #include <vector>
 
+#include <QCheckBox>
 #include <QFrame>
+#include <QGridLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -37,6 +41,12 @@ struct Dock {
 	QLabel *spuren = nullptr;
 	QLabel *ziele = nullptr;
 	QLabel *fehler = nullptr;
+	/* Häkchen-Tabelle: Quellen × Tonspuren */
+	QWidget *verteilung = nullptr;
+	QGridLayout *raster = nullptr;
+	QString raster_kennung;
+	std::vector<std::vector<QCheckBox *>> haken;
+	std::vector<QString> haken_quellen;
 	uint64_t letzte_bytes = 0;
 	uint64_t letzte_zeit = 0;
 	double kbps = 0.0;
@@ -189,6 +199,105 @@ QString spuren_html(obs_data_t *d)
 	return html;
 }
 
+/* ---------- Tonspuren verteilen (wie „Erweiterte Audioeigenschaften“) ---------- */
+
+struct AudioQuelle {
+	QString name;
+	uint32_t mixer;
+	bool aktiv;
+};
+
+bool audio_sammeln(void *p, obs_source_t *src)
+{
+	auto *liste = static_cast<std::vector<AudioQuelle> *>(p);
+	if (!(obs_source_get_output_flags(src) & OBS_SOURCE_AUDIO))
+		return true;
+	liste->push_back({QString::fromUtf8(obs_source_get_name(src)), obs_source_get_audio_mixers(src),
+			  obs_source_active(src)});
+	return true;
+}
+
+void spur_umschalten(const QString &quelle, int spur, bool an)
+{
+	obs_source_t *src = obs_get_source_by_name(quelle.toUtf8().constData());
+	if (!src)
+		return;
+	uint32_t m = obs_source_get_audio_mixers(src);
+	m = an ? (m | (1u << spur)) : (m & ~(1u << spur));
+	obs_source_set_audio_mixers(src, m);
+	obs_source_release(src);
+}
+
+void verteilung_aktualisieren(Dock *d)
+{
+	std::vector<AudioQuelle> quellen;
+	obs_enum_sources(audio_sammeln, &quellen);
+	std::sort(quellen.begin(), quellen.end(), [](const AudioQuelle &a, const AudioQuelle &b) {
+		return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
+	});
+	int n = sb_ms_spuren();
+	n = n < 1 ? 1 : (n > 6 ? 6 : n);
+
+	QString kennung = QString::number(n);
+	for (const auto &q : quellen)
+		kennung += "\n" + q.name;
+
+	if (kennung != d->raster_kennung) {
+		d->raster_kennung = kennung;
+		while (QLayoutItem *it = d->raster->takeAt(0)) {
+			delete it->widget();
+			delete it;
+		}
+		d->haken.clear();
+		d->haken_quellen.clear();
+		config_t *profil = obs_frontend_get_profile_config();
+		for (int s = 0; s < n; s++) {
+			const QString schluessel = QString("Track%1Name").arg(s + 1);
+			const char *tn = profil ? config_get_string(profil, "AdvOut", schluessel.toUtf8().constData())
+						: nullptr;
+			auto *kopf = new QLabel(QString("<b>%1</b>").arg(s + 1), d->verteilung);
+			kopf->setAlignment(Qt::AlignCenter);
+			if (tn && *tn)
+				kopf->setToolTip(QString::fromUtf8(tn));
+			d->raster->addWidget(kopf, 0, s + 1);
+		}
+		int zeile = 1;
+		for (const auto &q : quellen) {
+			auto *name = new QLabel(q.name, d->verteilung);
+			d->raster->addWidget(name, zeile, 0);
+			std::vector<QCheckBox *> reihe;
+			for (int s = 0; s < n; s++) {
+				auto *cb = new QCheckBox(d->verteilung);
+				cb->setToolTip(QString("%1 auf Tonspur %2").arg(q.name).arg(s + 1));
+				const QString qn = q.name;
+				QObject::connect(cb, &QCheckBox::toggled, d->verteilung,
+						 [qn, s](bool an) { spur_umschalten(qn, s, an); });
+				d->raster->addWidget(cb, zeile, s + 1, Qt::AlignCenter);
+				reihe.push_back(cb);
+			}
+			d->haken.push_back(reihe);
+			d->haken_quellen.push_back(q.name);
+			zeile++;
+		}
+		d->raster->setColumnStretch(0, 1);
+	}
+
+	for (size_t i = 0; i < quellen.size() && i < d->haken.size(); i++) {
+		auto *name = qobject_cast<QLabel *>(d->raster->itemAtPosition((int)i + 1, 0)->widget());
+		if (name)
+			name->setStyleSheet(quellen[i].aktiv ? "" : "color:#8d93a5");
+		for (int s = 0; s < (int)d->haken[i].size(); s++) {
+			QCheckBox *cb = d->haken[i][(size_t)s];
+			const bool an = (quellen[i].mixer & (1u << s)) != 0;
+			if (cb->isChecked() != an) {
+				cb->blockSignals(true);
+				cb->setChecked(an);
+				cb->blockSignals(false);
+			}
+		}
+	}
+}
+
 /* Testergebnis vom Server: Bild und Pegel pro Tonspur */
 QString test_html(obs_data_t *d)
 {
@@ -264,6 +373,7 @@ void aktualisieren(Dock *d)
 	obs_data_t *meldung = server_meldung();
 	d->ziele->setText(ziele_html(meldung));
 	d->spuren->setText(spuren_html(meldung));
+	verteilung_aktualisieren(d);
 	const bool test = sb_ms_test();
 	d->test->setVisible(test);
 	if (test)
@@ -354,6 +464,21 @@ extern "C" void sb_dock_anlegen(void)
 	lay->addWidget(linie2);
 	lay->addWidget(spurenTitel);
 	lay->addWidget(d->spuren);
+	auto *linie3 = new QFrame(d->w);
+	linie3->setFrameShape(QFrame::HLine);
+	auto *vTitel = new QLabel("<b>Tonspuren verteilen</b>", d->w);
+	auto *vInfo = new QLabel("Häkchen = Quelle ist auf dieser Tonspur (wie in OBS unter „Erweiterte "
+				 "Audioeigenschaften“). Grau = gerade in keiner aktiven Szene.",
+				 d->w);
+	vInfo->setWordWrap(true);
+	vInfo->setStyleSheet("color:#8d93a5");
+	d->verteilung = new QWidget(d->w);
+	d->raster = new QGridLayout(d->verteilung);
+	d->raster->setContentsMargins(0, 0, 0, 0);
+	lay->addWidget(linie3);
+	lay->addWidget(vTitel);
+	lay->addWidget(vInfo);
+	lay->addWidget(d->verteilung);
 	lay->addStretch(1);
 
 	QObject::connect(d->knopf, &QPushButton::clicked, d->w, [d]() {
@@ -380,6 +505,11 @@ extern "C" void sb_dock_anlegen(void)
 	QObject::connect(d->w, &QObject::destroyed, [d]() { delete d; });
 	aktualisieren(d);
 
-	if (!obs_frontend_add_dock_by_id("streambot_multistream", "Streambot Multistream", d->w))
+	auto *rahmen = new QScrollArea();
+	rahmen->setObjectName("streambotMultistreamDockRahmen");
+	rahmen->setWidgetResizable(true);
+	rahmen->setFrameShape(QFrame::NoFrame);
+	rahmen->setWidget(d->w);
+	if (!obs_frontend_add_dock_by_id("streambot_multistream", "Streambot Multistream", rahmen))
 		blog(LOG_WARNING, "[streambot-multistream] Dock konnte nicht angelegt werden");
 }
