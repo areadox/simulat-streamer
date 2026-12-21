@@ -154,33 +154,49 @@ static void aufraeumen(void)
 	}
 }
 
-/* Den Video-Encoder von OBS „Stream“ mitbenutzen (kein zweites Kodieren), sonst einen eigenen. */
+/* Den Video-Encoder von OBS „Stream“ mitbenutzen, wenn er schon läuft (kein zweites Kodieren).
+ * Ist er noch nicht eingerichtet (Stream aus), einen eigenen mit denselben Einstellungen anlegen. */
+static obs_encoder_t *eigener_encoder(const char *id, obs_data_t *s)
+{
+	obs_encoder_t *e = obs_video_encoder_create(id, "streambot_ms_video", s, NULL);
+	if (e)
+		obs_encoder_set_video(e, obs_get_video());
+	return e;
+}
+
 static obs_encoder_t *video_encoder_holen(void)
 {
+	obs_encoder_t *vorlage = NULL;
 	obs_output_t *so = obs_frontend_get_streaming_output();
 	if (so) {
 		obs_encoder_t *e = obs_output_get_video_encoder(so);
-		obs_encoder_t *ref = e ? obs_encoder_get_ref(e) : NULL;
+		vorlage = e ? obs_encoder_get_ref(e) : NULL;
 		obs_output_release(so);
-		if (ref)
-			return ref;
 	}
 	const char *namen[] = {"advanced_video_stream", "simple_video_stream", NULL};
-	for (int i = 0; namen[i]; i++) {
-		obs_encoder_t *e = obs_get_encoder_by_name(namen[i]);
+	for (int i = 0; !vorlage && namen[i]; i++)
+		vorlage = obs_get_encoder_by_name(namen[i]);
+
+	if (vorlage) {
+		if (obs_encoder_video(vorlage))
+			return vorlage;
+		obs_data_t *s = obs_encoder_get_settings(vorlage);
+		obs_encoder_t *e = eigener_encoder(obs_encoder_get_id(vorlage), s);
+		obs_log(LOG_INFO, "Stream-Encoder %s noch nicht aktiv, nutze eigenen mit gleichen Einstellungen",
+			obs_encoder_get_id(vorlage));
+		obs_data_release(s);
+		obs_encoder_release(vorlage);
 		if (e)
 			return e;
 	}
-	obs_log(LOG_INFO, "kein Stream-Encoder von OBS gefunden, nutze x264 mit 6000 Kbps");
+	obs_log(LOG_INFO, "kein Stream-Encoder von OBS nutzbar, nutze x264 mit 6000 Kbps");
 	obs_data_t *s = obs_data_create();
 	obs_data_set_string(s, "rate_control", "CBR");
 	obs_data_set_int(s, "bitrate", 6000);
 	obs_data_set_int(s, "keyint_sec", 2);
 	obs_data_set_string(s, "preset", "veryfast");
-	obs_encoder_t *e = obs_video_encoder_create("obs_x264", "streambot_ms_video", s, NULL);
+	obs_encoder_t *e = eigener_encoder("obs_x264", s);
 	obs_data_release(s);
-	if (e)
-		obs_encoder_set_video(e, obs_get_video());
 	return e;
 }
 
@@ -267,7 +283,7 @@ static bool starten(bool test)
 	if (!obs_output_start(ausgabe)) {
 		const char *err = obs_output_get_last_error(ausgabe);
 		struct dstr t = {0};
-		dstr_printf(&t, "Start fehlgeschlagen%s%s", err ? ": " : "", err ? err : "");
+		dstr_printf(&t, "Start fehlgeschlagen%s%s", err ? ": " : " (Details im OBS-Log unter Hilfe → Protokolldateien)", err ? err : "");
 		fehler_setzen(t.array);
 		dstr_free(&t);
 		signal_handler_disconnect(obs_output_get_signal_handler(ausgabe), "stop", bei_stopp, NULL);
