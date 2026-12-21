@@ -1,0 +1,30 @@
+/* Schnittstelle zwischen Plugin (plugin-main.c) und Dock (dock.cpp). */
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+bool sb_ms_aktiv(void);
+bool sb_ms_verbindet(void);
+bool sb_ms_eingestellt(void);
+int sb_ms_spuren(void);
+uint64_t sb_ms_bytes(void);
+/* Zeitpunkt des Starts (os_gettime_ns), 0 = läuft nicht */
+uint64_t sb_ms_seit(void);
+void sb_ms_fehler(char *puffer, size_t laenge);
+/* Letzte Meldung des Servers als JSON ({eingang, tonspuren, ziele:[{name, tonspur, zustand, fehler}]}) und ihr Alter */
+void sb_ms_server(char *puffer, size_t laenge, uint64_t *zeit_ns);
+/* Starten/Stoppen, nur im UI-Thread aufrufen */
+bool sb_ms_starten(void);
+void sb_ms_stoppen(void);
+
+void sb_dock_anlegen(void);
+
+#ifdef __cplusplus
+}
+#endif
