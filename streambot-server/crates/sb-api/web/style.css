@@ -483,3 +483,5 @@ main { max-width: 1840px; margin: 0 auto; }
 .ms-marke.test { background: rgba(0,200,230,.18); color: #22d3ee; }
 .ms-vorschau { display: block; max-width: 640px; width: 100%; margin: 8px 0; border-radius: 6px; border: 1px solid #333; background: #000; }
 .ms-vorschau[hidden] { display: none; }
+.ms-modus { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.ms-vinfo { margin-top: 8px; line-height: 1.5; }

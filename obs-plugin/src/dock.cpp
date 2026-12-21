@@ -39,7 +39,6 @@ struct Dock {
 	QPushButton *knopf = nullptr;
 	QPushButton *testKnopf = nullptr;
 	QLabel *test = nullptr;
-	QLabel *spuren = nullptr;
 	QLabel *ziele = nullptr;
 	QLabel *fehler = nullptr;
 	/* Häkchen-Tabelle: Quellen × Tonspuren */
@@ -48,6 +47,7 @@ struct Dock {
 	QString raster_kennung;
 	std::vector<std::vector<QCheckBox *>> haken;
 	std::vector<QString> haken_quellen;
+	std::vector<QLabel *> ziel_labels;
 	QLabel *verbindung = nullptr;
 	uint64_t letzte_bytes = 0;
 	uint64_t letzte_zeit = 0;
@@ -158,49 +158,6 @@ QString ziele_fuer_spur(obs_data_t *d, long long spur)
 	return namen.join(", ");
 }
 
-struct QuellenSuche {
-	std::vector<QStringList> spuren;
-};
-
-bool quelle_pruefen(void *p, obs_source_t *src)
-{
-	auto *q = static_cast<QuellenSuche *>(p);
-	if (!(obs_source_get_output_flags(src) & OBS_SOURCE_AUDIO) || !obs_source_active(src) || obs_source_muted(src))
-		return true;
-	const uint32_t mixer = obs_source_get_audio_mixers(src);
-	const QString name = QString::fromUtf8(obs_source_get_name(src)).toHtmlEscaped();
-	for (size_t i = 0; i < q->spuren.size(); i++)
-		if (mixer & (1u << i))
-			q->spuren[i] << name;
-	return true;
-}
-
-QString spuren_html(obs_data_t *d)
-{
-	const int n = sb_ms_spuren();
-	QuellenSuche q;
-	q.spuren.resize((size_t)(n < 1 ? 1 : n));
-	obs_enum_sources(quelle_pruefen, &q);
-	config_t *profil = obs_frontend_get_profile_config();
-	QString html;
-	for (int i = 0; i < (int)q.spuren.size(); i++) {
-		const QString schluessel = QString("Track%1Name").arg(i + 1);
-		const char *name = profil ? config_get_string(profil, "AdvOut", schluessel.toUtf8().constData())
-					  : nullptr;
-		const QString ziele = ziele_fuer_spur(d, i + 1);
-		html += QString("<div style='margin-bottom:4px'><b>Spur %1</b>%2<br>"
-				"<span style='color:#8d93a5'>Quellen:</span> %3<br>"
-				"<span style='color:#8d93a5'>geht an:</span> %4</div>")
-				.arg(i + 1)
-				.arg(name && *name ? QString(" – %1").arg(QString::fromUtf8(name).toHtmlEscaped())
-						   : QString())
-				.arg(q.spuren[(size_t)i].isEmpty() ? QString("<i>keine (stumm)</i>")
-								   : q.spuren[(size_t)i].join(", "))
-				.arg(ziele.isEmpty() ? QString("<i>kein Ziel</i>") : ziele);
-	}
-	return html;
-}
-
 /* ---------- Tonspuren verteilen (wie „Erweiterte Audioeigenschaften“) ---------- */
 
 struct AudioQuelle {
@@ -230,7 +187,7 @@ void spur_umschalten(const QString &quelle, int spur, bool an)
 	obs_source_release(src);
 }
 
-void verteilung_aktualisieren(Dock *d)
+void verteilung_aktualisieren(Dock *d, obs_data_t *meldung)
 {
 	std::vector<AudioQuelle> quellen;
 	obs_enum_sources(audio_sammeln, &quellen);
@@ -253,6 +210,7 @@ void verteilung_aktualisieren(Dock *d)
 		}
 		d->haken.clear();
 		d->haken_quellen.clear();
+		d->ziel_labels.clear();
 		config_t *profil = obs_frontend_get_profile_config();
 		for (int s = 0; s < n; s++) {
 			const QString schluessel = QString("Track%1Name").arg(s + 1);
@@ -268,8 +226,17 @@ void verteilung_aktualisieren(Dock *d)
 			tip += geht_raus ? " – geht an den Streambot-Server" : " – wird nicht an den Server gesendet";
 			kopf->setToolTip(tip);
 			d->raster->addWidget(kopf, 0, s + 1);
+			auto *ziel = new QLabel(d->verteilung);
+			ziel->setAlignment(Qt::AlignCenter);
+			ziel->setStyleSheet("color:#8d93a5; font-size:small");
+			ziel->setWordWrap(true);
+			d->raster->addWidget(ziel, 1, s + 1);
+			d->ziel_labels.push_back(ziel);
 		}
-		int zeile = 1;
+		auto *gehtAn = new QLabel("geht an", d->verteilung);
+		gehtAn->setStyleSheet("color:#8d93a5; font-size:small");
+		d->raster->addWidget(gehtAn, 1, 0);
+		int zeile = 2;
 		for (const auto &q : quellen) {
 			auto *name = new QLabel(q.name, d->verteilung);
 			d->raster->addWidget(name, zeile, 0);
@@ -290,8 +257,14 @@ void verteilung_aktualisieren(Dock *d)
 		d->raster->setColumnStretch(0, 1);
 	}
 
+	for (size_t k = 0; k < d->ziel_labels.size(); k++) {
+		/* Ziele kurz untereinander, voller Text im Tooltip */
+		const QString ziele = meldung ? ziele_fuer_spur(meldung, (int)k + 1) : QString();
+		d->ziel_labels[k]->setText(ziele.isEmpty() ? QString("–") : QString(ziele).replace(", ", "\n"));
+		d->ziel_labels[k]->setToolTip(ziele);
+	}
 	for (size_t i = 0; i < quellen.size() && i < d->haken.size(); i++) {
-		auto *name = qobject_cast<QLabel *>(d->raster->itemAtPosition((int)i + 1, 0)->widget());
+		auto *name = qobject_cast<QLabel *>(d->raster->itemAtPosition((int)i + 2, 0)->widget());
 		if (name)
 			name->setStyleSheet(quellen[i].aktiv ? "" : "color:#8d93a5");
 		for (int s = 0; s < (int)d->haken[i].size(); s++) {
@@ -332,8 +305,12 @@ void verbindung_aktualisieren(Dock *d)
 	zeile("Tonspuren", QString::number(sb_ms_spuren()));
 	zeile("Audio-Bitrate", QString("%1 kbps").arg(sb_ms_abitrate()));
 	zeile("Mit „Stream starten“", sb_ms_mit_stream() ? "ja, startet und stoppt mit" : "nein, eigener Knopf");
-	zeile("Video",
-	      sb_ms_aktiv() ? "wie beim Stream (läuft)" : "Encoder und Bitrate vom Stream aus den OBS-Einstellungen");
+	char text[256];
+	sb_ms_video_text(text, sizeof(text));
+	zeile("Bild", QString::fromUtf8(text).toHtmlEscaped());
+	sb_ms_gesendet(text, sizeof(text));
+	if (text[0])
+		zeile("Sendet gerade", QString::fromUtf8(text).toHtmlEscaped());
 	html += "</table>";
 	d->verbindung->setText(html);
 }
@@ -416,8 +393,7 @@ void aktualisieren(Dock *d)
 
 	obs_data_t *meldung = server_meldung();
 	d->ziele->setText(ziele_html(meldung));
-	d->spuren->setText(spuren_html(meldung));
-	verteilung_aktualisieren(d);
+	verteilung_aktualisieren(d, meldung);
 	verbindung_aktualisieren(d);
 	const bool test = sb_ms_test();
 	d->test->setVisible(test);
@@ -479,9 +455,6 @@ extern "C" void sb_dock_anlegen(void)
 	d->test->setTextFormat(Qt::RichText);
 	d->test->setWordWrap(true);
 	d->test->setVisible(false);
-	d->spuren = new QLabel(d->w);
-	d->spuren->setTextFormat(Qt::RichText);
-	d->spuren->setWordWrap(true);
 	d->fehler = new QLabel(d->w);
 	d->fehler->setWordWrap(true);
 	d->fehler->setStyleSheet("color:#ff5c5c");
@@ -493,10 +466,6 @@ extern "C" void sb_dock_anlegen(void)
 	d->ziele->setTextFormat(Qt::RichText);
 	d->ziele->setWordWrap(true);
 
-	auto *linie2 = new QFrame(d->w);
-	linie2->setFrameShape(QFrame::HLine);
-	auto *spurenTitel = new QLabel("<b>Tonspuren</b>", d->w);
-
 	lay->addWidget(d->kopf);
 	lay->addWidget(d->info);
 	lay->addWidget(d->titel);
@@ -507,9 +476,6 @@ extern "C" void sb_dock_anlegen(void)
 	lay->addWidget(linie);
 	lay->addWidget(zieleTitel);
 	lay->addWidget(d->ziele);
-	lay->addWidget(linie2);
-	lay->addWidget(spurenTitel);
-	lay->addWidget(d->spuren);
 	lay->addStretch(1);
 
 	QObject::connect(d->knopf, &QPushButton::clicked, d->w, [d]() {

@@ -211,6 +211,23 @@
         <label>Latenz in ms <input type="number" id="ms-latenz" min="20" max="8000" step="10"></label>
       </div>
     </div>
+    <h3>Übertragung (Bild und Ton)</h3>
+    <p class="hinweis">OBS kodiert einmal, der Server kopiert das Bild unverändert an alle Ziele. Diese Werte gelten deshalb für alle Plattformen.</p>
+    <div class="formular ms-video">
+      <div class="ms-modus">
+        <label><input type="radio" name="ms-vmodus" value="obs"> Wie „Stream“ in OBS <small class="hinweis">(Encoder und Bitrate aus den OBS-Einstellungen)</small></label>
+        <label><input type="radio" name="ms-vmodus" value="auto"> Automatisch nach Plattform <small class="hinweis">(höchste Bitrate, die alle eingeschalteten Ziele annehmen)</small></label>
+        <label><input type="radio" name="ms-vmodus" value="eigen"> Eigene Werte</label>
+      </div>
+      <div class="sbd-zeile">
+        <label>Auflösung <select id="ms-vaufl"><option value="">wie OBS-Ausgabe</option><option>1920x1080</option><option>1600x900</option><option>1280x720</option><option>960x540</option></select></label>
+        <label>Bilder pro Sekunde <select id="ms-vfps"><option value="0">wie OBS</option><option value="60">60</option><option value="30">30</option></select></label>
+        <label>Videobitrate (kbit/s) <input type="number" id="ms-vbitrate" min="500" max="50000" step="100"></label>
+        <label>Encoder <select id="ms-venc"><option value="auto">automatisch (Grafikkarte, wenn möglich)</option><option value="hardware">Grafikkarte (AMD/NVIDIA/Intel)</option><option value="x264">x264 (Prozessor)</option></select></label>
+        <label>Audiobitrate pro Spur (kbit/s) <select id="ms-abitrate"><option>96</option><option>128</option><option>160</option><option>192</option><option>256</option><option>320</option></select></label>
+      </div>
+      <div id="ms-vinfo" class="ms-vinfo"></div>
+    </div>
     <div class="knoepfe"><button id="ms-speichern" class="primaer">Speichern</button><button id="ms-neustart">Neu verbinden</button></div>
     <div id="ms-obs" class="ms-obs"></div>
   </section>
