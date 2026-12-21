@@ -10,6 +10,8 @@ Das ist das [Subathon-Tool](https://github.com/areadox/Subathon-Tool) als Overla
 2. Den Timer in OBS anzeigen: entweder über den gemeinsamen Link unter *Alle Overlays zusammen* (dort auch verschieben und Größe einstellen) oder einzeln über *Adresse kopieren* bei `subathon` (Browserquelle 800 × 400).
 3. **Steuerung:** Auf der Karte auf **⚙ Steuerung** klicken. Die Seite öffnet sich im Browser. Du kannst sie in OBS auch als Dock einbinden: *Docks → Benutzerdefinierte Browser-Docks…*, Name `Subathon`, als URL die Adresse der Steuerung.
 
+**Legende:** Die Ebene `subathon-legende` zeigt, was wie viel Zeit bringt (Subs, Gift Subs, Bits, Follow, Raid). Die Werte kommen live aus den Einstellungen der Steuerung, Einträge mit 0 fehlen, bei Happy Hour stehen die vervielfachten Werte da. Sie blendet sich zusammen mit dem Timer aus.
+
 **Finale:** Läuft der Timer ab, zeigt die eigene Ebene `subathon-feuerwerk` ein Feuerwerk über das ganze Bild und einen Dankestext, der Timer blendet sich dabei aus. Unter *Alle Overlays zusammen* ist sie schon dabei, einzeln als Browserquelle in 1920 × 1080. Ein- und ausschalten, Text und „🎆 Finale testen“ findest du in der Steuerung.
 
 Die Browserquelle mit dem Timer muss in OBS laufen, denn sie zählt die Zeit. „Quelle herunterfahren, wenn nicht sichtbar“ also ausschalten. Den Timer nur **einmal** in OBS verwenden.

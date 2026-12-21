@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Areadox Subathon – Legende</title>
+<!--
+  Eigene Ebene: zeigt, was wie viel Zeit bringt (Subs, Gift Subs, Bits, Follow, Raid).
+  Die Werte kommen live aus den Einstellungen der Subathon-Steuerung; Einträge mit 0 fehlen.
+  Bei Happy Hour stehen die vervielfachten Werte da. Blendet sich mit dem Timer aus.
+  URL: ?title=…  ?accent=00e5ff  ?accent2=ff3d81  ?panel=0  ?lang=de|en  ?test=1 (Beispielwerte)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --accent: #00e5ff; --accent2: #ff3d81; --text: #ffffff; --panel: rgba(8, 12, 20, 0.78); }
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: "Rajdhani", "Segoe UI", sans-serif; color: var(--text); }
+  #wrap { position: absolute; left: 0; top: 0; padding: 16px; transition: opacity .6s ease; }
+  body.weg #wrap { opacity: 0; }
+  #panel {
+    position: relative; display: inline-block; min-width: 300px; padding: 10px 24px 14px; background: var(--panel);
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-left: 4px solid var(--accent);
+    clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+    box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 25%, transparent) inset;
+  }
+  body.noPanel #panel { background: none; border: none; box-shadow: none; clip-path: none; }
+  #kopf { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 6px;
+    font-size: 18px; font-weight: 700; letter-spacing: .28em; color: var(--accent); text-transform: uppercase; }
+  #happy { display: none; font-size: 14px; letter-spacing: .15em; padding: 1px 8px; border-radius: 3px; background: var(--accent2); color: #fff; animation: puls 1.2s ease-in-out infinite; }
+  body.happy #happy { display: inline-block; }
+  table { border-collapse: collapse; }
+  td { padding: 2px 0; font-size: 26px; font-weight: 700; white-space: nowrap; text-shadow: 0 2px 4px rgba(0,0,0,.6); }
+  td.was { padding-right: 28px; }
+  td.zeit { text-align: right; color: var(--accent); }
+  body.happy td.zeit { color: var(--accent2); }
+  td small { font-size: .62em; font-weight: 500; opacity: .8; margin-left: 6px; }
+  @keyframes puls { 50% { opacity: .6; } }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="panel"><div id="kopf"><span id="titel"></span><span id="happy"></span></div><table><tbody id="liste"></tbody></table></div></div>
+<script src="subathon-core.js"></script>
+<script>
+"use strict";
+const S = window.Subathon;
+const params = S.urlParams();
+const P = params.raw;
+if (P.get("accent")) document.documentElement.style.setProperty("--accent", "#" + P.get("accent"));
+if (P.get("accent2")) document.documentElement.style.setProperty("--accent2", "#" + P.get("accent2"));
+if (P.get("panel") === "0") document.body.classList.add("noPanel");
+
+const TEXT = {
+  de: { titel: "Zeit für den Subathon", prime: "Prime-Sub", t1: "Tier-1-Sub", t2: "Tier-2-Sub", t3: "Tier-3-Sub", gift: "Gift-Sub",
+    bits: "100 Bits", follow: "Follow", raid: "Raid", proZuschauer: "pro Zuschauer", ab: "ab {n}", h: "Std", m: "Min", s: "Sek", leer: "Gerade bringt nichts Zeit" },
+  en: { titel: "Subathon time", prime: "Prime sub", t1: "Tier 1 sub", t2: "Tier 2 sub", t3: "Tier 3 sub", gift: "Gift sub",
+    bits: "100 bits", follow: "Follow", raid: "Raid", proZuschauer: "per viewer", ab: "min. {n}", h: "h", m: "min", s: "sec", leer: "Nothing adds time right now" },
+};
+// Beispielwerte (wie im Timer), bis die echten Einstellungen da sind
+let config = { prime: 300, tier1: 300, tier2: 600, tier3: 1500, giftMultiplier: 1, bitsPer100: 60, bitsMin: 100, follow: 0, raidPerViewer: 0, raidMinViewers: 5, lang: "auto" };
+let faktor = 1, sichtbar = true;
+const sprache = () => (S.resolveLang(P.get("lang") || config.lang) === "en" ? "en" : "de");
+
+function dauer(sek, T) {
+  sek = Math.round(sek);
+  const h = Math.floor(sek / 3600), m = Math.floor(sek % 3600 / 60), s = sek % 60, teile = [];
+  if (h) teile.push(h + " " + T.h);
+  if (m) teile.push(m + " " + T.m);
+  if (s || !teile.length) teile.push(s + " " + T.s);
+  return "+" + teile.join(" ");
+}
+
+function zeichne() {
+  const T = TEXT[sprache()];
+  document.getElementById("titel").textContent = P.get("title") !== null ? P.get("title") : T.titel;
+  document.body.classList.toggle("happy", faktor > 1);
+  document.getElementById("happy").textContent = "x" + faktor;
+  const c = config, f = faktor;
+  const zeilen = [
+    [T.prime, c.prime], [T.t1, c.tier1], [T.t2, c.tier2], [T.t3, c.tier3],
+    [T.gift, (c.tier1 || 0) * (c.giftMultiplier ?? 1), "Tier 1"],
+    [T.bits, c.bitsPer100, c.bitsMin > 100 ? T.ab.replace("{n}", c.bitsMin) : ""],
+    [T.follow, c.follow],
+    [T.raid, c.raidPerViewer, T.proZuschauer + (c.raidMinViewers > 1 ? ", " + T.ab.replace("{n}", c.raidMinViewers) : "")],
+  ].filter(([, sek]) => Number(sek) > 0);
+  const tb = document.getElementById("liste");
+  tb.replaceChildren();
+  for (const [was, sek, notiz] of zeilen) {
+    const tr = document.createElement("tr");
+    const a = document.createElement("td"); a.className = "was"; a.textContent = was;
+    if (notiz) { const n = document.createElement("small"); n.textContent = notiz; a.append(n); }
+    const b = document.createElement("td"); b.className = "zeit"; b.textContent = dauer(Number(sek) * f, T);
+    tr.append(a, b); tb.append(tr);
+  }
+  if (!zeilen.length) { const tr = document.createElement("tr"), td = document.createElement("td"); td.textContent = T.leer; tr.append(td); tb.append(tr); }
+  document.body.classList.toggle("weg", !sichtbar);
+}
+
+// ---------- Verbindung: Einstellungen und Zustand vom Timer mitlesen ----------
+const bus = new S.Bus();
+bus.on((p) => {
+  if (p.type === "reload") return location.reload();
+  if (p.type !== "state" || !p.state) return;
+  if (p.config) config = Object.assign(config, p.config);
+  const st = p.state;
+  faktor = st.multiplier > 1 && (!st.multiplierUntil || st.multiplierUntil > (st.now || Date.now())) ? st.multiplier : 1;
+  // wie der Timer: bei „ganz ausblenden“, Platzhalter oder nach dem Ende weg
+  sichtbar = !st.invisible && !st.hidden && st.status !== "ended";
+  zeichne();
+});
+zeichne();
+(async function start() {
+  if (P.get("test") === "1") return;
+  const app = await S.App.detect();
+  if (app) { bus.onOpen = () => bus.send({ type: "sync" }); bus.useApp(); return; }
+  const sb = await S.sbSettings(params);
+  const client = new S.SBClient({
+    host: sb.host, port: sb.port, endpoint: sb.endpoint, password: sb.password,
+    subscriptions: { General: ["Custom"], Raw: ["Action"] },
+    onReady: () => bus.send({ type: "sync" }),
+    onEvent: (msg) => bus.feed(msg),
+  });
+  bus.sb = client;
+  client.connect();
+})();
+// Happy Hour mit Ablaufzeit: regelmäßig neu fragen, damit der Faktor zurückspringt
+setInterval(() => { if (bus.ready()) bus.send({ type: "sync" }); }, 30000);
+</script>
+</body>
+</html>
