@@ -41,6 +41,10 @@ static char *cfg_url = NULL;
 static int cfg_spuren = 1;
 static int cfg_abitrate = 160;
 static bool cfg_mit_stream = false;
+/* nur im Plugin eingestellt (Dock → Einstellungen) */
+static bool cfg_mit_aufnahme = false;
+/* Aufnahme wurde vom Plugin gestartet und wird mit ihm gestoppt */
+static bool aufnahme_von_uns = false;
 static obs_data_array_t *cfg_hotkey_start = NULL;
 static obs_data_array_t *cfg_hotkey_stop = NULL;
 
@@ -96,6 +100,7 @@ static void einstellungen_laden(void)
 	cfg_spuren = (int)obs_data_get_int(d, "spuren");
 	cfg_abitrate = (int)obs_data_get_int(d, "abitrate");
 	cfg_mit_stream = obs_data_get_bool(d, "mitStream");
+	cfg_mit_aufnahme = obs_data_get_bool(d, "mitAufnahme");
 	obs_data_array_release(cfg_hotkey_start);
 	obs_data_array_release(cfg_hotkey_stop);
 	cfg_hotkey_start = obs_data_get_array(d, "hotkeyStart");
@@ -110,6 +115,7 @@ static void einstellungen_speichern(void)
 	obs_data_set_int(d, "spuren", cfg_spuren);
 	obs_data_set_int(d, "abitrate", cfg_abitrate);
 	obs_data_set_bool(d, "mitStream", cfg_mit_stream);
+	obs_data_set_bool(d, "mitAufnahme", cfg_mit_aufnahme);
 	if (hotkeys != OBS_INVALID_HOTKEY_PAIR_ID) {
 		obs_data_array_t *a = NULL, *b = NULL;
 		obs_hotkey_pair_save(hotkeys, &a, &b);
@@ -294,6 +300,11 @@ static bool starten(bool test)
 		return false;
 	}
 	obs_log(LOG_INFO, "Multistream %s (%d Tonspuren)", test ? "Test gestartet" : "gestartet", spuren);
+	if (!test && cfg_mit_aufnahme && !obs_frontend_recording_active()) {
+		obs_frontend_recording_start();
+		aufnahme_von_uns = true;
+		obs_log(LOG_INFO, "Aufnahme mit dem Multistream gestartet");
+	}
 	return true;
 }
 
@@ -301,6 +312,11 @@ static void stoppen(void)
 {
 	if (aktiv())
 		obs_output_stop(ausgabe);
+	if (aufnahme_von_uns) {
+		aufnahme_von_uns = false;
+		if (obs_frontend_recording_active())
+			obs_frontend_recording_stop();
+	}
 }
 
 /* ---------- Für das Dock ---------- */
@@ -357,6 +373,17 @@ int sb_ms_abitrate(void)
 bool sb_ms_mit_stream(void)
 {
 	return cfg_mit_stream;
+}
+
+bool sb_ms_mit_aufnahme(void)
+{
+	return cfg_mit_aufnahme;
+}
+
+void sb_ms_mit_aufnahme_setzen(bool an)
+{
+	cfg_mit_aufnahme = an;
+	einstellungen_speichern();
 }
 
 void sb_ms_server(char *puffer, size_t laenge, uint64_t *zeit_ns)
@@ -462,6 +489,9 @@ static void bei_ereignis(enum obs_frontend_event e, void *data)
 	case OBS_FRONTEND_EVENT_STREAMING_STOPPING:
 		if (cfg_mit_stream)
 			stoppen();
+		break;
+	case OBS_FRONTEND_EVENT_RECORDING_STOPPED:
+		aufnahme_von_uns = false;
 		break;
 	case OBS_FRONTEND_EVENT_EXIT:
 		einstellungen_speichern();

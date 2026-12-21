@@ -17,6 +17,9 @@ int sb_ms_spuren(void);
 void sb_ms_url(char *puffer, size_t laenge);
 int sb_ms_abitrate(void);
 bool sb_ms_mit_stream(void);
+/* Beim Multistream-Start (nicht im Test) auch die OBS-Aufnahme starten/stoppen */
+bool sb_ms_mit_aufnahme(void);
+void sb_ms_mit_aufnahme_setzen(bool an);
 uint64_t sb_ms_bytes(void);
 /* Zeitpunkt des Starts (os_gettime_ns), 0 = läuft nicht */
 uint64_t sb_ms_seit(void);
