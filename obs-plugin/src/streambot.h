@@ -20,7 +20,8 @@ void sb_ms_fehler(char *puffer, size_t laenge);
 /* Letzte Meldung des Servers als JSON ({eingang, tonspuren, ziele:[{name, tonspur, zustand, fehler}]}) und ihr Alter */
 void sb_ms_server(char *puffer, size_t laenge, uint64_t *zeit_ns);
 /* Starten/Stoppen, nur im UI-Thread aufrufen */
-bool sb_ms_starten(void);
+bool sb_ms_starten(bool test);
+bool sb_ms_test(void);
 void sb_ms_stoppen(void);
 
 void sb_dock_anlegen(void);

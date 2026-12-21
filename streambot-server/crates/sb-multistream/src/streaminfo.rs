@@ -1,0 +1,745 @@
+//! Titel, Spiel/Kategorie und Tags für alle Plattformen auf einmal setzen.
+//!
+//! - Twitch über die vorhandene Twitch-Anmeldung (`twitch.updateChannel`).
+//! - YouTube über die YouTube Data API v3. Anmeldung per Geräte-Code (Google-OAuth-Client
+//!   vom Typ „Fernseher und Geräte mit begrenzter Eingabe“), Scope `youtube`. Gesetzt wird
+//!   der laufende oder nächste geplante Livestream (Titel, Tags, Kategorie Gaming/People).
+//! - Kick über die Kick Public API (OAuth 2.1 mit PKCE, Scope `channel:write`).
+
+use anyhow::{Context, Result, anyhow, bail};
+use base64::Engine as _;
+use parking_lot::Mutex;
+use sb_core::CoreRef;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::sync::Arc;
+use std::time::Duration;
+
+const KEY: &str = "streaminfo";
+const YT_SCOPE: &str = "https://www.googleapis.com/auth/youtube";
+const YT_API: &str = "https://www.googleapis.com/youtube/v3";
+const KICK_ID: &str = "https://id.kick.com";
+const KICK_API: &str = "https://api.kick.com/public";
+const KICK_SCOPES: &str = "user:read channel:read channel:write";
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Konto {
+    pub client_id: String,
+    pub client_secret: String,
+    pub refresh_token: String,
+    pub access_token: String,
+    /// Ablauf des Access-Tokens (Unix-Sekunden)
+    pub ablauf: i64,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Daten {
+    pub titel: String,
+    pub spiel: String,
+    pub tags: Vec<String>,
+    /// YouTube hatte beim letzten Setzen keinen Stream: beim nächsten Start nachholen
+    pub youtube_offen: bool,
+    pub youtube: Konto,
+    pub kick: Konto,
+}
+
+pub struct StreamInfo {
+    core: CoreRef,
+    http: reqwest::Client,
+    /// Kick-Anmeldung: (state, code_verifier, redirect_uri)
+    kick_pkce: Mutex<Option<(String, String, String)>>,
+    /// YouTube-Anmeldung läuft: (user_code, verification_url) oder letzter Fehler
+    yt_anmeldung: Mutex<Option<Value>>,
+}
+
+fn jetzt() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+fn zufall(n: usize) -> String {
+    let b: Vec<u8> = (0..n).map(|_| rand::random::<u8>()).collect();
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
+}
+
+fn p(v: &Value, k: &str) -> String {
+    v.get(k)
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+/// Tags aus Liste oder Komma-Text, ohne # und Doppelte.
+pub fn tags_lesen(v: Option<&Value>) -> Vec<String> {
+    let roh: Vec<String> = match v {
+        Some(Value::Array(a)) => a
+            .iter()
+            .filter_map(|x| x.as_str().map(String::from))
+            .collect(),
+        Some(Value::String(s)) => s.split([',', ';', '\n']).map(String::from).collect(),
+        _ => Vec::new(),
+    };
+    let mut out: Vec<String> = Vec::new();
+    for t in roh {
+        let t = t.trim().trim_start_matches('#').trim().to_string();
+        if !t.is_empty() && !out.iter().any(|x| x.eq_ignore_ascii_case(&t)) {
+            out.push(t);
+        }
+    }
+    out.truncate(10);
+    out
+}
+
+/// YouTube-Kategorie: Gaming (20) bei einem Spiel, sonst „Menschen & Blogs“ (22).
+pub fn youtube_kategorie(spiel: &str) -> &'static str {
+    let s = spiel.trim().to_lowercase();
+    if s.is_empty()
+        || [
+            "just chatting",
+            "talk shows & podcasts",
+            "irl",
+            "music",
+            "art",
+        ]
+        .contains(&s.as_str())
+    {
+        "22"
+    } else {
+        "20"
+    }
+}
+
+impl StreamInfo {
+    pub fn daten(&self) -> Daten {
+        self.core.store.setting(KEY).unwrap_or_default()
+    }
+
+    fn speichern(&self, d: &Daten) -> Result<()> {
+        self.core.store.set_setting(KEY, d)
+    }
+
+    fn aendern<F: FnOnce(&mut Daten)>(&self, f: F) -> Result<Daten> {
+        let mut d = self.daten();
+        f(&mut d);
+        self.speichern(&d)?;
+        Ok(d)
+    }
+
+    async fn json(&self, r: reqwest::RequestBuilder, was: &str) -> Result<Value> {
+        let r = r
+            .send()
+            .await
+            .with_context(|| format!("{was}: keine Verbindung"))?;
+        let status = r.status();
+        let text = r.text().await.unwrap_or_default();
+        let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        if !status.is_success() {
+            let msg = v["error"]["message"]
+                .as_str()
+                .or_else(|| v["error_description"].as_str())
+                .or_else(|| v["message"].as_str())
+                .or_else(|| v["error"].as_str())
+                .map(String::from)
+                .unwrap_or_else(|| text.chars().take(200).collect());
+            bail!("{was}: {msg} (HTTP {})", status.as_u16());
+        }
+        Ok(v)
+    }
+
+    // ---------- YouTube ----------
+
+    async fn yt_anmelden(self: &Arc<Self>) -> Result<Value> {
+        let k = self.daten().youtube;
+        if k.client_id.is_empty() || k.client_secret.is_empty() {
+            bail!("Bitte zuerst Client-ID und Client-Secret von Google eintragen");
+        }
+        let v = self
+            .json(
+                self.http
+                    .post("https://oauth2.googleapis.com/device/code")
+                    .form(&[("client_id", k.client_id.as_str()), ("scope", YT_SCOPE)]),
+                "YouTube-Anmeldung",
+            )
+            .await?;
+        let anzeige = json!({
+            "code": v["user_code"],
+            "url": v["verification_url"].as_str().or(v["verification_uri"].as_str()).unwrap_or("https://www.google.com/device"),
+        });
+        *self.yt_anmeldung.lock() = Some(anzeige.clone());
+        let me = self.clone();
+        let device = p(&v, "device_code");
+        let intervall = v["interval"].as_u64().unwrap_or(5).max(5);
+        let bis = jetzt() + v["expires_in"].as_i64().unwrap_or(1800);
+        self.core.spawn_task(async move {
+            let ergebnis = me.yt_warten(&device, intervall, bis).await;
+            *me.yt_anmeldung.lock() = match ergebnis {
+                Ok(()) => None,
+                Err(e) => Some(json!({ "fehler": e.to_string() })),
+            };
+        });
+        Ok(anzeige)
+    }
+
+    async fn yt_warten(&self, device: &str, mut intervall: u64, bis: i64) -> Result<()> {
+        loop {
+            tokio::time::sleep(Duration::from_secs(intervall)).await;
+            if jetzt() > bis {
+                bail!("Code abgelaufen, bitte neu anmelden");
+            }
+            let k = self.daten().youtube;
+            let r = self
+                .http
+                .post("https://oauth2.googleapis.com/token")
+                .form(&[
+                    ("client_id", k.client_id.as_str()),
+                    ("client_secret", k.client_secret.as_str()),
+                    ("device_code", device),
+                    ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+                ])
+                .send()
+                .await?;
+            let v: Value = r.json().await.unwrap_or(Value::Null);
+            match v["error"].as_str() {
+                Some("authorization_pending") => continue,
+                Some("slow_down") => {
+                    intervall += 5;
+                    continue;
+                }
+                Some("access_denied") => bail!("Anmeldung abgelehnt"),
+                Some(e) => bail!("YouTube: {}", v["error_description"].as_str().unwrap_or(e)),
+                None => {}
+            }
+            let access = p(&v, "access_token");
+            if access.is_empty() {
+                bail!("YouTube: keine Antwort mit Token");
+            }
+            let refresh = p(&v, "refresh_token");
+            let ablauf = jetzt() + v["expires_in"].as_i64().unwrap_or(3600) - 60;
+            self.aendern(|d| {
+                d.youtube.access_token = access.clone();
+                if !refresh.is_empty() {
+                    d.youtube.refresh_token = refresh.clone();
+                }
+                d.youtube.ablauf = ablauf;
+            })?;
+            let name = self
+                .json(
+                    self.http
+                        .get(format!("{YT_API}/channels"))
+                        .query(&[("part", "snippet"), ("mine", "true")])
+                        .bearer_auth(&access),
+                    "YouTube-Kanal",
+                )
+                .await
+                .map(|v| p(&v["items"][0]["snippet"], "title"))
+                .unwrap_or_default();
+            self.aendern(|d| d.youtube.name = name.clone())?;
+            tracing::info!("YouTube verbunden: {name}");
+            return Ok(());
+        }
+    }
+
+    async fn yt_token(&self) -> Result<String> {
+        let k = self.daten().youtube;
+        if k.refresh_token.is_empty() {
+            bail!("YouTube ist nicht verbunden");
+        }
+        if !k.access_token.is_empty() && k.ablauf > jetzt() {
+            return Ok(k.access_token);
+        }
+        let v = self
+            .json(
+                self.http
+                    .post("https://oauth2.googleapis.com/token")
+                    .form(&[
+                        ("client_id", k.client_id.as_str()),
+                        ("client_secret", k.client_secret.as_str()),
+                        ("refresh_token", k.refresh_token.as_str()),
+                        ("grant_type", "refresh_token"),
+                    ]),
+                "YouTube-Token",
+            )
+            .await
+            .map_err(|e| anyhow!("{e} – bitte YouTube neu verbinden"))?;
+        let access = p(&v, "access_token");
+        let ablauf = jetzt() + v["expires_in"].as_i64().unwrap_or(3600) - 60;
+        self.aendern(|d| {
+            d.youtube.access_token = access.clone();
+            d.youtube.ablauf = ablauf;
+        })?;
+        Ok(access)
+    }
+
+    /// Laufende, sonst geplante Livestreams von YouTube (Video-IDs).
+    async fn yt_streams(&self, token: &str) -> Result<Vec<String>> {
+        for status in ["active", "upcoming"] {
+            let v = self
+                .json(
+                    self.http
+                        .get(format!("{YT_API}/liveBroadcasts"))
+                        .query(&[
+                            ("part", "id"),
+                            ("broadcastStatus", status),
+                            ("broadcastType", "all"),
+                            ("maxResults", "5"),
+                        ])
+                        .bearer_auth(token),
+                    "YouTube-Livestreams",
+                )
+                .await?;
+            let ids: Vec<String> = v["items"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x["id"].as_str().map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default();
+            if !ids.is_empty() {
+                // geplant: nur den nächsten
+                return Ok(if status == "active" {
+                    ids
+                } else {
+                    ids.into_iter().take(1).collect()
+                });
+            }
+        }
+        Ok(Vec::new())
+    }
+
+    async fn yt_setzen(&self, d: &Daten) -> Result<String> {
+        let token = self.yt_token().await?;
+        let ids = self.yt_streams(&token).await?;
+        if ids.is_empty() {
+            self.aendern(|x| x.youtube_offen = true)?;
+            return Ok("noch kein YouTube-Stream da, wird beim Start übernommen".into());
+        }
+        for id in &ids {
+            let v = self
+                .json(
+                    self.http
+                        .get(format!("{YT_API}/videos"))
+                        .query(&[("part", "snippet"), ("id", id.as_str())])
+                        .bearer_auth(&token),
+                    "YouTube-Video",
+                )
+                .await?;
+            let alt = &v["items"][0]["snippet"];
+            let mut snippet = json!({
+                "title": if d.titel.is_empty() { alt["title"].clone() } else { json!(d.titel.chars().take(100).collect::<String>()) },
+                "description": alt["description"],
+                "categoryId": if d.spiel.is_empty() { alt["categoryId"].clone() } else { json!(youtube_kategorie(&d.spiel)) },
+                "tags": d.tags,
+            });
+            if let Some(l) = alt.get("defaultLanguage") {
+                snippet["defaultLanguage"] = l.clone();
+            }
+            self.json(
+                self.http
+                    .put(format!("{YT_API}/videos"))
+                    .query(&[("part", "snippet")])
+                    .bearer_auth(&token)
+                    .json(&json!({ "id": id, "snippet": snippet })),
+                "YouTube speichern",
+            )
+            .await?;
+        }
+        self.aendern(|x| x.youtube_offen = false)?;
+        Ok("ok".into())
+    }
+
+    // ---------- Kick ----------
+
+    fn kick_url(&self, redirect: &str) -> Result<String> {
+        let k = self.daten().kick;
+        if k.client_id.is_empty() || k.client_secret.is_empty() {
+            bail!("Bitte zuerst Client-ID und Client-Secret der Kick-App eintragen");
+        }
+        if !(redirect.starts_with("http://") || redirect.starts_with("https://")) {
+            bail!("Ungültige Weiterleitungs-Adresse");
+        }
+        let state = zufall(16);
+        let verifier = zufall(48);
+        let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(Sha256::digest(verifier.as_bytes()));
+        *self.kick_pkce.lock() = Some((state.clone(), verifier, redirect.to_string()));
+        let url = reqwest::Url::parse_with_params(
+            &format!("{KICK_ID}/oauth/authorize"),
+            &[
+                ("response_type", "code"),
+                ("client_id", k.client_id.as_str()),
+                ("redirect_uri", redirect),
+                ("scope", KICK_SCOPES),
+                ("code_challenge", challenge.as_str()),
+                ("code_challenge_method", "S256"),
+                ("state", state.as_str()),
+            ],
+        )?;
+        Ok(url.to_string())
+    }
+
+    async fn kick_code(&self, code: &str, state: &str) -> Result<String> {
+        let (s, verifier, redirect) = self
+            .kick_pkce
+            .lock()
+            .clone()
+            .ok_or_else(|| anyhow!("Keine Kick-Anmeldung offen, bitte neu starten"))?;
+        if s != state {
+            bail!("Die Antwort passt nicht zur Anmeldung (state), bitte neu anmelden");
+        }
+        let k = self.daten().kick;
+        let v = self
+            .json(
+                self.http.post(format!("{KICK_ID}/oauth/token")).form(&[
+                    ("grant_type", "authorization_code"),
+                    ("code", code),
+                    ("client_id", k.client_id.as_str()),
+                    ("client_secret", k.client_secret.as_str()),
+                    ("redirect_uri", redirect.as_str()),
+                    ("code_verifier", verifier.as_str()),
+                ]),
+                "Kick-Anmeldung",
+            )
+            .await?;
+        *self.kick_pkce.lock() = None;
+        self.kick_tokens_speichern(&v)?;
+        let token = self.daten().kick.access_token;
+        let name = self
+            .json(
+                self.http
+                    .get(format!("{KICK_API}/v1/users"))
+                    .bearer_auth(&token),
+                "Kick-Benutzer",
+            )
+            .await
+            .map(|v| p(&v["data"][0], "name"))
+            .unwrap_or_default();
+        self.aendern(|d| d.kick.name = name.clone())?;
+        Ok(name)
+    }
+
+    fn kick_tokens_speichern(&self, v: &Value) -> Result<()> {
+        let access = p(v, "access_token");
+        if access.is_empty() {
+            bail!("Kick: kein Token erhalten");
+        }
+        let refresh = p(v, "refresh_token");
+        let laenge = v["expires_in"]
+            .as_i64()
+            .or_else(|| v["expires_in"].as_str().and_then(|s| s.parse().ok()))
+            .unwrap_or(3600);
+        self.aendern(|d| {
+            d.kick.access_token = access;
+            if !refresh.is_empty() {
+                d.kick.refresh_token = refresh;
+            }
+            d.kick.ablauf = jetzt() + laenge - 60;
+        })?;
+        Ok(())
+    }
+
+    async fn kick_token(&self) -> Result<String> {
+        let k = self.daten().kick;
+        if k.refresh_token.is_empty() && k.access_token.is_empty() {
+            bail!("Kick ist nicht verbunden");
+        }
+        if !k.access_token.is_empty() && k.ablauf > jetzt() {
+            return Ok(k.access_token);
+        }
+        let v = self
+            .json(
+                self.http.post(format!("{KICK_ID}/oauth/token")).form(&[
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", k.refresh_token.as_str()),
+                    ("client_id", k.client_id.as_str()),
+                    ("client_secret", k.client_secret.as_str()),
+                ]),
+                "Kick-Token",
+            )
+            .await
+            .map_err(|e| anyhow!("{e} – bitte Kick neu verbinden"))?;
+        self.kick_tokens_speichern(&v)?;
+        Ok(self.daten().kick.access_token)
+    }
+
+    async fn kick_setzen(&self, d: &Daten) -> Result<String> {
+        let token = self.kick_token().await?;
+        let mut body = json!({ "custom_tags": d.tags });
+        if !d.titel.is_empty() {
+            body["stream_title"] = json!(d.titel);
+        }
+        let mut hinweis = String::new();
+        if !d.spiel.is_empty() {
+            let v = self
+                .json(
+                    self.http
+                        .get(format!("{KICK_API}/v2/categories"))
+                        .query(&[("name", d.spiel.as_str())])
+                        .bearer_auth(&token),
+                    "Kick-Kategorie",
+                )
+                .await?;
+            let liste = v["data"].as_array().cloned().unwrap_or_default();
+            let treffer = liste
+                .iter()
+                .find(|c| {
+                    c["name"]
+                        .as_str()
+                        .is_some_and(|n| n.eq_ignore_ascii_case(&d.spiel))
+                })
+                .or_else(|| liste.first());
+            match treffer.and_then(|c| c["id"].as_u64()) {
+                Some(id) => body["category_id"] = json!(id),
+                None => hinweis = format!(" (Kategorie „{}“ gibt es bei Kick nicht)", d.spiel),
+            }
+        }
+        self.json(
+            self.http
+                .patch(format!("{KICK_API}/v1/channels"))
+                .bearer_auth(&token)
+                .json(&body),
+            "Kick speichern",
+        )
+        .await?;
+        Ok(format!("ok{hinweis}"))
+    }
+
+    // ---------- alles zusammen ----------
+
+    pub async fn setzen(&self, plattformen: &[String]) -> Value {
+        let d = self.daten();
+        let alle = plattformen.is_empty();
+        let will = |p: &str| alle || plattformen.iter().any(|x| x == p);
+        let mut out = json!({});
+        if will("twitch") {
+            out["twitch"] = json!(match self
+                .core
+                .call_op(
+                    "twitch.updateChannel",
+                    json!({ "title": d.titel, "game": d.spiel, "tags": d.tags }),
+                )
+                .await
+            {
+                Ok(_) => "ok".to_string(),
+                Err(e) => e.to_string(),
+            });
+        }
+        if will("youtube") && !d.youtube.refresh_token.is_empty() {
+            out["youtube"] = json!(match self.yt_setzen(&d).await {
+                Ok(t) => t,
+                Err(e) => e.to_string(),
+            });
+        }
+        if will("kick") && (!d.kick.refresh_token.is_empty() || !d.kick.access_token.is_empty()) {
+            out["kick"] = json!(match self.kick_setzen(&d).await {
+                Ok(t) => t,
+                Err(e) => e.to_string(),
+            });
+        }
+        out
+    }
+
+    /// Nach dem Start des Multistreams: YouTube legt den Stream oft erst jetzt an.
+    pub async fn nach_start(self: Arc<Self>) {
+        for warten in [20u64, 60, 120] {
+            tokio::time::sleep(Duration::from_secs(warten)).await;
+            let d = self.daten();
+            if !d.youtube_offen || d.youtube.refresh_token.is_empty() {
+                return;
+            }
+            match self.yt_setzen(&d).await {
+                Ok(t) if t == "ok" => {
+                    tracing::info!("YouTube: Titel/Tags nach dem Start übernommen");
+                    return;
+                }
+                Ok(_) => {}
+                Err(e) => tracing::warn!("YouTube: {e}"),
+            }
+        }
+    }
+
+    fn uebersicht(&self) -> Value {
+        let d = self.daten();
+        let konto = |k: &Konto| {
+            json!({
+                "clientGesetzt": !k.client_id.is_empty() && !k.client_secret.is_empty(),
+                "clientId": k.client_id,
+                "verbunden": !k.refresh_token.is_empty() || (!k.access_token.is_empty() && k.ablauf > jetzt()),
+                "name": k.name,
+            })
+        };
+        let mut yt = konto(&d.youtube);
+        yt["anmeldung"] = self.yt_anmeldung.lock().clone().unwrap_or(Value::Null);
+        yt["offen"] = json!(d.youtube_offen);
+        json!({
+            "titel": d.titel,
+            "spiel": d.spiel,
+            "tags": d.tags,
+            "youtube": yt,
+            "kick": konto(&d.kick),
+        })
+    }
+}
+
+pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
+    let s = Arc::new(StreamInfo {
+        core: core.clone(),
+        http: reqwest::Client::builder()
+            .timeout(Duration::from_secs(20))
+            .build()
+            .expect("http"),
+        kick_pkce: Mutex::new(None),
+        yt_anmeldung: Mutex::new(None),
+    });
+
+    let me = s.clone();
+    core.register_op(
+        "streaminfo.get",
+        "Titel, Spiel, Tags und Verbindungen zu YouTube/Kick.",
+        move |_, _| {
+            let me = me.clone();
+            async move { Ok(me.uebersicht()) }
+        },
+    );
+    let me = s.clone();
+    core.register_op(
+        "streaminfo.setzen",
+        "Titel/Spiel/Tags speichern und auf Twitch, YouTube und Kick setzen. {titel, spiel, tags, plattformen?: [twitch|youtube|kick]}",
+        move |_, v| {
+            let me = me.clone();
+            async move {
+                let titel = p(&v, "titel");
+                if titel.chars().count() > 140 {
+                    bail!("Der Titel ist zu lang (höchstens 140 Zeichen, YouTube nimmt 100)");
+                }
+                let (spiel, tags) = (p(&v, "spiel"), tags_lesen(v.get("tags")));
+                me.aendern(|d| {
+                    d.titel = titel;
+                    d.spiel = spiel;
+                    d.tags = tags;
+                })?;
+                let plattformen: Vec<String> = v["plattformen"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                    .unwrap_or_default();
+                Ok(me.setzen(&plattformen).await)
+            }
+        },
+    );
+    let me = s.clone();
+    core.register_op(
+        "streaminfo.zugang",
+        "Client-ID/Secret für YouTube oder Kick speichern. {plattform, clientId, clientSecret? (leer = behalten)}",
+        move |_, v| {
+            let me = me.clone();
+            async move {
+                let (pl, id, secret) = (p(&v, "plattform"), p(&v, "clientId"), p(&v, "clientSecret"));
+                me.aendern(|d| {
+                    let k = match pl.as_str() {
+                        "youtube" => &mut d.youtube,
+                        _ => &mut d.kick,
+                    };
+                    if k.client_id != id {
+                        // anderer Client: alte Anmeldung gilt nicht mehr
+                        *k = Konto::default();
+                    }
+                    k.client_id = id;
+                    if !secret.is_empty() {
+                        k.client_secret = secret;
+                    }
+                })?;
+                Ok(me.uebersicht())
+            }
+        },
+    );
+    let me = s.clone();
+    core.register_op(
+        "streaminfo.youtubeAnmelden",
+        "YouTube verbinden: liefert Code und Adresse (google.com/device).",
+        move |_, _| {
+            let me = me.clone();
+            async move { me.yt_anmelden().await }
+        },
+    );
+    let me = s.clone();
+    core.register_op(
+        "streaminfo.kickAnmelden",
+        "Kick verbinden: liefert die Anmelde-Adresse. {redirect}",
+        move |_, v| {
+            let me = me.clone();
+            async move { Ok(json!({ "url": me.kick_url(&p(&v, "redirect"))? })) }
+        },
+    );
+    let me = s.clone();
+    core.register_op(
+        "streaminfo.kickCode",
+        "Kick-Anmeldung abschließen. {code, state} oder {url} (Adresse nach der Weiterleitung)",
+        move |_, v| {
+            let me = me.clone();
+            async move {
+                let (mut code, mut state) = (p(&v, "code"), p(&v, "state"));
+                let url = p(&v, "url");
+                if !url.is_empty() {
+                    let u =
+                        reqwest::Url::parse(&url).map_err(|_| anyhow!("Das ist keine Adresse"))?;
+                    for (k, w) in u.query_pairs() {
+                        match k.as_ref() {
+                            "code" => code = w.to_string(),
+                            "state" => state = w.to_string(),
+                            _ => {}
+                        }
+                    }
+                }
+                if code.is_empty() {
+                    bail!("In der Adresse steht kein Code");
+                }
+                Ok(json!({ "name": me.kick_code(&code, &state).await? }))
+            }
+        },
+    );
+    let me = s.clone();
+    core.register_op(
+        "streaminfo.abmelden",
+        "YouTube oder Kick trennen. {plattform}",
+        move |_, v| {
+            let me = me.clone();
+            async move {
+                let pl = p(&v, "plattform");
+                me.aendern(|d| {
+                    let k = if pl == "youtube" {
+                        &mut d.youtube
+                    } else {
+                        &mut d.kick
+                    };
+                    k.access_token.clear();
+                    k.refresh_token.clear();
+                    k.ablauf = 0;
+                    k.name.clear();
+                })?;
+                Ok(me.uebersicht())
+            }
+        },
+    );
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tags_und_kategorie() {
+        assert_eq!(
+            tags_lesen(Some(&json!("#Deutsch, gaming, Gaming,  ,Chill"))),
+            vec!["Deutsch", "gaming", "Chill"]
+        );
+        assert_eq!(tags_lesen(Some(&json!(["a", "b"]))), vec!["a", "b"]);
+        assert_eq!(youtube_kategorie("Minecraft"), "20");
+        assert_eq!(youtube_kategorie("Just Chatting"), "22");
+        assert_eq!(youtube_kategorie(""), "22");
+    }
+}

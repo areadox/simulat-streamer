@@ -176,14 +176,40 @@ fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
     let t = tw.clone();
     core.register_op(
         "twitch.updateChannel",
-        "Titel/Spiel ändern. {title?, game?}",
+        "Titel/Spiel/Tags ändern. {title?, game?, tags? (Liste oder durch Komma getrennt)}",
         move |_, v| {
             let t = t.clone();
             async move {
                 let (title, game) = (p(&v, "title"), p(&v, "game"));
-                t.update_channel(Some(&title), Some(&game)).await?;
+                let tags: Option<Vec<String>> = match v.get("tags") {
+                    Some(Value::Array(a)) => Some(a.iter().map(value_to_text).collect()),
+                    Some(Value::String(s)) => {
+                        Some(s.split(',').map(|x| x.trim().to_string()).collect())
+                    }
+                    _ => None,
+                };
+                t.update_channel(Some(&title), Some(&game), tags.as_deref())
+                    .await?;
                 Ok(Value::Null)
             }
+        },
+    );
+    let t = tw.clone();
+    core.register_op(
+        "twitch.getChannel",
+        "Titel, Spiel und Tags des eigenen Kanals.",
+        move |_, _| {
+            let t = t.clone();
+            async move { t.channel_info().await }
+        },
+    );
+    let t = tw.clone();
+    core.register_op(
+        "twitch.searchCategories",
+        "Spiele/Kategorien suchen. {query}",
+        move |_, v| {
+            let t = t.clone();
+            async move { t.search_categories(&p(&v, "query")).await }
         },
     );
     let t = tw.clone();

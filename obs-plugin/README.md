@@ -31,6 +31,9 @@ Voraussetzung: OBS 31 oder neuer, obs-websocket eingeschaltet und mit dem Server
   einmal kodiert.
 - **Dock:** OBS → Docks → „Streambot Multistream“. Zeigt Live-Zeit, Bitrate, Tonspuren und den
   Zustand jedes Ziels (meldet der Server alle 2 Sekunden) und hat einen Start/Stopp-Knopf.
+- **Test:** „Test: nur bis zum Server senden“ im Dock. Der Server leitet dann nichts weiter und
+  meldet Bild und Pegel jeder Tonspur zurück. Im Dock steht außerdem pro Tonspur, welche Quellen
+  darauf liegen und an welche Ziele sie geht.
 - **Starten/Stoppen:** im Dock, im Streambot-Tab Multistream, im Menü Werkzeuge, per Hotkey
   (Einstellungen → Hotkeys → „Streambot Multistream starten/stoppen“) oder automatisch mit
   „Stream starten“, wenn das im Tab angehakt ist.
@@ -45,7 +48,7 @@ Vendor `streambot`, Aufruf mit `CallVendorRequest`:
 | requestType | Daten | Antwort |
 |---|---|---|
 | `einstellen` | `{url, spuren, abitrate?, mitStream?}` | `{ok}` |
-| `start` | – | `{ok, fehler}` |
+| `start` | `{test?}` | `{ok, fehler}` |
 | `stop` | – | `{ok}` |
 | `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
 | `melden` | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok}` (für das Dock) |

@@ -8,12 +8,16 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <obs-module.h>
 #include <obs-frontend-api.h>
 #include <util/platform.h>
+#include <util/config-file.h>
+
+#include <vector>
 
 #include <QFrame>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -26,7 +30,11 @@ struct Dock {
 	QWidget *w = nullptr;
 	QLabel *kopf = nullptr;
 	QLabel *info = nullptr;
+	QLabel *titel = nullptr;
 	QPushButton *knopf = nullptr;
+	QPushButton *testKnopf = nullptr;
+	QLabel *test = nullptr;
+	QLabel *spuren = nullptr;
 	QLabel *ziele = nullptr;
 	QLabel *fehler = nullptr;
 	uint64_t letzte_bytes = 0;
@@ -74,18 +82,22 @@ QString zustand_text(const char *zustand)
 	return "bereit";
 }
 
-QString ziele_html(bool *server_da)
+/* Letzte Meldung des Servers (nullptr, wenn keine oder älter als 10 s); obs_data_release nicht vergessen */
+obs_data_t *server_meldung()
 {
-	static char puffer[16384];
+	static char puffer[32768];
 	uint64_t zeit = 0;
 	sb_ms_server(puffer, sizeof(puffer), &zeit);
-	*server_da = zeit && os_gettime_ns() - zeit < 10000000000ULL && puffer[0];
-	if (!*server_da)
+	if (!zeit || os_gettime_ns() - zeit > 10000000000ULL || !puffer[0])
+		return nullptr;
+	return obs_data_create_from_json(puffer);
+}
+
+QString ziele_html(obs_data_t *d)
+{
+	if (!d)
 		return "<span style='color:#8d93a5'>Keine Meldung vom Streambot-Server. Ist OBS dort verbunden "
 		       "(Übersicht → OBS) und Multistream eingeschaltet?</span>";
-	obs_data_t *d = obs_data_create_from_json(puffer);
-	if (!d)
-		return QString();
 	QString html;
 	obs_data_array_t *liste = obs_data_get_array(d, "ziele");
 	const size_t n = liste ? obs_data_array_count(liste) : 0;
@@ -95,13 +107,14 @@ QString ziele_html(bool *server_da)
 		const QString name = QString::fromUtf8(obs_data_get_string(z, "name")).toHtmlEscaped();
 		const long long spur = obs_data_get_int(z, "tonspur");
 		const long long vod = obs_data_get_int(z, "vodspur");
+		const bool test = QString::fromUtf8(zst) == "test";
 		html += QString("<div><b>%1</b> <span style='color:#8d93a5'>Spur %2%3</span> &nbsp; "
 				"<span style='color:%4'><b>%5</b></span></div>")
 				.arg(name)
 				.arg(spur)
 				.arg(vod ? QString(" · VOD %1").arg(vod) : QString())
-				.arg(farbe(zst))
-				.arg(zustand_text(zst));
+				.arg(test ? QString("#00bcd4") : farbe(zst))
+				.arg(test ? QString("Test – wird nicht gesendet") : zustand_text(zst));
 		const char *f = obs_data_get_string(z, "fehler");
 		if (f && *f && QString::fromUtf8(zst) != "live")
 			html += QString("<div style='color:#ff5c5c; font-size:small'>%1</div>")
@@ -111,7 +124,97 @@ QString ziele_html(bool *server_da)
 	if (!n)
 		html = "<span style='color:#8d93a5'>Keine Ziele eingeschaltet.</span>";
 	obs_data_array_release(liste);
-	obs_data_release(d);
+	return html;
+}
+
+/* Ziele, die Tonspur `spur` bekommen (aus der Meldung des Servers) */
+QString ziele_fuer_spur(obs_data_t *d, long long spur)
+{
+	QStringList namen;
+	obs_data_array_t *liste = d ? obs_data_get_array(d, "ziele") : nullptr;
+	const size_t n = liste ? obs_data_array_count(liste) : 0;
+	for (size_t i = 0; i < n; i++) {
+		obs_data_t *z = obs_data_array_item(liste, i);
+		const QString name = QString::fromUtf8(obs_data_get_string(z, "name")).toHtmlEscaped();
+		if (obs_data_get_int(z, "tonspur") == spur)
+			namen << name;
+		if (obs_data_get_int(z, "vodspur") == spur)
+			namen << name + " (VOD)";
+		obs_data_release(z);
+	}
+	obs_data_array_release(liste);
+	return namen.join(", ");
+}
+
+struct QuellenSuche {
+	std::vector<QStringList> spuren;
+};
+
+bool quelle_pruefen(void *p, obs_source_t *src)
+{
+	auto *q = static_cast<QuellenSuche *>(p);
+	if (!(obs_source_get_output_flags(src) & OBS_SOURCE_AUDIO) || !obs_source_active(src) || obs_source_muted(src))
+		return true;
+	const uint32_t mixer = obs_source_get_audio_mixers(src);
+	const QString name = QString::fromUtf8(obs_source_get_name(src)).toHtmlEscaped();
+	for (size_t i = 0; i < q->spuren.size(); i++)
+		if (mixer & (1u << i))
+			q->spuren[i] << name;
+	return true;
+}
+
+QString spuren_html(obs_data_t *d)
+{
+	const int n = sb_ms_spuren();
+	QuellenSuche q;
+	q.spuren.resize((size_t)(n < 1 ? 1 : n));
+	obs_enum_sources(quelle_pruefen, &q);
+	config_t *profil = obs_frontend_get_profile_config();
+	QString html;
+	for (int i = 0; i < (int)q.spuren.size(); i++) {
+		const QString schluessel = QString("Track%1Name").arg(i + 1);
+		const char *name = profil ? config_get_string(profil, "AdvOut", schluessel.toUtf8().constData())
+					  : nullptr;
+		const QString ziele = ziele_fuer_spur(d, i + 1);
+		html += QString("<div style='margin-bottom:4px'><b>Spur %1</b>%2<br>"
+				"<span style='color:#8d93a5'>Quellen:</span> %3<br>"
+				"<span style='color:#8d93a5'>geht an:</span> %4</div>")
+				.arg(i + 1)
+				.arg(name && *name ? QString(" – %1").arg(QString::fromUtf8(name).toHtmlEscaped())
+						   : QString())
+				.arg(q.spuren[(size_t)i].isEmpty() ? QString("<i>keine (stumm)</i>")
+								    : q.spuren[(size_t)i].join(", "))
+				.arg(ziele.isEmpty() ? QString("<i>kein Ziel</i>") : ziele);
+	}
+	return html;
+}
+
+/* Testergebnis vom Server: Bild und Pegel pro Tonspur */
+QString test_html(obs_data_t *d)
+{
+	if (!d || QString::fromUtf8(obs_data_get_string(d, "eingang")) != "test")
+		return "<span style='color:#8d93a5'>Warte auf den Server …</span>";
+	QString html = QString("<div><b>Server empfängt:</b> %1</div>")
+			       .arg(QString::fromUtf8(obs_data_get_string(d, "video")).toHtmlEscaped());
+	obs_data_array_t *pegel = obs_data_get_array(d, "pegel");
+	const size_t n = pegel ? obs_data_array_count(pegel) : 0;
+	for (size_t i = 0; i < n; i++) {
+		obs_data_t *x = obs_data_array_item(pegel, i);
+		const bool da = obs_data_has_user_value(x, "value");
+		const double lufs = obs_data_get_double(x, "value");
+		obs_data_release(x);
+		QString balken;
+		const int stufen = da ? (int)((lufs + 60.0) / 5.0) : 0;
+		for (int k = 0; k < 10; k++)
+			balken += k < stufen ? "▮" : "▯";
+		const bool stumm = !da || lufs < -60.0;
+		html += QString("<div>Spur %1: <span style='color:%2'>%3</span> %4</div>")
+				.arg(i + 1)
+				.arg(stumm ? "#8d93a5" : "#2ecc71")
+				.arg(balken)
+				.arg(stumm ? QString("stumm") : QString("%1 LUFS").arg(lufs, 0, 'f', 1));
+	}
+	obs_data_array_release(pegel);
 	return html;
 }
 
@@ -135,6 +238,9 @@ void aktualisieren(Dock *d)
 	if (an && neu) {
 		punkt = "#f1c40f";
 		titel = "Verbindet neu …";
+	} else if (an && sb_ms_test()) {
+		punkt = "#00bcd4";
+		titel = "TEST";
 	} else if (an) {
 		punkt = "#ff3b3b";
 		titel = "LIVE";
@@ -155,15 +261,34 @@ void aktualisieren(Dock *d)
 		info += " · noch nicht eingestellt (im Streambot-Tab Multistream speichern)";
 	d->info->setText(info);
 
-	bool server_da = false;
-	d->ziele->setText(ziele_html(&server_da));
+	obs_data_t *meldung = server_meldung();
+	d->ziele->setText(ziele_html(meldung));
+	d->spuren->setText(spuren_html(meldung));
+	const bool test = sb_ms_test();
+	d->test->setVisible(test);
+	if (test)
+		d->test->setText(test_html(meldung));
+	QString streamtitel;
+	if (meldung) {
+		const QString t = QString::fromUtf8(obs_data_get_string(meldung, "titel")).toHtmlEscaped();
+		const QString s = QString::fromUtf8(obs_data_get_string(meldung, "spiel")).toHtmlEscaped();
+		if (!t.isEmpty() || !s.isEmpty())
+			streamtitel = QString("<b>%1</b><br><span style='color:#8d93a5'>%2</span>").arg(t, s);
+	}
+	d->titel->setText(streamtitel);
+	d->titel->setVisible(!streamtitel.isEmpty());
+	obs_data_release(meldung);
 
 	char f[512];
 	sb_ms_fehler(f, sizeof(f));
 	d->fehler->setText(QString::fromUtf8(f));
 	d->fehler->setVisible(f[0] != 0);
 
-	if (an) {
+	d->testKnopf->setVisible(!an);
+	if (an && sb_ms_test()) {
+		d->knopf->setText("■  Test beenden");
+		d->knopf->setStyleSheet("QPushButton { background:#00838f; color:white; font-weight:bold; }");
+	} else if (an) {
 		d->knopf->setText("■  Multistream stoppen");
 		d->knopf->setStyleSheet("QPushButton { background:#c0392b; color:white; font-weight:bold; }");
 	} else {
@@ -186,8 +311,21 @@ extern "C" void sb_dock_anlegen(void)
 	d->info = new QLabel(d->w);
 	d->info->setWordWrap(true);
 	d->info->setStyleSheet("color:#8d93a5");
+	d->titel = new QLabel(d->w);
+	d->titel->setTextFormat(Qt::RichText);
+	d->titel->setWordWrap(true);
 	d->knopf = new QPushButton(d->w);
 	d->knopf->setMinimumHeight(40);
+	d->testKnopf = new QPushButton("Test: nur bis zum Server senden", d->w);
+	d->testKnopf->setToolTip("Schickt Bild und Ton an den Streambot-Server, aber nicht an Twitch, YouTube oder Kick. "
+				 "Der Server zeigt, was ankommt, und den Pegel jeder Tonspur.");
+	d->test = new QLabel(d->w);
+	d->test->setTextFormat(Qt::RichText);
+	d->test->setWordWrap(true);
+	d->test->setVisible(false);
+	d->spuren = new QLabel(d->w);
+	d->spuren->setTextFormat(Qt::RichText);
+	d->spuren->setWordWrap(true);
 	d->fehler = new QLabel(d->w);
 	d->fehler->setWordWrap(true);
 	d->fehler->setStyleSheet("color:#ff5c5c");
@@ -199,24 +337,40 @@ extern "C" void sb_dock_anlegen(void)
 	d->ziele->setTextFormat(Qt::RichText);
 	d->ziele->setWordWrap(true);
 
+	auto *linie2 = new QFrame(d->w);
+	linie2->setFrameShape(QFrame::HLine);
+	auto *spurenTitel = new QLabel("<b>Tonspuren</b>", d->w);
+
 	lay->addWidget(d->kopf);
 	lay->addWidget(d->info);
+	lay->addWidget(d->titel);
 	lay->addWidget(d->knopf);
+	lay->addWidget(d->testKnopf);
+	lay->addWidget(d->test);
 	lay->addWidget(d->fehler);
 	lay->addWidget(linie);
 	lay->addWidget(zieleTitel);
 	lay->addWidget(d->ziele);
+	lay->addWidget(linie2);
+	lay->addWidget(spurenTitel);
+	lay->addWidget(d->spuren);
 	lay->addStretch(1);
 
 	QObject::connect(d->knopf, &QPushButton::clicked, d->w, [d]() {
 		if (sb_ms_aktiv()) {
-			if (QMessageBox::question(d->w, "Streambot Multistream", "Multistream wirklich stoppen?") !=
-			    QMessageBox::Yes)
+			if (!sb_ms_test() &&
+			    QMessageBox::question(d->w, "Streambot Multistream", "Multistream wirklich stoppen?") !=
+				    QMessageBox::Yes)
 				return;
 			sb_ms_stoppen();
 		} else {
-			sb_ms_starten();
+			sb_ms_starten(false);
 		}
+		aktualisieren(d);
+	});
+	QObject::connect(d->testKnopf, &QPushButton::clicked, d->w, [d]() {
+		if (!sb_ms_aktiv())
+			sb_ms_starten(true);
 		aktualisieren(d);
 	});
 

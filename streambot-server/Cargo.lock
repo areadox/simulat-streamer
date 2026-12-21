@@ -1671,12 +1671,16 @@ name = "sb-multistream"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "chrono",
  "parking_lot",
+ "rand 0.9.5",
+ "reqwest",
  "rustls-native-certs",
  "sb-core",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "tokio-rustls",
  "tracing",

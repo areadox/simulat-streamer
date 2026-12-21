@@ -185,9 +185,29 @@ impl Twitch {
         Ok(())
     }
 
-    pub async fn update_channel(&self, title: Option<&str>, game: Option<&str>) -> Result<()> {
+    pub async fn update_channel(
+        &self,
+        title: Option<&str>,
+        game: Option<&str>,
+        tags: Option<&[String]>,
+    ) -> Result<()> {
         let b = self.broadcaster_id()?;
         let mut body = json!({});
+        if let Some(t) = tags {
+            // Twitch: höchstens 10 Tags, je bis 25 Zeichen, nur Buchstaben und Ziffern
+            let t: Vec<String> = t
+                .iter()
+                .map(|x| {
+                    x.chars()
+                        .filter(|c| c.is_alphanumeric())
+                        .take(25)
+                        .collect::<String>()
+                })
+                .filter(|x| !x.is_empty())
+                .take(10)
+                .collect();
+            body["tags"] = json!(t);
+        }
         if let Some(t) = title.filter(|t| !t.is_empty()) {
             body["title"] = json!(t);
         }
@@ -201,9 +221,25 @@ impl Twitch {
                     None,
                 )
                 .await?;
-            let id = res["data"][0]["id"]
-                .as_str()
-                .ok_or_else(|| anyhow!("Spiel „{g}“ nicht gefunden"))?;
+            let id = match res["data"][0]["id"].as_str() {
+                Some(id) => id.to_string(),
+                None => {
+                    // nicht exakt gefunden: Suche nehmen (z. B. andere Schreibweise)
+                    let s = self
+                        .helix(
+                            Role::Broadcaster,
+                            Method::GET,
+                            "/search/categories",
+                            &[("query", g.to_string()), ("first", "1".into())],
+                            None,
+                        )
+                        .await?;
+                    s["data"][0]["id"]
+                        .as_str()
+                        .ok_or_else(|| anyhow!("Spiel „{g}“ nicht gefunden"))?
+                        .to_string()
+                }
+            };
             body["game_id"] = json!(id);
         }
         self.helix(
@@ -215,5 +251,43 @@ impl Twitch {
         )
         .await?;
         Ok(())
+    }
+
+    /// Titel, Spiel und Tags des eigenen Kanals.
+    pub async fn channel_info(&self) -> Result<Value> {
+        let b = self.broadcaster_id()?;
+        let r = self
+            .helix(
+                Role::Broadcaster,
+                Method::GET,
+                "/channels",
+                &[("broadcaster_id", b)],
+                None,
+            )
+            .await?;
+        let d = &r["data"][0];
+        Ok(json!({
+            "title": d["title"],
+            "game": d["game_name"],
+            "tags": d["tags"],
+        }))
+    }
+
+    /// Kategorien/Spiele suchen (für Vorschläge).
+    pub async fn search_categories(&self, query: &str) -> Result<Value> {
+        let r = self
+            .helix(
+                Role::Broadcaster,
+                Method::GET,
+                "/search/categories",
+                &[("query", query.to_string()), ("first", "10".into())],
+                None,
+            )
+            .await?;
+        let namen: Vec<Value> = r["data"]
+            .as_array()
+            .map(|a| a.iter().map(|x| x["name"].clone()).collect())
+            .unwrap_or_default();
+        Ok(json!(namen))
     }
 }

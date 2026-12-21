@@ -116,7 +116,7 @@ function verbinden() {
   ws.onerror = () => ws.close();
 }
 
-const ZST = { live: "live", verbindet: "verbindet …", fehler: "Fehler", wartet: "bereit", aus: "aus" };
+const ZST = { test: "Test", live: "live", verbindet: "verbindet …", fehler: "Fehler", wartet: "bereit", aus: "aus" };
 function dauer(seit) {
   if (!seit) return "";
   let s = Math.max(0, Math.floor((Date.now() - new Date(seit).getTime()) / 1000));
@@ -132,9 +132,10 @@ function zeigen() {
   if (!d) return;
   const st = d.zustand || {}, pl = d.plugin || {};
   const live = st.eingang === "live";
-  const sendet = live || pl.aktiv;
+  const sendet = live || pl.aktiv || st.eingang === "test";
   let punkt = "", titel = "Multistream aus";
   if (!st.ffmpeg) { punkt = "fehler"; titel = "FFmpeg fehlt"; }
+  else if (st.eingang === "test") { punkt = "bereit"; titel = "TEST (nur bis zum Server)"; }
   else if (live) { punkt = "live"; titel = "LIVE"; }
   else if (pl.aktiv) { punkt = "bereit"; titel = "Verbindet …"; }
   else if (st.eingang === "wartet") { punkt = "bereit"; titel = "Bereit"; }

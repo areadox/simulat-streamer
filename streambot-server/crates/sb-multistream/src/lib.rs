@@ -10,6 +10,7 @@
 //!   Fällt ein Ziel aus, laufen die anderen weiter; es wird nach ein paar Sekunden neu verbunden.
 
 mod rtmp;
+pub mod streaminfo;
 mod vod;
 
 use anyhow::{Result, bail};
@@ -128,11 +129,14 @@ struct Zustand {
     tonspuren: u32,
     video: String,
     fehler: String,
+    /// Testmodus: momentane Lautheit (LUFS) pro Tonspur
+    pegel: Vec<Option<f64>>,
     ziele: Vec<ZielStatus>,
 }
 
 pub struct Multistream {
     core: CoreRef,
+    info: Arc<streaminfo::StreamInfo>,
     zustand: Mutex<Zustand>,
     neu: watch::Sender<u64>,
 }
@@ -229,7 +233,7 @@ impl Multistream {
                 .cloned()
                 .collect();
             self.setze(|s| {
-                s.eingang = if cfg.an && !aktive.is_empty() && s.ffmpeg {
+                s.eingang = if cfg.an && s.ffmpeg {
                     "wartet".into()
                 } else {
                     "aus".into()
@@ -237,6 +241,7 @@ impl Multistream {
                 s.seit = None;
                 s.tonspuren = 0;
                 s.video.clear();
+                s.pegel.clear();
                 s.fehler.clear();
                 s.ziele = cfg
                     .ziele
@@ -248,7 +253,7 @@ impl Multistream {
                     })
                     .collect();
             });
-            if !cfg.an || aktive.is_empty() || !ok {
+            if !cfg.an || !ok {
                 // auf neue Einstellungen warten
                 if rx.changed().await.is_err() {
                     return;
@@ -286,8 +291,11 @@ impl Multistream {
         if !cfg.passphrase.is_empty() {
             srt.push_str(&format!("&passphrase={}", cfg.passphrase));
         }
+        // ein Port mehr für die Pegelmessung im Testmodus
+        let mon_port = freier_udp_port()?;
         let tee = ports
             .iter()
+            .chain(std::iter::once(&mon_port))
             .map(|p| format!("[f=mpegts:onfail=ignore]udp://127.0.0.1:{p}?pkt_size=1316"))
             .collect::<Vec<_>>()
             .join("|");
@@ -307,6 +315,7 @@ impl Multistream {
         // JoinSet bricht die Ziele ab, sobald dieser Durchgang endet oder abgebrochen wird
         let mut ziel_aufgaben = tokio::task::JoinSet::new();
         let mut letzter_fehler = String::new();
+        let mut test = false;
         while let Some(zeile) = zeilen.next_line().await? {
             let z = zeile.trim();
             if z.starts_with("Input #0") {
@@ -328,10 +337,33 @@ impl Multistream {
                 im_eingang = false;
                 gestartet = true;
                 let tonspuren = self.zustand.lock().tonspuren;
+                // Testmodus des Plugins: nur bis zum Server, nichts an die Plattformen
+                test = self
+                    .plugin("status", json!({}))
+                    .await
+                    .map(|v| v["test"].as_bool() == Some(true))
+                    .unwrap_or(false);
+                if test {
+                    self.setze(|s| {
+                        s.eingang = "test".into();
+                        s.seit = Some(Utc::now());
+                        s.pegel = vec![None; tonspuren as usize];
+                        for z in &mut s.ziele {
+                            if z.zustand != "aus" {
+                                z.zustand = "test".into();
+                            }
+                        }
+                    });
+                    tracing::info!("Multistream: Test von OBS ({tonspuren} Tonspuren)");
+                    let me = self.clone();
+                    ziel_aufgaben.spawn(async move { me.pegel_messen(mon_port, tonspuren).await });
+                    continue;
+                }
                 self.setze(|s| {
                     s.eingang = "live".into();
                     s.seit = Some(Utc::now());
                 });
+                self.core.spawn_task(self.info.clone().nach_start());
                 tracing::info!("Multistream: OBS verbunden ({tonspuren} Tonspuren)");
                 let mut a = Args::new();
                 a.insert("tonspuren".into(), json!(tonspuren));
@@ -351,13 +383,57 @@ impl Multistream {
         ziel_aufgaben.abort_all();
         if gestartet {
             tracing::info!("Multistream: OBS getrennt");
-            self.ereignis("Stopped", Args::new());
+            if !test {
+                self.ereignis("Stopped", Args::new());
+            }
             Ok(())
         } else if letzter_fehler.is_empty() {
             Ok(())
         } else {
             bail!("Eingang: {letzter_fehler}")
         }
+    }
+
+    /// Testmodus: Lautheit (LUFS, momentan) jeder Tonspur messen, damit man sieht, wo Ton ankommt.
+    async fn pegel_messen(self: Arc<Self>, port: u16, spuren: u32) {
+        if spuren == 0 {
+            return;
+        }
+        let mut filter = String::new();
+        let mut cmd = Command::new(ffmpeg_bin());
+        // die Messwerte von ebur128 (framelog=verbose) erscheinen nur mit -loglevel verbose
+        cmd.args(["-hide_banner", "-nostats", "-loglevel", "verbose", "-i"])
+            .arg(format!(
+                "udp://127.0.0.1:{port}?fifo_size=200000&overrun_nonfatal=1&timeout=10000000"
+            ));
+        for i in 0..spuren {
+            if i > 0 {
+                filter.push(';');
+            }
+            filter.push_str(&format!("[0:a:{i}]ebur128=framelog=verbose[p{i}]"));
+        }
+        cmd.arg("-filter_complex").arg(&filter);
+        for i in 0..spuren {
+            cmd.args(["-map", &format!("[p{i}]"), "-f", "null", "-"]);
+        }
+        let kind = cmd
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn();
+        let Ok(mut kind) = kind else { return };
+        let mut zeilen = BufReader::new(kind.stderr.take().expect("stderr")).lines();
+        while let Ok(Some(zeile)) = zeilen.next_line().await {
+            if let Some((spur, lufs)) = pegel_zeile(&zeile) {
+                self.setze(|s| {
+                    if let Some(p) = s.pegel.get_mut(spur) {
+                        *p = Some(lufs);
+                    }
+                });
+            }
+        }
+        let _ = kind.wait().await;
     }
 
     /// Ein Ziel: Bild + gewählte Tonspur per RTMP(S) weiterschicken, bei Fehlern neu verbinden.
@@ -451,6 +527,19 @@ pub fn srt_adresse(c: &Einstellungen, host: &str) -> String {
     u
 }
 
+/// „[Parsed_ebur128_1 @ 0x…] t: 1.2 TARGET:-23 LUFS M: -31.4 S: …“ → (Spur 1, -31.4)
+fn pegel_zeile(z: &str) -> Option<(usize, f64)> {
+    let i = z.find("Parsed_ebur128_")? + "Parsed_ebur128_".len();
+    let spur: usize = z[i..]
+        .split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()?;
+    let m = z.find(" M:")? + 3;
+    let wert: f64 = z[m..].split_whitespace().next()?.parse().ok()?;
+    Some((spur, wert))
+}
+
 /// So viele Tonspuren muss OBS schicken: die höchste, die ein aktives Ziel braucht.
 fn benoetigte_spuren(c: &Einstellungen) -> u32 {
     c.ziele
@@ -480,6 +569,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let (tx, _) = watch::channel(0u64);
     let m = Arc::new(Multistream {
         core: core.clone(),
+        info: streaminfo::start(core),
         zustand: Mutex::new(Zustand::default()),
         neu: tx,
     });
@@ -611,10 +701,10 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let me = m.clone();
     core.register_op(
         "multistream.start",
-        "Multistream starten: das OBS-Plugin „Streambot Multistream“ verbindet sich mit dem Server.",
-        move |_, _| {
+        "Multistream starten: das OBS-Plugin „Streambot Multistream“ verbindet sich mit dem Server. {test?: true = nur bis zum Server}",
+        move |_, v| {
             let me = me.clone();
-            async move { me.obs_start().await }
+            async move { me.obs_start(v["test"].as_bool() == Some(true)).await }
         },
     );
     let me = m.clone();
@@ -695,6 +785,16 @@ impl Multistream {
                 continue;
             }
             let st = self.zustand.lock().clone();
+            let info = self.info.daten();
+            // für obs_data im Plugin: Objekte statt bloßer Zahlen
+            let pegel: Vec<Value> = st
+                .pegel
+                .iter()
+                .map(|p| {
+                    p.map(|v| json!({ "value": v }))
+                        .unwrap_or_else(|| json!({}))
+                })
+                .collect();
             let ziele: Vec<Value> = c
                 .ziele
                 .iter()
@@ -713,7 +813,7 @@ impl Multistream {
             let _ = self
                 .plugin(
                     "melden",
-                    json!({ "eingang": st.eingang, "tonspuren": st.tonspuren, "ziele": ziele }),
+                    json!({ "eingang": st.eingang, "tonspuren": st.tonspuren, "video": st.video, "pegel": pegel, "ziele": ziele, "titel": info.titel, "spiel": info.spiel }),
                 )
                 .await;
         }
@@ -730,12 +830,12 @@ impl Multistream {
         }
     }
 
-    async fn obs_start(&self) -> Result<Value> {
+    async fn obs_start(&self, test: bool) -> Result<Value> {
         if !self.einstellungen().an {
             bail!("Multistream ist im Tab ausgeschaltet");
         }
         self.plugin_einstellen().await?;
-        let r = self.plugin("start", json!({})).await?;
+        let r = self.plugin("start", json!({ "test": test })).await?;
         if r["ok"].as_bool() != Some(true) {
             bail!(
                 "OBS-Plugin: {}",
@@ -754,6 +854,21 @@ impl Multistream {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pegel_lesen() {
+        assert_eq!(
+            pegel_zeile(
+                "[Parsed_ebur128_1 @ 0x55d] t: 1.2      TARGET:-23 LUFS    M: -31.4 S:-120.7     I: -31.5 LUFS"
+            ),
+            Some((1, -31.4))
+        );
+        assert_eq!(
+            pegel_zeile("[Parsed_ebur128_0 @ 0x1] t: 0.1 TARGET:-23 LUFS M:-120.7 S:-120.7"),
+            Some((0, -120.7))
+        );
+        assert_eq!(pegel_zeile("irgendwas"), None);
+    }
 
     #[test]
     fn spuren_zaehlen() {
