@@ -406,6 +406,10 @@ void aktualisieren(Dock *d)
 	QString info = QString("%1 Tonspur%2").arg(spuren).arg(spuren == 1 ? "" : "en");
 	if (an)
 		info = QString("%1 kbit/s · ").arg((int)d->kbps) + info;
+	if (obs_frontend_recording_active())
+		info += " · Aufnahme läuft";
+	else if (sb_ms_mit_aufnahme())
+		info += " · nimmt beim Start auf";
 	if (!sb_ms_eingestellt())
 		info += " · noch nicht eingestellt (im Streambot-Tab Multistream speichern)";
 	d->info->setText(info);
@@ -542,6 +546,12 @@ extern "C" void sb_dock_anlegen(void)
 				  einst);
 	vbInfo->setWordWrap(true);
 	vbInfo->setStyleSheet("color:#8d93a5");
+	auto *aufnahme = new QCheckBox("Beim Multistream-Start auch aufnehmen", einst);
+	aufnahme->setToolTip(
+		"Startet die OBS-Aufnahme mit dem Multistream und stoppt sie wieder mit ihm. "
+		"Beim Test wird nicht aufgenommen. Spuren und Qualität: OBS-Einstellungen → Ausgabe → Aufnahme.");
+	aufnahme->setChecked(sb_ms_mit_aufnahme());
+	QObject::connect(aufnahme, &QCheckBox::toggled, einst, [](bool an) { sb_ms_mit_aufnahme_setzen(an); });
 	auto *linie3 = new QFrame(einst);
 	linie3->setFrameShape(QFrame::HLine);
 	auto *vTitel = new QLabel("<b>Tonspuren verteilen</b>", einst);
@@ -558,6 +568,7 @@ extern "C" void sb_dock_anlegen(void)
 	el->addWidget(vbTitel);
 	el->addWidget(d->verbindung);
 	el->addWidget(vbInfo);
+	el->addWidget(aufnahme);
 	el->addWidget(linie3);
 	el->addWidget(vTitel);
 	el->addWidget(vInfo);
