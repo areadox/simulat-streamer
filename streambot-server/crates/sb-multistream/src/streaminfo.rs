@@ -54,6 +54,8 @@ pub struct StreamInfo {
     kick_pkce: Mutex<Option<(String, String, String)>>,
     /// YouTube-Anmeldung läuft: (user_code, verification_url) oder letzter Fehler
     yt_anmeldung: Mutex<Option<Value>>,
+    /// Ergebnis des letzten Setzens aus dem OBS-Dock (geht mit „melden“ zurück)
+    pub dock_ergebnis: Mutex<Option<Value>>,
 }
 
 fn jetzt() -> i64 {
@@ -510,6 +512,19 @@ impl StreamInfo {
 
     // ---------- alles zusammen ----------
 
+    /// Twitch immer, YouTube und Kick nur, wenn angemeldet.
+    pub fn verbundene_plattformen(&self) -> Vec<String> {
+        let d = self.daten();
+        let mut v = vec!["twitch".to_string()];
+        if !d.youtube.refresh_token.is_empty() {
+            v.push("youtube".into());
+        }
+        if !d.kick.refresh_token.is_empty() {
+            v.push("kick".into());
+        }
+        v
+    }
+
     pub async fn setzen(&self, plattformen: &[String]) -> Value {
         let d = self.daten();
         let alle = plattformen.is_empty();
@@ -594,6 +609,41 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
             .expect("http"),
         kick_pkce: Mutex::new(None),
         yt_anmeldung: Mutex::new(None),
+        dock_ergebnis: Mutex::new(None),
+    });
+
+    // Titel/Spiel/Tags aus dem OBS-Dock (Vendor-Event „streaminfo“ des Plugins)
+    let me = s.clone();
+    let mut rx = core.bus.subscribe();
+    core.spawn_task(async move {
+        loop {
+            let ev = match rx.recv().await {
+                Ok(ev) => ev,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(_) => break,
+            };
+            if ev.source != "Obs"
+                || ev.kind != "Event"
+                || ev.args.get("vendorName").and_then(|v| v.as_str()) != Some("streambot")
+            {
+                continue;
+            }
+            let d = ev.args.get("eventData").cloned().unwrap_or_default();
+            if d["art"].as_str() != Some("streaminfo") {
+                continue;
+            }
+            let titel: String = p(&d, "titel").chars().take(140).collect();
+            let (spiel, tags) = (p(&d, "spiel"), tags_lesen(d.get("tags")));
+            tracing::info!("Streaminfo aus OBS: {titel} / {spiel}");
+            let _ = me.aendern(|x| {
+                x.titel = titel;
+                x.spiel = spiel;
+                x.tags = tags;
+            });
+            *me.dock_ergebnis.lock() = Some(json!({ "laeuft": true }));
+            let ergebnis = me.setzen(&me.verbundene_plattformen()).await;
+            *me.dock_ergebnis.lock() = Some(ergebnis);
+        }
     });
 
     let me = s.clone();

@@ -968,7 +968,7 @@ impl Multistream {
             let _ = self
                 .plugin(
                     "melden",
-                    json!({ "eingang": st.eingang, "tonspuren": st.tonspuren, "video": st.video, "pegel": pegel, "ziele": ziele, "titel": info.titel, "spiel": info.spiel }),
+                    json!({ "eingang": st.eingang, "tonspuren": st.tonspuren, "video": st.video, "pegel": pegel, "ziele": ziele, "titel": info.titel, "spiel": info.spiel, "tags": info.tags.join(", "), "infoErgebnis": self.info.dock_ergebnis.lock().clone() }),
                 )
                 .await;
         }

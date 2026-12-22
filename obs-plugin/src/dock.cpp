@@ -16,7 +16,9 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <QCheckBox>
 #include <QFrame>
 #include <QGridLayout>
+#include <QFormLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
@@ -35,7 +37,14 @@ struct Dock {
 	QWidget *w = nullptr;
 	QLabel *kopf = nullptr;
 	QLabel *info = nullptr;
-	QLabel *titel = nullptr;
+	/* Titel, Spiel, Tags: werden vom Server übernommen, solange man nicht selbst tippt */
+	QLineEdit *titel = nullptr;
+	QLineEdit *spiel = nullptr;
+	QLineEdit *tags = nullptr;
+	QPushButton *infoKnopf = nullptr;
+	QLabel *infoErgebnis = nullptr;
+	bool info_bearbeitet = false;
+	uint64_t info_gesendet = 0;
 	QPushButton *knopf = nullptr;
 	QPushButton *testKnopf = nullptr;
 	QLabel *test = nullptr;
@@ -344,6 +353,68 @@ QString test_html(obs_data_t *d)
 	return html;
 }
 
+/* ---------- Titel, Spiel, Tags ---------- */
+
+QString ergebnis_text(obs_data_t *e)
+{
+	if (!e)
+		return QString();
+	if (obs_data_get_bool(e, "laeuft"))
+		return "<span style='color:#f1c40f'>Wird gesetzt …</span>";
+	QStringList teile;
+	const char *namen[][2] = {{"twitch", "Twitch"}, {"youtube", "YouTube"}, {"kick", "Kick"}};
+	for (auto &n : namen) {
+		if (!obs_data_has_user_value(e, n[0]))
+			continue;
+		const QString r = QString::fromUtf8(obs_data_get_string(e, n[0]));
+		if (r.startsWith("ok"))
+			teile << QString("<span style='color:#2ecc71'>%1 ✓</span>").arg(n[1]);
+		else
+			teile << QString("<span style='color:#ff5c5c'>%1: %2</span>").arg(n[1], r.toHtmlEscaped());
+	}
+	return teile.join(" &nbsp; ");
+}
+
+void streaminfo_aktualisieren(Dock *d, obs_data_t *meldung)
+{
+	const bool frei = !d->titel->hasFocus() && !d->spiel->hasFocus() && !d->tags->hasFocus();
+	/* nach dem Senden 10 s warten, bis der Server die neuen Werte meldet */
+	if (d->info_bearbeitet && d->info_gesendet && os_gettime_ns() - d->info_gesendet > 10000000000ULL)
+		d->info_bearbeitet = false;
+	if (meldung && frei && !d->info_bearbeitet) {
+		auto setzen = [](QLineEdit *f, const char *wert) {
+			const QString w = QString::fromUtf8(wert ? wert : "");
+			if (f->text() != w)
+				f->setText(w);
+		};
+		setzen(d->titel, obs_data_get_string(meldung, "titel"));
+		setzen(d->spiel, obs_data_get_string(meldung, "spiel"));
+		setzen(d->tags, obs_data_get_string(meldung, "tags"));
+	}
+	obs_data_t *e = meldung ? obs_data_get_obj(meldung, "infoErgebnis") : nullptr;
+	const QString t = ergebnis_text(e);
+	obs_data_release(e);
+	d->infoErgebnis->setText(t);
+	d->infoErgebnis->setVisible(!t.isEmpty());
+	d->infoKnopf->setEnabled(meldung != nullptr);
+}
+
+void streaminfo_senden(Dock *d)
+{
+	const QByteArray titel = d->titel->text().trimmed().toUtf8();
+	const QByteArray spiel = d->spiel->text().trimmed().toUtf8();
+	const QByteArray tags = d->tags->text().trimmed().toUtf8();
+	if (!sb_ms_streaminfo_senden(titel.constData(), spiel.constData(), tags.constData())) {
+		d->infoErgebnis->setText("<span style='color:#ff5c5c'>Nicht gesendet: obs-websocket fehlt.</span>");
+		d->infoErgebnis->setVisible(true);
+		return;
+	}
+	d->info_bearbeitet = true;
+	d->info_gesendet = os_gettime_ns();
+	d->infoErgebnis->setText("<span style='color:#f1c40f'>Wird gesetzt …</span>");
+	d->infoErgebnis->setVisible(true);
+}
+
 void aktualisieren(Dock *d)
 {
 	const bool an = sb_ms_aktiv();
@@ -399,15 +470,7 @@ void aktualisieren(Dock *d)
 	d->test->setVisible(test);
 	if (test)
 		d->test->setText(test_html(meldung));
-	QString streamtitel;
-	if (meldung) {
-		const QString t = QString::fromUtf8(obs_data_get_string(meldung, "titel")).toHtmlEscaped();
-		const QString s = QString::fromUtf8(obs_data_get_string(meldung, "spiel")).toHtmlEscaped();
-		if (!t.isEmpty() || !s.isEmpty())
-			streamtitel = QString("<b>%1</b><br><span style='color:#8d93a5'>%2</span>").arg(t, s);
-	}
-	d->titel->setText(streamtitel);
-	d->titel->setVisible(!streamtitel.isEmpty());
+	streaminfo_aktualisieren(d, meldung);
 	obs_data_release(meldung);
 
 	char f[512];
@@ -442,9 +505,37 @@ extern "C" void sb_dock_anlegen(void)
 	d->info = new QLabel(d->w);
 	d->info->setWordWrap(true);
 	d->info->setStyleSheet("color:#8d93a5");
-	d->titel = new QLabel(d->w);
-	d->titel->setTextFormat(Qt::RichText);
-	d->titel->setWordWrap(true);
+	auto *infoTitel = new QLabel("<b>Titel, Spiel und Tags</b>", d->w);
+	auto *infoBox = new QWidget(d->w);
+	auto *form = new QFormLayout(infoBox);
+	form->setContentsMargins(0, 0, 0, 0);
+	d->titel = new QLineEdit(infoBox);
+	d->titel->setMaxLength(140);
+	d->titel->setPlaceholderText("Streamtitel");
+	d->spiel = new QLineEdit(infoBox);
+	d->spiel->setPlaceholderText("z. B. EVE Online");
+	d->tags = new QLineEdit(infoBox);
+	d->tags->setPlaceholderText("mit Komma getrennt, höchstens 10");
+	form->addRow("Titel", d->titel);
+	form->addRow("Spiel", d->spiel);
+	form->addRow("Tags", d->tags);
+	d->infoKnopf = new QPushButton("Für alle Plattformen übernehmen", d->w);
+	d->infoKnopf->setToolTip("Setzt Titel, Spiel und Tags auf Twitch und – wenn im Streambot-Server "
+				 "verbunden – auf YouTube und Kick.");
+	d->infoErgebnis = new QLabel(d->w);
+	d->infoErgebnis->setTextFormat(Qt::RichText);
+	d->infoErgebnis->setWordWrap(true);
+	d->infoErgebnis->setVisible(false);
+	for (QLineEdit *f : {d->titel, d->spiel, d->tags}) {
+		QObject::connect(f, &QLineEdit::textEdited, d->w, [d]() {
+			d->info_bearbeitet = true;
+			d->info_gesendet = 0;
+		});
+		QObject::connect(f, &QLineEdit::returnPressed, d->w, [d]() { streaminfo_senden(d); });
+	}
+	QObject::connect(d->infoKnopf, &QPushButton::clicked, d->w, [d]() { streaminfo_senden(d); });
+	auto *linieInfo = new QFrame(d->w);
+	linieInfo->setFrameShape(QFrame::HLine);
 	d->knopf = new QPushButton(d->w);
 	d->knopf->setMinimumHeight(40);
 	d->testKnopf = new QPushButton("Test: nur bis zum Server senden", d->w);
@@ -468,11 +559,15 @@ extern "C" void sb_dock_anlegen(void)
 
 	lay->addWidget(d->kopf);
 	lay->addWidget(d->info);
-	lay->addWidget(d->titel);
 	lay->addWidget(d->knopf);
 	lay->addWidget(d->testKnopf);
 	lay->addWidget(d->test);
 	lay->addWidget(d->fehler);
+	lay->addWidget(linieInfo);
+	lay->addWidget(infoTitel);
+	lay->addWidget(infoBox);
+	lay->addWidget(d->infoKnopf);
+	lay->addWidget(d->infoErgebnis);
 	lay->addWidget(linie);
 	lay->addWidget(zieleTitel);
 	lay->addWidget(d->ziele);
