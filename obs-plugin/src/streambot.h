@@ -36,6 +36,11 @@ bool sb_ms_streaminfo_senden(const char *titel, const char *spiel, const char *t
 bool sb_ms_test(void);
 void sb_ms_stoppen(void);
 
+/* Raid: art = "raid" (mit ziel), "keinRaid" oder "raidAbbrechen" an den Server */
+bool sb_ms_raid_senden(const char *art, const char *ziel);
+/* Raid-Fenster öffnen (UI-Thread), json = {vorschlaege:[{login,name,spiel,zuschauer,titel}], hinweis} */
+void sb_raid_fenster_zeigen(const char *json);
+
 void sb_dock_anlegen(void);
 
 #ifdef __cplusplus

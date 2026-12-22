@@ -14,6 +14,10 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <vector>
 
 #include <QCheckBox>
+#include <QDialog>
+#include <QHBoxLayout>
+#include <QListWidget>
+#include <QPointer>
 #include <QFrame>
 #include <QGridLayout>
 #include <QFormLayout>
@@ -49,6 +53,9 @@ struct Dock {
 	QPushButton *testKnopf = nullptr;
 	QLabel *test = nullptr;
 	QLabel *ziele = nullptr;
+	/* Stream-Ende mit dem Abspann (Raid, Beenden) */
+	QLabel *ende = nullptr;
+	QPushButton *raidAbbrechen = nullptr;
 	QLabel *fehler = nullptr;
 	/* Häkchen-Tabelle: Quellen × Tonspuren */
 	QWidget *verteilung = nullptr;
@@ -353,6 +360,29 @@ QString test_html(obs_data_t *d)
 	return html;
 }
 
+/* ---------- Stream-Ende (Abspann, Raid) ---------- */
+
+void ende_aktualisieren(Dock *d, obs_data_t *meldung)
+{
+	obs_data_t *e = meldung ? obs_data_get_obj(meldung, "ende") : nullptr;
+	const QString phase = e ? QString::fromUtf8(obs_data_get_string(e, "phase")) : QString();
+	const QString ziel = e ? QString::fromUtf8(obs_data_get_string(e, "raidZiel")).toHtmlEscaped() : QString();
+	const QString text = e ? QString::fromUtf8(obs_data_get_string(e, "meldung")).toHtmlEscaped() : QString();
+	obs_data_release(e);
+	QString html;
+	if (phase == "abspann")
+		html = "<b>Abspann läuft</b>";
+	else if (phase == "raid")
+		html = QString("<b style='color:#a970ff'>Raid zu %1</b>").arg(ziel);
+	else if (phase == "beendet")
+		html = "<b style='color:#ff5c5c'>Stream wird beendet</b>";
+	if (!text.isEmpty())
+		html += (html.isEmpty() ? "" : "<br>") + QString("<span style='color:#8d93a5'>%1</span>").arg(text);
+	d->ende->setText(html);
+	d->ende->setVisible(!html.isEmpty());
+	d->raidAbbrechen->setVisible(phase == "raid");
+}
+
 /* ---------- Titel, Spiel, Tags ---------- */
 
 QString ergebnis_text(obs_data_t *e)
@@ -464,6 +494,7 @@ void aktualisieren(Dock *d)
 
 	obs_data_t *meldung = server_meldung();
 	d->ziele->setText(ziele_html(meldung));
+	ende_aktualisieren(d, meldung);
 	verteilung_aktualisieren(d, meldung);
 	verbindung_aktualisieren(d);
 	const bool test = sb_ms_test();
@@ -550,6 +581,14 @@ extern "C" void sb_dock_anlegen(void)
 	d->fehler->setWordWrap(true);
 	d->fehler->setStyleSheet("color:#ff5c5c");
 	d->fehler->setVisible(false);
+	d->ende = new QLabel(d->w);
+	d->ende->setTextFormat(Qt::RichText);
+	d->ende->setWordWrap(true);
+	d->ende->setVisible(false);
+	d->raidAbbrechen = new QPushButton("Raid abbrechen", d->w);
+	d->raidAbbrechen->setVisible(false);
+	QObject::connect(d->raidAbbrechen, &QPushButton::clicked, d->w,
+			 []() { sb_ms_raid_senden("raidAbbrechen", ""); });
 	auto *linie = new QFrame(d->w);
 	linie->setFrameShape(QFrame::HLine);
 	auto *zieleTitel = new QLabel("<b>Ziele</b>", d->w);
@@ -563,6 +602,8 @@ extern "C" void sb_dock_anlegen(void)
 	lay->addWidget(d->testKnopf);
 	lay->addWidget(d->test);
 	lay->addWidget(d->fehler);
+	lay->addWidget(d->ende);
+	lay->addWidget(d->raidAbbrechen);
 	lay->addWidget(linieInfo);
 	lay->addWidget(infoTitel);
 	lay->addWidget(infoBox);
@@ -650,4 +691,95 @@ extern "C" void sb_dock_anlegen(void)
 	aktualisieren(d);
 	if (!obs_frontend_add_dock_by_id("streambot_multistream", "Streambot Multistream", reiter))
 		blog(LOG_WARNING, "[streambot-multistream] Dock konnte nicht angelegt werden");
+}
+
+/* ---------- Raid-Fenster (beim Wechsel in die Abspann-Szene, vom Server angestoßen) ---------- */
+
+extern "C" void sb_raid_fenster_zeigen(const char *json)
+{
+	static QPointer<QDialog> offen;
+	if (offen)
+		offen->close();
+	obs_data_t *d = obs_data_create_from_json(json ? json : "{}");
+	auto *haupt = static_cast<QWidget *>(obs_frontend_get_main_window());
+	auto *dlg = new QDialog(haupt);
+	offen = dlg;
+	dlg->setAttribute(Qt::WA_DeleteOnClose);
+	dlg->setWindowTitle("Streambot – Raid");
+	dlg->setMinimumWidth(420);
+	auto *lay = new QVBoxLayout(dlg);
+	auto *titel = new QLabel("<b style='font-size:16px'>Wen möchtest du raiden?</b>", dlg);
+	auto *liste = new QListWidget(dlg);
+	obs_data_array_t *vs = d ? obs_data_get_array(d, "vorschlaege") : nullptr;
+	const size_t n = vs ? obs_data_array_count(vs) : 0;
+	for (size_t i = 0; i < n; i++) {
+		obs_data_t *v = obs_data_array_item(vs, i);
+		const QString name = QString::fromUtf8(obs_data_get_string(v, "name"));
+		const QString spiel = QString::fromUtf8(obs_data_get_string(v, "spiel"));
+		auto *it = new QListWidgetItem(QString("%1 – %2 (%3 Zuschauer)")
+						       .arg(name, spiel.isEmpty() ? QString("ohne Kategorie") : spiel)
+						       .arg(obs_data_get_int(v, "zuschauer")),
+					       liste);
+		it->setData(Qt::UserRole, QString::fromUtf8(obs_data_get_string(v, "login")));
+		it->setToolTip(QString::fromUtf8(obs_data_get_string(v, "titel")));
+		obs_data_release(v);
+	}
+	obs_data_array_release(vs);
+	auto *leer = new QLabel("Keiner deiner bekannten Streamer (Shoutout-Liste) ist gerade live. "
+				"Gib den Kanal unten ein.",
+				dlg);
+	leer->setWordWrap(true);
+	leer->setStyleSheet("color:#8d93a5");
+	leer->setVisible(n == 0);
+	liste->setVisible(n > 0);
+	auto *eingabe = new QLineEdit(dlg);
+	eingabe->setPlaceholderText("oder Kanalname eingeben, z. B. areadox");
+	const QString hinweis = d ? QString::fromUtf8(obs_data_get_string(d, "hinweis")) : QString();
+	obs_data_release(d);
+	auto *hinweisLabel = new QLabel(hinweis, dlg);
+	hinweisLabel->setWordWrap(true);
+	hinweisLabel->setStyleSheet("color:#8d93a5");
+	hinweisLabel->setVisible(!hinweis.isEmpty());
+	auto *knoepfe = new QHBoxLayout();
+	auto *raid = new QPushButton("Raid starten", dlg);
+	raid->setDefault(true);
+	raid->setStyleSheet("QPushButton { background:#9146ff; color:white; font-weight:bold; padding:6px 14px; }");
+	auto *keiner = new QPushButton("Kein Raid", dlg);
+	knoepfe->addStretch(1);
+	knoepfe->addWidget(keiner);
+	knoepfe->addWidget(raid);
+	lay->addWidget(titel);
+	lay->addWidget(liste);
+	lay->addWidget(leer);
+	lay->addWidget(eingabe);
+	lay->addWidget(hinweisLabel);
+	lay->addLayout(knoepfe);
+	if (n > 0)
+		liste->setCurrentRow(0);
+
+	auto losschicken = [dlg, liste, eingabe]() {
+		QString ziel = eingabe->text().trimmed();
+		if (ziel.isEmpty() && liste->currentItem())
+			ziel = liste->currentItem()->data(Qt::UserRole).toString();
+		if (ziel.isEmpty()) {
+			eingabe->setFocus();
+			return;
+		}
+		sb_ms_raid_senden("raid", ziel.toUtf8().constData());
+		dlg->close();
+	};
+	QObject::connect(raid, &QPushButton::clicked, dlg, losschicken);
+	QObject::connect(eingabe, &QLineEdit::returnPressed, dlg, losschicken);
+	QObject::connect(liste, &QListWidget::itemDoubleClicked, dlg, losschicken);
+	QObject::connect(eingabe, &QLineEdit::textChanged, dlg, [liste](const QString &t) {
+		if (!t.trimmed().isEmpty())
+			liste->clearSelection();
+	});
+	QObject::connect(keiner, &QPushButton::clicked, dlg, [dlg]() {
+		sb_ms_raid_senden("keinRaid", "");
+		dlg->close();
+	});
+	dlg->show();
+	dlg->raise();
+	dlg->activateWindow();
 }

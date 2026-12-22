@@ -25,7 +25,7 @@ use tokio::sync::mpsc;
 pub fn known_events() -> Value {
     json!({
         "General": ["Custom"],
-        "Twitch": ["ChatMessage", "FirstWord", "Follow", "Sub", "ReSub", "GiftSub", "GiftBomb", "Cheer", "Raid",
+        "Twitch": ["ChatMessage", "FirstWord", "Follow", "Sub", "ReSub", "GiftSub", "GiftBomb", "Cheer", "Raid", "RaidSent",
                    "RewardRedemption", "StreamOnline", "StreamOffline", "StreamUpdate", "Announcement", "PrimePaidUpgrade", "GiftPaidUpgrade", "PayItForward",
                    "PollCreated", "PollUpdated", "PollCompleted", "PollTerminated", "PollArchived",
                    "PredictionCreated", "PredictionUpdated", "PredictionLocked", "PredictionCompleted", "PredictionCanceled",
@@ -465,6 +465,10 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 Err(e) => err(&id, e),
             }
         }
+        "CreditsFertig" => match core.call_op("streamende.abspannFertig", json!({})).await {
+            Ok(v) => ok(&id, v),
+            Err(e) => err(&id, e),
+        },
         "GetMultistream" | "StartMultistream" | "StopMultistream" => {
             let op = match request {
                 "GetMultistream" => "multistream.dock",

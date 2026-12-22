@@ -386,6 +386,21 @@ impl Twitch {
         Ok(r["data"][0].clone())
     }
 
+    /// Wer von diesen Logins gerade live ist (höchstens 100).
+    pub async fn live_streams(&self, logins: &[String]) -> Result<Value> {
+        let q: Vec<(&str, String)> = logins
+            .iter()
+            .filter(|l| !l.trim().is_empty())
+            .take(100)
+            .map(|l| ("user_login", l.trim().to_lowercase()))
+            .collect();
+        if q.is_empty() {
+            return Ok(json!([]));
+        }
+        let r = self.call(Method::GET, "/streams", &q, None).await?;
+        Ok(r["data"].clone())
+    }
+
     pub async fn cancel_raid(&self) -> Result<()> {
         let b = self.broadcaster_id()?;
         self.call(Method::DELETE, "/raids", &[("broadcaster_id", b)], None)
@@ -587,6 +602,23 @@ pub fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
         "twitch.raid",
         "Raid starten. {user}",
         |t, v| async move { t.raid(&p(&v, "user")).await },
+    );
+    reg(
+        core,
+        tw,
+        "twitch.liveStreams",
+        "Wer von diesen Kanälen gerade live ist. {logins: [..]}",
+        |t, v| async move {
+            let logins: Vec<String> = v["logins"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default();
+            t.live_streams(&logins).await
+        },
     );
     reg(
         core,

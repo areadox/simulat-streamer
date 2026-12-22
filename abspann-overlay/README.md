@@ -17,6 +17,14 @@ Der Streambot-Server sammelt ab Streamstart mit, wer gefolgt, abonniert, versche
 - **Beim Laden**: sofort, wenn die Browserquelle geladen wird (in OBS „Browser aktualisieren, wenn Szene aktiv wird“ anhaken).
 - **Nur per Knopf**: über „▶ In OBS testen“ oder eine Action, die `{"areadox":"abspann","aktion":"start"}` sendet (`stop` blendet aus).
 
+## Stream-Ende: Raid und Beenden
+
+In den Einstellungen unter „Stream-Ende“ (gilt beim Wechsel in die eingestellte Szene):
+
+- **Raid-Fenster in OBS öffnen**: Das OBS-Plugin „Streambot Multistream“ zeigt ein Fenster mit deinen bekannten Streamern aus der Shoutout-Liste, die gerade live sind, oder du gibst einen Kanal ein. Der Server startet den Raid bei Twitch.
+- **Stream beenden**: nach dem Raid (sobald Twitch ihn ausführt, ohne Raid nach dem Abspann) oder nach dem Abspann, jeweils nach dem eingestellten Nachlauf. Beendet werden der Multistream und „Stream starten“ in OBS. Wer vorher die Szene wechselt, bricht das Beenden ab.
+- Am Ende des Rolltexts schickt das Overlay die WebSocket-Anfrage `CreditsFertig`.
+
 ## URL-Parameter
 
 `host`, `port`, `passwort` (hängt der Server selbst an), `test=1` (Beispieldaten), `debug=1`, sowie `titel`, `schluss`, `tempo`, `szene`, `start`, `wiederholen=1`, die Vorrang vor `einstellungen.json` haben.

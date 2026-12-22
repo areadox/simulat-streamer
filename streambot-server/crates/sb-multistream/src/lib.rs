@@ -9,8 +9,9 @@
 //! - Pro Ziel ein eigenes `ffmpeg`, das Bild + gewählte Tonspur per RTMP(S) weiterschickt.
 //!   Fällt ein Ziel aus, laufen die anderen weiter; es wird nach ein paar Sekunden neu verbunden.
 
+mod ende;
 mod rtmp;
-pub mod streaminfo;
+mod streaminfo;
 mod vod;
 
 use anyhow::{Result, bail};
@@ -226,6 +227,7 @@ pub struct Multistream {
     neu: watch::Sender<u64>,
     /// Testmodus: Datei mit dem letzten Standbild vom Eingang
     vorschau: Mutex<Option<std::path::PathBuf>>,
+    ende: ende::Ende,
 }
 
 fn ffmpeg_bin() -> String {
@@ -694,10 +696,24 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         zustand: Mutex::new(Zustand::default()),
         neu: tx,
         vorschau: Mutex::new(None),
+        ende: ende::Ende::neu(),
     });
     m.veroeffentlichen();
     core.spawn_task(m.clone().laufen());
     core.spawn_task(m.clone().melden());
+    core.spawn_task(m.clone().ende_laufen());
+    let me = m.clone();
+    core.register_op(
+        "streamende.abspannFertig",
+        "Abspann-Overlay meldet: Rolltext ist durch (für „Stream nach dem Abspann beenden“).",
+        move |_, _| {
+            let me = me.clone();
+            async move {
+                me.abspann_fertig().await;
+                Ok(json!({}))
+            }
+        },
+    );
 
     let me = m.clone();
     core.register_op(
@@ -968,7 +984,7 @@ impl Multistream {
             let _ = self
                 .plugin(
                     "melden",
-                    json!({ "eingang": st.eingang, "tonspuren": st.tonspuren, "video": st.video, "pegel": pegel, "ziele": ziele, "titel": info.titel, "spiel": info.spiel, "tags": info.tags.join(", "), "infoErgebnis": self.info.dock_ergebnis.lock().clone() }),
+                    json!({ "eingang": st.eingang, "tonspuren": st.tonspuren, "video": st.video, "pegel": pegel, "ziele": ziele, "titel": info.titel, "spiel": info.spiel, "tags": info.tags.join(", "), "infoErgebnis": self.info.dock_ergebnis.lock().clone(), "ende": self.ende.json() }),
                 )
                 .await;
         }

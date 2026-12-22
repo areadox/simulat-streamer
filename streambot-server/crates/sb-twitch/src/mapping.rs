@@ -79,6 +79,13 @@ pub fn map(sub_type: &str, e: &Value) -> Vec<Event> {
             vec![twitch("StreamOnline", a, e)]
         }
         "stream.offline" => vec![twitch("StreamOffline", Args::new(), e)],
+        "channel.raid" => {
+            let a = sb_core::args! {
+                "toUserId" => e["to_broadcaster_user_id"], "toUserLogin" => e["to_broadcaster_user_login"],
+                "toUserName" => e["to_broadcaster_user_name"], "viewers" => e["viewers"],
+            };
+            vec![twitch("RaidSent", a, e)]
+        }
         "channel.update" => {
             let a = sb_core::args! {
                 "status" => e["title"], "title" => e["title"], "gameId" => e["category_id"],
@@ -700,5 +707,13 @@ mod tests {
         let ev = &map(&t, &e)[0];
         assert_eq!(ev.name(), "Twitch.HypeTrainStart");
         assert_eq!(ev.args["percent"], json!(25.0));
+    }
+
+    #[test]
+    fn eigener_raid() {
+        let e = serde_json::json!({ "to_broadcaster_user_id": "9", "to_broadcaster_user_login": "ziel", "to_broadcaster_user_name": "Ziel", "viewers": 12 });
+        let ev = map("channel.raid", &e);
+        assert_eq!(ev[0].kind, "RaidSent");
+        assert_eq!(ev[0].args["toUserLogin"], serde_json::json!("ziel"));
     }
 }

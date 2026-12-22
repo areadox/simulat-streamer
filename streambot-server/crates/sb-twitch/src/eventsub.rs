@@ -42,6 +42,8 @@ const SUBSCRIPTIONS: &[(&str, &str, &str)] = &[
     ),
     ("stream.online", "1", r#"{"broadcaster_user_id":"{b}"}"#),
     ("stream.offline", "1", r#"{"broadcaster_user_id":"{b}"}"#),
+    // eigener ausgehender Raid (für „Stream nach dem Raid beenden“)
+    ("channel.raid", "1", r#"{"from_broadcaster_user_id":"{b}"}"#),
     ("channel.update", "2", B),
     ("channel.poll.begin", "1", B),
     ("channel.poll.progress", "1", B),

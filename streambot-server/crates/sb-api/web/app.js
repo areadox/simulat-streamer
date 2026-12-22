@@ -1488,6 +1488,14 @@ async function abspannEinstellungen() {
       <label>Farbe Linien und Zahlen<input name="farbe2" type="color"></label>
       <label class="check"><input name="zahlen" type="checkbox"> Zahlen zeigen (Bits, Monate, Raid-Zuschauer …)</label>
       <label class="check"><input name="wiederholen" type="checkbox"> endlos wiederholen</label>
+      <div class="vip-voll ab-ende"><b>Stream-Ende</b> <span class="hinweis">gilt, wenn du in die OBS-Szene oben wechselst</span></div>
+      <label class="check vip-voll"><input name="raidFenster" type="checkbox"> Raid-Fenster in OBS öffnen <span class="hinweis">(zeigt deine bekannten Streamer aus der Shoutout-Liste, die gerade live sind; Name auch frei eingeben)</span></label>
+      <label>Stream beenden<select name="beenden">
+        <option value="nie">nicht automatisch</option>
+        <option value="raid">nach dem Raid (ohne Raid: nach dem Abspann)</option>
+        <option value="abspann">nach dem Abspann</option></select></label>
+      <label>Nachlauf vor dem Beenden (Sekunden)<input name="nachlauf" type="number" min="0" max="600" step="5"></label>
+      <p class="hinweis vip-voll">Beendet werden der Multistream und, falls er läuft, auch „Stream starten“ in OBS. Wechselst du vorher aus der Szene raus, wird nichts beendet. Der Raid läuft bei Twitch bis zu 90 Sekunden Countdown, mit „Jetzt raiden“ auf Twitch geht es sofort.</p>
       <div class="vip-voll"><b>Abschnitte</b> <span class="hinweis">Haken = anzeigen, Reihenfolge mit ▲▼</span><div id="ab-liste" class="ab-liste"></div></div>
       <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button> <button type="button" id="ab-test">Speichern und in OBS testen</button> <button type="button" id="ab-leeren" class="gefahr">Gesammelte Liste leeren</button></div>
     </form>
@@ -1499,8 +1507,11 @@ async function abspannEinstellungen() {
   for (const k of ['titel', 'untertitel', 'schluss', 'start', 'szene', 'tempo', 'groesse', 'breite', 'farbe', 'farbe2']) f.elements[k].value = einst[k] ?? '';
   f.elements.zahlen.checked = einst.zahlen !== false;
   f.elements.wiederholen.checked = !!einst.wiederholen;
-  const szeneAn = () => { f.elements.szene.disabled = f.elements.start.value !== 'szene'; };
-  f.elements.start.onchange = szeneAn; szeneAn();
+  f.elements.raidFenster.checked = !!einst.raidFenster;
+  f.elements.beenden.value = einst.beenden || 'nie';
+  f.elements.nachlauf.value = einst.nachlauf ?? 10;
+  const szeneAn = () => { f.elements.szene.disabled = f.elements.start.value !== 'szene' && !f.elements.raidFenster.checked && f.elements.beenden.value === 'nie'; };
+  f.elements.start.onchange = szeneAn; f.elements.raidFenster.onchange = szeneAn; f.elements.beenden.onchange = szeneAn; szeneAn();
   op('obs.request', { requestType: 'GetSceneList' }).then(r => {
     const szenen = ((r && (r.scenes || (r.responseData || {}).scenes)) || []).map(x => x.sceneName).filter(Boolean);
     q('#ab-szenen').innerHTML = szenen.map(n => `<option value="${esc(n)}">`).join('');
@@ -1528,6 +1539,7 @@ async function abspannEinstellungen() {
       tempo: zahl('tempo', 10, 400, 70), groesse: zahl('groesse', 14, 80, 34), breite: zahl('breite', 400, 1900, 1200),
       farbe: f.elements.farbe.value, farbe2: f.elements.farbe2.value,
       zahlen: f.elements.zahlen.checked, wiederholen: f.elements.wiederholen.checked,
+      raidFenster: f.elements.raidFenster.checked, beenden: f.elements.beenden.value, nachlauf: Math.min(600, Math.max(0, Math.round(Number(f.elements.nachlauf.value) || 0))),
       abschnitte: abschnitte.map(a => ({ id: a.id, titel: (a.titel || '').trim() || ABSCHNITTE.find(([id]) => id === a.id)[1], an: a.an !== false })),
     });
   };

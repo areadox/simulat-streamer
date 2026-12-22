@@ -49,6 +49,22 @@ static void ws_melden(obs_data_t *req, obs_data_t *res, void *p)
 	obs_data_set_bool(res, "ok", true);
 }
 
+/* Raid-Fenster: kommt im websocket-Thread an, gezeigt wird es im UI-Thread */
+static void raid_fenster_ui(void *p)
+{
+	char *json = p;
+	sb_raid_fenster_zeigen(json);
+	bfree(json);
+}
+
+static void ws_raid_fenster(obs_data_t *req, obs_data_t *res, void *p)
+{
+	UNUSED_PARAMETER(p);
+	const char *json = obs_data_get_json(req);
+	obs_queue_task(OBS_TASK_UI, raid_fenster_ui, bstrdup(json ? json : "{}"), false);
+	obs_data_set_bool(res, "ok", true);
+}
+
 static void ws_start(obs_data_t *req, obs_data_t *res, void *p)
 {
 	UNUSED_PARAMETER(p);
@@ -79,6 +95,7 @@ void websocket_anmelden(void)
 	obs_websocket_vendor_register_request(vendor, "start", ws_start, NULL);
 	obs_websocket_vendor_register_request(vendor, "stop", ws_stop, NULL);
 	obs_websocket_vendor_register_request(vendor, "melden", ws_melden, NULL);
+	obs_websocket_vendor_register_request(vendor, "raidFenster", ws_raid_fenster, NULL);
 }
 
 void websocket_freigeben(void)
@@ -108,6 +125,18 @@ bool sb_ms_streaminfo_senden(const char *titel, const char *spiel, const char *t
 	obs_data_set_string(d, "spiel", spiel ? spiel : "");
 	obs_data_set_string(d, "tags", tags ? tags : "");
 	const bool ok = obs_websocket_vendor_emit_event(vendor, "streaminfo", d);
+	obs_data_release(d);
+	return ok;
+}
+
+bool sb_ms_raid_senden(const char *art, const char *ziel)
+{
+	if (!vendor)
+		return false;
+	obs_data_t *d = obs_data_create();
+	obs_data_set_string(d, "art", art);
+	obs_data_set_string(d, "ziel", ziel ? ziel : "");
+	const bool ok = obs_websocket_vendor_emit_event(vendor, art, d);
 	obs_data_release(d);
 	return ok;
 }
