@@ -126,6 +126,7 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/api/backups/{name}", get(download_backup))
         .route("/api/me", get(me).put(update_me))
         .route("/api/users", get(list_users).post(create_user))
+        .route("/api/update", get(update_status).post(update_anfordern))
         .route(
             "/api/users/{name}",
             axum::routing::put(update_user).delete(delete_user),
@@ -687,6 +688,68 @@ fn require_admin(inst: &Instance) -> ApiResult<()> {
     } else {
         Err(ApiError(StatusCode::FORBIDDEN, "Nur für Admins".into()))
     }
+}
+
+// ---------- Update aus der Weboberfläche ----------
+// Der Container legt nur leere Auftragsdateien in data/update/ ab. Ein Systemdienst auf dem Host
+// (eingerichtet von update.sh) achtet darauf und führt update.sh aus; er liest keinen Inhalt.
+
+fn update_dir(host: &Host) -> std::path::PathBuf {
+    host.config.data_dir.join("update")
+}
+
+async fn update_status(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+) -> ApiResult<Json<Value>> {
+    require_admin(&inst)?;
+    let dir = update_dir(&host);
+    let stand: Value = std::fs::read_to_string(dir.join("stand.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(Value::Null);
+    let log = std::fs::read_to_string(dir.join("log.txt")).unwrap_or_default();
+    let zeilen: Vec<&str> = log.lines().collect();
+    let log = zeilen[zeilen.len().saturating_sub(40)..].join("\n");
+    Ok(Json(json!({
+        "eingerichtet": stand.get("dienst").is_some(),
+        "stand": stand,
+        "wartet": {
+            "starten": dir.join("starten").exists(),
+            "pruefen": dir.join("pruefen").exists(),
+        },
+        "log": log,
+    })))
+}
+
+#[derive(Deserialize)]
+struct UpdateAuftrag {
+    aktion: String,
+}
+
+async fn update_anfordern(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+    Json(b): Json<UpdateAuftrag>,
+) -> ApiResult<Json<Value>> {
+    require_admin(&inst)?;
+    let datei = match b.aktion.as_str() {
+        "starten" => "starten",
+        "pruefen" => "pruefen",
+        _ => {
+            return Err(ApiError(
+                StatusCode::BAD_REQUEST,
+                "aktion: starten oder pruefen".into(),
+            ));
+        }
+    };
+    let dir = update_dir(&host);
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    std::fs::write(dir.join(datei), b"")
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    tracing::info!("Update-Auftrag „{datei}“ von {}", inst.user.read().name);
+    Ok(Json(json!({ "ok": true })))
 }
 
 async fn me(

@@ -88,6 +88,8 @@ sudo ln -sf "$(pwd)/update.sh" /usr/local/bin/update
 
 Danach reicht auf der VM `update`: holt den neuen Stand, baut den Container neu und startet ihn. `update --immer` baut auch ohne Änderungen neu.
 
+Beim ersten `update` (als root, mit systemd) richtet sich außerdem der Dienst `streambot-update.path` ein. Danach kann der Admin das Update auch in der Weboberfläche unter *Benutzer & Update* starten. Der Container legt dafür nur eine leere Datei in `data/update/` ab, und der Dienst führt dann `update.sh` aus. Er liest keinen Inhalt aus der Datei, und der Container bekommt keine weiteren Rechte (kein Docker-Socket). Abschalten: `systemctl disable --now streambot-update.path`.
+
 Overlays von einem anderen Webserver gehen auch: `?host=<server-ip>&port=8080&passwort=…` an die URL hängen. Die Actions gibt es dann über *Übersicht → Einspielen (Import)* mit [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
 
 ### 6. Sounds

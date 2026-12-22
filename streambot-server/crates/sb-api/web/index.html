@@ -31,6 +31,7 @@
   <!-- Übersicht -->
   <section id="uebersicht" class="tab aktiv">
     <div id="ue-hinweise"></div>
+    <div id="ue-update"></div>
     <div class="kacheln">
       <div class="kachel" id="k-twitch"></div>
       <div class="kachel" id="k-obs"></div>
@@ -365,6 +366,9 @@
 
   <!-- Benutzer (nur Admins) -->
   <section id="benutzer" class="tab">
+    <h3>Server-Update</h3>
+    <div id="update-box"></div>
+    <h3>Benutzer</h3>
     <button id="benutzer-neu">+ Neuer Benutzer</button>
     <table class="tabelle"><thead><tr><th>Name</th><th>Anzeigename</th><th>Admin</th><th>Dateiordner</th><th>Twitch</th><th>OBS</th><th>Overlays</th><th></th></tr></thead><tbody id="benutzer-liste"></tbody></table>
     <p class="hinweis">Jeder Benutzer hat eigene Actions, Befehle, Timer, Variablen, Twitch- und OBS-Verbindungen. Gelöschte Benutzer verschwinden aus der Liste, ihre Daten bleiben aber auf dem Server liegen.</p>
