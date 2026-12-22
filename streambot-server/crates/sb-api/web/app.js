@@ -70,6 +70,8 @@ async function ladeIch() {
   ich = await api('GET', 'me');
   $('#ich').textContent = ich.openMode ? '' : `angemeldet als ${ich.display} (${ich.name})`;
   $('#tab-benutzer').hidden = !ich.admin;
+  $('#tab-benutzer').textContent = ich.admin ? 'Benutzer & Update' : 'Benutzer';
+  updateHinweis();
 }
 
 $('#konto-knopf').onclick = versuch(async () => {
@@ -165,6 +167,7 @@ async function ladeStatus() {
   $('#k-zugaenge').querySelectorAll('[data-zugang]').forEach(b => b.onclick = () => zugangEintragen(b.dataset.zugang, !!z[b.dataset.zugang]));
 
   $('#ue-hinweise').innerHTML = hinweise.join('');
+  updateHinweis();
   document.querySelectorAll('#uebersicht [data-login]').forEach(b => b.onclick = versuch(async () => { await op('twitch.startLogin', { role: b.dataset.login }); ladeStatus(); }));
   document.querySelectorAll('#uebersicht [data-logout]').forEach(b => b.onclick = versuch(async () => {
     if (!confirm('Konto wirklich trennen?')) return;
@@ -2286,8 +2289,56 @@ feld.ondrop = versuch(async e => {
   await hochladen(liste);
 });
 
+// ---------- Server-Update (Admin) ----------
+let updateTimer = null;
+const zeitText = t => t ? new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+async function ladeUpdate() {
+  const u = await api('GET', 'update');
+  const box = $('#update-box');
+  clearTimeout(updateTimer);
+  if (!u.eingerichtet) {
+    box.innerHTML = `<p class="hinweis">Damit das Update von hier aus geht, einmal auf der VM <code>update</code> ausführen. Dabei richtet sich ein kleiner Dienst ein,
+      der nur auf einen Auftrag von hier wartet und dann <code>update</code> startet. Der Server bekommt dadurch keine weiteren Rechte auf der VM.</p>`;
+    return u;
+  }
+  const s = u.stand, l = s.update || {};
+  const laeuft = u.wartet.starten || l.zustand === 'laeuft';
+  const neu = s.neu || [];
+  const zustand = { laeuft: '⏳ Update läuft …', fertig: '✓ Letztes Update fertig', aktuell: '✓ War schon aktuell', fehler: '✕ Letztes Update fehlgeschlagen' }[l.zustand];
+  box.innerHTML = `
+    <p>Installiert: <code>${esc(s.aktuell)}</code> ${esc(s.aktuellText)} <span class="hinweis">(${esc(zeitText(s.aktuellZeit))})</span></p>
+    <p>${neu.length ? `<b>${neu.length} Neuerung${neu.length === 1 ? '' : 'en'} verfügbar:</b>` : 'Keine Neuerungen.'} <span class="hinweis">zuletzt nachgesehen ${esc(zeitText(s.geprueft))}${u.wartet.pruefen ? ', sehe gerade nach …' : ''}</span></p>
+    ${neu.length ? `<ul class="update-liste">${neu.map(c => `<li><code>${esc(c.hash)}</code> ${esc(c.text)}</li>`).join('')}</ul>` : ''}
+    ${zustand ? `<p class="${l.zustand === 'fehler' ? 'fehler' : l.zustand === 'laeuft' ? 'hinweis' : 'ok'}">${zustand} <span class="hinweis">${esc(zeitText(l.zeit))}${l.vorher && l.nachher && l.vorher !== l.nachher ? ` · ${esc(l.vorher)} → ${esc(l.nachher)}` : ''}</span>${l.zustand === 'fehler' ? `<br><small>${esc(l.meldung)}</small>` : ''}</p>` : ''}
+    <div class="knoepfe">
+      <button id="update-pruefen" ${laeuft || u.wartet.pruefen ? 'disabled' : ''}>Nach Neuerungen sehen</button>
+      <button id="update-starten" class="primaer" ${laeuft ? 'disabled' : ''}>${laeuft ? 'Update läuft …' : 'Jetzt updaten'}</button>
+    </div>
+    ${u.log ? `<details${laeuft || l.zustand === 'fehler' ? ' open' : ''}><summary>Ausgabe des letzten Updates</summary><pre class="update-log">${esc(u.log)}</pre></details>` : ''}`;
+  $('#update-pruefen').onclick = versuch(async () => { await api('POST', 'update', { aktion: 'pruefen' }); toast('Sehe nach …'); setTimeout(() => versuch(ladeUpdate)(), 4000); });
+  $('#update-starten').onclick = versuch(async () => {
+    if (!confirm('Jetzt updaten? Der Server wird dabei neu gebaut und ist für ein paar Minuten nicht erreichbar. Overlays verbinden sich danach von selbst wieder.')) return;
+    await api('POST', 'update', { aktion: 'starten' }); toast('Update gestartet'); ladeUpdate();
+  });
+  // während eines Updates nachsehen; der Server startet dazwischen neu, Fehler dann einfach überspringen
+  if (laeuft || u.wartet.pruefen) updateTimer = setTimeout(() => { if ($('#benutzer').classList.contains('aktiv')) ladeUpdate().catch(() => { updateTimer = setTimeout(() => ladeUpdate().catch(() => {}), 5000); }); }, 5000);
+  return u;
+}
+// Hinweis auf der Übersicht, wenn es Neuerungen gibt (nur Admins)
+async function updateHinweis() {
+  if (!ich || !ich.admin) return;
+  const u = await api('GET', 'update').catch(() => null);
+  // höchstens alle 6 Stunden von selbst nachsehen lassen
+  if (u && u.eingerichtet && !u.wartet.pruefen && !u.wartet.starten && Date.now() - new Date(u.stand.geprueft).getTime() > 6 * 3600e3)
+    api('POST', 'update', { aktion: 'pruefen' }).catch(() => {});
+  const n = u && u.eingerichtet ? (u.stand.neu || []).length : 0;
+  $('#ue-update').innerHTML = n ? `<div class="ue-hinweis">Für den Server gibt es ${n} Neuerung${n === 1 ? '' : 'en'}. <button id="ue-update-knopf">Ansehen und updaten</button></div>` : '';
+  if (n) $('#ue-update-knopf').onclick = () => zumTab('benutzer');
+}
+
 // ---------- Benutzer (Admin) ----------
 async function ladeBenutzer() {
+  versuch(ladeUpdate)();
   const list = await api('GET', 'users');
   $('#benutzer-liste').innerHTML = list.map(u => `<tr>
     <td>${esc(u.name)}</td><td>${esc(u.display)}</td><td>${u.admin ? '✔' : '–'}</td><td><code>${esc(u.filesDir || '(Hauptordner)')}</code></td>
