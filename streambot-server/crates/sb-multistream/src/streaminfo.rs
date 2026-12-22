@@ -476,7 +476,8 @@ impl StreamInfo {
         }
         let mut hinweis = String::new();
         if !d.spiel.is_empty() {
-            let v = self
+            // Kategorie suchen; schlägt das fehl, Titel und Tags trotzdem setzen
+            match self
                 .json(
                     self.http
                         .get(format!("{KICK_API}/v2/categories"))
@@ -484,29 +485,71 @@ impl StreamInfo {
                         .bearer_auth(&token),
                     "Kick-Kategorie",
                 )
-                .await?;
-            let liste = v["data"].as_array().cloned().unwrap_or_default();
-            let treffer = liste
-                .iter()
-                .find(|c| {
-                    c["name"]
-                        .as_str()
-                        .is_some_and(|n| n.eq_ignore_ascii_case(&d.spiel))
-                })
-                .or_else(|| liste.first());
-            match treffer.and_then(|c| c["id"].as_u64()) {
-                Some(id) => body["category_id"] = json!(id),
-                None => hinweis = format!(" (Kategorie „{}“ gibt es bei Kick nicht)", d.spiel),
+                .await
+            {
+                Ok(v) => {
+                    let liste = v["data"].as_array().cloned().unwrap_or_default();
+                    let treffer = liste
+                        .iter()
+                        .find(|c| {
+                            c["name"]
+                                .as_str()
+                                .is_some_and(|n| n.eq_ignore_ascii_case(&d.spiel))
+                        })
+                        .or_else(|| liste.first());
+                    match treffer.and_then(|c| c["id"].as_u64()) {
+                        Some(id) => body["category_id"] = json!(id),
+                        None => {
+                            hinweis = format!(" (Kategorie „{}“ gibt es bei Kick nicht)", d.spiel)
+                        }
+                    }
+                }
+                Err(e) => {
+                    tracing::warn!("{e}");
+                    hinweis = format!(" (Kategorie nicht gesetzt: {e})");
+                }
             }
         }
-        self.json(
-            self.http
-                .patch(format!("{KICK_API}/v1/channels"))
-                .bearer_auth(&token)
-                .json(&body),
-            "Kick speichern",
-        )
-        .await?;
+        let senden = |b: &Value| {
+            self.json(
+                self.http
+                    .patch(format!("{KICK_API}/v1/channels"))
+                    .bearer_auth(&token)
+                    .json(b),
+                "Kick speichern",
+            )
+        };
+        if let Err(e) = senden(&body).await {
+            // Kick antwortet bei Tags, die es nicht mag, gern mit HTTP 500: dann ohne Tags,
+            // und wenn das auch nicht geht, ohne Kategorie noch einmal
+            let mut b = body.clone();
+            let mut weg = Vec::new();
+            let mut ok = false;
+            for feld in ["custom_tags", "category_id"] {
+                if b.get(feld).is_none() || (feld == "custom_tags" && d.tags.is_empty()) {
+                    continue;
+                }
+                b.as_object_mut().map(|o| o.remove(feld));
+                weg.push(if feld == "custom_tags" {
+                    "Tags"
+                } else {
+                    "Kategorie"
+                });
+                if senden(&b).await.is_ok() {
+                    ok = true;
+                    break;
+                }
+            }
+            if !ok {
+                tracing::warn!("Kick: {e} – gesendet: {body}");
+                return Err(e);
+            }
+            tracing::warn!("Kick: {e} – ohne {} gesetzt", weg.join(" und "));
+            hinweis.push_str(&format!(
+                " (ohne {}: Kick hat sie abgelehnt)",
+                weg.join(" und ")
+            ));
+        }
         Ok(format!("ok{hinweis}"))
     }
 
