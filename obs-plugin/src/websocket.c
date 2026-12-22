@@ -97,3 +97,17 @@ void sb_ms_server(char *puffer, size_t laenge, uint64_t *zeit_ns)
 		*zeit_ns = server_zeit;
 	pthread_mutex_unlock(&sb_sperre);
 }
+
+bool sb_ms_streaminfo_senden(const char *titel, const char *spiel, const char *tags)
+{
+	if (!vendor)
+		return false;
+	obs_data_t *d = obs_data_create();
+	obs_data_set_string(d, "art", "streaminfo");
+	obs_data_set_string(d, "titel", titel ? titel : "");
+	obs_data_set_string(d, "spiel", spiel ? spiel : "");
+	obs_data_set_string(d, "tags", tags ? tags : "");
+	const bool ok = obs_websocket_vendor_emit_event(vendor, "streaminfo", d);
+	obs_data_release(d);
+	return ok;
+}

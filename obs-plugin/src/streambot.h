@@ -31,6 +31,8 @@ void sb_ms_gesendet(char *puffer, size_t laenge);
 void sb_ms_server(char *puffer, size_t laenge, uint64_t *zeit_ns);
 /* Starten/Stoppen, nur im UI-Thread aufrufen */
 bool sb_ms_starten(bool test);
+/* Titel/Spiel/Tags an den Server schicken (Vendor-Event „streaminfo“), false ohne obs-websocket */
+bool sb_ms_streaminfo_senden(const char *titel, const char *spiel, const char *tags);
 bool sb_ms_test(void);
 void sb_ms_stoppen(void);
 
