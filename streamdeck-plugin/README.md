@@ -1,0 +1,26 @@
+# Streambot – Stream-Deck-Plugin
+
+Plugin für das Elgato Stream Deck, das den Streambot-Server steuert.
+
+## Installieren
+
+1. [de.areadox.streambot.streamDeckPlugin](https://github.com/areadox/streamer-hilfen/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) herunterladen und doppelklicken. Die Stream-Deck-App installiert es.
+2. In der Stream-Deck-App eine Streambot-Taste auf das Deck ziehen, anklicken und unten unter „Streambot-Server“ eintragen:
+   - Adresse: `http://<IP der VM>:8091` (wie die Weboberfläche)
+   - Benutzer und Passwort: wie in der Weboberfläche
+   - „Speichern und prüfen“ zeigt „Verbunden als …“. Das gilt dann für alle Tasten.
+
+## Tasten
+
+| Taste | Was sie macht |
+|---|---|
+| Action ausführen | führt eine Action aus (Liste kommt vom Server, gruppiert) |
+| Multistream starten/stoppen | zeigt LIVE und die Laufzeit; Start mit einem Druck, Stopp mit zwei Drücken innerhalb von 3 Sekunden |
+| Multistream-Test | Bild und Ton nur bis zum Server schicken, nochmal drücken beendet den Test |
+| Titel, Spiel und Tags | setzt die eingetragenen Werte auf Twitch und – wenn im Server verbunden – YouTube und Kick (leere Felder bleiben, wie sie sind) |
+
+## Technik
+
+- `plugin.js` läuft mit dem Node.js der Stream-Deck-App (SDK 2) und spricht mit dem Server über dessen HTTP-API (`/api/actions`, `/api/ops/...`) mit Basic-Auth.
+- Einstellungsseiten in `pi/`, Symbole in `imgs/`.
+- Gebaut wird das Paket von `.github/workflows/streamdeck-plugin.yaml` (Release `streamdeck-plugin`).

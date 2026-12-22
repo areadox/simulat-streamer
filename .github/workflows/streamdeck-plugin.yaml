@@ -1,0 +1,51 @@
+name: Stream-Deck-Plugin bauen
+
+on:
+  push:
+    paths:
+      - 'streamdeck-plugin/**'
+      - '.github/workflows/streamdeck-plugin.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  paket:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Abhängigkeiten
+        working-directory: streamdeck-plugin/de.areadox.streambot.sdPlugin
+        run: npm install --omit=dev --no-package-lock
+
+      - name: Prüfen
+        working-directory: streamdeck-plugin/de.areadox.streambot.sdPlugin
+        run: |
+          node --check plugin.js
+          node --check pi/pi.js
+          node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+
+      - name: Paket bauen
+        working-directory: streamdeck-plugin
+        run: zip -r -q "$GITHUB_WORKSPACE/de.areadox.streambot.streamDeckPlugin" de.areadox.streambot.sdPlugin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: streambot-streamdeck
+          path: de.areadox.streambot.streamDeckPlugin
+
+      - name: Als Release bereitstellen
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view streamdeck-plugin > /dev/null 2>&1; then
+            gh release create streamdeck-plugin --target "$GITHUB_SHA" --title "Streambot (Stream-Deck-Plugin)" --notes "Stream-Deck-Plugin für den Streambot-Server. Installation: de.areadox.streambot.streamDeckPlugin herunterladen und doppelklicken."
+          fi
+          gh release upload streamdeck-plugin de.areadox.streambot.streamDeckPlugin --clobber

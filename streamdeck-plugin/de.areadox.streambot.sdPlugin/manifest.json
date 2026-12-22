@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "Streambot",
+  "Version": "1.0.0.0",
+  "Author": "areadox",
+  "Description": "Steuert den Streambot-Server: Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen.",
+  "Category": "Streambot",
+  "CategoryIcon": "imgs/kategorie",
+  "Icon": "imgs/plugin",
+  "URL": "https://github.com/areadox/streamer-hilfen",
+  "CodePath": "plugin.js",
+  "Nodejs": { "Version": "20", "Debug": "disabled" },
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.5" },
+  "OS": [
+    { "Platform": "windows", "MinimumVersion": "10" },
+    { "Platform": "mac", "MinimumVersion": "12" }
+  ],
+  "UUID": "de.areadox.streambot",
+  "Actions": [
+    {
+      "UUID": "de.areadox.streambot.action",
+      "Name": "Action ausführen",
+      "Tooltip": "Führt eine Action im Streambot-Server aus",
+      "Icon": "imgs/a-action",
+      "PropertyInspectorPath": "pi/action.html",
+      "States": [{ "Image": "imgs/k-action", "TitleAlignment": "bottom", "FontSize": 11 }]
+    },
+    {
+      "UUID": "de.areadox.streambot.multistream",
+      "Name": "Multistream starten/stoppen",
+      "Tooltip": "Startet den Multistream; zum Stoppen zweimal drücken",
+      "Icon": "imgs/a-multistream",
+      "PropertyInspectorPath": "pi/einfach.html",
+      "States": [
+        { "Image": "imgs/k-multistream-aus", "TitleAlignment": "bottom", "FontSize": 11 },
+        { "Image": "imgs/k-multistream-live", "TitleAlignment": "bottom", "FontSize": 11 }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.test",
+      "Name": "Multistream-Test",
+      "Tooltip": "Schickt Bild und Ton nur bis zum Server, nicht an die Plattformen",
+      "Icon": "imgs/a-test",
+      "PropertyInspectorPath": "pi/einfach.html",
+      "States": [
+        { "Image": "imgs/k-test-aus", "TitleAlignment": "bottom", "FontSize": 11 },
+        { "Image": "imgs/k-test-an", "TitleAlignment": "bottom", "FontSize": 11 }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.streaminfo",
+      "Name": "Titel, Spiel und Tags",
+      "Tooltip": "Setzt Titel, Spiel und Tags auf Twitch, YouTube und Kick",
+      "Icon": "imgs/a-streaminfo",
+      "PropertyInspectorPath": "pi/streaminfo.html",
+      "States": [{ "Image": "imgs/k-streaminfo", "TitleAlignment": "bottom", "FontSize": 10 }]
+    }
+  ]
+}

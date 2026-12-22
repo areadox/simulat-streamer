@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="pi.css"></head>
+<body>
+  <div class="zeile"><label>Titel</label><input data-feld="titel" maxlength="140" placeholder="leer = so lassen"></div>
+  <div class="zeile"><label>Spiel</label><input data-feld="spiel" placeholder="leer = so lassen"></div>
+  <div class="zeile"><label>Tags</label><input data-feld="tags" placeholder="mit Komma, leer = so lassen"></div>
+  <div class="zeile"><label>Beschriftung</label><input data-feld="beschriftung" placeholder="leer = Spiel"></div>
+  <div class="zeile"><label></label><button id="aktuell">Aktuelle Werte übernehmen</button></div>
+  <div class="hinweis">Ein Druck setzt die Werte auf Twitch und – wenn im Server verbunden – auf YouTube und Kick. Praktisch: eine Taste pro Spiel.</div>
+  <script src="pi.js"></script>
+  <script>
+    document.getElementById('aktuell').onclick = () => anPlugin({ art: 'streaminfo' });
+    beiNachricht(p => {
+      if (p.art !== 'streaminfo' || p.fehler) return;
+      for (const k of ['titel', 'spiel', 'tags']) {
+        const el = document.querySelector(`[data-feld="${k}"]`);
+        el.value = p[k] || ''; einstellungen[k] = el.value;
+      }
+      speichern();
+    });
+  </script>
+</body></html>
