@@ -11,6 +11,7 @@ sb-twitch.workspace = true
 sb-obs.workspace = true
 sb-community.workspace = true
 sb-donations.workspace = true
+sb-discord.workspace = true
 sb-medien.workspace = true
 sb-multistream.workspace = true
 anyhow.workspace = true

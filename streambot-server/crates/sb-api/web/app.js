@@ -364,6 +364,8 @@ const VORLAGEN = {
   'Punkte abfragen': { type: 'call', op: 'points.get', params: { user: '%userName%' }, into: 'punkteInfo' },
   'Zufälliges Zitat holen (in %zitat%)': { type: 'call', op: 'quotes.format', params: {}, into: 'zitat' },
   'Discord-Nachricht': { type: 'call', op: 'discord.send', params: { webhook: '', content: '%user% hat gerade etwas Tolles gemacht!' } },
+  'Discord: als Bot schreiben': { type: 'call', op: 'discord.botSend', params: { channel: 'allgemein', content: 'Willkommen %user%!' } },
+  'Discord: Rolle vergeben': { type: 'call', op: 'discord.addRole', params: { user: '%userId%', role: '' } },
   'Nutzer in Gruppe aufnehmen': { type: 'call', op: 'groups.add', params: { group: 'Stammzuschauer', user: '%userName%' } },
   'Chat-Modus (Emote-only)': { type: 'call', op: 'twitch.chatSettings', params: { emoteOnly: true } },
 };
@@ -2467,8 +2469,69 @@ function ladeDiscord() {
   f.enabled.checked = d.live.enabled;
   f.embed.checked = d.live.embed;
   f.message.value = d.live.message;
+  f.endeAendern.checked = d.live.endeAendern;
+  f.endeText.value = d.live.endeText;
   f.webhook.innerHTML = '<option value="">(erster Webhook)</option>' + d.webhooks.map(h => `<option ${h.name === d.live.webhook ? 'selected' : ''}>${esc(h.name)}</option>`).join('');
+  ladeBot();
 }
+let botDaten = null;
+async function ladeBot() {
+  const b = botDaten = await op('discordBot.status');
+  const st = $('#bot-status');
+  st.textContent = !b.enabled ? 'Bot ist ausgeschaltet.' : !b.hasToken ? 'Token fehlt.' : (b.connected ? '✓ ' : '') + (b.info || '')
+    + (b.connected && !b.guilds.length ? ' · noch auf keinem Server: „Bot einladen“ drücken' : '')
+    + (b.ohneInhalt ? ' · ohne Nachrichtentext und Mitglieder (Intents im Developer Portal einschalten, dann hier neu speichern)' : '');
+  st.className = b.connected && !b.ohneInhalt ? 'ok' : 'hinweis';
+  const f = $('#bot-form');
+  f.enabled.checked = b.enabled;
+  f.ohneBots.checked = b.ohneBots;
+  f.token.value = '';
+  const gs = b.guilds || [];
+  f.guildId.innerHTML = '<option value="">' + (gs.length ? '(erster Server des Bots)' : '(Bot ist noch auf keinem Server)') + '</option>'
+    + gs.map(g => `<option value="${esc(g.id)}" ${g.id === b.guildIdSetting ? 'selected' : ''}>${esc(g.name || g.id)}</option>`).join('');
+  $('#bot-befehle').innerHTML = b.befehle.length ? b.befehle.map((x, i) => `<tr><td><code>/${esc(x.name)}</code>${x.eingabe ? ' <small class="hinweis">+ Eingabe</small>' : ''}</td><td>${esc(x.beschreibung)}</td><td>${esc(x.antwort || '✓')}</td>
+      <td class="knoepfe" style="margin:0;flex-wrap:nowrap"><button data-bed="${i}">Ändern</button><button data-bdel="${i}" class="gefahr">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="4" class="hinweis">Noch keine Slash-Befehle.</td></tr>';
+  $('#bot-befehle').querySelectorAll('[data-bed]').forEach(x => x.onclick = versuch(() => botBefehl(Number(x.dataset.bed))));
+  $('#bot-befehle').querySelectorAll('[data-bdel]').forEach(x => x.onclick = versuch(async () => {
+    if (!confirm('Slash-Befehl /' + b.befehle[x.dataset.bdel].name + ' entfernen?')) return;
+    await botBefehleSpeichern(b.befehle.filter((_, i) => i !== Number(x.dataset.bdel)));
+  }));
+}
+async function botBefehleSpeichern(befehle) {
+  const r = await op('discordBot.configure', { befehle });
+  toast(r.hinweis || 'Gespeichert');
+  ladeBot();
+}
+async function botBefehl(i) {
+  const l = [...botDaten.befehle];
+  const r = await formDialog(i === null ? 'Slash-Befehl hinzufügen' : 'Slash-Befehl ändern', [
+    { name: 'name', label: 'Befehl (klein, ohne Leerzeichen, z. B. „clip“)' },
+    { name: 'beschreibung', label: 'Beschreibung (zeigt Discord bei der Eingabe)' },
+    { name: 'antwort', label: 'Antwort ({user} {eingabe}), leer = ✓' },
+    { name: 'eingabe', type: 'checkbox', label: 'Mit Textfeld „eingabe“' },
+  ], i === null ? { name: '', beschreibung: '', antwort: '', eingabe: false } : l[i]);
+  if (!r) return;
+  const name = r.name.trim().replace(/^\//, '').toLowerCase().replace(/\s+/g, '-');
+  if (!/^[\p{L}\p{N}_-]{1,32}$/u.test(name)) throw new Error('Befehlsname: 1–32 Zeichen, nur Buchstaben, Zahlen, - und _');
+  const x = { name, beschreibung: r.beschreibung.trim(), antwort: r.antwort, eingabe: !!r.eingabe };
+  if (i === null) l.push(x); else l[i] = x;
+  await botBefehleSpeichern(l);
+}
+$('#bot-befehl-neu').onclick = versuch(() => botBefehl(null));
+$('#bot-form').onsubmit = versuch(async e => {
+  e.preventDefault();
+  const f = e.target, w = { enabled: f.enabled.checked, guildId: f.guildId.value, ohneBots: f.ohneBots.checked };
+  if (f.token.value.trim()) w.token = f.token.value.trim();
+  await op('discordBot.configure', w);
+  toast('Gespeichert, Bot verbindet sich …');
+  ladeBot();
+  setTimeout(() => { if ($('#bot-form').offsetParent) ladeBot(); }, 4000);
+});
+$('#bot-einladen').onclick = versuch(async () => {
+  const r = await op('discordBot.invite');
+  window.open(r.url, '_blank', 'noopener');
+});
 async function webhookBearbeiten(i) {
   const hooks = [...community.discord.webhooks];
   const r = await formDialog(i === null ? 'Webhook hinzufügen' : 'Webhook ändern', [
@@ -2485,7 +2548,11 @@ $('#hook-neu').onclick = versuch(() => webhookBearbeiten(null));
 $('#live-form').onsubmit = versuch(async e => {
   e.preventDefault();
   const f = e.target;
-  await communitySpeichern('discord', { live: { enabled: f.enabled.checked, embed: f.embed.checked, message: f.message.value, webhook: f.webhook.value } });
+  await communitySpeichern('discord', { live: { enabled: f.enabled.checked, embed: f.embed.checked, message: f.message.value, webhook: f.webhook.value,
+    endeAendern: f.endeAendern.checked, endeText: f.endeText.value } });
+});
+$('#live-ende-test').onclick = versuch(async () => {
+  await op('discord.testLiveEnde'); toast('Live-Meldung geändert');
 });
 $('#live-test').onclick = versuch(async () => {
   if (!community.discord.webhooks.length) throw new Error('Zuerst einen Webhook hinzufügen');

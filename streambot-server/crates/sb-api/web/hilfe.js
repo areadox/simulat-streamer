@@ -351,9 +351,21 @@ const Wiki = (() => {
       </ol>
       <h3>Live-Meldung</h3>
       <p>Anhaken, und beim Streamstart geht automatisch eine Nachricht mit Karte (Titel, Spiel, Vorschaubild) raus. Höchstens einmal in 30 Minuten, falls der Stream kurz abbricht. Platzhalter im Text: ${c('{name}')} ${c('{titel}')} ${c('{spiel}')} ${c('{url}')} ${c('{login}')}.</p>
+      <p>Mit <i>Nach dem Stream auf „vorbei“ ändern</i> wird dieselbe Nachricht 3 Minuten nach Streamende umgeschrieben: grauer Rahmen, kein Vorschaubild, Dauer des Streams (${c('{dauer}')}). Kommt der Stream innerhalb von 30 Minuten zurück, wird sie wieder auf „live“ gesetzt.</p>
       <h3>Aus Actions</h3>
       <p>Funktion ${c('discord.send')} mit ${c('webhook')} = Name des Webhooks und ${c('content')}, optional mit Karte (${c('title')}, ${c('description')}, ${c('image')}, ${c('color')}). Im Skript: ${c('CPH.DiscordPostTextToWebhook("Ankündigungen", "Text")')}.</p>
-      ${tipp('Die Webhook-URL ist wie ein Passwort: Wer sie hat, kann in deinen Kanal schreiben.')}` },
+      ${tipp('Die Webhook-URL ist wie ein Passwort: Wer sie hat, kann in deinen Kanal schreiben.')}
+      <h3>Discord-Bot</h3>
+      <p>Webhooks können nur schreiben. Ein eigener Bot kann zusätzlich mitlesen, Rollen vergeben und Slash-Befehle anbieten. Anleitung im Tab <i>Community → Discord</i> unter „So legst du den Bot an“. Der Bot verbindet sich von deinem Server nach draußen, es muss kein Port offen sein.</p>
+      ${tabelle(['Trigger', 'Argumente'], [
+        ['Discord: Nachricht ' + c('Discord.Message'), [c('message'), c('user'), c('userName'), c('userId'), c('channelName'), c('channelId'), c('messageId'), c('attachments'), c('isBot')].join(' ')],
+        ['Discord: neues Mitglied ' + c('Discord.MemberJoin'), [c('user'), c('userName'), c('userId'), c('userAvatar')].join(' ')],
+        ['Discord: Mitglied gegangen ' + c('Discord.MemberLeave'), [c('user'), c('userName'), c('userId')].join(' ')],
+        ['Discord: Slash-Befehl ' + c('Discord.SlashCommand'), [c('command'), c('input'), c('user'), c('userId'), c('channelName')].join(' ')],
+      ])}
+      <p>Funktionen: ${c('discord.botSend')} (Kanal per Name oder ID, Text und/oder Karte, Ergebnis ${c('messageId')}), ${c('discord.botEdit')}, ${c('discord.botDelete')}, ${c('discord.react')}, ${c('discord.addRole')} und ${c('discord.removeRole')} (Nutzer und Rolle per Name oder ID).</p>
+      ${block('Trigger: Discord: neues Mitglied\nDiscord: als Bot schreiben  Kanal = willkommen  Inhalt = Hallo <@%userId%>, schön dass du da bist!\nDiscord: Rolle vergeben  Nutzer = %userId%  Rolle = Neu')}
+      ${tipp('Rollen vergeben geht nur für Rollen, die in der Rollenliste des Servers unter der Rolle des Bots stehen.')}` },
 
     { id: 'gruppen', gruppe: 'Community', titel: 'Nutzergruppen', text: `
       <p>Gruppen sind Listen von Zuschauern, z. B. „Stammzuschauer“, „Mitspieler“ oder „kein Shoutout“. Tab <i>Community → Nutzergruppen</i>.</p>
@@ -507,6 +519,10 @@ const Wiki = (() => {
     'Kofi.Resubscription': { from: 'Anna', amount: 5, currency: 'EUR', tier: 'Unterstützer', user: 'Anna', formattedAmount: '5,00 €' },
     'Kofi.ShopOrder': { from: 'Anna', amount: 20, currency: 'EUR', itemCount: 1, user: 'Anna', formattedAmount: '20,00 €' },
     'Kofi.Commission': { from: 'Anna', amount: 50, currency: 'EUR', user: 'Anna', formattedAmount: '50,00 €' },
+    'Discord.Message': { message: 'Hallo zusammen', user: 'Anna', userName: 'anna', userId: '123456789012345678', channelName: 'allgemein', channelId: '…', messageId: '…', isBot: false },
+    'Discord.MemberJoin': { user: 'Anna', userName: 'anna', userId: '123456789012345678', userAvatar: 'https://cdn.discordapp.com/…' },
+    'Discord.MemberLeave': { user: 'Anna', userName: 'anna', userId: '123456789012345678' },
+    'Discord.SlashCommand': { command: 'clip', input: '', user: 'Anna', userName: 'anna', userId: '123456789012345678', channelName: 'allgemein' },
   };
   function triggerSeite() {
     const AE = ActionEditor;
@@ -608,7 +624,7 @@ const Wiki = (() => {
       ['AddQuote(text, autor)', 'Zitat speichern'], ['GetQuote(nr)', 'Zitat holen'], ['GetRandomQuote()', 'zufälliges Zitat'], ['DeleteQuote(nr)', 'Zitat löschen'],
       ['AddUserToGroup(nutzer, gruppe)', 'in Gruppe aufnehmen'], ['RemoveUserFromGroup(nutzer, gruppe)', 'aus Gruppe entfernen'], ['UserInGroup(nutzer, gruppe)', 'true/false'],
       ['UsersInGroup(gruppe)', 'Mitglieder'], ['GetGroups()', 'alle Gruppen'], ['ClearUsersFromGroup(gruppe)', 'Gruppe leeren'],
-      ['DiscordPostTextToWebhook(webhook, text)', 'Discord-Nachricht (Webhook-Name oder URL)'], ['DiscordSend({webhook, content, title, …})', 'Discord-Nachricht mit Karte'],
+      ['DiscordPostTextToWebhook(webhook, text)', 'Discord-Nachricht (Webhook-Name oder URL)'], ['DiscordBotSend(kanal, text)', 'Discord-Nachricht als Bot'], ['DiscordAddRole(nutzer, rolle)', 'Discord-Rolle vergeben'], ['DiscordSend({webhook, content, title, …})', 'Discord-Nachricht mit Karte'],
     ]],
     ['Sound und OBS', [
       ['PlaySound(datei, lautstärke, warten)', 'Sound abspielen'], ['StopAllSounds()', 'alle Sounds stoppen'],

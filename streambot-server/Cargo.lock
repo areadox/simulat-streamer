@@ -1615,6 +1615,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb-discord"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures-util",
+ "parking_lot",
+ "reqwest",
+ "sb-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+ "tracing",
+]
+
+[[package]]
 name = "sb-donations"
 version = "0.1.0"
 dependencies = [
@@ -1640,6 +1656,7 @@ dependencies = [
  "rusqlite",
  "sb-community",
  "sb-core",
+ "sb-discord",
  "sb-donations",
  "sb-medien",
  "sb-multistream",

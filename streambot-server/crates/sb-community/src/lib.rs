@@ -48,6 +48,22 @@ fn num(v: &Value, k: &str) -> Option<i64> {
 }
 
 /// Ersetzt `{name}`-Platzhalter in Antworttexten.
+const LIVE_NACHRICHT: &str = "community.liveNachricht";
+/// Sekunden nach StreamOffline, bevor die Meldung geändert wird
+const LIVE_ENDE_WARTEN: u64 = 180;
+
+/// zuletzt gesendete Live-Meldung (zum späteren Ändern)
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+#[serde(default)]
+struct LiveNachricht {
+    webhook: String,
+    id: String,
+    start: i64,
+    beendet: bool,
+    vars: Vec<(String, String)>,
+    live: Value,
+}
+
 fn fill(template: &str, vars: &[(&str, String)]) -> String {
     let mut s = template.to_string();
     for (k, v) in vars {
@@ -136,7 +152,19 @@ impl Community {
                     let _ = me.live_notification(false).await;
                 });
             }
-            ("Twitch", "StreamOffline") => self.state.lock().live = false,
+            ("Twitch", "StreamOffline") => {
+                self.state.lock().live = false;
+                let me = self.clone();
+                self.core.spawn_task(async move {
+                    // kurze Aussetzer abwarten
+                    tokio::time::sleep(Duration::from_secs(LIVE_ENDE_WARTEN)).await;
+                    if !me.state.lock().live
+                        && let Err(e) = me.live_ende(false).await
+                    {
+                        tracing::warn!("Discord-Live-Meldung ändern: {e:#}");
+                    }
+                });
+            }
             ("Twitch", "ChatMessage") => {
                 let (login, id, display) =
                     (norm_login(&arg("userName")), arg("userId"), arg("user"));
@@ -568,6 +596,14 @@ impl Community {
             let last: Option<i64> = self.core.store.setting("community.lastLiveNotify");
             let now = chrono::Utc::now().timestamp();
             if last.is_some_and(|l| now - l < 30 * 60) {
+                // Stream war nur kurz weg: schon geänderte Meldung wieder auf „live“
+                if let Some(mut m) = self.core.store.setting::<LiveNachricht>(LIVE_NACHRICHT)
+                    && m.beendet
+                {
+                    m.beendet = false;
+                    let _ = self.webhook_bearbeiten(&m, &m.live.clone()).await;
+                    let _ = self.core.store.set_setting(LIVE_NACHRICHT, &m);
+                }
                 return Ok(Value::Null);
             }
             self.core
@@ -624,10 +660,104 @@ impl Community {
             }
         }
         let r = self.discord_send(&msg).await;
-        if let Err(e) = &r {
-            tracing::warn!("Discord-Live-Meldung: {e:#}");
+        match &r {
+            Err(e) => tracing::warn!("Discord-Live-Meldung: {e:#}"),
+            Ok(v) => {
+                let id = v["id"].as_str().unwrap_or("").to_string();
+                if !id.is_empty() {
+                    let m = LiveNachricht {
+                        webhook: live.webhook.clone(),
+                        id,
+                        start: chrono::Utc::now().timestamp(),
+                        beendet: false,
+                        vars: vars
+                            .iter()
+                            .map(|(k, v)| (k.to_string(), v.clone()))
+                            .collect(),
+                        live: msg.clone(),
+                    };
+                    let _ = self.core.store.set_setting(LIVE_NACHRICHT, &m);
+                }
+            }
         }
         r
+    }
+
+    async fn webhook_bearbeiten(&self, m: &LiveNachricht, v: &Value) -> Result<()> {
+        let url = self.webhook_url(&self.config().discord, &m.webhook)?;
+        let mut body = json!({ "content": p(v, "content") });
+        let (title, desc, image) = (p(v, "title"), p(v, "description"), p(v, "image"));
+        if title.is_empty() && desc.is_empty() {
+            body["embeds"] = json!([]);
+        } else {
+            let mut e = json!({ "title": title, "description": desc, "url": p(v, "url") });
+            if !image.is_empty() {
+                e["image"] = json!({ "url": image });
+            }
+            if let Ok(c) = u32::from_str_radix(p(v, "color").trim_start_matches('#'), 16) {
+                e["color"] = json!(c);
+            }
+            body["embeds"] = json!([e]);
+        }
+        let resp = self
+            .core
+            .http
+            .patch(format!("{url}/messages/{}", m.id))
+            .json(&body)
+            .send()
+            .await?;
+        let status = resp.status();
+        if !status.is_success() {
+            let t = resp.text().await.unwrap_or_default();
+            bail!(
+                "Discord: {status} {}",
+                t.chars().take(300).collect::<String>()
+            );
+        }
+        Ok(())
+    }
+
+    /// Live-Meldung nach dem Stream auf „vorbei“ ändern. `test`: auch wenn ausgeschaltet.
+    pub async fn live_ende(&self, test: bool) -> Result<Value> {
+        let cfg = self.config();
+        let live = &cfg.discord.live;
+        if !test && !live.ende_aendern {
+            return Ok(Value::Null);
+        }
+        let Some(mut m) = self.core.store.setting::<LiveNachricht>(LIVE_NACHRICHT) else {
+            if test {
+                bail!("Es gibt noch keine Live-Meldung (erst „Test senden“)");
+            }
+            return Ok(Value::Null);
+        };
+        if m.beendet && !test {
+            return Ok(Value::Null);
+        }
+        let sek = (chrono::Utc::now().timestamp() - m.start).max(0);
+        let dauer = format!("{}:{:02} h", sek / 3600, sek / 60 % 60);
+        let mut vars: Vec<(&str, String)> = m
+            .vars
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.clone()))
+            .collect();
+        vars.push(("dauer", dauer.clone()));
+        let get = |k: &str| {
+            vars.iter()
+                .find(|x| x.0 == k)
+                .map(|x| x.1.clone())
+                .unwrap_or_default()
+        };
+        let mut neu = json!({ "content": fill(&live.ende_text, &vars) });
+        if m.live.get("title").is_some() {
+            neu["title"] = json!(get("titel"));
+            neu["url"] = json!(get("url"));
+            neu["description"] = json!(format!("Stream vorbei · Dauer {dauer}"));
+            neu["color"] = json!("747F8D");
+        }
+        self.webhook_bearbeiten(&m, &neu).await?;
+        m.beendet = true;
+        self.core.store.set_setting(LIVE_NACHRICHT, &m)?;
+        Ok(json!({ "ok": true }))
     }
 }
 
@@ -868,6 +998,11 @@ fn register_ops(core: &CoreRef, c: &Arc<Community>) {
         "discord.send",
         "Nachricht an einen Discord-Webhook. {webhook (Name oder URL), content?, username?, avatarUrl?, title?, description?, url?, color?, image?, thumbnail?}",
         |m, v| m.discord_send(&v).await
+    );
+    op!(
+        "discord.testLiveEnde",
+        "Letzte Live-Meldung testweise auf „vorbei“ ändern.",
+        |m, _v| m.live_ende(true).await
     );
     op!(
         "discord.testLive",

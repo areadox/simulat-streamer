@@ -41,7 +41,7 @@ const ActionEditor = (() => {
   let befehle = [], timer = [], sounds = [];
 
   const neueId = () => uuid();
-  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues))$/.test(o.name));
+  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive(Ende)?|discordBot\..*|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues))$/.test(o.name));
 
   // Verständliche Namen: aus der Beschreibung, ein paar von Hand
   const OP_NAMEN = {
@@ -50,7 +50,9 @@ const ActionEditor = (() => {
     'obs.request': 'Beliebige OBS-Anfrage (für Profis)', 'obs.setInputMute': 'Audioquelle stumm schalten', 'obs.setFilterState': 'Filter ein-/ausschalten',
     'obs.getCurrentScene': 'Aktuelle Szene holen', 'core.broadcastJson': 'JSON an Overlays senden', 'core.emit': 'Eigenes Ereignis auslösen',
     'multistream.stop': 'Multistream beenden', 'multistream.restart': 'Multistream neu verbinden', 'sound.play': 'Sound abspielen', 'sound.list': 'Sounds auflisten',
-    'points.get': 'Punkte eines Zuschauers holen', 'quotes.format': 'Zitat als Chattext', 'discord.send': 'Discord-Nachricht senden',
+    'points.get': 'Punkte eines Zuschauers holen', 'quotes.format': 'Zitat als Chattext', 'discord.send': 'Discord-Nachricht senden (Webhook)',
+    'discord.botSend': 'Discord: als Bot schreiben', 'discord.botEdit': 'Discord: Bot-Nachricht ändern', 'discord.botDelete': 'Discord: Nachricht löschen',
+    'discord.addRole': 'Discord: Rolle vergeben', 'discord.removeRole': 'Discord: Rolle wegnehmen', 'discord.react': 'Discord: Reaktion anhängen',
   };
   const opName = name => {
     if (OP_NAMEN[name]) return OP_NAMEN[name];
@@ -72,6 +74,7 @@ const ActionEditor = (() => {
     paused: 'pausiert', inputRequired: 'Eingabe nötig', cooldown: 'Abklingzeit (Sek.)', maxPerStream: 'max. pro Stream', maxPerUser: 'max. pro Nutzer',
     skipQueue: 'Warteschlange überspringen', emoteOnly: 'nur Emotes', subscriberOnly: 'nur Abonnenten', uniqueChat: 'keine Wiederholungen',
     slowMode: 'Langsamer Modus (Sek.)', followerMode: 'nur Follower (Min.)', msgId: 'Nachrichten-ID', clear: 'leeren', role: 'Rolle',
+    channel: 'Kanal', messageId: 'Nachrichten-ID', replyTo: 'Antwort auf Nachricht (ID)', emoji: 'Emoji',
     requestType: 'Anfrage', requestData: 'Anfragedaten', pointsPerVote: 'Kanalpunkte pro Stimme', image: 'Bild', thumbnail: 'Vorschaubild',
   };
   const paramName = n => PARAM_NAMEN[n] || n;
@@ -127,6 +130,8 @@ const ActionEditor = (() => {
       'Kofi.Subscription': 'Ko-fi: neue Mitgliedschaft', 'Kofi.Resubscription': 'Ko-fi: Mitgliedschaft verlängert', 'Kofi.ShopOrder': 'Ko-fi: Shop-Bestellung', 'Kofi.Commission': 'Ko-fi: Auftrag' }],
     ['OBS', { 'Obs.Connected': 'OBS verbunden', 'Obs.Disconnected': 'OBS getrennt', 'Obs.SceneChanged': 'Szene gewechselt', 'Obs.StreamingStarted': 'Stream gestartet (OBS)',
       'Obs.StreamingStopped': 'Stream gestoppt (OBS)', 'Obs.RecordingStarted': 'Aufnahme gestartet', 'Obs.RecordingStopped': 'Aufnahme gestoppt', 'Obs.Event': 'beliebiges OBS-Ereignis' }],
+    ['Discord', { 'Discord.Message': 'Discord: Nachricht', 'Discord.MemberJoin': 'Discord: neues Mitglied', 'Discord.MemberLeave': 'Discord: Mitglied gegangen',
+      'Discord.SlashCommand': 'Discord: Slash-Befehl' }],
     ['Multistream', { 'Multistream.Started': 'Multistream gestartet (OBS sendet)', 'Multistream.Stopped': 'Multistream beendet' }],
     ['Sonstiges', { 'Custom.CodeTrigger': 'Code-Trigger (aus Skript oder Overlay)', 'General.Custom': 'JSON an Overlays gesendet', 'Twitch.*': 'alle Twitch-Ereignisse', 'Obs.*': 'alle OBS-Ereignisse' }],
   ];
@@ -185,6 +190,10 @@ const ActionEditor = (() => {
     'StreamElements.Tip': [['tipAmount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],
     'Streamlabs.Donation': [['donationAmount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],
     'Kofi.Donation': [['donationAmount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],
+    'Discord.Message': [['message', 'Nachricht'], ['channelName', 'Kanal'], ['user', 'Discord-Name'], ['isBot', 'ist ein Bot', 'janein']],
+    'Discord.SlashCommand': [['command', 'Befehl'], ['input', 'Eingabe'], ['channelName', 'Kanal'], ['user', 'Discord-Name']],
+    'Discord.MemberJoin': [['user', 'Discord-Name'], ['isBot', 'ist ein Bot', 'janein']],
+    'Discord.MemberLeave': [['user', 'Discord-Name']],
   };
   const argumente = typ => ARGUMENTE[typ] || NUTZER;
   const VERGLEICHE_F = [['gleich', 'ist genau'], ['enthaelt', 'enthält'], ['beginnt', 'beginnt mit'], ['zwischen', 'Zahl von … bis'], ['muster', 'Muster (Regex)']];
