@@ -491,3 +491,17 @@ main { max-width: 1840px; margin: 0 auto; }
 
 .update-liste { margin: 4px 0 10px; padding-left: 20px; max-height: 240px; overflow: auto; }
 .update-log { max-height: 320px; overflow: auto; background: var(--panel); padding: 10px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; }
+
+.meld-raster { display: grid; grid-template-columns: minmax(0, 620px) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 1000px) { .meld-raster { grid-template-columns: 1fr; } }
+textarea.meld-text { font-family: inherit; font-size: 14px; min-height: 0; }
+.meld-ziele { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.meld-gruppe { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.meld-gruppe > .hinweis { width: 100%; }
+.meld-gruppe label { display: inline-flex; gap: 6px; align-items: center; }
+.meld-vorschau { background: #313338; color: #dbdee1; border-radius: 8px; padding: 14px 16px; margin-top: 6px; max-width: 560px; }
+.mv-text { white-space: pre-wrap; margin-bottom: 6px; }
+.mv-karte { background: #2b2d31; border-left: 4px solid; border-radius: 4px; padding: 10px 14px; }
+.mv-titel { font-weight: 600; margin-bottom: 4px; } .mv-titel a { color: #00a8fc; }
+.mv-beschr { white-space: pre-wrap; font-size: 14px; }
+.mv-karte img { max-width: 100%; border-radius: 4px; margin-top: 8px; }

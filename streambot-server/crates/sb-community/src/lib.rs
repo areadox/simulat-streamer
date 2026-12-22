@@ -2,6 +2,7 @@
 
 mod config;
 mod credits;
+pub mod meldungen;
 
 use anyhow::{Result, anyhow, bail};
 pub use config::*;
@@ -15,7 +16,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-const SETTINGS_KEY: &str = "community";
+pub(crate) const SETTINGS_KEY: &str = "community";
 
 pub struct Community {
     core: CoreRef,
@@ -821,6 +822,7 @@ pub fn start(core: &CoreRef) -> Arc<Community> {
         }
     });
     register_ops(core, &c);
+    meldungen::start(core);
     c
 }
 

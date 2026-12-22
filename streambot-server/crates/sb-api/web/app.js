@@ -2383,7 +2383,7 @@ document.querySelectorAll('[data-cteil]').forEach(b => b.onclick = () => {
 
 async function ladeCommunity() {
   community = await op('community.config');
-  ({ punkte: ladePunkte, zitate: ladeZitate, discord: ladeDiscord, gruppen: ladeGruppen })[cteil]();
+  ({ punkte: ladePunkte, zitate: ladeZitate, discord: ladeDiscord, meldungen: ladeMeldungen, gruppen: ladeGruppen })[cteil]();
 }
 async function communitySpeichern(teil, werte) {
   community = await op('community.setConfig', { [teil]: werte });
@@ -2608,6 +2608,100 @@ $('#live-ende-test').onclick = versuch(async () => {
 $('#live-test').onclick = versuch(async () => {
   if (!community.discord.webhooks.length) throw new Error('Zuerst einen Webhook hinzufügen');
   await op('discord.testLive'); toast('Live-Meldung gesendet');
+});
+
+// Meldungen
+let meldDaten = { vorlagen: [], geplant: [], verlauf: [] }, meldZiele = [];
+const meldKurz = m => esc((m.text || m.titel || m.beschreibung || '(nur Bild)').slice(0, 120));
+const zielName = id => { const z = meldZiele.find(x => x.id === id); return z ? `${z.plattform} ${z.name}` : id; };
+function meldWerte() {
+  const f = $('#meld-form');
+  const meldung = { text: f.text.value, titel: f.titel.value, beschreibung: f.beschreibung.value, link: f.link.value, bild: f.bild.value,
+    farbe: (f.titel.value || f.beschreibung.value || f.bild.value) ? f.farbe.value : '' };
+  const ziele = [...document.querySelectorAll('#meld-ziele input:checked')].map(x => x.value);
+  return { meldung, ziele };
+}
+function meldSetzen(meldung, ziele) {
+  const f = $('#meld-form'), m = meldung || {};
+  for (const k of ['text', 'titel', 'beschreibung', 'link', 'bild']) f[k].value = m[k] || '';
+  f.farbe.value = m.farbe || '#9146ff';
+  f.querySelector('details').open = !!(m.titel || m.beschreibung || m.bild);
+  if (ziele) document.querySelectorAll('#meld-ziele input').forEach(x => x.checked = ziele.includes(x.value));
+  meldVorschau();
+}
+function meldVorschau() {
+  const { meldung: m } = meldWerte();
+  const karte = m.titel || m.beschreibung || m.bild;
+  const text = karte || !m.link ? m.text : (m.text + '\n' + m.link).trim();
+  $('#meld-vorschau').innerHTML = !(text || karte) ? '<p class="hinweis">Noch leer.</p>' : `
+    ${text ? `<div class="mv-text">${esc(text)}</div>` : ''}
+    ${karte ? `<div class="mv-karte" style="border-color:${esc(m.farbe || '#9146ff')}">
+      ${m.titel ? `<div class="mv-titel">${m.link ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.titel)}</a>` : esc(m.titel)}</div>` : ''}
+      ${m.beschreibung ? `<div class="mv-beschr">${esc(m.beschreibung)}</div>` : ''}
+      ${/^https:\/\//.test(m.bild) ? `<img src="${esc(m.bild)}" alt="">` : m.bild ? '<p class="hinweis">Bild-Adresse muss mit https:// beginnen</p>' : ''}
+    </div>` : ''}`;
+}
+async function ladeMeldungen() {
+  const vorher = meldWerte().ziele;
+  [meldDaten, meldZiele] = await Promise.all([op('meldungen.get'), op('meldungen.ziele')]);
+  const zz = $('#meld-ziele');
+  const gruppen = {};
+  for (const z of meldZiele) (gruppen[`${z.plattform} (${z.art})`] ||= []).push(z);
+  zz.innerHTML = meldZiele.length ? Object.entries(gruppen).map(([g, l]) => `<div class="meld-gruppe"><span class="hinweis">${esc(g)}</span>${l.map(z =>
+    `<label><input type="checkbox" value="${esc(z.id)}" ${vorher.includes(z.id) ? 'checked' : ''}> ${esc(z.name)}</label>`).join('')}</div>`).join('')
+    : '<p class="hinweis">Noch kein Ziel: unter Community → Discord einen Webhook eintragen oder den Bot verbinden.</p>';
+  const f = $('#meld-form');
+  f.vorlage.innerHTML = '<option value="">(keine Vorlage)</option>' + meldDaten.vorlagen.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
+  $('#meld-geplant').innerHTML = meldDaten.geplant.length ? meldDaten.geplant.map(g => `<tr><td>${esc(zeitText(g.zeit))}</td><td>${meldKurz(g.meldung)}</td>
+      <td>${g.ziele.map(z => esc(zielName(z))).join(', ')}</td><td class="knoepfe" style="margin:0;flex-wrap:nowrap"><button data-gdel="${esc(g.id)}" class="gefahr">✕</button></td></tr>`).join('')
+    : '<tr><td colspan="4" class="hinweis">Nichts geplant.</td></tr>';
+  $('#meld-geplant').querySelectorAll('[data-gdel]').forEach(b => b.onclick = versuch(async () => {
+    if (!confirm('Geplante Meldung löschen?')) return;
+    await op('meldungen.geplantLoeschen', { id: b.dataset.gdel }); ladeMeldungen();
+  }));
+  $('#meld-verlauf').innerHTML = meldDaten.verlauf.length ? meldDaten.verlauf.map((g, i) => `<tr><td>${esc(zeitText(g.zeit))}${g.geplant ? ' <small class="hinweis">geplant</small>' : ''}</td><td>${meldKurz(g.meldung)}</td>
+      <td>${g.ergebnisse.map(r => `<span class="${r.ok ? 'ok' : 'fehler'}" title="${esc(r.fehler || '')}">${r.ok ? '✓' : '✕'} ${esc(r.name)}</span>`).join('<br>')}</td>
+      <td class="knoepfe" style="margin:0;flex-wrap:nowrap"><button data-wieder="${i}">Wieder verwenden</button></td></tr>`).join('')
+    : '<tr><td colspan="4" class="hinweis">Noch nichts gesendet.</td></tr>';
+  $('#meld-verlauf').querySelectorAll('[data-wieder]').forEach(b => b.onclick = () => {
+    const g = meldDaten.verlauf[b.dataset.wieder];
+    meldSetzen(g.meldung, g.ergebnisse.map(r => r.ziel)); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  meldVorschau();
+}
+$('#meld-form').oninput = e => { if (e.target.name !== 'vorlage') meldVorschau(); };
+$('#meld-form').vorlage.onchange = e => {
+  const v = meldDaten.vorlagen.find(x => x.id === e.target.value);
+  if (v) meldSetzen(v.meldung, v.ziele);
+};
+$('#meld-form').onsubmit = versuch(async e => {
+  e.preventDefault();
+  const w = meldWerte();
+  const r = await op('meldungen.senden', w);
+  const fehler = r.ergebnisse.filter(x => !x.ok);
+  if (fehler.length) toast('Nicht gesendet an: ' + fehler.map(x => `${x.name} (${x.fehler})`).join(', '), true);
+  else toast(`Gesendet an ${r.ergebnisse.length} Ziel${r.ergebnisse.length === 1 ? '' : 'e'}`);
+  ladeMeldungen();
+});
+$('#meld-planen').onclick = versuch(async () => {
+  const f = $('#meld-form');
+  if (!f.zeit.value) throw new Error('Bitte daneben Datum und Uhrzeit wählen');
+  await op('meldungen.planen', { ...meldWerte(), zeit: new Date(f.zeit.value).toISOString() });
+  toast('Geplant für ' + zeitText(new Date(f.zeit.value).toISOString())); f.zeit.value = ''; ladeMeldungen();
+});
+$('#meld-vorlage').onclick = versuch(async () => {
+  const f = $('#meld-form');
+  const alt = meldDaten.vorlagen.find(x => x.id === f.vorlage.value);
+  const name = prompt('Name der Vorlage (gleicher Name überschreibt):', alt ? alt.name : '');
+  if (!name || !name.trim()) return;
+  const gleich = meldDaten.vorlagen.find(x => x.name.toLowerCase() === name.trim().toLowerCase());
+  await op('meldungen.vorlageSpeichern', { id: gleich ? gleich.id : '', name: name.trim(), ...meldWerte() });
+  toast('Vorlage gespeichert'); ladeMeldungen();
+});
+$('#meld-leeren').onclick = () => { $('#meld-form').vorlage.value = ''; meldSetzen({}, null); };
+$('#meld-verlauf-leeren').onclick = versuch(async () => {
+  if (!confirm('Verlauf leeren?')) return;
+  await op('meldungen.verlaufLeeren'); ladeMeldungen();
 });
 
 // Nutzergruppen

@@ -33,7 +33,7 @@ const ActionEditor = (() => {
     script: { titel: 'Skript (JavaScript)', gruppe: 'Skript', felder: [['name', 'Name', 'text', ''], ['code', 'Code', 'code', 'function execute() {\n  CPH.LogInfo("Hallo " + args.user);\n  return true;\n}']] },
     call: { titel: 'Funktion aufrufen', gruppe: 'Funktionen', felder: [] },
   };
-  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', multistream: 'Multistream', sound: 'Sound', points: 'Punkte', quotes: 'Zitate', discord: 'Discord', groups: 'Nutzergruppen', donations: 'Spenden', files: 'Dateien', core: 'Allgemein' };
+  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', multistream: 'Multistream', sound: 'Sound', points: 'Punkte', quotes: 'Zitate', discord: 'Discord', meldungen: 'Meldungen', groups: 'Nutzergruppen', donations: 'Spenden', files: 'Dateien', core: 'Allgemein' };
   const BOOL_PARAMS = new Set(['wait', 'bot', 'visible', 'enabled', 'archive', 'persisted', 'append', 'muted', 'emoteOnly', 'subscriberOnly', 'uniqueChat', 'overwrite']);
 
   let a = null;          // Action, die bearbeitet wird (Kopie)
@@ -41,7 +41,7 @@ const ActionEditor = (() => {
   let befehle = [], timer = [], sounds = [];
 
   const neueId = () => uuid();
-  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive(Ende)?|discordBot\..*|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues))$/.test(o.name));
+  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive(Ende)?|discordBot\..*|meldungen\.(get|ziele|planen|geplantLoeschen|vorlage.*|verlaufLeeren)|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues))$/.test(o.name));
 
   // Verständliche Namen: aus der Beschreibung, ein paar von Hand
   const OP_NAMEN = {
@@ -51,7 +51,7 @@ const ActionEditor = (() => {
     'obs.getCurrentScene': 'Aktuelle Szene holen', 'core.broadcastJson': 'JSON an Overlays senden', 'core.emit': 'Eigenes Ereignis auslösen',
     'multistream.stop': 'Multistream beenden', 'multistream.restart': 'Multistream neu verbinden', 'sound.play': 'Sound abspielen', 'sound.list': 'Sounds auflisten',
     'points.get': 'Punkte eines Zuschauers holen', 'quotes.format': 'Zitat als Chattext', 'discord.send': 'Discord-Nachricht senden (Webhook)',
-    'discord.botSend': 'Discord: als Bot schreiben', 'discord.botEdit': 'Discord: Bot-Nachricht ändern', 'discord.botDelete': 'Discord: Nachricht löschen',
+    'discord.botSend': 'Discord: als Bot schreiben', 'meldungen.senden': 'Meldung an mehrere Ziele senden', 'discord.botEdit': 'Discord: Bot-Nachricht ändern', 'discord.botDelete': 'Discord: Nachricht löschen',
     'discord.addRole': 'Discord: Rolle vergeben', 'discord.removeRole': 'Discord: Rolle wegnehmen', 'discord.react': 'Discord: Reaktion anhängen',
   };
   const opName = name => {
@@ -75,6 +75,7 @@ const ActionEditor = (() => {
     skipQueue: 'Warteschlange überspringen', emoteOnly: 'nur Emotes', subscriberOnly: 'nur Abonnenten', uniqueChat: 'keine Wiederholungen',
     slowMode: 'Langsamer Modus (Sek.)', followerMode: 'nur Follower (Min.)', msgId: 'Nachrichten-ID', clear: 'leeren', role: 'Rolle',
     channel: 'Kanal', messageId: 'Nachrichten-ID', replyTo: 'Antwort auf Nachricht (ID)', emoji: 'Emoji',
+    ziele: 'Ziele (Liste)', link: 'Link', titel: 'Titel', beschreibung: 'Beschreibung', bild: 'Bild', farbe: 'Farbe',
     requestType: 'Anfrage', requestData: 'Anfragedaten', pointsPerVote: 'Kanalpunkte pro Stimme', image: 'Bild', thumbnail: 'Vorschaubild',
   };
   const paramName = n => PARAM_NAMEN[n] || n;
