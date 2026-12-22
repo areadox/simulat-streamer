@@ -11,6 +11,9 @@
   "szene": "Abspann",
   "wiederholen": false,
   "zahlen": true,
+  "raidFenster": false,
+  "beenden": "nie",
+  "nachlauf": 10,
   "abschnitte": [
     { "id": "raided", "titel": "Raids", "an": true },
     { "id": "giftbomb", "titel": "Sub-Bomben", "an": true },

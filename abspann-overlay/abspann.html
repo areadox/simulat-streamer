@@ -145,7 +145,7 @@ function baue(antwort) {
 }
 
 /* ====================== Rollen ====================== */
-let raf = null, laeuft = false, wiederTimer = null;
+let raf = null, laeuft = false, wiederTimer = null, testLauf = false;
 function rollen() {
   const rolle = document.getElementById("rolle"), rahmen = document.getElementById("rahmen");
   const schluss = document.getElementById("schluss");
@@ -160,6 +160,8 @@ function rollen() {
     rolle.style.transform = "translateY(" + y + "px)";
     if (y < -h) {
       laeuft = false;
+      // dem Server melden: Abspann ist durch (für „Stream nach dem Abspann beenden“)
+      if (!testLauf) anfrage("CreditsFertig").catch(() => {});
       if (CFG.schluss) schluss.classList.add("an");
       if (CFG.wiederholen) wiederTimer = setTimeout(starten, 10000);
       return;
@@ -251,6 +253,7 @@ function verbinden() {
 }
 
 async function starten(test) {
+  testLauf = !!(test || TEST);
   await ladeEinstellungen();
   let daten = {};
   try { daten = await anfrage(test || TEST ? "TestCredits" : "GetCredits"); } catch (e) { log("Credits:", e.message); }

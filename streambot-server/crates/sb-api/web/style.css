@@ -487,3 +487,4 @@ main { max-width: 1840px; margin: 0 auto; }
 .ms-vinfo { margin-top: 8px; line-height: 1.5; }
 .ms-modus label { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .ms-modus input[type="radio"] { width: auto; margin: 0; }
+.ab-ende { margin-top: 10px; border-top: 1px solid #333; padding-top: 10px; }
