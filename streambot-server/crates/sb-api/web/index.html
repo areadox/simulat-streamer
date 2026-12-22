@@ -314,11 +314,15 @@
         <form id="meld-form" class="formular">
           <label>Vorlage<select name="vorlage"></select></label>
           <label>Text<textarea name="text" rows="5" class="meld-text" placeholder="Was möchtest du melden?"></textarea></label>
+          <div class="meld-bild"><b>Bild</b>
+            <input type="hidden" name="datei">
+            <div class="knoepfe"><label class="knopf">Bild hochladen …<input type="file" id="meld-datei" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label><button type="button" id="meld-datei-weg" hidden>Bild entfernen</button><span id="meld-datei-name" class="hinweis">kein Bild (höchstens 10 MB)</span></div>
+          </div>
           <details name="karte-details"><summary>Karte mit Titel, Bild und Link (optional)</summary>
             <label>Titel<input name="titel"></label>
             <label>Beschreibung<textarea name="beschreibung" rows="3" class="meld-text"></textarea></label>
             <label>Link<input name="link" placeholder="https://…"></label>
-            <label>Bild-Adresse<input name="bild" placeholder="https://… (muss im Internet erreichbar sein)"></label>
+            <label>Bild-Adresse statt Hochladen<input name="bild" placeholder="https://… (muss im Internet erreichbar sein)"></label>
             <label>Farbe<input name="farbe" type="color" value="#9146ff"></label>
           </details>
           <div><b>Ziele</b><div id="meld-ziele" class="meld-ziele"></div></div>

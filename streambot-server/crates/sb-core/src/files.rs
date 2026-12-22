@@ -207,3 +207,68 @@ pub(crate) fn register_file_ops(core: &crate::CoreRef) {
         },
     );
 }
+
+/// Datei aus dem Dateiordner als Discord-Anhang (für Webhook und Bot gleich).
+pub struct DiscordAnhang {
+    pub name: String,
+    pub daten: Vec<u8>,
+}
+
+impl Core {
+    /// Liest `rel` aus dem Dateiordner. Discord nimmt ohne Boost höchstens 10 MB.
+    pub async fn discord_anhang(&self, rel: &str) -> Result<DiscordAnhang> {
+        let p = self.file_path(rel)?;
+        let daten = tokio::fs::read(&p)
+            .await
+            .with_context(|| format!("Bild {rel} nicht gefunden"))?;
+        if daten.len() > 10 * 1024 * 1024 {
+            anyhow::bail!("Bild ist größer als 10 MB, so große Dateien nimmt Discord nicht an");
+        }
+        let roh = p.file_name().and_then(|n| n.to_str()).unwrap_or("bild.png");
+        // Discord mag in attachment:// nur einfache Namen
+        let name: String = roh
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        Ok(DiscordAnhang { name, daten })
+    }
+}
+
+impl DiscordAnhang {
+    /// Multipart-Formular: `body` als payload_json, Datei als files[0].
+    /// Eine Karte ohne eigenes Bild zeigt den Anhang als Bild.
+    pub fn formular(self, mut body: serde_json::Value) -> reqwest::multipart::Form {
+        if let Some(e) = body["embeds"].get_mut(0)
+            && e.get("image").is_none()
+        {
+            e["image"] = serde_json::json!({ "url": format!("attachment://{}", self.name) });
+        }
+        body["attachments"] = serde_json::json!([{ "id": 0, "filename": self.name }]);
+        let mime = match self
+            .name
+            .rsplit('.')
+            .next()
+            .map(|e| e.to_ascii_lowercase())
+            .as_deref()
+        {
+            Some("png") => "image/png",
+            Some("jpg" | "jpeg") => "image/jpeg",
+            Some("gif") => "image/gif",
+            Some("webp") => "image/webp",
+            _ => "application/octet-stream",
+        };
+        let teil = reqwest::multipart::Part::bytes(self.daten)
+            .file_name(self.name)
+            .mime_str(mime)
+            .expect("gültiger MIME-Typ");
+        reqwest::multipart::Form::new()
+            .text("payload_json", body.to_string())
+            .part("files[0]", teil)
+    }
+}

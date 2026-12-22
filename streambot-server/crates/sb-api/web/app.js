@@ -2616,14 +2616,14 @@ const meldKurz = m => esc((m.text || m.titel || m.beschreibung || '(nur Bild)').
 const zielName = id => { const z = meldZiele.find(x => x.id === id); return z ? `${z.plattform} ${z.name}` : id; };
 function meldWerte() {
   const f = $('#meld-form');
-  const meldung = { text: f.text.value, titel: f.titel.value, beschreibung: f.beschreibung.value, link: f.link.value, bild: f.bild.value,
+  const meldung = { text: f.text.value, titel: f.titel.value, beschreibung: f.beschreibung.value, link: f.link.value, bild: f.bild.value, datei: f.datei.value,
     farbe: (f.titel.value || f.beschreibung.value || f.bild.value) ? f.farbe.value : '' };
   const ziele = [...document.querySelectorAll('#meld-ziele input:checked')].map(x => x.value);
   return { meldung, ziele };
 }
 function meldSetzen(meldung, ziele) {
   const f = $('#meld-form'), m = meldung || {};
-  for (const k of ['text', 'titel', 'beschreibung', 'link', 'bild']) f[k].value = m[k] || '';
+  for (const k of ['text', 'titel', 'beschreibung', 'link', 'bild', 'datei']) f[k].value = m[k] || '';
   f.farbe.value = m.farbe || '#9146ff';
   f.querySelector('details').open = !!(m.titel || m.beschreibung || m.bild);
   if (ziele) document.querySelectorAll('#meld-ziele input').forEach(x => x.checked = ziele.includes(x.value));
@@ -2633,13 +2633,20 @@ function meldVorschau() {
   const { meldung: m } = meldWerte();
   const karte = m.titel || m.beschreibung || m.bild;
   const text = karte || !m.link ? m.text : (m.text + '\n' + m.link).trim();
-  $('#meld-vorschau').innerHTML = !(text || karte) ? '<p class="hinweis">Noch leer.</p>' : `
+  const dateiUrl = m.datei ? overlayBasis() + pfadUrl(m.datei) : '';
+  $('#meld-datei-name').textContent = m.datei ? m.datei.split('/').pop() : 'kein Bild (höchstens 10 MB)';
+  $('#meld-datei-weg').hidden = !m.datei;
+  // Karte ohne eigenes Bild zeigt das hochgeladene Bild darin, sonst steht es unter dem Text
+  const imKarte = dateiUrl && karte && !m.bild;
+  $('#meld-vorschau').innerHTML = !(text || karte || dateiUrl) ? '<p class="hinweis">Noch leer.</p>' : `
     ${text ? `<div class="mv-text">${esc(text)}</div>` : ''}
     ${karte ? `<div class="mv-karte" style="border-color:${esc(m.farbe || '#9146ff')}">
       ${m.titel ? `<div class="mv-titel">${m.link ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.titel)}</a>` : esc(m.titel)}</div>` : ''}
       ${m.beschreibung ? `<div class="mv-beschr">${esc(m.beschreibung)}</div>` : ''}
       ${/^https:\/\//.test(m.bild) ? `<img src="${esc(m.bild)}" alt="">` : m.bild ? '<p class="hinweis">Bild-Adresse muss mit https:// beginnen</p>' : ''}
-    </div>` : ''}`;
+      ${imKarte ? `<img src="${esc(dateiUrl)}" alt="">` : ''}
+    </div>` : ''}
+    ${dateiUrl && !imKarte ? `<img class="mv-anhang" src="${esc(dateiUrl)}" alt="">` : ''}`;
 }
 async function ladeMeldungen() {
   const vorher = meldWerte().ziele;
@@ -2698,6 +2705,17 @@ $('#meld-vorlage').onclick = versuch(async () => {
   await op('meldungen.vorlageSpeichern', { id: gleich ? gleich.id : '', name: name.trim(), ...meldWerte() });
   toast('Vorlage gespeichert'); ladeMeldungen();
 });
+$('#meld-datei').onchange = versuch(async e => {
+  const d = e.target.files[0]; e.target.value = '';
+  if (!d) return;
+  if (d.size > 10 * 1024 * 1024) throw new Error('Das Bild ist größer als 10 MB, das nimmt Discord nicht an');
+  const name = d.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'bild.png';
+  const pfad = `meldungen/${new Date().toISOString().slice(0, 10)}-${Date.now().toString(36)}-${name}`;
+  await dateiSchreiben(pfad, d);
+  $('#meld-form').datei.value = pfad;
+  meldVorschau(); toast('Bild hochgeladen');
+});
+$('#meld-datei-weg').onclick = () => { $('#meld-form').datei.value = ''; meldVorschau(); };
 $('#meld-leeren').onclick = () => { $('#meld-form').vorlage.value = ''; meldSetzen({}, null); };
 $('#meld-verlauf-leeren').onclick = versuch(async () => {
   if (!confirm('Verlauf leeren?')) return;
