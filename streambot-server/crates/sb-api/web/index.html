@@ -278,8 +278,33 @@
         <label>Webhook<select name="webhook"></select></label>
         <label>Text <small>({name} {titel} {spiel} {url} {login})</small><input name="message"></label>
         <label><input type="checkbox" name="embed"> Karte mit Titel, Spiel und Vorschaubild anhängen</label>
-        <div class="knoepfe"><button class="primaer">Speichern</button><button type="button" id="live-test">Test senden</button></div>
+        <label><input type="checkbox" name="endeAendern"> Nach dem Stream die Meldung auf „vorbei“ ändern (3 Minuten nach Streamende)</label>
+        <label>Text danach <small>({name} {titel} {spiel} {url} {login} {dauer})</small><input name="endeText"></label>
+        <div class="knoepfe"><button class="primaer">Speichern</button><button type="button" id="live-test">Test senden</button><button type="button" id="live-ende-test">Test: auf „vorbei“ ändern</button></div>
       </form>
+      <h3>Discord-Bot</h3>
+      <p class="hinweis">Mit einem eigenen Bot kann der Server auch Nachrichten aus Discord als Auslöser nutzen, neue Mitglieder begrüßen, Rollen vergeben und eigene Slash-Befehle wie <code>/clip</code> anbieten. Der Bot verbindet sich nach draußen, du musst keinen Port öffnen.</p>
+      <details id="bot-anleitung"><summary>So legst du den Bot an</summary>
+        <ol class="hinweis">
+          <li><a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a> → <i>New Application</i>, Namen vergeben.</li>
+          <li>Links <i>Bot</i> → <i>Reset Token</i> → Token kopieren und unten einfügen.</li>
+          <li>Auf derselben Seite unter <i>Privileged Gateway Intents</i> <b>Server Members Intent</b> und <b>Message Content Intent</b> einschalten und speichern. Ohne die zwei sieht der Bot keinen Nachrichtentext und keine neuen Mitglieder.</li>
+          <li>Hier speichern. Sobald „verbunden“ steht, mit <i>Bot einladen</i> auf deinen Server holen.</li>
+          <li>Für Rollen: In Discord unter Servereinstellungen → Rollen die Rolle des Bots <b>über</b> die Rollen ziehen, die er vergeben soll.</li>
+        </ol>
+      </details>
+      <p id="bot-status" class="hinweis"></p>
+      <form id="bot-form" class="formular">
+        <label><input type="checkbox" name="enabled"> Bot einschalten</label>
+        <label>Bot-Token <input name="token" type="password" autocomplete="off" placeholder="(gespeichert, leer lassen zum Behalten)"></label>
+        <label>Discord-Server<select name="guildId"></select></label>
+        <label><input type="checkbox" name="ohneBots"> Nachrichten anderer Bots ignorieren</label>
+        <div class="knoepfe"><button class="primaer">Speichern</button><button type="button" id="bot-einladen">Bot einladen</button></div>
+      </form>
+      <h4>Slash-Befehle</h4>
+      <p class="hinweis">Jeder Befehl löst den Auslöser <i>Discord: Slash-Befehl</i> aus. In der Action fragst du mit der Bedingung „Befehl“ ab, welcher es war. Die Antwort sieht nur, wer den Befehl benutzt hat.</p>
+      <div class="knoepfe"><button id="bot-befehl-neu">+ Slash-Befehl</button></div>
+      <table class="tabelle"><thead><tr><th>Befehl</th><th>Beschreibung</th><th>Antwort</th><th></th></tr></thead><tbody id="bot-befehle"></tbody></table>
     </div>
     <div class="cteil" id="cteil-gruppen">
       <div class="spalten">

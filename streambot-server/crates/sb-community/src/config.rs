@@ -115,6 +115,10 @@ pub struct LiveNotify {
     pub message: String,
     /// Karte mit Titel, Spiel und Vorschaubild
     pub embed: bool,
+    /// Meldung beim Streamende auf „vorbei“ ändern
+    pub ende_aendern: bool,
+    /// Text nach dem Stream ({name} {titel} {spiel} {url} {login} {dauer})
+    pub ende_text: String,
 }
 
 impl Default for LiveNotify {
@@ -124,6 +128,8 @@ impl Default for LiveNotify {
             webhook: String::new(),
             message: "{name} ist jetzt live: {titel} {url}".into(),
             embed: true,
+            ende_aendern: true,
+            ende_text: "{name} war live: {titel} ({dauer}). Danke fürs Zuschauen!".into(),
         }
     }
 }

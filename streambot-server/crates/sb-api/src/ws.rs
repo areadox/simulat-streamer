@@ -37,7 +37,8 @@ pub fn known_events() -> Value {
         "Custom": ["CodeTrigger"],
         "StreamElements": ["Tip"],
         "Streamlabs": ["Donation"],
-        "Kofi": ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"]
+        "Kofi": ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"],
+        "Discord": ["Message", "MemberJoin", "MemberLeave", "SlashCommand"]
     })
 }
 

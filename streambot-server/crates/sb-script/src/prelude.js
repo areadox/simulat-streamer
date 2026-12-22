@@ -178,6 +178,9 @@
     // Discord
     DiscordPostTextToWebhook: (webhookUrl, content, username, avatarUrl) => { call('discord.send', { webhook: webhookUrl, content, username: username || '', avatarUrl: avatarUrl || '' }); return true; },
     DiscordSend: params => call('discord.send', params || {}),
+    DiscordBotSend: (channel, content) => (call('discord.botSend', typeof channel === 'object' ? channel : { channel, content }) || {}).messageId,
+    DiscordAddRole: (user, role) => { call('discord.addRole', { user, role }); return true; },
+    DiscordRemoveRole: (user, role) => { call('discord.removeRole', { user, role }); return true; },
 
     // Nutzergruppen (wie Streamer.bot: (user, platform, group) oder kurz (user, group))
     AddUserToGroup: (user, a, b) => call('groups.add', { user, group: b === undefined ? a : b }),

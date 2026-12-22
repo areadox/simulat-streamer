@@ -16,6 +16,7 @@ sb-twitch = { path = "crates/sb-twitch" }
 sb-obs = { path = "crates/sb-obs" }
 sb-community = { path = "crates/sb-community" }
 sb-donations = { path = "crates/sb-donations" }
+sb-discord = { path = "crates/sb-discord" }
 sb-medien = { path = "crates/sb-medien" }
 sb-multistream = { path = "crates/sb-multistream" }
 sb-host = { path = "crates/sb-host" }
