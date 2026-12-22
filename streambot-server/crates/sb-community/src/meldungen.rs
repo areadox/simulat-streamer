@@ -27,6 +27,8 @@ pub struct Meldung {
     pub link: String,
     pub bild: String,
     pub farbe: String,
+    /// hochgeladenes Bild im Dateiordner (z. B. meldungen/bild.png), wird als Anhang geschickt
+    pub datei: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -87,6 +89,7 @@ impl Meldung {
             && self.titel.trim().is_empty()
             && self.beschreibung.trim().is_empty()
             && self.bild.trim().is_empty()
+            && self.datei.trim().is_empty()
     }
 
     /// Felder im Format von discord.send / discord.botSend
@@ -99,6 +102,7 @@ impl Meldung {
             ("url", &self.link),
             ("image", &self.bild),
             ("color", &self.farbe),
+            ("file", &self.datei),
         ] {
             if !x.trim().is_empty() {
                 v[k] = json!(x.trim());
@@ -260,7 +264,7 @@ pub fn start(core: &CoreRef) {
     );
     op!(
         "meldungen.senden",
-        "Meldung an mehrere Ziele schicken. {text?, titel?, beschreibung?, link?, bild?, farbe?, ziele}",
+        "Meldung an mehrere Ziele schicken. {text?, titel?, beschreibung?, link?, bild?, farbe?, datei? (Bild aus dem Dateiordner), ziele}",
         |c, v| {
             let (m, z) = meldung_aus(&v)?;
             senden(&c, &m, &z, false).await

@@ -561,17 +561,17 @@ impl Community {
             }
             body["embeds"] = json!([e]);
         }
-        if body.get("content").is_none() && body.get("embeds").is_none() {
-            bail!("Nichts zu senden (content oder title/description angeben)");
+        let datei = p(v, "file");
+        if body.get("content").is_none() && body.get("embeds").is_none() && datei.is_empty() {
+            bail!("Nichts zu senden (content, title/description oder file angeben)");
         }
-        let resp = self
-            .core
-            .http
-            .post(&url)
-            .query(&[("wait", "true")])
-            .json(&body)
-            .send()
-            .await?;
+        let rq = self.core.http.post(&url).query(&[("wait", "true")]);
+        let rq = if datei.is_empty() {
+            rq.json(&body)
+        } else {
+            rq.multipart(self.core.discord_anhang(&datei).await?.formular(body))
+        };
+        let resp = rq.send().await?;
         let status = resp.status();
         let text = resp.text().await.unwrap_or_default();
         if !status.is_success() {
@@ -998,7 +998,7 @@ fn register_ops(core: &CoreRef, c: &Arc<Community>) {
     // Discord
     op!(
         "discord.send",
-        "Nachricht an einen Discord-Webhook. {webhook (Name oder URL), content?, username?, avatarUrl?, title?, description?, url?, color?, image?, thumbnail?}",
+        "Nachricht an einen Discord-Webhook. {webhook (Name oder URL), content?, username?, avatarUrl?, title?, description?, url?, color?, image?, thumbnail?, file? (Bild aus dem Dateiordner)}",
         |m, v| m.discord_send(&v).await
     );
     op!(

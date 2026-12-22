@@ -218,11 +218,23 @@ impl Discord {
 
     // ---------- REST ----------
     async fn api(&self, method: reqwest::Method, path: &str, body: Option<Value>) -> Result<Value> {
+        self.api_anhang(method, path, body, None).await
+    }
+
+    /// wie api(), optional mit Dateianhang (dann ohne Wiederholung bei 429)
+    async fn api_anhang(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<Value>,
+        mut anhang: Option<sb_core::files::DiscordAnhang>,
+    ) -> Result<Value> {
         let token = self.config().token;
         if token.trim().is_empty() {
             bail!("Discord-Bot-Token fehlt (Tab Community → Discord-Bot)");
         }
         let full = format!("{}{path}", url("STREAMBOT_DISCORD_API", API));
+        let anhang_war = anhang.as_ref().map(|_| ());
         for versuch in 0..3 {
             let mut rq = self
                 .core
@@ -230,13 +242,15 @@ impl Discord {
                 .request(method.clone(), &full)
                 .header("Authorization", format!("Bot {}", token.trim()))
                 .header("User-Agent", "DiscordBot (streambot, 1.0)");
-            if let Some(b) = &body {
+            if let Some(a) = anhang.take() {
+                rq = rq.multipart(a.formular(body.clone().unwrap_or_else(|| json!({}))));
+            } else if let Some(b) = &body {
                 rq = rq.json(b);
             }
             let resp = rq.send().await?;
             let status = resp.status();
             let text = resp.text().await.unwrap_or_default();
-            if status.as_u16() == 429 && versuch < 2 {
+            if status.as_u16() == 429 && versuch < 2 && anhang_war.is_none() {
                 let warte = serde_json::from_str::<Value>(&text)
                     .ok()
                     .and_then(|v| v["retry_after"].as_f64())
@@ -384,8 +398,9 @@ impl Discord {
         if let Some(e) = embed_aus(v) {
             body["embeds"] = json!([e]);
         }
-        if body.get("content").is_none() && body.get("embeds").is_none() {
-            bail!("Nichts zu senden (content oder title/description angeben)");
+        if body.get("content").is_none() && body.get("embeds").is_none() && p(v, "file").is_empty()
+        {
+            bail!("Nichts zu senden (content, title/description oder file angeben)");
         }
         Ok(body)
     }
@@ -398,11 +413,18 @@ impl Discord {
             body["message_reference"] =
                 json!({ "message_id": antwort, "fail_if_not_exists": false });
         }
+        let datei = p(v, "file");
+        let anhang = if datei.is_empty() {
+            None
+        } else {
+            Some(self.core.discord_anhang(&datei).await?)
+        };
         let m = self
-            .api(
+            .api_anhang(
                 reqwest::Method::POST,
                 &format!("/channels/{k}/messages"),
                 Some(body),
+                anhang,
             )
             .await?;
         Ok(json!({ "messageId": m["id"], "channelId": k }))
@@ -915,7 +937,7 @@ fn register_ops(core: &CoreRef, d: &Arc<Discord>) {
         core,
         d,
         "discord.botSend",
-        "Nachricht als Bot in einen Kanal. {channel (Name oder ID), content?, title?, description?, url?, color?, image?, thumbnail?, replyTo?} Ergebnis: messageId",
+        "Nachricht als Bot in einen Kanal. {channel (Name oder ID), content?, title?, description?, url?, color?, image?, thumbnail?, file? (Bild aus dem Dateiordner), replyTo?} Ergebnis: messageId",
         |m, v| m.senden(&v).await
     );
     op!(
