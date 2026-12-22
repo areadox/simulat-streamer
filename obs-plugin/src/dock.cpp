@@ -399,6 +399,10 @@ QString ergebnis_text(obs_data_t *e)
 		const QString r = QString::fromUtf8(obs_data_get_string(e, n[0]));
 		if (r.startsWith("ok"))
 			teile << QString("<span style='color:#2ecc71'>%1 ✓</span>").arg(n[1]);
+		else if (r.contains("beim Start"))
+			/* YouTube ohne laufenden Stream: wird beim nächsten Start nachgeholt, kein Fehler */
+			teile << QString("<span style='color:#f1c40f'>%1: wird beim Streamstart gesetzt</span>")
+					 .arg(n[1]);
 		else
 			teile << QString("<span style='color:#ff5c5c'>%1: %2</span>").arg(n[1], r.toHtmlEscaped());
 	}
