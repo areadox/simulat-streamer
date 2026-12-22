@@ -246,6 +246,7 @@
       <button data-cteil="punkte" class="aktiv">Punkte</button>
       <button data-cteil="zitate">Zitate</button>
       <button data-cteil="discord">Discord</button>
+      <button data-cteil="meldungen">Meldungen</button>
       <button data-cteil="gruppen">Nutzergruppen</button>
     </div>
     <div class="cteil aktiv" id="cteil-punkte">
@@ -306,6 +307,36 @@
       <p class="hinweis">Jeder Befehl löst den Auslöser <i>Discord: Slash-Befehl</i> aus. In der Action fragst du mit der Bedingung „Befehl“ ab, welcher es war. Die Antwort sieht nur, wer den Befehl benutzt hat.</p>
       <div class="knoepfe"><button id="bot-befehl-neu">+ Slash-Befehl</button></div>
       <table class="tabelle"><thead><tr><th>Befehl</th><th>Beschreibung</th><th>Antwort</th><th></th></tr></thead><tbody id="bot-befehle"></tbody></table>
+    </div>
+    <div class="cteil" id="cteil-meldungen">
+      <p class="hinweis">Eine Nachricht an mehrere Ziele auf einmal schicken, sofort oder zu einer bestimmten Uhrzeit. Ziele sind deine Discord-Webhooks und, wenn der Bot verbunden ist, die Kanäle deines Discord-Servers. Weitere Plattformen wie Instagram kommen später als weitere Ziele hier dazu.</p>
+      <div class="meld-raster">
+        <form id="meld-form" class="formular">
+          <label>Vorlage<select name="vorlage"></select></label>
+          <label>Text<textarea name="text" rows="5" class="meld-text" placeholder="Was möchtest du melden?"></textarea></label>
+          <details name="karte-details"><summary>Karte mit Titel, Bild und Link (optional)</summary>
+            <label>Titel<input name="titel"></label>
+            <label>Beschreibung<textarea name="beschreibung" rows="3" class="meld-text"></textarea></label>
+            <label>Link<input name="link" placeholder="https://…"></label>
+            <label>Bild-Adresse<input name="bild" placeholder="https://… (muss im Internet erreichbar sein)"></label>
+            <label>Farbe<input name="farbe" type="color" value="#9146ff"></label>
+          </details>
+          <div><b>Ziele</b><div id="meld-ziele" class="meld-ziele"></div></div>
+          <div class="knoepfe">
+            <button class="primaer">Jetzt senden</button>
+            <input type="datetime-local" name="zeit">
+            <button type="button" id="meld-planen">Planen</button>
+            <button type="button" id="meld-vorlage">Als Vorlage speichern</button>
+            <button type="button" id="meld-leeren">Leeren</button>
+          </div>
+        </form>
+        <div><b>Vorschau (Discord)</b><div id="meld-vorschau" class="meld-vorschau"></div></div>
+      </div>
+      <h3>Geplant</h3>
+      <table class="tabelle"><thead><tr><th>Wann</th><th>Meldung</th><th>Ziele</th><th></th></tr></thead><tbody id="meld-geplant"></tbody></table>
+      <h3>Verlauf</h3>
+      <div class="knoepfe"><button id="meld-verlauf-leeren">Verlauf leeren</button></div>
+      <table class="tabelle"><thead><tr><th>Wann</th><th>Meldung</th><th>Ergebnis</th><th></th></tr></thead><tbody id="meld-verlauf"></tbody></table>
     </div>
     <div class="cteil" id="cteil-gruppen">
       <div class="spalten">

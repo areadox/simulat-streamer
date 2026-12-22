@@ -355,6 +355,8 @@ const Wiki = (() => {
       <h3>Aus Actions</h3>
       <p>Funktion ${c('discord.send')} mit ${c('webhook')} = Name des Webhooks und ${c('content')}, optional mit Karte (${c('title')}, ${c('description')}, ${c('image')}, ${c('color')}). Im Skript: ${c('CPH.DiscordPostTextToWebhook("Ankündigungen", "Text")')}.</p>
       ${tipp('Die Webhook-URL ist wie ein Passwort: Wer sie hat, kann in deinen Kanal schreiben.')}
+      <h3>Meldungen</h3>
+      <p>Tab <i>Community → Meldungen</i>: einen Text (optional mit Karte aus Titel, Beschreibung, Link und Bild) an mehrere Ziele gleichzeitig schicken, also an Webhooks und, mit verbundenem Bot, an Kanäle. Sofort oder zu einer Uhrzeit, mit Vorlagen und Verlauf. Aus Actions geht das mit ${c('meldungen.senden')} und ${c('ziele')} = Liste wie ${c('["webhook:Ankündigungen", "bot:123456789"]')}. Weitere Plattformen kommen hier später als Ziele dazu.</p>
       <h3>Discord-Bot</h3>
       <p>Webhooks können nur schreiben. Ein eigener Bot kann zusätzlich mitlesen, Rollen vergeben und Slash-Befehle anbieten. Anleitung im Tab <i>Community → Discord</i> unter „So legst du den Bot an“. Der Bot verbindet sich von deinem Server nach draußen, es muss kein Port offen sein.</p>
       ${tabelle(['Trigger', 'Argumente'], [
