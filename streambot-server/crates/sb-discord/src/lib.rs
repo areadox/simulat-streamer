@@ -875,9 +875,9 @@ fn register_ops(core: &CoreRef, d: &Arc<Discord>) {
             if app.is_empty() {
                 bail!("Erst den Bot verbinden, dann gibt es den Link");
             }
-            // Kanäle ansehen, Nachrichten senden/verwalten, Links einbetten, Rollen verwalten, Slash-Befehle
+            // Kanäle ansehen, Nachrichten senden/verwalten, Links einbetten, Verlauf lesen, Reaktionen, Rollen verwalten, Slash-Befehle
             Ok(
-                json!({ "url": format!("https://discord.com/oauth2/authorize?client_id={app}&scope=bot%20applications.commands&permissions=268528640") }),
+                json!({ "url": format!("https://discord.com/oauth2/authorize?client_id={app}&scope=bot%20applications.commands&permissions=268528704") }),
             )
         }
     );
