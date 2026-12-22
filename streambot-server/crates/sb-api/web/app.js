@@ -993,6 +993,8 @@ function msObs() {
       <li>Mit welchen Werten das Bild gesendet wird, stellst du oben unter <b>Übertragung</b> ein: wie „Stream“ in OBS, automatisch nach Plattform oder eigene Werte.</li>
       <li>Starten und stoppen: oben mit <b>Multistream starten</b>, in OBS im Menü <b>Werkzeuge → Streambot Multistream starten/stoppen</b>, per Hotkey (OBS-Einstellungen → Hotkeys) oder per Stream Deck (Action mit <i>Funktion aufrufen → Multistream starten</i>). Mit dem Haken oben startet es auch zusammen mit „Stream starten“.</li>
     </ol>
+    <h3>Stream Deck</h3>
+    <p><a class="knopf" href="https://github.com/areadox/streamer-hilfen/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin" target="_blank" rel="noopener">Stream-Deck-Plugin herunterladen</a> Doppelklicken installiert es. Tasten: Multistream starten/stoppen (mit LIVE-Zeit), Test, Action ausführen, Titel/Spiel/Tags. In einer Taste unten Adresse <code>${esc(location.origin)}</code>, Benutzer und Passwort der Weboberfläche eintragen.</p>
     <h3>Dock in OBS</h3>
     <p>Das Plugin bringt ein eigenes Dock mit: in OBS <b>Docks → Streambot Multistream</b> anhaken. Reiter <b>Info</b>: Live-Zeit, Bitrate, jedes Ziel mit Zustand, Start/Stopp- und Test-Knopf. Reiter <b>Einstellungen</b>: Verbindung, Bildwerte, „auch aufnehmen“ und die Häkchen-Tabelle, welche Quelle auf welcher Tonspur liegt.</p>
     <details><summary>Dasselbe als Browser-Dock (z. B. für einen zweiten Rechner)</summary>

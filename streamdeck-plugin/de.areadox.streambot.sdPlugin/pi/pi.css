@@ -1,0 +1,11 @@
+/* schlicht, passend zum dunklen Stream-Deck-Fenster */
+body { background: #2d2d2d; color: #d8d8d8; font: 13px "Segoe UI", system-ui, sans-serif; margin: 0; padding: 8px 10px 16px; }
+.zeile { display: flex; align-items: center; margin: 6px 0; gap: 8px; }
+.zeile > label { flex: 0 0 92px; color: #9a9a9a; text-align: right; }
+.zeile > input, .zeile > select { flex: 1; min-width: 0; background: #3d3d3d; color: #eee; border: 1px solid #555; border-radius: 3px; padding: 4px 6px; font: inherit; }
+button { background: #3d3d3d; color: #eee; border: 1px solid #666; border-radius: 3px; padding: 4px 10px; font: inherit; cursor: pointer; }
+button:hover { background: #4a4a4a; }
+.hinweis { color: #8d8d8d; font-size: 12px; margin: 4px 0 4px 100px; }
+.ok { color: #2ecc71; } .fehler { color: #ff6b6b; }
+details { border-top: 1px solid #444; margin-top: 12px; padding-top: 6px; }
+summary { cursor: pointer; color: #bbb; }

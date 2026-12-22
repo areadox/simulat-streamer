@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="pi.css"></head>
+<body>
+  <div class="zeile"><label>Action</label><select id="liste" data-feld="actionId"><option value="">– lädt –</option></select></div>
+  <div class="zeile"><label></label><button id="neu-laden">Liste neu laden</button></div>
+  <div class="zeile"><label>Beschriftung</label><input data-feld="titel" placeholder="leer = Name der Action"></div>
+  <div class="hinweis" id="fehler"></div>
+  <script src="pi.js"></script>
+  <script>
+    window.beimStart = () => anPlugin({ art: 'actions' });
+    document.getElementById('neu-laden').onclick = () => anPlugin({ art: 'actions' });
+    beiNachricht(p => {
+      if (p.art !== 'actions') return;
+      const s = document.getElementById('liste');
+      const gewaehlt = einstellungen.actionId || '';
+      s.innerHTML = '<option value="">– Action wählen –</option>';
+      let gruppe = null, ziel = s;
+      for (const a of p.actions) {
+        if (a.gruppe !== gruppe) {
+          gruppe = a.gruppe;
+          ziel = gruppe ? Object.assign(document.createElement('optgroup'), { label: gruppe }) : s;
+          if (gruppe) s.appendChild(ziel);
+        }
+        const o = document.createElement('option');
+        o.value = a.id; o.textContent = a.name + (a.an ? '' : ' (aus)'); o.dataset.name = a.name;
+        ziel.appendChild(o);
+      }
+      s.value = gewaehlt;
+      document.getElementById('fehler').textContent = p.fehler || '';
+      document.getElementById('fehler').className = 'hinweis fehler';
+    });
+  </script>
+</body></html>
