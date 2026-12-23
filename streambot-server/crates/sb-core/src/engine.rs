@@ -82,6 +82,7 @@ struct RunCtx {
 
 /// Startet die Ereignisschleife: Befehle prüfen und Trigger auslösen.
 pub fn spawn(core: CoreRef) {
+    crate::module_ops::spawn(core.clone());
     let mut rx = core.bus.subscribe();
     let c = core.clone();
     c.spawn_task(async move {
@@ -736,6 +737,7 @@ pub(crate) fn register_core_ops(core: &CoreRef) {
     crate::files::register_file_ops(core);
     crate::sound::register_sound_ops(core);
     crate::overlay_ops::register(core);
+    crate::module_ops::register(core);
     core.register_op(
         "core.setActionEnabled",
         "Action ein- oder ausschalten. {action, enabled}",

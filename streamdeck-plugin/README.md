@@ -18,11 +18,15 @@ Plugin für das Elgato Stream Deck, das den Streambot-Server steuert.
 | Multistream starten/stoppen | zeigt LIVE und die Laufzeit; Start mit einem Druck, Stopp mit zwei Drücken innerhalb von 3 Sekunden |
 | Multistream-Test | Bild und Ton nur bis zum Server schicken, nochmal drücken beendet den Test |
 | Titel, Spiel und Tags | setzt die eingetragenen Werte auf Twitch und – wenn im Server verbunden – YouTube und Kick (leere Felder bleiben, wie sie sind) |
-| Soundboard | spielt einen Eintrag aus dem Tab Soundboard ab (Auswahlliste vom Server) |
+| Soundboard | spielt einen Eintrag aus dem Tab Soundboard ab (Auswahlliste vom Server) oder einen zufälligen |
 | Overlay ein/aus | blendet ein Overlay in „Alle Overlays zusammen“ ein oder aus; die Taste zeigt AN/AUS. Modus: umschalten, nur ein oder nur aus |
 | Overlay-Aktion | Werbung zeigen, Abspann starten/stoppen, Soundboard stoppen |
 | Roulette drehen | dreht ein bestimmtes Roulette-Rad (Auswahlliste vom Server) |
 | Roulette (Drehregler, Stream Deck +) | Regler drehen wählt das Rad, Drücken oder Antippen dreht es; das Display zeigt das gewählte Rad |
+| Overlay-Modul | eine Aktion eines Overlays: Subathon (Start/Pause mit Restzeit auf der Taste, Start, Pause, Zeit dazu/abziehen/setzen, Happy Hour an/aus, Platzhalter, ausblenden, Finale testen, Zurücksetzen mit 2 Drücken), Alerts testen, Shoutout an letzten Raider oder an einen Kanal, Werbung, Abspann, Soundboard zufällig/stoppen, Roulette, VIP-Begrüßung testen |
+| Subathon (Drehregler) | Drehen = Zeit dazu oder weg (Schritt einstellbar, z. B. 1m), Drücken/Antippen = Start/Pause; das Display zeigt die Restzeit |
+| Soundboard (Drehregler) | Drehen = Eintrag wählen, Drücken = abspielen, Antippen = alles stoppen |
+| Overlays (Drehregler) | Drehen = Overlay aus „Alle Overlays zusammen“ wählen, Drücken = ein/aus |
 
 ## Technik
 

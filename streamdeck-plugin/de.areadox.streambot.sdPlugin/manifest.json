@@ -1,9 +1,9 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "Name": "Streambot",
-  "Version": "1.2.0.0",
+  "Version": "1.3.0.0",
   "Author": "areadox",
-  "Description": "Steuert den Streambot-Server: Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen, Soundboard, Overlays und Roulette.",
+  "Description": "Steuert den Streambot-Server: Actions, Multistream, Titel/Spiel/Tags, Soundboard, Overlays, Subathon und Roulette – mit Tasten und Drehreglern.",
   "Category": "Streambot",
   "CategoryIcon": "imgs/kategorie",
   "Icon": "imgs/plugin",
@@ -177,6 +177,97 @@
       "States": [
         {
           "Image": "imgs/k-roulette"
+        }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.modul",
+      "Name": "Overlay-Modul",
+      "Tooltip": "Subathon (Start, Pause, Zeit …), Alerts testen, Shoutout, Werbung, Abspann und mehr",
+      "Icon": "imgs/a-modul",
+      "PropertyInspectorPath": "pi/modul.html",
+      "States": [
+        {
+          "Image": "imgs/k-modul",
+          "TitleAlignment": "bottom",
+          "FontSize": 10
+        },
+        {
+          "Image": "imgs/k-modul-an",
+          "TitleAlignment": "bottom",
+          "FontSize": 10
+        }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.subathondial",
+      "Name": "Subathon (Drehregler)",
+      "Tooltip": "Stream Deck +: Drehen = Zeit dazu/abziehen, Drücken = Start/Pause",
+      "Icon": "imgs/a-subathon",
+      "PropertyInspectorPath": "pi/subathondial.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "$A1",
+        "Icon": "imgs/d-subathon",
+        "TriggerDescription": {
+          "Rotate": "Zeit dazu / abziehen",
+          "Push": "Start / Pause",
+          "Touch": "Start / Pause"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/k-modul"
+        }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.soundboarddial",
+      "Name": "Soundboard (Drehregler)",
+      "Tooltip": "Stream Deck +: Drehen = Eintrag wählen, Drücken = abspielen, Antippen = alles stoppen",
+      "Icon": "imgs/a-soundboard",
+      "PropertyInspectorPath": "pi/dial.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "$A1",
+        "Icon": "imgs/d-soundboard",
+        "TriggerDescription": {
+          "Rotate": "Eintrag wählen",
+          "Push": "Abspielen",
+          "Touch": "Alles stoppen"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/k-soundboard"
+        }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.overlaydial",
+      "Name": "Overlays (Drehregler)",
+      "Tooltip": "Stream Deck +: Drehen = Overlay wählen, Drücken = ein/aus",
+      "Icon": "imgs/a-overlay",
+      "PropertyInspectorPath": "pi/dial.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "$A1",
+        "Icon": "imgs/d-overlay",
+        "TriggerDescription": {
+          "Rotate": "Overlay wählen",
+          "Push": "Ein / Aus",
+          "Touch": "Ein / Aus"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/k-overlay-an"
         }
       ]
     }
