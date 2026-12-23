@@ -1889,7 +1889,7 @@ async function rouletteEinstellungen() {
   const [acts, timers, befehle] = await Promise.all([api('GET', 'actions'), api('GET', 'timers'), api('GET', 'commands')]);
   // ältere Einstellungen kennen nur ein Rad, dessen Werte direkt in der Datei stehen
   const raeder = (Array.isArray(daten.raeder) && daten.raeder.length ? daten.raeder : [Object.assign({ id: 'rad1', name: NAME, befehl: '!roulette' }, daten)])
-    .map(r => Object.assign({}, STD, r, { felder: (r.felder || []).map(f => Object.assign({ text: '', farbe: '', gewicht: 1, action: '' }, f)) }));
+    .map(r => Object.assign({}, STD, r, { felder: (r.felder || []).map((f, i) => Object.assign({ text: '', farbe: FARBEN[i % FARBEN.length], bild: '', gewicht: 1, anzahl: 1, action: '' }, f)) }));
   for (const r of raeder) {
     const t = timers.find(x => x.id === r.timerId) || (r === raeder[0] && timers.find(x => x.name === NAME));
     r.timerId = t ? t.id : '';
@@ -1898,9 +1898,18 @@ async function rouletteEinstellungen() {
   }
   const alteBefehle = raeder.map(r => r.befehl.toLowerCase()), alteTimer = raeder.map(r => r.timerId).filter(Boolean);
   let rad = raeder[0];
+  const ORDNER = 'roulette-overlay/', felderAlle = () => raeder.flatMap(r => r.felder);
+  const alteBilder = new Set(felderAlle().map(x => x.bild).filter(Boolean));
+  // neu gewählte Bilder (x.datei) werden erst beim Speichern hochgeladen
+  const bildUrls = new Map();
+  const bildUrl = x => {
+    if (!x.datei) return x.bild ? overlayBasis() + ORDNER + pfadUrl(x.bild) : '';
+    if (!bildUrls.has(x.datei)) bildUrls.set(x.datei, URL.createObjectURL(x.datei));
+    return bildUrls.get(x.datei);
+  };
 
   const dlg = document.createElement('dialog');
-  dlg.className = 'dialog so-einst';
+  dlg.className = 'dialog so-einst rl-einst';
   dlg.innerHTML = `<h2>Roulette</h2>
     <div class="rl-raeder" id="rl-raeder"></div>
     <form id="rl-form">
@@ -1909,9 +1918,10 @@ async function rouletteEinstellungen() {
         <label>Chatbefehl (leer = keiner)<input name="befehl" placeholder="z. B. !strafe" autocomplete="off"></label>
       </div>
       <h3>Felder</h3>
-      <p class="hinweis">Größe 2 heißt: doppelt so breit und doppelt so oft gezogen. Die Action läuft, sobald das Rad auf dem Feld steht.</p>
-      <div class="so-tabelle"><table class="tabelle rl-felder"><thead><tr><th>Text</th><th>Farbe</th><th>Größe</th><th>Chance</th><th>Danach</th><th></th></tr></thead><tbody id="rl-felder"></tbody></table></div>
+      <p class="hinweis"><b>Größe</b> macht ein Feld breiter, <b>Anzahl</b> setzt es mehrfach auf das Rad, verteilt zwischen die anderen. Beides erhöht die Chance.</p>
+      <div class="so-tabelle"><table class="tabelle rl-felder"><thead><tr><th>Text</th><th>Bild</th><th>Farbe</th><th>Größe</th><th>Anzahl</th><th>Chance</th><th>Danach</th><th></th></tr></thead><tbody id="rl-felder"></tbody></table></div>
       <button type="button" id="rl-neu" style="margin-top:8px">+ Feld</button>
+      <input type="file" id="rl-datei" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
       <div class="vip-form">
         <label>Überschrift (leer = keine)<input name="titel"></label>
         <label>Chatnachricht (leer = keine, {feld} {name} {rad})<input name="chat"></label>
@@ -1928,10 +1938,18 @@ async function rouletteEinstellungen() {
     </form>
     <div class="knoepfe" style="margin-top:12px"><button type="button" id="rl-zu">Schließen</button></div>`;
   document.body.appendChild(dlg);
-  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('close', () => { bildUrls.forEach(u => URL.revokeObjectURL(u)); dlg.remove(); });
   const q = sel => dlg.querySelector(sel);
   const f = q('#rl-form').elements;
-  let rewards = [], rewardInfo = '';
+  let rewards = [], rewardInfo = '', bildFeld = null;
+  q('#rl-datei').onchange = versuch(async e => {
+    const d = e.target.files[0];
+    if (!d || !bildFeld) return;
+    if (!/\.(png|jpe?g|webp|gif|svg)$/i.test(d.name)) throw new Error('Bitte ein Bild wählen (PNG, JPG, WebP, GIF oder SVG)');
+    if (d.size > 10 * 1024 * 1024) throw new Error('Das Bild ist zu groß (höchstens 10 MB)');
+    bildFeld.datei = d;
+    zeichneFelder();
+  });
 
   // Formular → aktuelles Rad (vor jedem Wechsel und beim Speichern)
   const uebernehmen = () => {
@@ -1946,9 +1964,9 @@ async function rouletteEinstellungen() {
     });
   };
   const chancen = () => {
-    const summe = rad.felder.filter(x => x.text.trim()).reduce((s, x) => s + x.gewicht, 0);
+    const summe = rad.felder.filter(x => x.text.trim()).reduce((s, x) => s + x.gewicht * x.anzahl, 0);
     q('#rl-felder').querySelectorAll('[data-chance]').forEach((td, i) => {
-      td.textContent = rad.felder[i].text.trim() ? (rad.felder[i].gewicht / summe * 100).toFixed(1).replace('.', ',') + ' %' : '–';
+      td.textContent = rad.felder[i].text.trim() ? (rad.felder[i].gewicht * rad.felder[i].anzahl / summe * 100).toFixed(1).replace('.', ',') + ' %' : '–';
     });
   };
   const zeichneReiter = () => {
@@ -1956,7 +1974,7 @@ async function rouletteEinstellungen() {
     q('#rl-raeder').querySelectorAll('[data-rad]').forEach(b => b.onclick = () => { uebernehmen(); rad = raeder[b.dataset.rad]; zeichnen(); });
     q('#rl-rad-neu').onclick = () => {
       uebernehmen();
-      dazu({ name: freierName('Rad ' + (raeder.length + 1)), titel: '', felder: [0, 1, 2, 3].map(i => ({ text: 'Feld ' + (i + 1), farbe: FARBEN[i], gewicht: 1, action: '' })) });
+      dazu({ name: freierName('Rad ' + (raeder.length + 1)), titel: '', felder: [0, 1, 2, 3].map(i => ({ text: 'Feld ' + (i + 1), farbe: FARBEN[i], bild: '', gewicht: 1, anzahl: 1, action: '' })) });
     };
     q('#rl-weg').disabled = raeder.length < 2;
   };
@@ -1973,8 +1991,10 @@ async function rouletteEinstellungen() {
     const wahl = (wert, text, x) => `<option value="${esc(wert)}" ${wert === x.action ? 'selected' : ''}>${esc(text)}</option>`;
     q('#rl-felder').innerHTML = rad.felder.map((x, i) => `<tr data-i="${i}">
       <td><input data-k="text" value="${esc(x.text)}" placeholder="z. B. 10 Liegestütze" maxlength="60" aria-label="Text"></td>
+      <td><div class="rl-bild"><button type="button" data-bild="${i}" title="${bildUrl(x) ? 'Bild ändern' : 'Bild wählen'}" aria-label="${bildUrl(x) ? 'Bild ändern' : 'Bild wählen'}">${bildUrl(x) ? `<img src="${esc(bildUrl(x))}" alt="">` : '+'}</button>${bildUrl(x) ? `<button type="button" class="gefahr klein" data-bild-weg="${i}" title="Bild entfernen" aria-label="Bild entfernen">✕</button>` : ''}</div></td>
       <td><input data-k="farbe" type="color" value="${esc(x.farbe || FARBEN[i % FARBEN.length])}" aria-label="Farbe"></td>
       <td><input data-k="gewicht" type="number" min="0.1" max="100" step="any" value="${esc(x.gewicht)}" aria-label="Größe"></td>
+      <td><input data-k="anzahl" type="number" min="1" max="20" step="1" value="${esc(x.anzahl)}" aria-label="Anzahl"></td>
       <td data-chance></td>
       <td><select data-k="action" aria-label="Danach"><option value="">– nichts –</option>
         <optgroup label="Rad drehen">${raeder.map(r => wahl('rad:' + r.id, r === rad ? 'Nochmal drehen' : 'Rad: ' + r.name, x)).join('')}</optgroup>
@@ -1982,9 +2002,12 @@ async function rouletteEinstellungen() {
       <td><button type="button" class="gefahr klein" data-weg="${i}">Löschen</button></td></tr>`).join('');
     q('#rl-felder').querySelectorAll('[data-k]').forEach(el => el.oninput = () => {
       const x = rad.felder[el.closest('tr').dataset.i];
-      x[el.dataset.k] = el.dataset.k === 'gewicht' ? Math.min(100, Math.max(0.1, Number(el.value) || 1)) : el.value;
+      x[el.dataset.k] = el.dataset.k === 'gewicht' ? Math.min(100, Math.max(0.1, Number(el.value) || 1))
+        : el.dataset.k === 'anzahl' ? Math.min(20, Math.max(1, Math.round(Number(el.value) || 1))) : el.value;
       chancen();
     });
+    q('#rl-felder').querySelectorAll('[data-bild]').forEach(b => b.onclick = () => { bildFeld = rad.felder[b.dataset.bild]; q('#rl-datei').value = ''; q('#rl-datei').click(); });
+    q('#rl-felder').querySelectorAll('[data-bild-weg]').forEach(b => b.onclick = () => { const x = rad.felder[b.dataset.bildWeg]; x.bild = ''; delete x.datei; zeichneFelder(); });
     q('#rl-felder').querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { rad.felder.splice(Number(b.dataset.weg), 1); zeichneFelder(); });
     chancen();
   };
@@ -2000,7 +2023,7 @@ async function rouletteEinstellungen() {
   zeichnen();
   f.name.oninput = () => { rad.name = f.name.value; const b = q('#rl-raeder .aktiv'); if (b) b.textContent = rad.name || 'Ohne Namen'; };
   q('#rl-neu').onclick = () => {
-    rad.felder.push({ text: '', farbe: FARBEN[rad.felder.length % FARBEN.length], gewicht: 1, action: '' });
+    rad.felder.push({ text: '', farbe: FARBEN[rad.felder.length % FARBEN.length], bild: '', gewicht: 1, anzahl: 1, action: '' });
     zeichneFelder();
     q('#rl-felder tr:last-child input').focus();
   };
@@ -2031,10 +2054,25 @@ async function rouletteEinstellungen() {
       if (!r.name) fehler(r, 'Jedes Rad braucht einen Namen');
       if (doppelt(r, 'name')) fehler(r, `Den Namen „${r.name}“ gibt es zweimal`);
       if (r.felder.filter(x => x.text.trim()).length < 2) fehler(r, `Das Rad „${r.name}“ braucht mindestens zwei Felder`);
+      if (r.felder.filter(x => x.text.trim()).reduce((s, x) => s + x.anzahl, 0) > 100) fehler(r, `Auf dem Rad „${r.name}“ sind zu viele Felder (höchstens 100, Anzahl mitgezählt)`);
+      if (r.felder.some(x => !x.text.trim() && (x.datei || x.bild))) fehler(r, `Auf dem Rad „${r.name}“ hat ein Feld mit Bild noch keinen Text`);
       if (doppelt(r, 'befehl')) fehler(r, `Den Befehl ${r.befehl} haben zwei Räder`);
       const fremd = r.befehl && befehle.find(b => b !== eigener && b.commands.some(c => c.trim().toLowerCase() === r.befehl));
       if (fremd) fehler(r, `${r.befehl} gehört schon zum Befehl „${fremd.name}“`);
       if (doppelt(r, 'rewardId')) fehler(r, `Die Belohnung „${r.rewardTitle}“ ist bei zwei Rädern eingetragen`);
+    }
+
+    // neue Bilder hochladen; dieselbe Datei (kopiertes Rad) nur einmal
+    const hochgeladen = new Map();
+    for (const x of felderAlle()) {
+      if (!x.datei) continue;
+      if (!hochgeladen.has(x.datei)) {
+        const pfad = 'bilder/' + uuid() + '.' + x.datei.name.split('.').pop().toLowerCase();
+        await dateiSchreiben(ORDNER + pfad, x.datei);
+        hochgeladen.set(x.datei, pfad);
+      }
+      x.bild = hochgeladen.get(x.datei);
+      delete x.datei;
     }
 
     // Action: Timer-Bedingung älterer Versionen auf alle Roulette-Timer erweitern
@@ -2058,6 +2096,11 @@ async function rouletteEinstellungen() {
     alteTimer.splice(0, Infinity, ...raeder.map(r => r.timerId).filter(Boolean));
 
     await jsonSchreiben(EINST, { raeder: raeder.map(({ auto, ...r }) => Object.assign(r, { felder: r.felder.filter(x => x.text.trim()).map(x => Object.assign({}, x, { text: x.text.trim() })) })) });
+
+    // ersetzte und entfernte Bilder löschen, sobald kein Feld sie mehr nutzt
+    const genutzt = new Set(felderAlle().map(x => x.bild).filter(Boolean));
+    for (const b of alteBilder) if (!genutzt.has(b)) await api('DELETE', 'files?path=' + encodeURIComponent(ORDNER + b)).catch(() => {});
+    alteBilder.clear(); genutzt.forEach(b => alteBilder.add(b));
 
     // Chatbefehle: ein Eintrag „Roulette“ mit einem Auslöser pro Rad; von Hand ergänzte Auslöser bleiben
     const eigene = raeder.map(r => r.befehl).filter(Boolean);

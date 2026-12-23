@@ -46,6 +46,14 @@
     display: flex; align-items: center; justify-content: center; font-size: 66px; font-weight: 900;
     font-variant-numeric: tabular-nums; box-shadow: 0 0 24px #000a;
   }
+  #siegerbild {
+    position: absolute; left: 50%; top: 50%; width: 380px; height: 380px; margin: -190px; box-sizing: border-box; padding: 14px;
+    border: 6px solid var(--gold); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a2b58, #0e0a18 75%);
+    box-shadow: 0 0 46px color-mix(in srgb, var(--gold) 60%, transparent), 0 0 30px #000c;
+    opacity: 0; transform: scale(.2);
+  }
+  #siegerbild.da { opacity: 1; transform: none; transition: opacity .2s ease, transform .6s cubic-bezier(.2,1.6,.4,1); }
+  #siegerbild img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
   #ergebnis {
     position: relative; box-sizing: border-box; min-width: 520px; max-width: 900px; min-height: 128px; margin-top: -54px; padding: 16px 44px 20px;
     border: 3px solid var(--gold); border-radius: 22px; background: var(--dunkel); text-align: center;
@@ -64,6 +72,7 @@
   <div id="radrahmen">
     <canvas id="rad" width="1280" height="1280"></canvas>
     <div id="nabe"></div>
+    <div id="siegerbild"><img alt=""></div>
     <div id="zeigerschatten"><div id="zeiger"></div></div>
   </div>
   <div id="ergebnis"><div class="klein"></div><div class="gross"></div></div>
@@ -111,6 +120,20 @@ for (let i = 0; i < 32; i++) {
 }
 const lichter = n => birnen.forEach((b, i) => b.classList.toggle("an", n < 0 || (i + n) % 4 === 0));
 
+// Bilder liegen neben dieser Datei in bilder/
+const bildPfad = b => /^bilder\/[\w.-]+$/.test(b || "") ? b : "";
+async function ladeBilder(teile) {
+  const fertig = {};
+  for (const pfad of new Set(teile.map(t => t.bild).filter(Boolean))) {
+    const img = new Image();
+    fertig[pfad] = new Promise(res => {
+      img.onload = () => res(img); img.onerror = () => res(null);
+      setTimeout(() => res(null), 4000);
+      img.src = pfad;
+    });
+  }
+  for (const t of teile) t.img = t.bild ? await fertig[t.bild] : null;
+}
 // Winkel in Grad, im Uhrzeigersinn ab oben; Feldgröße nach Gewicht
 function aufteilen(felder) {
   const summe = felder.reduce((s, f) => s + (Number(f.gewicht) || 1), 0);
@@ -118,7 +141,7 @@ function aufteilen(felder) {
   return felder.map((f, i) => {
     const von = w, breit = (Number(f.gewicht) || 1) / summe * 360;
     w += breit;
-    return { text: String(f.text || ""), von, breit, farbe: istFarbe(f.farbe) ? f.farbe : FARBEN[i % FARBEN.length] };
+    return { text: String(f.text || ""), bild: bildPfad(f.bild), von, breit, farbe: istFarbe(f.farbe) ? f.farbe : FARBEN[i % FARBEN.length] };
   });
 }
 const hell = f => {
@@ -140,8 +163,25 @@ function zeichneRad(teile, sieger = -1) {
     if (sieger >= 0 && sieger !== i) { c.fillStyle = "rgba(8,5,16,.68)"; c.fill(); }
     c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.75)"; c.stroke();
     // Beschriftung vom Rand zur Mitte, so groß wie sie ins Feld passt
-    const platz = R - 26 - 36 - 160;
-    const hoch = 2 * 330 * Math.tan(Math.min(t.breit, 90) / 2 * Math.PI / 180) * 0.8;
+    const oeffnung = 2 * Math.tan(Math.min(t.breit, 90) / 2 * Math.PI / 180);
+    let aussen = R - 26 - 36;
+    if (t.img) {
+      // Bild außen im Feld, so groß wie das Feld dort breit ist; oben zeigt zum Rand
+      const rand = R - 26 - 16, k = oeffnung * 0.82;
+      const s = Math.min(165, k * rand / (1 + k));
+      const bw = t.img.naturalWidth || 1, bh = t.img.naturalHeight || 1, m = s / Math.max(bw, bh);
+      c.save();
+      c.rotate(bogen(t.von + t.breit / 2));
+      c.translate(rand - s / 2, 0);
+      c.rotate(Math.PI / 2);
+      if (sieger >= 0 && sieger !== i) c.globalAlpha = 0.3;
+      c.imageSmoothingQuality = "high";
+      c.drawImage(t.img, -bw * m / 2, -bh * m / 2, bw * m, bh * m);
+      c.restore();
+      aussen = rand - s - 14;
+    }
+    const platz = aussen - 150;
+    const hoch = (aussen - 160) * 0.75 * oeffnung;
     let gr = Math.max(18, Math.min(62, hoch)), text = t.text;
     const schrift = () => { c.font = `800 ${gr}px "Segoe UI", Inter, Arial, sans-serif`; };
     schrift();
@@ -156,7 +196,7 @@ function zeichneRad(teile, sieger = -1) {
     const dunkel = hell(t.farbe) && (sieger < 0 || sieger === i);
     c.fillStyle = dunkel ? "#140d22" : "#fff";
     c.shadowColor = dunkel ? "transparent" : "rgba(0,0,0,.7)"; c.shadowBlur = 8;
-    c.fillText(text, R - 26 - 36, 0);
+    c.fillText(text, aussen, 0);
     c.restore();
   });
 }
@@ -210,6 +250,8 @@ async function naechste() {
   $("titel").textContent = d.titel || "";
   $("nabe").textContent = "";
   $("ergebnis").classList.remove("da");
+  $("siegerbild").classList.remove("da");
+  await ladeBilder(teile);
   lichter(0);
   zeichneRad(teile);
   $("rad").style.transform = `rotate(${winkel}deg)`;
@@ -239,6 +281,10 @@ async function naechste() {
   e.querySelector(".gross").textContent = sieger.text;
   e.querySelector(".gross").classList.toggle("lang", sieger.text.length > 26);
   e.classList.add("da");
+  if (sieger.img) {
+    $("siegerbild").firstElementChild.src = sieger.bild;
+    $("siegerbild").classList.add("da");
+  }
   if (d.bleibt) return;   // Vorschau: Ergebnis stehen lassen
   await warte(d.anzeigedauer * 1000);
   spiel.classList.remove("da");
@@ -326,6 +372,26 @@ function verbinden() {
   ws.onerror = () => ws.close();
 }
 
+// wie in der Action „Roulette“: Felder mit Anzahl > 1 gleichmäßig verteilt
+function verteilen(felder) {
+  const anzahl = felder.map(f => Math.min(20, Math.max(1, Math.round(Number(f.anzahl) || 1))));
+  const summe = anzahl.reduce((s, n) => s + n, 0);
+  const rad = Array(summe).fill(null);
+  // häufigste zuerst, jeweils in gleichen Abständen auf den nächsten freien Platz
+  const folge = felder.map((_, i) => i).sort((a, b) => anzahl[b] - anzahl[a]);
+  for (const i of folge) {
+    const start = rad.indexOf(null);
+    for (let k = 0; k < anzahl[i]; k++) {
+      const ziel = Math.round(start + k * summe / anzahl[i]);
+      for (let d = 0; ; d++) {
+        const platz = [ziel + d, ziel - d].map(x => (x + summe) % summe).find(x => rad[x] === null);
+        if (platz !== undefined) { rad[platz] = felder[i]; break; }
+      }
+    }
+  }
+  return rad;
+}
+
 // Test mit den eigenen Feldern, ohne Action und Chatnachricht
 async function testlauf(bleibt) {
   let e = {};
@@ -333,6 +399,7 @@ async function testlauf(bleibt) {
   if (Array.isArray(e.raeder)) e = e.raeder.find(r => r.id === p.get("rad") || r.name === p.get("rad")) || e.raeder[0] || {};
   let felder = (e.felder || []).filter(f => f && String(f.text || "").trim());
   if (felder.length < 2) felder = ["Rot", "Schwarz", "Blau", "Grün", "Gold", "Niete"].map(text => ({ text }));
+  felder = verteilen(felder);
   einreihen({
     felder, nummer: Math.floor(Math.random() * felder.length), ort: 0.5, vorlauf: bleibt ? 0 : 3, drehdauer: bleibt ? 4 : Number(e.drehdauer) || 8,
     anzeigedauer: Number(e.anzeigedauer) || 8, titel: e.titel ?? "Roulette", farbe: e.farbe, lautstaerke: e.lautstaerke ?? 0.5, name: "", bleibt,
