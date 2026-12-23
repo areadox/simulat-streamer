@@ -57,7 +57,7 @@ aside { display: grid; gap: 8px; align-content: start; }
 .log .daten { color: var(--muted); word-break: break-all; }
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; min-width: min(520px, 95vw); }
 dialog::backdrop { background: #000a; }
-#toast { position: fixed; bottom: 20px; right: 20px; background: var(--panel2); border: 1px solid var(--border); padding: 10px 16px; border-radius: 8px; opacity: 0; transition: .25s; pointer-events: none; max-width: 420px; }
+#toast { position: fixed; inset: auto 20px 20px auto; margin: 0; color: var(--text); background: var(--panel2); border: 1px solid var(--border); padding: 10px 16px; border-radius: 8px; opacity: 0; transition: .25s; pointer-events: none; max-width: 420px; }
 #toast.zeigen { opacity: 1; pointer-events: auto; }
 #toast.fehler { cursor: pointer; }
 #toast.fehler { border-color: var(--err); }

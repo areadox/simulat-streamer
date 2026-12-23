@@ -22,6 +22,8 @@ const op = (name, params) => api('POST', 'ops/' + encodeURIComponent(name), para
 let toastTimer;
 function toast(text, fehler) {
   const t = $('#toast');
+  // als Popover zuletzt öffnen, sonst verdeckt ein offener Dialog die Meldung
+  if (t.showPopover) { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); }
   t.textContent = text;
   t.className = 'zeigen' + (fehler ? ' fehler' : '');
   t.title = fehler ? 'Klicken zum Schließen' : '';

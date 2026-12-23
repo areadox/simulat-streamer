@@ -74,6 +74,13 @@ pub async fn serve(
         Some("html" | "htm")
     );
     let q = query.unwrap_or_default();
+    // Abfrage aus INJECT: Kennung des aktuellen Stands, damit sich offene Seiten selbst neu laden
+    if is_html && q.split('&').any(|kv| kv == "stand=1") {
+        return match seite_lesen(&file, &path).await {
+            Ok(d) => ([(header::CACHE_CONTROL, "no-store")], stand_von(&d)).into_response(),
+            Err(_) => (StatusCode::NOT_FOUND, "Datei nicht gefunden").into_response(),
+        };
+    }
     if is_html && !q.split('&').any(|kv| kv.starts_with("host=")) {
         let req_host = headers
             .get(header::HOST)
@@ -105,19 +112,13 @@ pub async fn serve(
         ))
         .into_response();
     }
-    let gelesen = match tokio::fs::read(&file).await {
-        // die gemeinsame OBS-Seite liefert der Server selbst, solange es keine eigene gibt
-        Err(_) if path == ALLE_SEITE => Ok(ALLE_HTML.as_bytes().to_vec()),
-        Err(_) if path == MULTISTREAM_DOCK => Ok(MULTISTREAM_DOCK_HTML.as_bytes().to_vec()),
-        x => x,
-    };
-    match gelesen {
+    match seite_lesen(&file, &path).await {
         Ok(data) if is_html => (
             [
                 (header::CONTENT_TYPE, mime(&file)),
                 (header::CACHE_CONTROL, "no-store"),
             ],
-            inject(&String::from_utf8_lossy(&data)),
+            inject(&String::from_utf8_lossy(&data), &stand_von(&data)),
         )
             .into_response(),
         Ok(data) => (
@@ -131,6 +132,24 @@ pub async fn serve(
             .into_response(),
         Err(_) => (StatusCode::NOT_FOUND, "Datei nicht gefunden").into_response(),
     }
+}
+
+async fn seite_lesen(file: &FsPath, path: &str) -> std::io::Result<Vec<u8>> {
+    match tokio::fs::read(file).await {
+        // die gemeinsame OBS-Seite liefert der Server selbst, solange es keine eigene gibt
+        Err(_) if path == ALLE_SEITE => Ok(ALLE_HTML.as_bytes().to_vec()),
+        Err(_) if path == MULTISTREAM_DOCK => Ok(MULTISTREAM_DOCK_HTML.as_bytes().to_vec()),
+        x => x,
+    }
+}
+
+/// Kennung für den Inhalt einer Seite (samt eingefügtem Skript); ändert sich bei jeder neuen Version.
+fn stand_von(data: &[u8]) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    data.hash(&mut h);
+    INJECT.hash(&mut h);
+    format!("{:016x}", h.finish())
 }
 
 /// Kleines Skript für HTML-Seiten vom Server: In Overlays und Einstellseiten aus dem Repo
@@ -174,13 +193,23 @@ if (!window.obsstudio && window.parent !== window) { try { if (window.parent.obs
     } }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder'] });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los); else los();
+  // Neue Version auf dem Server (nach einem Update): Overlay von selbst neu laden, denn OBS behält
+  // sonst die alte Seite. Einstellseiten und Docks nicht, dort könnte gerade jemand etwas eintippen.
+  if (!/einstellungen|dock/i.test(location.pathname)) setInterval(async () => {
+    try {
+      const r = await fetch(location.pathname + '?stand=1', { cache: 'no-store' });
+      const s = r.ok ? (await r.text()).trim() : '';
+      if (/^[0-9a-f]{16}$/.test(s) && s !== '%STAND%') location.reload();
+    } catch (e) {}
+  }, 20000);
 })();
 </script>"#;
 
-fn inject(html: &str) -> String {
+fn inject(html: &str, stand: &str) -> String {
+    let skript = INJECT.replace("%STAND%", stand);
     match html.find("</head>").or_else(|| html.find("<body")) {
-        Some(i) => format!("{}{INJECT}{}", &html[..i], &html[i..]),
-        None => format!("{INJECT}{html}"),
+        Some(i) => format!("{}{skript}{}", &html[..i], &html[i..]),
+        None => format!("{skript}{html}"),
     }
 }
 
