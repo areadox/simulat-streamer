@@ -22,6 +22,8 @@ const A = {
   soundboard: 'de.areadox.streambot.soundboard',
   overlay: 'de.areadox.streambot.overlay',
   overlayaktion: 'de.areadox.streambot.overlayaktion',
+  roulette: 'de.areadox.streambot.roulette',
+  rouletterad: 'de.areadox.streambot.rouletterad',
 };
 
 let sd = null;
@@ -37,8 +39,14 @@ let ebenen = null;
 function senden(event, extra) {
   if (sd && sd.readyState === WebSocket.OPEN) sd.send(JSON.stringify(Object.assign({ event }, extra)));
 }
+/** Roulette-Räder [{id, name}] für den Drehregler, alle 15 Sekunden neu */
+let raeder = null;
+/** Drehregler: context → Zeitpunkt, bis zu dem „dreht …“ angezeigt wird */
+const radMeldung = new Map();
+
 const titel = (context, title) => senden('setTitle', { context, payload: { title, target: 0 } });
 const zustand = (context, state) => senden('setState', { context, payload: { state } });
+const anzeige = (context, payload) => senden('setFeedback', { context, payload });
 const ok = context => senden('showOk', { context });
 const alarm = context => senden('showAlert', { context });
 const log = text => { senden('logMessage', { payload: { message: String(text) } }); };
@@ -114,6 +122,15 @@ function tasteZeigen(context) {
     titel(context, t.settings.titel || kurz(t.settings.eintragName, 18) || 'Sound');
   } else if (t.action === A.overlayaktion) {
     titel(context, t.settings.titel || kurz(t.settings.aktionName, 18) || 'Overlay');
+  } else if (t.action === A.roulette) {
+    titel(context, t.settings.titel || kurz(t.settings.radName, 18) || 'Roulette');
+  } else if (t.action === A.rouletterad) {
+    const m = radMeldung.get(context);
+    if (m && m.bis > Date.now()) return anzeige(context, { title: 'Roulette', value: m.text });
+    const i = radIndex(t.settings);
+    if (!raeder) return anzeige(context, { title: 'Roulette', value: t.settings.radName || '…' });
+    if (!raeder.length) return anzeige(context, { title: 'Roulette', value: 'kein Rad' });
+    anzeige(context, { title: `Roulette ${i + 1}/${raeder.length}`, value: kurz(raeder[i].name, 16) });
   } else if (t.action === A.overlay) {
     const name = t.settings.titel || kurz(t.settings.pfadName, 14) || 'Overlay';
     const e = ebenen && ebenen.find(x => x.pfad === t.settings.pfad);
@@ -140,6 +157,50 @@ async function ebenenHolen() {
   for (const [c, t] of tasten) if (t.action === A.overlay) tasteZeigen(c);
 }
 setInterval(ebenenHolen, 2000);
+
+/** Position des gewählten Rads in der Liste (über die ID, sonst das erste) */
+function radIndex(settings) {
+  if (!raeder || !raeder.length) return 0;
+  const i = raeder.findIndex(r => r.id === settings.radId);
+  return i < 0 ? 0 : i;
+}
+
+async function raederHolen() {
+  if (![...tasten.values()].some(t => t.action === A.rouletterad)) return;
+  try { raeder = await op('roulette.raeder'); } catch (e) { log('Roulette: ' + e.message); }
+  for (const [c, t] of tasten) if (t.action === A.rouletterad) tasteZeigen(c);
+}
+setInterval(raederHolen, 15000);
+
+// Drehregler: Rad wählen; die Wahl wird in den Tasten-Einstellungen gespeichert
+async function radWaehlen(context, ticks) {
+  const t = tasten.get(context);
+  if (!t) return;
+  if (!raeder) await raederHolen();
+  if (!raeder || !raeder.length) return tasteZeigen(context);
+  const n = raeder.length;
+  const r = raeder[(((radIndex(t.settings) + ticks) % n) + n) % n];
+  t.settings = Object.assign({}, t.settings, { radId: r.id, radName: r.name });
+  senden('setSettings', { context, payload: t.settings });
+  radMeldung.delete(context);
+  tasteZeigen(context);
+}
+
+async function radDrehen(context) {
+  const t = tasten.get(context);
+  if (!t) return;
+  try {
+    if (!raeder) await raederHolen();
+    const r = raeder && raeder[radIndex(t.settings)];
+    const erg = await op('roulette.drehen', { rad: r ? r.id : (t.settings.radId || '') });
+    radMeldung.set(context, { bis: Date.now() + 3000, text: 'dreht: ' + kurz(erg && erg.name || '', 10) });
+    tasteZeigen(context);
+    setTimeout(() => tasteZeigen(context), 3100);
+  } catch (e) {
+    log('Roulette: ' + e.message);
+    alarm(context);
+  }
+}
 
 async function gedrueckt(context, action, settings) {
   try {
@@ -190,6 +251,9 @@ async function gedrueckt(context, action, settings) {
     } else if (action === A.overlayaktion) {
       if (!settings.aktion) throw new Error('Keine Overlay-Aktion gewählt');
       await op('overlays.aktion', { aktion: settings.aktion });
+      ok(context);
+    } else if (action === A.roulette) {
+      await op('roulette.drehen', { rad: settings.rad || '' });
       ok(context);
     } else if (action === A.overlay) {
       if (!settings.pfad) throw new Error('Kein Overlay gewählt');
@@ -280,6 +344,7 @@ function verbinden() {
         tasteZeigen(context);
         statusHolen();
         if (action === A.overlay) ebenenHolen();
+        if (action === A.rouletterad) raederHolen();
         break;
       case 'willDisappear':
         tasten.delete(context);
@@ -290,6 +355,13 @@ function verbinden() {
         break;
       case 'keyDown':
         gedrueckt(context, action, settings);
+        break;
+      case 'dialRotate':
+        radWaehlen(context, (payload && payload.ticks) || 0);
+        break;
+      case 'dialDown':
+      case 'touchTap':
+        radDrehen(context);
         break;
       case 'sendToPlugin':
         vonPi(action, context, payload || {});

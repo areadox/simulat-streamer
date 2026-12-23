@@ -21,6 +21,8 @@ Plugin für das Elgato Stream Deck, das den Streambot-Server steuert.
 | Soundboard | spielt einen Eintrag aus dem Tab Soundboard ab (Auswahlliste vom Server) |
 | Overlay ein/aus | blendet ein Overlay in „Alle Overlays zusammen“ ein oder aus; die Taste zeigt AN/AUS. Modus: umschalten, nur ein oder nur aus |
 | Overlay-Aktion | Werbung zeigen, Abspann starten/stoppen, Soundboard stoppen |
+| Roulette drehen | dreht ein bestimmtes Roulette-Rad (Auswahlliste vom Server) |
+| Roulette (Drehregler, Stream Deck +) | Regler drehen wählt das Rad, Drücken oder Antippen dreht es; das Display zeigt das gewählte Rad |
 
 ## Technik
 
