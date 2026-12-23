@@ -710,7 +710,13 @@ async fn update_status(
         .unwrap_or(Value::Null);
     let log = std::fs::read_to_string(dir.join("log.txt")).unwrap_or_default();
     let zeilen: Vec<&str> = log.lines().collect();
-    let log = zeilen[zeilen.len().saturating_sub(40)..].join("\n");
+    // für die Schritt-Anzeige: Überschriften des Skripts und wie viele Pakete schon übersetzt sind
+    let schritte: Vec<&str> = zeilen
+        .iter()
+        .filter_map(|z| z.strip_prefix("==> "))
+        .collect();
+    let kompiliert = zeilen.iter().filter(|z| z.contains(" Compiling ")).count();
+    let log = zeilen[zeilen.len().saturating_sub(200)..].join("\n");
     Ok(Json(json!({
         "eingerichtet": stand.get("dienst").is_some(),
         "stand": stand,
@@ -719,6 +725,8 @@ async fn update_status(
             "pruefen": dir.join("pruefen").exists(),
         },
         "log": log,
+        "schritte": schritte,
+        "kompiliert": kompiliert,
     })))
 }
 

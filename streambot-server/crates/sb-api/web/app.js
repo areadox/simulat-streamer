@@ -2424,10 +2424,35 @@ $('#tools-neu').onclick = versuch(() => ladeTools(true));
 // ---------- Server-Update (Admin) ----------
 let updateTimer = null;
 const zeitText = t => t ? new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+// Commits lesbar: Zusammenführungen weglassen (außer es gibt nur solche)
+const updateNeues = liste => { const ohne = liste.filter(c => !/^Merge /.test(c.text)); return ohne.length ? ohne : liste; };
+const updateListe = liste => `<ul class="update-liste">${updateNeues(liste).map(c => `<li title="${esc(c.hash)}">${esc(c.text)}</li>`).join('')}</ul>`;
+const dauerText = sek => sek < 60 ? `${Math.max(0, Math.round(sek))} s` : `${Math.floor(sek / 60)} min ${String(Math.round(sek) % 60).padStart(2, '0')} s`;
+// Die Schritte aus update.sh (Überschriften „==> …“) als Liste mit Haken
+function updateSchritte(u, zustand) {
+  const da = re => (u.schritte || []).some(x => re.test(x));
+  const plan = [['Neuen Stand holen', /^Neuen Stand holen/], ['Server bauen und neu starten', /^Neu bauen/], ['Aufräumen', /^Alte Images/]];
+  const letzter = u.wartet.starten ? -1 : plan.reduce((n, p, i) => da(p[1]) ? i : n, -1);
+  return `<ol class="up-schritte">${plan.map(([name], i) => {
+    const art = i < letzter || (i === letzter && zustand === 'fertig') ? 'fertig' : i > letzter ? 'offen' : zustand === 'fehler' ? 'fehler' : 'laeuft';
+    const mehr = i === 1 && art === 'laeuft' ? (u.kompiliert ? `${u.kompiliert} Pakete übersetzt` : 'dauert ein paar Minuten') : '';
+    return `<li class="${art}"><span class="up-zeichen">${{ fertig: '✓', fehler: '✕', offen: '', laeuft: '' }[art]}</span>${name}${mehr ? ` <span class="hinweis">${mehr}</span>` : ''}</li>`;
+  }).join('')}</ol>`;
+}
+let updateLief = false;   // lief ein Update, während diese Seite offen war?
 async function ladeUpdate() {
-  const u = await api('GET', 'update');
-  const box = $('#update-box');
   clearTimeout(updateTimer);
+  const nochmal = ms => { updateTimer = setTimeout(() => { if ($('#benutzer').classList.contains('aktiv')) ladeUpdate().catch(() => {}); }, ms); };
+  const box = $('#update-box');
+  let u;
+  try { u = await api('GET', 'update'); } catch (e) {
+    if (!updateLief) throw e;
+    // mitten im Update: der neue Container startet gerade
+    const t = box.querySelector('.up-titel');
+    if (t) t.textContent = 'Server startet neu …';
+    nochmal(3000);
+    return null;
+  }
   if (!u.eingerichtet) {
     box.innerHTML = `<p class="hinweis">Damit das Update von hier aus geht, einmal auf der VM <code>update</code> ausführen. Dabei richtet sich ein kleiner Dienst ein,
       der nur auf einen Auftrag von hier wartet und dann <code>update</code> startet. Der Server bekommt dadurch keine weiteren Rechte auf der VM.</p>`;
@@ -2435,25 +2460,47 @@ async function ladeUpdate() {
   }
   const s = u.stand, l = s.update || {};
   const laeuft = u.wartet.starten || l.zustand === 'laeuft';
+  if (laeuft) updateLief = true;
   const neu = s.neu || [];
-  const zustand = { laeuft: '⏳ Update läuft …', fertig: '✓ Letztes Update fertig', aktuell: '✓ War schon aktuell', fehler: '✕ Letztes Update fehlgeschlagen' }[l.zustand];
-  box.innerHTML = `
-    <p>Installiert: <code>${esc(s.aktuell)}</code> ${esc(s.aktuellText)} <span class="hinweis">(${esc(zeitText(s.aktuellZeit))})</span></p>
-    <p>${neu.length ? `<b>${neu.length} Neuerung${neu.length === 1 ? '' : 'en'} verfügbar:</b>` : 'Keine Neuerungen.'} <span class="hinweis">zuletzt nachgesehen ${esc(zeitText(s.geprueft))}${u.wartet.pruefen ? ', sehe gerade nach …' : ''}</span></p>
-    ${neu.length ? `<ul class="update-liste">${neu.map(c => `<li><code>${esc(c.hash)}</code> ${esc(c.text)}</li>`).join('')}</ul>` : ''}
-    ${zustand ? `<p class="${l.zustand === 'fehler' ? 'fehler' : l.zustand === 'laeuft' ? 'hinweis' : 'ok'}">${zustand} <span class="hinweis">${esc(zeitText(l.zeit))}${l.vorher && l.nachher && l.vorher !== l.nachher ? ` · ${esc(l.vorher)} → ${esc(l.nachher)}` : ''}</span>${l.zustand === 'fehler' ? `<br><small>${esc(l.meldung)}</small>` : ''}</p>` : ''}
+  const offen = box.querySelector('details')?.open;
+  // was das letzte Update gebracht hat, steht im Protokoll unter „==> Fertig“
+  const gebracht = ((u.log || '').split('==> Fertig')[1] || '').split('\n').map(z => z.match(/^ {4}([0-9a-f]{7,}) (.+)$/)).filter(Boolean).map(m => ({ hash: m[1], text: m[2] }));
+
+  let karte;
+  if (laeuft) {
+    const seit = !u.wartet.starten && l.zeit ? (Date.now() - new Date(l.zeit)) / 1000 : 0;
+    karte = `<div class="up-karte laeuft"><div class="up-kopf"><b class="up-titel">Update läuft</b><span class="hinweis">${seit > 0 ? 'seit ' + dauerText(seit) : 'startet gleich'}</span></div>
+      <div class="up-balken"><i></i></div>${updateSchritte(u, 'laeuft')}
+      <p class="hinweis">Du kannst die Seite offen lassen. Kurz vor Schluss startet der Server neu, danach geht es hier von selbst weiter.</p></div>`;
+  } else if (l.zustand === 'fehler') {
+    karte = `<div class="up-karte fehler"><div class="up-kopf"><b class="up-titel">Update fehlgeschlagen</b><span class="hinweis">${esc(zeitText(l.zeit))}</span></div>
+      ${updateSchritte(u, 'fehler')}<p>${esc(l.meldung)}</p></div>`;
+  } else if (l.zustand === 'fertig' || l.zustand === 'aktuell') {
+    const fertig = l.zustand === 'fertig';
+    karte = `<div class="up-karte ok"><div class="up-kopf"><b class="up-titel">${fertig ? '✓ Update fertig' : '✓ War schon aktuell'}</b><span class="hinweis">${esc(zeitText(l.zeit))}${l.dauer ? ', hat ' + dauerText(l.dauer) + ' gedauert' : ''}</span></div>
+      ${fertig && gebracht.length ? `<p>Neu dabei:</p>${updateListe(gebracht)}` : ''}
+      ${fertig && updateLief ? '<button class="primaer" id="update-neuladen">Seite neu laden</button> <span class="hinweis">damit auch die Oberfläche die neue ist</span>' : ''}</div>`;
+  }
+  box.innerHTML = `<div class="up-box">
+    <p>${neu.length ? `<b>${updateNeues(neu).length} Neuerung${updateNeues(neu).length === 1 ? '' : 'en'} verfügbar</b>` : '<b class="ok">✓ Der Server ist aktuell</b>'}
+      <span class="hinweis">nachgesehen ${esc(zeitText(s.geprueft))}${u.wartet.pruefen ? ', sehe gerade nach …' : ''}</span></p>
+    ${neu.length && !laeuft ? updateListe(neu) : ''}
     <div class="knoepfe">
+      <button id="update-starten" ${neu.length ? 'class="primaer"' : ''} ${laeuft ? 'disabled' : ''}>${laeuft ? 'Update läuft …' : 'Jetzt updaten'}</button>
       <button id="update-pruefen" ${laeuft || u.wartet.pruefen ? 'disabled' : ''}>Nach Neuerungen sehen</button>
-      <button id="update-starten" class="primaer" ${laeuft ? 'disabled' : ''}>${laeuft ? 'Update läuft …' : 'Jetzt updaten'}</button>
     </div>
-    ${u.log ? `<details${laeuft || l.zustand === 'fehler' ? ' open' : ''}><summary>Ausgabe des letzten Updates</summary><pre class="update-log">${esc(u.log)}</pre></details>` : ''}`;
+    ${karte || ''}
+    <p class="hinweis">Installiert: ${esc(s.aktuellText)} (<code>${esc(s.aktuell)}</code>, ${esc(zeitText(s.aktuellZeit))})</p>
+    ${u.log ? `<details${offen ?? l.zustand === 'fehler' ? ' open' : ''}><summary>Technisches Protokoll</summary><pre class="update-log">${esc(u.log)}</pre></details>` : ''}</div>`;
+  const log = box.querySelector('.update-log');
+  if (log) { log.scrollTop = log.scrollHeight; log.parentElement.ontoggle = () => { log.scrollTop = log.scrollHeight; }; }
+  if ($('#update-neuladen')) $('#update-neuladen').onclick = () => location.reload();
   $('#update-pruefen').onclick = versuch(async () => { await api('POST', 'update', { aktion: 'pruefen' }); toast('Sehe nach …'); setTimeout(() => versuch(ladeUpdate)(), 4000); });
   $('#update-starten').onclick = versuch(async () => {
-    if (!confirm('Jetzt updaten? Der Server wird dabei neu gebaut und ist für ein paar Minuten nicht erreichbar. Overlays verbinden sich danach von selbst wieder.')) return;
-    await api('POST', 'update', { aktion: 'starten' }); toast('Update gestartet'); ladeUpdate();
+    if (!confirm('Jetzt updaten? Der Server wird neu gebaut und startet am Ende kurz neu. Overlays verbinden sich danach von selbst wieder.')) return;
+    await api('POST', 'update', { aktion: 'starten' }); updateLief = true; ladeUpdate();
   });
-  // während eines Updates nachsehen; der Server startet dazwischen neu, Fehler dann einfach überspringen
-  if (laeuft || u.wartet.pruefen) updateTimer = setTimeout(() => { if ($('#benutzer').classList.contains('aktiv')) ladeUpdate().catch(() => { updateTimer = setTimeout(() => ladeUpdate().catch(() => {}), 5000); }); }, 5000);
+  if (laeuft || u.wartet.pruefen) nochmal(3000);
   return u;
 }
 // Hinweis auf der Übersicht, wenn es Neuerungen gibt (nur Admins)
@@ -2463,7 +2510,7 @@ async function updateHinweis() {
   // höchstens alle 6 Stunden von selbst nachsehen lassen
   if (u && u.eingerichtet && !u.wartet.pruefen && !u.wartet.starten && Date.now() - new Date(u.stand.geprueft).getTime() > 6 * 3600e3)
     api('POST', 'update', { aktion: 'pruefen' }).catch(() => {});
-  const n = u && u.eingerichtet ? (u.stand.neu || []).length : 0;
+  const n = u && u.eingerichtet ? updateNeues(u.stand.neu || []).length : 0;
   $('#ue-update').innerHTML = n ? `<div class="ue-hinweis">Für den Server gibt es ${n} Neuerung${n === 1 ? '' : 'en'}. <button id="ue-update-knopf">Ansehen und updaten</button></div>` : '';
   if (n) $('#ue-update-knopf').onclick = () => zumTab('benutzer');
 }
