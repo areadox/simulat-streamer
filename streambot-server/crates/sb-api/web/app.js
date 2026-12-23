@@ -1573,6 +1573,7 @@ const EINSTELLUNGEN = {
   'subathon-overlay': () => window.open(overlayUrl('subathon-overlay/subathon-dock.html'), '_blank'),
   'soundboard-overlay': () => zumTab('soundboard'),
   'roulette-overlay': rouletteEinstellungen,
+  'zaehler-overlay': zaehlerEinstellungen,
 };
 const EINST_TEXT = { 'subathon-overlay': '⏱ Steuerung', 'soundboard-overlay': '🔊 Einträge' };
 
@@ -1878,6 +1879,101 @@ async function vipEinstellungen() {
   dlg.showModal();
 }
 
+// Zähler: Auswahl, Reihenfolge, Beschriftung und Aussehen (zaehler-overlay/einstellungen.json).
+// Welche Zähler es gibt, steht in zaehler-overlay/arten.js.
+async function zaehlerEinstellungen() {
+  const ORDNER = 'zaehler-overlay/', EINST = ORDNER + 'einstellungen.json';
+  if (!window.ZAEHLER_ARTEN) await new Promise((ok, f) => {
+    const s = document.createElement('script');
+    s.src = overlayBasis() + ORDNER + 'arten.js?v=' + Date.now();
+    s.onload = ok;
+    s.onerror = () => f(new Error('Liste der Zähler nicht gefunden, bitte bei Zähler auf „Aktualisieren“ klicken'));
+    document.head.appendChild(s);
+  });
+  const arten = window.ZAEHLER_ARTEN;
+  let einst = { darstellung: 'leiste', position: 'unten-mitte', groesse: 100, farbe: '#00e5ff', hintergrund: true, wechsel: 6 };
+  try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
+  // gespeicherte Reihenfolge zuerst, danach alle übrigen Zähler ausgeschaltet
+  const alt = Array.isArray(einst.zaehler) ? einst.zaehler : arten.filter(a => a.an).map(a => ({ id: a.id }));
+  const liste = alt.filter(z => z && arten.some(a => a.id === z.id)).map(z => ({ id: z.id, an: z.an !== false, name: z.name || '' }));
+  for (const a of arten) if (!liste.some(z => z.id === a.id)) liste.push({ id: a.id, an: false, name: '' });
+  // aktuelle Zahlen daneben zeigen; ohne Verbindung bleibt die Spalte leer
+  let jetzt = {};
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  dlg.innerHTML = `<h2>Zähler</h2>
+    <form id="zl-form" class="vip-form">
+      <label>Darstellung<select name="darstellung">
+        <option value="leiste">Leiste nebeneinander</option><option value="liste">Liste untereinander</option><option value="wechsel">Einer nach dem anderen</option></select></label>
+      <label data-nur-wechsel>Wechsel alle (Sek.)<input name="wechsel" type="number" min="2" max="120"></label>
+      <label>Position<select name="position">${[['oben', 'Oben'], ['mitte', 'Mitte'], ['unten', 'Unten']].map(([v, n]) => [['links', 'links'], ['mitte', 'mittig'], ['rechts', 'rechts']].map(([w, m]) => `<option value="${v}-${w}">${n} ${m}</option>`).join('')).join('')}</select></label>
+      <label>Größe %<input name="groesse" type="number" min="40" max="300" step="5"></label>
+      <label>Farbe<input name="farbe" type="color"></label>
+      <label class="check"><input name="hintergrund" type="checkbox"> dunkler Hintergrund hinter den Zahlen</label>
+      <h3 class="vip-voll">Was wird gezeigt?</h3>
+      <p class="hinweis vip-voll">Zähler ohne Zahl werden im Stream ausgeblendet, z. B. Kick, solange es nicht verbunden ist. YouTube und Kick verbindest du im Tab Multistream.</p>
+      <div class="so-tabelle zl-rahmen vip-voll"><table class="tabelle zl-tabelle"><thead><tr><th></th><th>Zähler</th><th>Beschriftung</th><th>Jetzt</th><th></th></tr></thead><tbody id="zl-liste"></tbody></table></div>
+      <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button><button type="button" id="zl-vorschau">Speichern und Vorschau</button></div>
+    </form>
+    <div class="knoepfe"><button type="button" id="zl-null" title="Für die Zähler seit Streamstart, z. B. nach einem Test">Zähler seit Streamstart auf 0</button><button type="button" id="zl-zu">Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  const q = sel => dlg.querySelector(sel);
+  const f = q('#zl-form').elements;
+  for (const k of ['darstellung', 'wechsel', 'position', 'groesse', 'farbe']) f[k].value = einst[k];
+  f.hintergrund.checked = einst.hintergrund !== false;
+  const form = () => { q('[data-nur-wechsel]').hidden = f.darstellung.value !== 'wechsel'; };
+  f.darstellung.onchange = form; form();
+
+  const wert = id => {
+    const n = jetzt[id];
+    if (typeof n !== 'number') return '–';
+    if (id === 'laufzeit') return `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')} h`;
+    return n.toLocaleString('de-DE', id === 'spenden' ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
+  };
+  const zeichnen = () => {
+    q('#zl-liste').innerHTML = liste.map((z, i) => {
+      const a = arten.find(x => x.id === z.id);
+      return `<tr><td><input type="checkbox" data-an="${i}" id="zl-an-${i}" ${z.an ? 'checked' : ''}></td>
+        <td><label for="zl-an-${i}"><b>${esc(a.name)}</b><br><span class="hinweis">${esc(a.info)}</span></label></td>
+        <td><input data-name="${i}" value="${esc(z.name)}" placeholder="${esc(a.name)}" maxlength="30" aria-label="Beschriftung für ${esc(a.name)}"></td>
+        <td class="zl-wert">${esc(wert(z.id))}</td>
+        <td class="so-aktionen"><button type="button" class="klein" data-hoch="${i}" ${i ? '' : 'disabled'} aria-label="nach oben" title="nach oben">↑</button> <button type="button" class="klein" data-runter="${i}" ${i < liste.length - 1 ? '' : 'disabled'} aria-label="nach unten" title="nach unten">↓</button></td></tr>`;
+    }).join('');
+    dlg.querySelectorAll('[data-an]').forEach(c => c.onchange = () => { liste[c.dataset.an].an = c.checked; });
+    dlg.querySelectorAll('[data-name]').forEach(c => c.oninput = () => { liste[c.dataset.name].name = c.value; });
+    const tausche = (i, j) => { [liste[i], liste[j]] = [liste[j], liste[i]]; zeichnen(); };
+    dlg.querySelectorAll('[data-hoch]').forEach(b => b.onclick = () => tausche(+b.dataset.hoch, b.dataset.hoch - 1));
+    dlg.querySelectorAll('[data-runter]').forEach(b => b.onclick = () => tausche(+b.dataset.runter, +b.dataset.runter + 1));
+  };
+  const zahlenHolen = async () => {
+    jetzt = (await op('zaehler.get')).werte || {};
+    dlg.querySelectorAll('.zl-wert').forEach((td, i) => { td.textContent = wert(liste[i].id); });
+  };
+  const speichern = async () => {
+    if (!liste.some(z => z.an)) throw new Error('Bitte mindestens einen Zähler anhaken');
+    const grenze = (n, min, max, std) => Math.min(max, Math.max(min, Number(n) || std));
+    await jsonSchreiben(EINST, {
+      zaehler: liste.map(z => Object.assign({ id: z.id, an: z.an }, z.name.trim() ? { name: z.name.trim() } : {})),
+      darstellung: f.darstellung.value, position: f.position.value,
+      groesse: grenze(f.groesse.value, 40, 300, 100), farbe: f.farbe.value,
+      hintergrund: f.hintergrund.checked, wechsel: grenze(f.wechsel.value, 2, 120, 6),
+    });
+    toast('Zähler gespeichert, OBS übernimmt es nach ein paar Sekunden');
+  };
+  q('#zl-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); });
+  q('#zl-vorschau').onclick = versuch(async () => { await speichern(); overlayVorschau(ORDNER + 'zaehler.html', 'Zähler'); });
+  q('#zl-null').onclick = versuch(async () => {
+    if (!confirm('Alle Zähler seit Streamstart auf 0 setzen?')) return;
+    await op('zaehler.nullen'); await zahlenHolen(); toast('Zähler stehen auf 0');
+  });
+  q('#zl-zu').onclick = () => dlg.close();
+  zeichnen();
+  dlg.showModal();
+  zahlenHolen().catch(() => {});
+}
+
 // Roulette: Räder mit Feldern, Zeiten, Auslösern (roulette-overlay/einstellungen.json).
 // Dazu gehören der Befehl „Roulette“ (ein Auslöser pro Rad) und je Rad ein Timer „Roulette: <Name>“.
 async function rouletteEinstellungen() {
@@ -2181,7 +2277,7 @@ async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
-  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'abspann-overlay': 'Abspann', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard', 'roulette-overlay': 'Roulette' };
+  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'abspann-overlay': 'Abspann', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard', 'roulette-overlay': 'Roulette', 'zaehler-overlay': 'Zähler' };
   const istEinst = pfad => /einstellungen|-dock\.html$/i.test(pfad);
   const seitenName = pfad => pfad.split('/').pop().replace(/\.html?$/i, '');
   $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => {

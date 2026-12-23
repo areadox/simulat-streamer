@@ -75,6 +75,11 @@ fn p(v: &Value, k: &str) -> String {
         .to_string()
 }
 
+/// Zahl, auch wenn sie als Text kommt (YouTube)
+fn zahl(v: &Value) -> Option<i64> {
+    v.as_i64().or_else(|| v.as_str()?.parse().ok())
+}
+
 /// Tags aus Liste oder Komma-Text, ohne # und Doppelte.
 pub fn tags_lesen(v: Option<&Value>) -> Vec<String> {
     let roh: Vec<String> = match v {
@@ -553,6 +558,85 @@ impl StreamInfo {
         Ok(format!("ok{hinweis}"))
     }
 
+    // ---------- Zahlen fürs Zähler-Overlay ----------
+
+    /// Zuschauer und Abonnenten bei YouTube: {live, zuschauer, abonnenten}
+    async fn yt_zahlen(&self) -> Result<Value> {
+        let token = self.yt_token().await?;
+        let kanal = self
+            .json(
+                self.http
+                    .get(format!("{YT_API}/channels"))
+                    .query(&[("part", "statistics"), ("mine", "true")])
+                    .bearer_auth(&token),
+                "YouTube-Kanal",
+            )
+            .await?;
+        let aktiv = self
+            .json(
+                self.http
+                    .get(format!("{YT_API}/liveBroadcasts"))
+                    .query(&[
+                        ("part", "id"),
+                        ("broadcastStatus", "active"),
+                        ("broadcastType", "all"),
+                    ])
+                    .bearer_auth(&token),
+                "YouTube-Livestreams",
+            )
+            .await?;
+        let ids: Vec<&str> = aktiv["items"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|x| x["id"].as_str()).collect())
+            .unwrap_or_default();
+        let mut zuschauer = 0;
+        if !ids.is_empty() {
+            let v = self
+                .json(
+                    self.http
+                        .get(format!("{YT_API}/videos"))
+                        .query(&[
+                            ("part", "liveStreamingDetails"),
+                            ("id", ids.join(",").as_str()),
+                        ])
+                        .bearer_auth(&token),
+                    "YouTube-Zuschauer",
+                )
+                .await?;
+            zuschauer = v["items"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|x| zahl(&x["liveStreamingDetails"]["concurrentViewers"]))
+                .sum();
+        }
+        Ok(json!({
+            "live": !ids.is_empty(),
+            "zuschauer": zuschauer,
+            "abonnenten": zahl(&kanal["items"][0]["statistics"]["subscriberCount"]),
+        }))
+    }
+
+    /// Zuschauer und Subs bei Kick: {live, zuschauer, subs}
+    async fn kick_zahlen(&self) -> Result<Value> {
+        let token = self.kick_token().await?;
+        let v = self
+            .json(
+                self.http
+                    .get(format!("{KICK_API}/v1/channels"))
+                    .bearer_auth(&token),
+                "Kick-Kanal",
+            )
+            .await?;
+        let k = &v["data"][0];
+        let live = k["stream"]["is_live"].as_bool().unwrap_or(false);
+        Ok(json!({
+            "live": live,
+            "zuschauer": if live { zahl(&k["stream"]["viewer_count"]).unwrap_or(0) } else { 0 },
+            "subs": zahl(&k["active_subscribers_count"]),
+        }))
+    }
+
     // ---------- alles zusammen ----------
 
     /// Twitch immer, YouTube und Kick nur, wenn angemeldet.
@@ -720,6 +804,21 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
                     .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
                     .unwrap_or_default();
                 Ok(me.setzen(&plattformen).await)
+            }
+        },
+    );
+    let me = s.clone();
+    core.register_op(
+        "streaminfo.zahlen",
+        "Zuschauer und Abonnenten von YouTube oder Kick. {plattform}",
+        move |_, v| {
+            let me = me.clone();
+            async move {
+                match p(&v, "plattform").as_str() {
+                    "youtube" => me.yt_zahlen().await,
+                    "kick" => me.kick_zahlen().await,
+                    x => bail!("Unbekannte Plattform „{x}“"),
+                }
             }
         },
     );

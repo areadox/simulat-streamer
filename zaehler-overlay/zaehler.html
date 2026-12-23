@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Zähler (Streambot-Server)</title>
+<!--
+  Zähler für OBS (Browserquelle): Zuschauer, Follower, Subs, Bits und mehr.
+  Die Zahlen sammelt der Streambot-Server (WebSocket „GetZaehler“), hier werden sie nur gezeigt.
+  Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+  Anleitung und URL-Parameter: README.md
+-->
+<style>
+  :root { --farbe: #00e5ff; --g: 1; }
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", "Inter", Arial, sans-serif; color: #fff; }
+  #buehne { position: absolute; inset: 0; padding: 30px; box-sizing: border-box; display: flex; }
+  #zaehler { display: flex; gap: calc(12px * var(--g)); max-width: 100%; }
+  .leiste #zaehler { flex-wrap: wrap; justify-content: inherit; }
+  .liste #zaehler { flex-flow: column wrap; align-items: stretch; max-height: 100%; }
+  .z {
+    position: relative; display: flex; align-items: center; gap: calc(14px * var(--g)); box-sizing: border-box;
+    padding: calc(10px * var(--g)) calc(20px * var(--g)) calc(10px * var(--g)) calc(16px * var(--g));
+    border-radius: calc(12px * var(--g)); --f: var(--farbe);
+  }
+  .grund .z { background: rgba(11, 13, 24, .88); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--f) 45%, transparent); }
+  .z svg { width: calc(34px * var(--g)); height: calc(34px * var(--g)); flex: none; fill: none; stroke: var(--f); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .z .name { font-size: calc(17px * var(--g)); font-weight: 600; line-height: 1.2; color: #c3cad9; white-space: nowrap; }
+  .z .wert { font-size: calc(34px * var(--g)); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  body:not(.grund) .z { text-shadow: 0 0 4px #000, 0 2px 4px #000; }
+  body:not(.grund) .z svg { filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 2px #000); }
+  body:not(.grund) .z .name { color: #fff; }
+  .liste .z .text { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: calc(28px * var(--g)); }
+  .liste .z .name { font-size: calc(21px * var(--g)); }
+  .liste .z .wert { font-size: calc(28px * var(--g)); }
+  .liste #zaehler { gap: calc(6px * var(--g)); }
+  .wechsel .z { display: none; }
+  .wechsel .z.dran { display: flex; animation: rein .45s ease-out; }
+  @keyframes rein { from { opacity: 0; transform: translateY(14px); } }
+  .z.hoch .wert { animation: hoch .9s ease-out; }
+  @keyframes hoch { 25% { color: var(--f); transform: scale(1.14); } }
+  .plus {
+    position: absolute; right: calc(14px * var(--g)); top: calc(4px * var(--g)); font-size: calc(18px * var(--g)); font-weight: 800; color: var(--f);
+    animation: plus 1.6s ease-out forwards; pointer-events: none;
+  }
+  .liste .plus { display: none; }   /* säße genau auf der Zahl */
+  @keyframes plus { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px); } }
+</style>
+<script src="arten.js"></script>
+</head>
+<body class="leiste grund">
+<div id="buehne"><div id="zaehler"></div></div>
+
+<script>
+const CONFIG = { streamerbot: "ws://127.0.0.1:8080/" };
+const p = new URLSearchParams(location.search);
+if (p.get("host") || p.get("port") || p.get("endpoint"))
+  CONFIG.streamerbot = "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + (p.get("endpoint") || "/");
+if (p.get("sb")) CONFIG.streamerbot = p.get("sb");
+const PASSWORT = p.get("passwort") || p.get("password") || "";
+const debug = p.get("debug"), TEST = p.get("test") === "1";
+const $ = id => document.getElementById(id);
+const ARTEN = window.ZAEHLER_ARTEN || [];
+
+const BILDER = {
+  auge: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  spitze: '<path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/>',
+  herz: '<path d="M12 20.5S3 15.4 3 9.2A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 9 2.2c0 6.2-9 11.3-9 11.3z"/>',
+  stern: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>',
+  geschenk: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13"/><path d="M12 7S11 3 8.5 3a2 2 0 0 0 0 4zM12 7s1-4 3.5-4a2 2 0 0 1 0 4z"/>',
+  bits: '<path d="M12 2.5l6.5 11L12 21.5l-6.5-8z"/><path d="M5.5 13.5L12 11l6.5 2.5"/>',
+  geld: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7M7 11h6M7 13.5h5"/>',
+  raid: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/>',
+  chat: '<path d="M4 4h16v12H10l-5 4v-4H4z"/><path d="M8 8.5h8M8 12h5"/>',
+  uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+};
+
+/* ===================== Einstellungen ===================== */
+let einst = {}, letzteEinst = null;
+async function ladeEinstellungen() {
+  if (!location.protocol.startsWith("http")) return;
+  try {
+    const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const text = await r.text();
+    if (text === letzteEinst) return;
+    einst = JSON.parse(text);
+    letzteEinst = text;
+    aufbauen();
+  } catch (e) { /* ohne Server: Standardwerte */ }
+}
+
+/* ===================== Anzeige ===================== */
+let kacheln = [];   // { art, el, wert, zeigt }
+let daten = null;   // letzte Antwort des Servers
+const zahl = new Intl.NumberFormat("de-DE");
+function schreibe(art, n) {
+  if (art.id === "laufzeit") {
+    const s = Math.floor(n), zz = x => String(x).padStart(2, "0");
+    return Math.floor(s / 3600) + ":" + zz(Math.floor(s / 60) % 60) + ":" + zz(s % 60);
+  }
+  if (art.id === "spenden") {
+    try { return new Intl.NumberFormat("de-DE", { style: "currency", currency: (daten && daten.waehrung) || "EUR" }).format(n); } catch { return n.toFixed(2); }
+  }
+  return zahl.format(Math.round(n));
+}
+
+function aufbauen() {
+  const nur = (p.get("nur") || "").split(",").map(x => x.trim()).filter(Boolean);
+  let liste = Array.isArray(einst.zaehler) ? einst.zaehler.filter(z => z && z.an !== false) : ARTEN.filter(a => a.an).map(a => ({ id: a.id }));
+  if (nur.length) liste = nur.map(id => (einst.zaehler || []).find(z => z.id === id) || { id });
+  const form = ["leiste", "liste", "wechsel"].includes(einst.darstellung) ? einst.darstellung : "leiste";
+  document.body.className = form + (einst.hintergrund === false ? "" : " grund");
+  const wurzel = document.documentElement.style;
+  wurzel.setProperty("--farbe", /^#[0-9a-f]{6}$/i.test(einst.farbe || "") ? einst.farbe : "#00e5ff");
+  wurzel.setProperty("--g", String(Math.min(3, Math.max(0.4, (Number(einst.groesse) || 100) / 100))));
+  const [hoch, quer] = String(p.get("position") || einst.position || "unten-mitte").split("-");
+  const LAGE = { oben: "flex-start", mitte: "center", unten: "flex-end", links: "flex-start", rechts: "flex-end" };
+  $("buehne").style.alignItems = LAGE[hoch] || "flex-end";
+  $("buehne").style.justifyContent = LAGE[quer] || "center";
+
+  $("zaehler").textContent = "";
+  kacheln = [];
+  for (const z of liste) {
+    const art = ARTEN.find(a => a.id === z.id);
+    if (!art) continue;
+    const el = document.createElement("div");
+    el.className = "z";
+    if (art.farbe) el.style.setProperty("--f", art.farbe);
+    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${BILDER[art.bild] || ""}</svg><div class="text"><div class="name"></div><div class="wert"></div></div>`;
+    el.querySelector(".name").textContent = z.name || art.name;
+    el.hidden = true;
+    el.style.display = "none";
+    $("zaehler").appendChild(el);
+    kacheln.push({ art, el, wert: null, zeigt: 0 });
+  }
+  if (daten) zeigen(daten);
+}
+
+function zaehleHin(k, ziel) {
+  const von = k.zeigt, t0 = performance.now(), el = k.el.querySelector(".wert");
+  k.lauf = (k.lauf || 0) + 1;
+  const lauf = k.lauf;
+  const bild = jetzt => {
+    if (lauf !== k.lauf) return;
+    const x = Math.min(1, Math.max(0, (jetzt - t0) / 900));
+    k.zeigt = von + (ziel - von) * (1 - Math.pow(1 - x, 3));
+    el.textContent = schreibe(k.art, k.zeigt);
+    if (x < 1) requestAnimationFrame(bild);
+  };
+  requestAnimationFrame(bild);
+}
+
+function zeigen(d) {
+  daten = d;
+  for (const k of kacheln) {
+    const w = d.werte[k.art.id];
+    const da = typeof w === "number";
+    k.el.hidden = !da;
+    k.el.style.display = da ? "" : "none";
+    if (!da) { k.wert = null; continue; }
+    if (k.art.id === "laufzeit") { k.wert = w; k.seit = performance.now(); k.laeuft = d.live; uhr(); continue; }
+    if (w === k.wert) continue;
+    const mehr = k.wert === null ? 0 : w - k.wert;
+    // beim ersten Mal gleich hinschreiben, danach hochzählen
+    if (k.wert === null) { k.zeigt = w; k.lauf = (k.lauf || 0) + 1; k.el.querySelector(".wert").textContent = schreibe(k.art, w); }
+    else zaehleHin(k, w);
+    k.wert = w;
+    // Zuschauer schwanken ständig: nur bei echten Zugängen feiern
+    if (mehr > 0 && !/^(zuschauer|spitze|nachrichten|chatter)/.test(k.art.id)) {
+      k.el.classList.remove("hoch"); void k.el.offsetWidth; k.el.classList.add("hoch");
+      const plus = document.createElement("div");
+      plus.className = "plus";
+      plus.textContent = "+" + schreibe(k.art, mehr);
+      k.el.appendChild(plus);
+      setTimeout(() => plus.remove(), 1700);
+    }
+  }
+  if (!kacheln.some(k => k.el.classList.contains("dran") && !k.el.hidden)) weiter();
+}
+// Laufzeit läuft zwischen den Antworten selbst weiter
+function uhr() {
+  for (const k of kacheln) if (k.art.id === "laufzeit" && k.wert !== null)
+    k.el.querySelector(".wert").textContent = schreibe(k.art, k.wert + (k.laeuft ? (performance.now() - k.seit) / 1000 : 0));
+}
+setInterval(uhr, 1000);
+
+// Darstellung „einer nach dem anderen“
+let wechselTimer;
+function weiter() {
+  clearTimeout(wechselTimer);
+  const da = kacheln.filter(k => !k.el.hidden);
+  if (da.length) {
+    const i = da.findIndex(k => k.el.classList.contains("dran"));
+    const dran = da[(i + 1) % da.length];
+    if (da[i] !== dran) { kacheln.forEach(k => k.el.classList.remove("dran")); dran.el.classList.add("dran"); }
+  }
+  wechselTimer = setTimeout(weiter, Math.min(120, Math.max(2, Number(einst.wechsel) || 6)) * 1000);
+}
+
+/* ===================== Verbindung zum Streambot-Server ===================== */
+const statusEl = document.createElement("div");
+statusEl.style.cssText = "position:absolute;top:10px;left:10px;padding:6px 12px;background:#000c;color:#fff;font:16px monospace;border-radius:6px;white-space:pre";
+if (debug) document.body.appendChild(statusEl);
+function status(text) { statusEl.textContent = text; if (debug) console.log("[Zähler]", text); }
+
+// SHA-256 für die Passwort-Anmeldung (crypto.subtle fehlt in OBS über http://)
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+  return out;
+}
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = u => btoa(String.fromCharCode(...u));
+
+function verbinden() {
+  status("Verbinde mit " + CONFIG.streamerbot + " …");
+  const ws = new WebSocket(CONFIG.streamerbot);
+  let takt, abfragen = false;
+  const fragen = () => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ request: "GetZaehler", id: "areadox-zaehler" })); };
+  const los = () => {
+    if (abfragen) return;
+    abfragen = true;
+    status("Verbunden ✔");
+    fragen();
+    takt = setInterval(fragen, 5000);
+  };
+  // ohne Begrüßung vom Server (sehr alte Version) trotzdem anfangen
+  let warten;
+  ws.onopen = () => { warten = setTimeout(los, 1500); };
+  ws.onmessage = ev => {
+    let d;
+    try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.request === "Hello") {
+      clearTimeout(warten);
+      if (d.authentication) {
+        const secret = b64(sha256(utf8(PASSWORT + d.authentication.salt)));
+        ws.send(JSON.stringify({ request: "Authenticate", id: "areadox-zaehler-auth", authentication: b64(sha256(utf8(secret + d.authentication.challenge))) }));
+      } else los();
+      return;
+    }
+    if (d.id === "areadox-zaehler-auth") {
+      if (d.status === "ok") los();
+      else status("Passwort falsch – ?passwort=… angeben");
+      return;
+    }
+    if (d.id === "areadox-zaehler") {
+      if (d.werte) zeigen(d);
+      else status("Der Server kennt die Zähler noch nicht, bitte aktualisieren");
+    }
+  };
+  ws.onclose = () => { clearTimeout(warten); clearInterval(takt); status("Keine Verbindung ✘ – neuer Versuch in 3 s"); setTimeout(verbinden, 3000); };
+  ws.onerror = () => ws.close();
+}
+
+// Testmodus: Beispielzahlen, die sich ab und zu ändern
+function testlauf() {
+  const werte = Object.fromEntries(ARTEN.map(a => [a.id, a.demo]));
+  const los = () => zeigen({ live: true, waehrung: "EUR", werte: Object.assign({}, werte) });
+  los();
+  setInterval(() => {
+    const v = Math.round(Math.random() * 8 - 3);
+    werte.zuschauer += v; werte.zuschauerTwitch += v; werte.nachrichten += 6; werte.laufzeit += 3;
+    werte.spitze = Math.max(werte.spitze, werte.zuschauer);
+    const w = Math.random();
+    if (w < 0.35) { werte.follower++; werte.neueFollower++; }
+    else if (w < 0.6) { werte.subs++; werte.subsTwitch++; werte.subPunkte++; werte.neueSubs++; }
+    else if (w < 0.85) werte.bits += 100;
+    else werte.spenden += 5;
+    los();
+  }, 3000);
+}
+
+aufbauen();
+ladeEinstellungen().then(TEST ? testlauf : verbinden);
+setInterval(ladeEinstellungen, 5000);
+</script>
+</body>
+</html>

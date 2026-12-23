@@ -3,6 +3,7 @@
 mod config;
 mod credits;
 pub mod meldungen;
+pub mod zaehler;
 
 use anyhow::{Result, anyhow, bail};
 pub use config::*;
@@ -823,6 +824,7 @@ pub fn start(core: &CoreRef) -> Arc<Community> {
     });
     register_ops(core, &c);
     meldungen::start(core);
+    zaehler::start(core);
     c
 }
 

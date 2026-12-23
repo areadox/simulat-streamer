@@ -1,0 +1,16 @@
+{
+  "zaehler": [
+    { "id": "zuschauer", "an": true },
+    { "id": "follower", "an": true },
+    { "id": "subs", "an": true },
+    { "id": "neueFollower", "an": true },
+    { "id": "neueSubs", "an": true },
+    { "id": "bits", "an": true }
+  ],
+  "darstellung": "leiste",
+  "position": "unten-mitte",
+  "groesse": 100,
+  "farbe": "#00e5ff",
+  "hintergrund": true,
+  "wechsel": 6
+}

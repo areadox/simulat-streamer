@@ -287,6 +287,17 @@ const Wiki = (() => {
       <p>Wo die Bilder erscheinen, legst du im Tab <i>Overlays</i> unter „Alle Overlays zusammen“ fest. Einträge laufen nacheinander, damit sich nichts überlagert. <b>■ Alles stoppen</b> bricht sofort ab.</p>
       ${tipp('Hinter allem steckt die Action <i>Soundboard</i>. Sie reagiert auf Chatnachrichten und Einlösungen und liest ' + c('soundboard-overlay/soundboard.json') + '. Lass sie eingeschaltet.')}` },
 
+    { id: 'zaehler', gruppe: 'Overlays & Sounds', titel: 'Zähler', text: `
+      <p>Zahlen zum Stream als Overlay: Zuschauer, Follower, Subs, Bits, Spenden, Raids, Chatnachrichten, Laufzeit und mehr. Zuschauer und Subs werden über alle verbundenen Plattformen zusammengezählt, es gibt sie aber auch einzeln.</p>
+      <ol>
+        <li>Tab <i>Overlays</i> → bei <i>Zähler</i> auf <b>Installieren</b>.</li>
+        <li>Unter <b>Einstellungen</b> hakst du an, was zu sehen sein soll, änderst Reihenfolge und Beschriftung und wählst Leiste, Liste oder „Einer nach dem anderen“. In der Spalte <i>Jetzt</i> steht die aktuelle Zahl.</li>
+        <li>YouTube und Kick zählen mit, wenn sie im Tab <i>Multistream</i> verbunden sind.</li>
+      </ol>
+      <p>Zähler <i>seit Streamstart</i> beginnen bei jedem Stream bei 0. Die Zuschauerzahl kommt etwa alle 20 Sekunden neu, bei YouTube jede Minute. Kicks Follower gibt Kick nicht heraus.</p>
+      <p>Einzelne Zähler als eigene Browserquelle: an die Adresse ${c('&nur=subs')} anhängen (mehrere mit Komma, z. B. ${c('&nur=zuschauer,follower')}).</p>
+      ${tipp('Test-Ereignisse zählen mit. Danach in den Einstellungen auf <b>Zähler seit Streamstart auf 0</b> klicken.')}` },
+
     { id: 'roulette', gruppe: 'Overlays & Sounds', titel: 'Roulette', text: `
       <p>Ein oder mehrere Räder mit deinen eigenen Feldern. Das Rad erscheint im Stream, zählt herunter, dreht sich und zeigt groß an, welches Feld gezogen wurde.</p>
       <ol>
