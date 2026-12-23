@@ -439,7 +439,14 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
             }
         }
         "GetActiveViewers" => ok(&id, json!({ "count": 0, "viewers": [] })),
-        "GetCodeTriggers" => ok(&id, json!({ "count": 0, "triggers": [] })),
+        "GetCodeTriggers" => {
+            let l: Vec<Value> = core
+                .code_trigger()
+                .into_iter()
+                .map(|n| json!({ "name": n }))
+                .collect();
+            ok(&id, json!({ "count": l.len(), "triggers": l }))
+        }
         "ExecuteCodeTrigger" => {
             let name = req
                 .get("triggerName")
@@ -451,6 +458,7 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 .cloned()
                 .unwrap_or_default();
             args.insert("triggerName".into(), json!(name));
+            core.merke_code_trigger(name);
             core.bus
                 .publish(Event::new("Custom", "CodeTrigger", args).internal());
             ok(&id, json!({}))

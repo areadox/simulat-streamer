@@ -13,6 +13,7 @@ pub mod sbimport;
 pub mod sound;
 pub mod store;
 pub mod timers;
+pub mod tools;
 pub mod util;
 pub mod vars;
 
@@ -51,6 +52,20 @@ pub struct OpInfo {
     pub name: String,
     pub description: String,
 }
+
+/// Code-Trigger der eigenen Tools (Giveaway-Tool), damit sie im Editor gleich auswählbar sind
+pub const BEKANNTE_CODE_TRIGGER: &[&str] = &[
+    "giveaway_open",
+    "giveaway_join",
+    "giveaway_cancel",
+    "giveaway_draw",
+    "giveaway_winner",
+    "giveaway_claimed",
+    "giveaway_claim_expired",
+    "giveaway_redraw",
+    "giveaway_prize_expired",
+    "giveaway_reset",
+];
 
 pub struct Core {
     pub config: Config,
@@ -233,6 +248,34 @@ impl Core {
                 tokio::time::sleep(std::time::Duration::from_secs(24 * 3600)).await;
             }
         });
+    }
+
+    /// Name eines Code-Triggers merken (nur neue, die bekannten stehen schon in der Liste) (für die Auswahl im Editor), z. B. `giveaway_winner`.
+    pub fn merke_code_trigger(&self, name: &str) {
+        let name = name.trim();
+        if name.is_empty() || name.len() > 100 {
+            return;
+        }
+        let mut l: Vec<String> = self.store.setting("codeTrigger").unwrap_or_default();
+        if l.iter().any(|n| n == name) || BEKANNTE_CODE_TRIGGER.contains(&name) {
+            return;
+        }
+        l.push(name.to_string());
+        l.sort();
+        l.truncate(300);
+        let _ = self.store.set_setting("codeTrigger", &l);
+    }
+
+    /// Bisher gesehene Code-Trigger-Namen plus die bekannten der eigenen Tools
+    pub fn code_trigger(&self) -> Vec<String> {
+        let mut l: Vec<String> = self.store.setting("codeTrigger").unwrap_or_default();
+        for n in BEKANNTE_CODE_TRIGGER {
+            if !l.iter().any(|x| x == n) {
+                l.push(n.to_string());
+            }
+        }
+        l.sort();
+        l
     }
 
     /// Wie `CPH.WebsocketBroadcastJson`: schickt `General.Custom` an alle Abonnenten.

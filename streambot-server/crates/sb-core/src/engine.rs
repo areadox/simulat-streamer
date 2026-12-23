@@ -874,6 +874,16 @@ pub(crate) fn register_core_ops(core: &CoreRef) {
         |c, _| async move { Ok(json!(c.list_backups())) },
     );
     core.register_op(
+        "tools.liste",
+        "Eigene Streamer-Tools mit Downloads. {neu?}",
+        |c, p| async move { c.tools_liste(p["neu"].as_bool().unwrap_or(false)).await },
+    );
+    core.register_op(
+        "core.codeTriggers",
+        "Bekannte Code-Trigger-Namen (von Programmen wie dem Giveaway-Tool).",
+        |c, _p| async move { Ok(json!(c.code_trigger())) },
+    );
+    core.register_op(
         "core.broadcastJson",
         "JSON an WebSocket-Clients senden (General.Custom). {json}",
         |c, p| async move {
