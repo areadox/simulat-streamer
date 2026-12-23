@@ -508,3 +508,12 @@ textarea.meld-text { font-family: inherit; font-size: 14px; min-height: 0; }
 .mv-anhang { max-width: 100%; max-height: 320px; border-radius: 6px; margin-top: 6px; display: block; }
 .meld-bild .knoepfe { margin: 4px 0 0; align-items: center; }
 .meld-bild label.knopf { color: var(--text); margin: 0; }
+.tools-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; margin-top: 10px; }
+.tool-karte { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.tool-karte h3 { margin: 0; }
+.tool-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.tool-art { font-size: 12px; color: var(--muted, #8a93a6); white-space: nowrap; }
+.tool-karte p { margin: 0; }
+.tool-server { font-size: 13px; color: var(--accent); }
+.tool-karte .knoepfe { margin-top: auto; padding-top: 6px; }
+.tool-karte .knopf small { opacity: .75; }

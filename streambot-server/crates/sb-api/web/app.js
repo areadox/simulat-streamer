@@ -2289,6 +2289,26 @@ feld.ondrop = versuch(async e => {
   await hochladen(liste);
 });
 
+// ---------- Tools (Downloads) ----------
+const groesseText = b => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+async function ladeTools(neu) {
+  const box = $('#tools-liste');
+  if (!box.children.length) box.innerHTML = '<p class="hinweis">Lade …</p>';
+  const l = await op('tools.liste', { neu });
+  box.innerHTML = l.map(t => {
+    const r = t.release;
+    const dl = r && r.assets.length ? r.assets.map((a, i) => `<a class="knopf${i === 0 ? ' primaer' : ''}" href="${esc(a.url)}" rel="noopener">⬇ ${esc(a.name)} <small>(${groesseText(a.groesse)})</small></a>`).join('') : '';
+    return `<div class="tool-karte">
+      <div class="tool-kopf"><h3>${esc(t.name)}</h3><span class="tool-art">${esc(t.art || '')}</span></div>
+      <p>${esc(t.beschreibung || '')}</p>
+      ${t.server ? `<p class="tool-server">🔗 ${esc(t.server)}</p>` : ''}
+      ${r ? `<p class="hinweis">Version <b>${esc(r.tag)}</b>${r.datum ? ' vom ' + esc(datum(r.datum)) : ''}${r.vorabversion ? ' (Vorabversion)' : ''}</p>` : `<p class="hinweis">${esc(t.fehler || '')}</p>`}
+      <div class="knoepfe">${dl}<a class="knopf" href="${esc(r ? r.seite : t.github)}" target="_blank" rel="noopener">${r ? 'Was ist neu?' : 'Auf GitHub'}</a><a class="knopf" href="${esc(t.github)}" target="_blank" rel="noopener">Anleitung</a></div>
+    </div>`;
+  }).join('');
+}
+$('#tools-neu').onclick = versuch(() => ladeTools(true));
+
 // ---------- Server-Update (Admin) ----------
 let updateTimer = null;
 const zeitText = t => t ? new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
@@ -2799,7 +2819,7 @@ $('#gruppe-neu').onclick = versuch(async () => {
   aktuelleGruppe = r.name.trim(); ladeGruppen();
 });
 
-const laden = { overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
+const laden = { tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
 
 versuch(async () => { await ladeIch(); await ladeStatus(); })();
 startLog();

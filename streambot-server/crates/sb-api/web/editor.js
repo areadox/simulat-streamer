@@ -41,7 +41,7 @@ const ActionEditor = (() => {
   let befehle = [], timer = [], sounds = [];
 
   const neueId = () => uuid();
-  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive(Ende)?|discordBot\..*|meldungen\.(get|ziele|planen|geplantLoeschen|vorlage.*|verlaufLeeren)|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues))$/.test(o.name));
+  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive(Ende)?|discordBot\..*|meldungen\.(get|ziele|planen|geplantLoeschen|vorlage.*|verlaufLeeren)|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues|codeTriggers)|tools\..*)$/.test(o.name));
 
   // Verständliche Namen: aus der Beschreibung, ein paar von Hand
   const OP_NAMEN = {
@@ -134,7 +134,7 @@ const ActionEditor = (() => {
     ['Discord', { 'Discord.Message': 'Discord: Nachricht', 'Discord.MemberJoin': 'Discord: neues Mitglied', 'Discord.MemberLeave': 'Discord: Mitglied gegangen',
       'Discord.SlashCommand': 'Discord: Slash-Befehl' }],
     ['Multistream', { 'Multistream.Started': 'Multistream gestartet (OBS sendet)', 'Multistream.Stopped': 'Multistream beendet' }],
-    ['Sonstiges', { 'Custom.CodeTrigger': 'Code-Trigger (aus Skript oder Overlay)', 'General.Custom': 'JSON an Overlays gesendet', 'Twitch.*': 'alle Twitch-Ereignisse', 'Obs.*': 'alle OBS-Ereignisse' }],
+    ['Sonstiges', { 'Custom.CodeTrigger': 'Code-Trigger (aus Skript, Overlay oder Tool wie CyberGiveaway)', 'General.Custom': 'JSON an Overlays gesendet', 'Twitch.*': 'alle Twitch-Ereignisse', 'Obs.*': 'alle OBS-Ereignisse' }],
   ];
   const NAMEN = Object.assign({}, ...BEREICHE.map(([, l]) => l));
   const triggerName = typ => NAMEN[typ] ? `${['Command', 'Timer'].includes(typ.split('.')[0]) || NAMEN[typ].includes(':') ? '' : typ.split('.')[0].replace('Obs', 'OBS').replace('Custom', 'Eigen').replace('General', 'Allgemein') + ': '}${NAMEN[typ]}` : typ;
@@ -187,7 +187,7 @@ const ActionEditor = (() => {
     'Twitch.GiftSub': [['recipientUser', 'Beschenkter'], ['tier', 'Stufe', 'stufe'], ['anonymous', 'anonym', 'janein'], ...NUTZER],
     'Twitch.GiftBomb': [['gifts', 'Anzahl Geschenke'], ['tier', 'Stufe', 'stufe'], ['anonymous', 'anonym', 'janein'], ...NUTZER],
     'Obs.SceneChanged': [['sceneName', 'Szene', 'szenen']],
-    'Custom.CodeTrigger': [['triggerName', 'Name des Code-Triggers']],
+    'Custom.CodeTrigger': [['triggerName', 'Name des Code-Triggers', 'codetrigger'], ['user', 'Nutzer (Giveaway-Tool)'], ['prize', 'Preis (Giveaway-Tool)']],
     'StreamElements.Tip': [['tipAmount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],
     'Streamlabs.Donation': [['donationAmount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],
     'Kofi.Donation': [['donationAmount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],
@@ -220,7 +220,7 @@ const ActionEditor = (() => {
     if (f.art === 'muster') return 're:' + (f.wert || '');
     return f.wert || '';
   }
-  let belohnungen = null, szenen = null;   // werden beim ersten Bedarf geladen
+  let belohnungen = null, szenen = null, codeTrigger = null;   // werden beim ersten Bedarf geladen
   function wertListe(liste) {
     switch (liste) {
       case 'befehle': return befehle.map(c => [c.name, c.name]);
@@ -228,6 +228,7 @@ const ActionEditor = (() => {
       case 'belohnungen': return (belohnungen || []).map(r => [r.title, r.title]);
       case 'belohnungIds': return (belohnungen || []).map(r => [r.id, r.title]);
       case 'szenen': return (szenen || []).map(n => [n, n]);
+      case 'codetrigger': return (codeTrigger || []).map(n => [n, n]);
       case 'janein': return [['true', 'Ja'], ['false', 'Nein']];
       case 'rolle': return [['4', 'Du selbst'], ['3', 'Moderator'], ['2', 'VIP'], ['1', 'Zuschauer']];
       case 'stufe': return [['tier 1', 'Tier 1'], ['tier 2', 'Tier 2'], ['tier 3', 'Tier 3'], ['prime', 'Prime']];
@@ -236,6 +237,7 @@ const ActionEditor = (() => {
   }
   function listenLaden() {
     if (belohnungen === null) { belohnungen = []; op('twitch.rewards').then(r => { belohnungen = Array.isArray(r) ? r : []; if (!jsonModus && a) { sammleOhneFehler(); zeichne(); } }).catch(() => {}); }
+    if (codeTrigger === null) { codeTrigger = []; op('core.codeTriggers').then(r => { codeTrigger = Array.isArray(r) ? r : []; if (!jsonModus && a) { sammleOhneFehler(); zeichne(); } }).catch(() => {}); }
     if (szenen === null) {
       szenen = [];
       op('obs.request', { requestType: 'GetSceneList' }).then(r => {
