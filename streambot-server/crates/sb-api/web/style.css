@@ -327,6 +327,8 @@ button.leise { background: transparent; color: var(--muted); }
   position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0;
   transform-origin: 0 0; background: transparent; pointer-events: none;
 }
+dialog.ov-vorschau { width: min(1280px, 95vw, calc((92vh - 190px) * 16 / 9)); }
+.ov-vorschau .ov-buehne { cursor: default; box-sizing: border-box; }
 
 /* Kanalpunkte */
 .kp-bild { display: inline-flex; width: 40px; height: 40px; border-radius: 8px; align-items: center; justify-content: center; overflow: hidden; }

@@ -247,6 +247,7 @@ const Wiki = (() => {
       <ol class="wiki-schritte">
         <li>Tab <i>Overlays</i> → bei <i>Fertige Overlays</i> auf <b>Installieren</b> (Alert, Shoutout, Werbung, Sound). Die passenden Actions werden mit angelegt.</li>
         <li>Auf der Karte des Overlays unter <i>Für OBS</i> auf <b>Adresse kopieren</b> und sie in OBS als <b>Browserquelle</b> einfügen. Server, Port und dein Benutzer stehen schon drin.</li>
+        <li>Mit <b>Vorschau</b> daneben siehst du das Overlay mit Testdaten direkt im Browser, in OBS erscheint davon nichts.</li>
         <li>Mit <b>Einstellungen</b> öffnest du die Einstellseite des Overlays. Sie speichert direkt auf dem Server. Beim Shoutout trägst du dort deine bekannten Streamer mit Text und eigenem Sound (MP3) ein.</li>
         <li>Testen: <i>Übersicht → Test-Ereignis → Follow</i>.</li>
       </ol>
