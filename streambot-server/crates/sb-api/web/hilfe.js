@@ -286,6 +286,16 @@ const Wiki = (() => {
       <p>Wo die Bilder erscheinen, legst du im Tab <i>Overlays</i> unter „Alle Overlays zusammen“ fest. Einträge laufen nacheinander, damit sich nichts überlagert. <b>■ Alles stoppen</b> bricht sofort ab.</p>
       ${tipp('Hinter allem steckt die Action <i>Soundboard</i>. Sie reagiert auf Chatnachrichten und Einlösungen und liest ' + c('soundboard-overlay/soundboard.json') + '. Lass sie eingeschaltet.')}` },
 
+    { id: 'roulette', gruppe: 'Overlays & Sounds', titel: 'Roulette', text: `
+      <p>Ein Rad mit deinen eigenen Feldern. Es erscheint im Stream, zählt herunter, dreht sich und zeigt groß an, welches Feld gezogen wurde.</p>
+      <ol>
+        <li>Tab <i>Overlays</i> → bei <i>Roulette</i> auf <b>Installieren</b>. Wer „Alle Overlays zusammen“ nutzt, hat es damit schon in OBS.</li>
+        <li>Unter <b>Einstellungen</b> trägst du die Felder ein: Text, Farbe, Größe und auf Wunsch eine Action, die läuft, wenn das Feld gezogen wird. Ein Feld mit Größe 2 ist doppelt so breit und kommt doppelt so oft.</li>
+        <li>Starten: Chatbefehl ${c('!roulette')} (anfangs nur für Mods, änderbar im Tab <i>Befehle</i>), eine <b>Kanalpunkte-Belohnung</b>, <b>automatisch</b> alle paar Minuten oder der Knopf <b>Speichern und jetzt drehen</b>.</li>
+      </ol>
+      <p>In der Action des Feldes stehen ${c('%feld%')}, ${c('%feldNummer%')} und bei Befehl oder Belohnung ${c('%user%')} bereit.</p>
+      ${tipp('Mehrere Starts laufen nacheinander. <b>▶ In OBS testen</b> dreht nur das Rad, ohne Chatnachricht und ohne Action.')}` },
+
     { id: 'subathon', gruppe: 'Overlays & Sounds', titel: 'Subathon', text: `
       <p>Der Subathon-Timer aus dem Subathon-Tool läuft direkt im Server, ganz ohne das Windows-Programm.</p>
       <ol>

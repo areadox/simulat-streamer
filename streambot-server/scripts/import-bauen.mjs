@@ -65,11 +65,24 @@ const data = {
       triggers: [{ id: '22222222-0000-4000-8000-000000000080', type: 'Twitch.FirstWord' }],
       subActions: script('000000000008', 'vip-begruessung.js'),
     },
+    {
+      id: '11111111-0000-4000-8000-000000000009', name: 'Roulette', group: 'areadox', enabled: true, queue: 'Roulette',
+      triggers: [
+        { id: '22222222-0000-4000-8000-000000000090', type: 'Command.Triggered', filter: { commandName: 'Roulette' } },
+        { id: '22222222-0000-4000-8000-000000000091', type: 'Timer.Elapsed', filter: { timerName: 'Roulette' } },
+        { id: '22222222-0000-4000-8000-000000000092', type: 'Twitch.RewardRedemption' },
+      ],
+      subActions: script('000000000009', 'roulette.js'),
+    },
   ],
   commands: [
     {
       id: '33333333-0000-4000-8000-000000000001', name: 'Shoutout', enabled: true, commands: ['!so', '!shoutout'],
       mode: 'startsWith', permission: 'moderator', globalCooldown: 5, userCooldown: 0,
+    },
+    {
+      id: '33333333-0000-4000-8000-000000000002', name: 'Roulette', enabled: true, commands: ['!roulette'],
+      mode: 'startsWith', permission: 'moderator', globalCooldown: 30, userCooldown: 0,
     },
   ],
   timers: [],

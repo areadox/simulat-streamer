@@ -1,0 +1,21 @@
+{
+  "titel": "Roulette",
+  "felder": [
+    { "text": "10 Liegestütze", "farbe": "#b026ff", "gewicht": 1, "action": "" },
+    { "text": "Nochmal drehen", "farbe": "#00b8d4", "gewicht": 1, "action": "Roulette" },
+    { "text": "Nur flüstern", "farbe": "#ff2d78", "gewicht": 1, "action": "" },
+    { "text": "Glück gehabt", "farbe": "#1fa35c", "gewicht": 1, "action": "" },
+    { "text": "Chat wählt das Spiel", "farbe": "#ff9f1c", "gewicht": 1, "action": "" },
+    { "text": "Glas Wasser", "farbe": "#2f6bff", "gewicht": 1, "action": "" },
+    { "text": "Witz erzählen", "farbe": "#d62828", "gewicht": 1, "action": "" },
+    { "text": "Niete", "farbe": "#3a3350", "gewicht": 1, "action": "" }
+  ],
+  "vorlauf": 5,
+  "drehdauer": 8,
+  "anzeigedauer": 8,
+  "chat": "🎡 Das Rad hat entschieden: {feld}",
+  "rewardId": "",
+  "rewardTitle": "",
+  "lautstaerke": 0.5,
+  "farbe": "#ffd34d"
+}

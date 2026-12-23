@@ -260,6 +260,13 @@ button.leise { background: transparent; color: var(--muted); }
 .vip-form label:not(.check) { display: flex; flex-direction: column; gap: 4px; }
 .vip-form .vip-voll { grid-column: 1 / -1; }
 .vip-form input[type=color] { height: 36px; padding: 2px; }
+@media (max-width: 600px) { .vip-form { grid-template-columns: minmax(0, 1fr); } }
+.rl-felder input:not([type=color]), .rl-felder select { width: 100%; box-sizing: border-box; }
+.rl-felder td:nth-child(1) { min-width: 180px; }
+.rl-felder td:nth-child(2) input { width: 44px; height: 34px; padding: 2px; }
+.rl-felder td:nth-child(3) { width: 80px; min-width: 80px; }
+.rl-felder td:nth-child(4) { white-space: nowrap; }
+.rl-felder td:nth-child(5) { min-width: 150px; }
 .vip-sound-form { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 10px 0; }
 .vip-sound-form label { display: flex; flex-direction: column; gap: 4px; }
 .so-anzeige { display: grid; grid-template-columns: 2fr 2fr 1fr 1fr; gap: 10px; align-items: start; padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }

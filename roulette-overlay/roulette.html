@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Roulette (Streambot-Server)</title>
+<!--
+  Roulette-Rad für OBS (Browserquelle): dreht sich nach einem Countdown und zeigt groß an,
+  welches Feld gezogen wurde. Das Feld zieht die Action „Roulette“ auf dem Server.
+  Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+  Anleitung und URL-Parameter: README.md
+-->
+<style>
+  :root { --gold: #ffd34d; --lila: #b026ff; --dunkel: rgba(14, 10, 24, 0.94); }
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", "Inter", Arial, sans-serif; color: #fff; }
+  #buehne { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #spiel {
+    display: flex; flex-direction: column; align-items: center; width: 900px;
+    opacity: 0; transform: scale(.7); transition: opacity .45s ease, transform .6s cubic-bezier(.2,1.4,.4,1);
+  }
+  #spiel.da { opacity: 1; transform: none; }
+  #spiel.weg { display: none; }
+  #titel {
+    padding: 8px 34px; margin-bottom: 48px; border: 2px solid var(--gold); border-radius: 40px; background: var(--dunkel);
+    font-size: 30px; font-weight: 800; letter-spacing: 5px; text-transform: uppercase; color: var(--gold);
+    max-width: 800px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: 0 0 22px color-mix(in srgb, var(--gold) 45%, transparent);
+  }
+  #titel:empty { visibility: hidden; }
+  #radrahmen { position: relative; width: 640px; height: 640px; }
+  #radrahmen::before {
+    content: ""; position: absolute; inset: -14px; border-radius: 50%;
+    background: conic-gradient(var(--gold), var(--lila), var(--gold), var(--lila), var(--gold));
+    box-shadow: 0 0 45px color-mix(in srgb, var(--gold) 50%, transparent);
+  }
+  #rad { position: absolute; inset: 0; width: 640px; height: 640px; will-change: transform; }
+  .birne { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #fff; opacity: .35; }
+  .birne.an { opacity: 1; box-shadow: 0 0 10px #fff; }
+  #zeiger {
+    position: absolute; left: 50%; top: -40px; width: 56px; height: 74px; margin-left: -28px; transform-origin: 50% 18px;
+    background: linear-gradient(180deg, #fff, var(--gold)); clip-path: polygon(50% 100%, 0 26%, 14% 4%, 86% 4%, 100% 26%);
+  }
+  #zeigerschatten { position: absolute; inset: 0; filter: drop-shadow(0 4px 7px #000b); pointer-events: none; }
+  #nabe {
+    position: absolute; left: 50%; top: 50%; width: 136px; height: 136px; margin: -68px; box-sizing: border-box;
+    border: 5px solid var(--gold); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a2b58, #0e0a18 75%);
+    display: flex; align-items: center; justify-content: center; font-size: 66px; font-weight: 900;
+    font-variant-numeric: tabular-nums; box-shadow: 0 0 24px #000a;
+  }
+  #ergebnis {
+    position: relative; box-sizing: border-box; min-width: 520px; max-width: 900px; min-height: 128px; margin-top: -54px; padding: 16px 44px 20px;
+    border: 3px solid var(--gold); border-radius: 22px; background: var(--dunkel); text-align: center;
+    box-shadow: 0 0 34px color-mix(in srgb, var(--gold) 55%, transparent);
+    opacity: 0; transform: translateY(40px) scale(.8);
+  }
+  #ergebnis.da { opacity: 1; transform: none; transition: opacity .25s ease, transform .55s cubic-bezier(.2,1.7,.4,1); }
+  #ergebnis .klein { font-size: 19px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); }
+  #ergebnis .gross { font-size: 56px; font-weight: 900; line-height: 1.12; overflow-wrap: anywhere; text-shadow: 0 0 18px var(--feld, var(--gold)); }
+  #ergebnis .gross.lang { font-size: 38px; }
+</style>
+</head>
+<body>
+<div id="buehne"><div id="spiel" class="weg">
+  <div id="titel"></div>
+  <div id="radrahmen">
+    <canvas id="rad" width="1280" height="1280"></canvas>
+    <div id="nabe"></div>
+    <div id="zeigerschatten"><div id="zeiger"></div></div>
+  </div>
+  <div id="ergebnis"><div class="klein"></div><div class="gross"></div></div>
+</div></div>
+
+<script>
+const CONFIG = { streamerbot: "ws://127.0.0.1:8080/" };
+const p = new URLSearchParams(location.search);
+if (p.get("host") || p.get("port") || p.get("endpoint"))
+  CONFIG.streamerbot = "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + (p.get("endpoint") || "/");
+if (p.get("sb")) CONFIG.streamerbot = p.get("sb");
+const PASSWORT = p.get("passwort") || p.get("password") || "";
+const debug = p.get("debug");
+const $ = id => document.getElementById(id);
+const warte = ms => new Promise(r => setTimeout(r, ms));
+const FARBEN = ["#b026ff", "#00b8d4", "#ff2d78", "#1fa35c", "#ff9f1c", "#2f6bff", "#d62828", "#3a3350"];
+const istFarbe = f => /^#[0-9a-f]{6}$/i.test(f || "");
+
+/* ====================== Ton (im Browser erzeugt, keine Dateien) ====================== */
+let ton = null, lautstaerke = 0.5;
+function pieps(freq, dauer, laut, art = "triangle", spaeter = 0) {
+  if (p.get("sound") === "0" || !lautstaerke) return;
+  try {
+    ton = ton || new AudioContext();
+    if (ton.state === "suspended") { ton.resume(); return; }
+    const t = ton.currentTime + spaeter, o = ton.createOscillator(), g = ton.createGain();
+    o.type = art; o.frequency.value = freq;
+    g.gain.setValueAtTime(laut * lautstaerke, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    o.connect(g).connect(ton.destination);
+    o.start(t); o.stop(t + dauer);
+  } catch { /* ohne Ton weiter */ }
+}
+const tick = () => pieps(1300, 0.035, 0.35, "square");
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => pieps(f, i === 3 ? 0.9 : 0.25, 0.5, "triangle", i * 0.13));
+
+/* ============================ Rad ============================ */
+const birnen = [];
+for (let i = 0; i < 32; i++) {
+  const b = document.createElement("div");
+  b.className = "birne";
+  b.style.transform = `rotate(${i * 360 / 32}deg) translateY(-327px)`;
+  $("radrahmen").insertBefore(b, $("nabe"));
+  birnen.push(b);
+}
+const lichter = n => birnen.forEach((b, i) => b.classList.toggle("an", n < 0 || (i + n) % 4 === 0));
+
+// Winkel in Grad, im Uhrzeigersinn ab oben; Feldgröße nach Gewicht
+function aufteilen(felder) {
+  const summe = felder.reduce((s, f) => s + (Number(f.gewicht) || 1), 0);
+  let w = 0;
+  return felder.map((f, i) => {
+    const von = w, breit = (Number(f.gewicht) || 1) / summe * 360;
+    w += breit;
+    return { text: String(f.text || ""), von, breit, farbe: istFarbe(f.farbe) ? f.farbe : FARBEN[i % FARBEN.length] };
+  });
+}
+const hell = f => {
+  const n = parseInt(f.slice(1), 16);
+  return (n >> 16) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114 > 165;
+};
+function zeichneRad(teile, sieger = -1) {
+  const c = $("rad").getContext("2d"), R = 640;
+  const bogen = g => (g - 90) * Math.PI / 180;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, 1280, 1280);
+  c.translate(R, R);
+  teile.forEach((t, i) => {
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R - 26, bogen(t.von), bogen(t.von + t.breit)); c.closePath();
+    c.fillStyle = t.farbe; c.fill();
+    const g = c.createRadialGradient(0, 0, 120, 0, 0, R);
+    g.addColorStop(0, "rgba(0,0,0,.45)"); g.addColorStop(.6, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(255,255,255,.16)");
+    c.fillStyle = g; c.fill();
+    if (sieger >= 0 && sieger !== i) { c.fillStyle = "rgba(8,5,16,.68)"; c.fill(); }
+    c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.75)"; c.stroke();
+    // Beschriftung vom Rand zur Mitte, so groß wie sie ins Feld passt
+    const platz = R - 26 - 36 - 160;
+    const hoch = 2 * 330 * Math.tan(Math.min(t.breit, 90) / 2 * Math.PI / 180) * 0.8;
+    let gr = Math.max(18, Math.min(62, hoch)), text = t.text;
+    const schrift = () => { c.font = `800 ${gr}px "Segoe UI", Inter, Arial, sans-serif`; };
+    schrift();
+    while (gr > 26 && c.measureText(text).width > platz) { gr -= 2; schrift(); }
+    if (c.measureText(text).width > platz) {
+      while (text.length > 1 && c.measureText(text + "…").width > platz) text = text.slice(0, -1);
+      text = text.trimEnd() + "…";
+    }
+    c.save();
+    c.rotate(bogen(t.von + t.breit / 2));
+    c.textAlign = "right"; c.textBaseline = "middle";
+    const dunkel = hell(t.farbe) && (sieger < 0 || sieger === i);
+    c.fillStyle = dunkel ? "#140d22" : "#fff";
+    c.shadowColor = dunkel ? "transparent" : "rgba(0,0,0,.7)"; c.shadowBlur = 8;
+    c.fillText(text, R - 26 - 36, 0);
+    c.restore();
+  });
+}
+
+let winkel = 0;
+function drehen(teile, d) {
+  const t = teile[d.nummer], dauer = d.drehdauer * 1000;
+  const ziel = -(t.von + t.breit * d.ort);
+  const start = winkel % 360;
+  // immer vorwärts, etwa eine halbe Umdrehung pro Sekunde
+  let ende = ziel + 360 * Math.max(3, Math.round(d.drehdauer * 0.75));
+  while (ende - start < 720) ende += 360;
+  const unterZeiger = w => { const x = ((-w % 360) + 360) % 360; return teile.findIndex(f => x >= f.von && x < f.von + f.breit); };
+  return new Promise(fertig => {
+    const t0 = performance.now();
+    let feld = unterZeiger(start), kick = 0, letzterTick = 0;
+    const bild = jetzt => {
+      const x = Math.min(1, Math.max(0, (jetzt - t0) / dauer));
+      winkel = start + (ende - start) * (1 - Math.pow(1 - x, 3.4));
+      $("rad").style.transform = `rotate(${winkel}deg)`;
+      const f = unterZeiger(winkel);
+      if (f !== feld) {
+        feld = f; kick = 1;
+        if (jetzt - letzterTick > 45) { tick(); letzterTick = jetzt; }
+      }
+      kick *= 0.86;
+      $("zeiger").style.transform = `rotate(${-20 * kick}deg)`;
+      lichter(Math.floor((jetzt - t0) / 110));
+      x < 1 ? requestAnimationFrame(bild) : fertig();
+    };
+    requestAnimationFrame(bild);
+  });
+}
+
+/* ====================== Ablauf ====================== */
+const warteschlange = [];
+let laeuft = false;
+function einreihen(d) {
+  if (!Array.isArray(d.felder) || d.felder.length < 2 || !d.felder[d.nummer]) return;
+  warteschlange.push(d);
+  if (!laeuft) naechste();
+}
+
+async function naechste() {
+  const d = warteschlange.shift();
+  if (!d) { laeuft = false; return; }
+  laeuft = true;
+  const teile = aufteilen(d.felder), sieger = teile[d.nummer];
+  document.documentElement.style.setProperty("--gold", istFarbe(d.farbe) ? d.farbe : "#ffd34d");
+  lautstaerke = Math.min(1, Math.max(0, Number(d.lautstaerke ?? 0.5)));
+  $("titel").textContent = d.titel || "";
+  $("nabe").textContent = "";
+  $("ergebnis").classList.remove("da");
+  lichter(0);
+  zeichneRad(teile);
+  $("rad").style.transform = `rotate(${winkel}deg)`;
+  const spiel = $("spiel");
+  spiel.classList.remove("weg");
+  void spiel.offsetWidth;
+  spiel.classList.add("da");
+
+  // Countdown in der Mitte, dann drehen
+  const los = Date.now() + d.vorlauf * 1000;
+  for (let s = Math.ceil(d.vorlauf); s > 0; s--) {
+    const rest = los - Date.now() - (s - 1) * 1000;
+    if (rest <= 0) continue;
+    $("nabe").textContent = s;
+    pieps(s === 1 ? 880 : 660, 0.12, 0.3);
+    await warte(rest);
+  }
+  $("nabe").textContent = "";
+  await drehen(teile, d);
+
+  zeichneRad(teile, d.nummer);
+  lichter(-1);
+  fanfare();
+  const e = $("ergebnis");
+  e.style.setProperty("--feld", sieger.farbe);
+  e.querySelector(".klein").textContent = d.name ? "Gezogen für " + d.name : "Gezogen";
+  e.querySelector(".gross").textContent = sieger.text;
+  e.querySelector(".gross").classList.toggle("lang", sieger.text.length > 26);
+  e.classList.add("da");
+  if (d.bleibt) return;   // Vorschau: Ergebnis stehen lassen
+  await warte(d.anzeigedauer * 1000);
+  spiel.classList.remove("da");
+  await warte(600);
+  spiel.classList.add("weg");
+  naechste();
+}
+
+/* ===================== Verbindung zum Streambot-Server ===================== */
+const statusEl = document.createElement("div");
+statusEl.style.cssText = "position:absolute;top:10px;left:10px;padding:6px 12px;background:#000c;color:#fff;font:16px monospace;border-radius:6px;white-space:pre";
+if (debug) document.body.appendChild(statusEl);
+function status(text) { statusEl.textContent = text; if (debug) console.log("[Roulette]", text); }
+
+function findeRunde(d) {
+  if (!d || typeof d !== "object") return null;
+  if (d.areadox === "roulette") return d;
+  let inhalt = d.data;
+  if (typeof inhalt === "string") { try { inhalt = JSON.parse(inhalt); } catch { return null; } }
+  return inhalt && inhalt.areadox === "roulette" ? inhalt : null;
+}
+
+// SHA-256 für die Passwort-Anmeldung (crypto.subtle fehlt in OBS über http://)
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+  return out;
+}
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = u => btoa(String.fromCharCode(...u));
+
+function verbinden() {
+  status("Verbinde mit " + CONFIG.streamerbot + " …");
+  const ws = new WebSocket(CONFIG.streamerbot);
+  let abonniert = false;
+  const abonnieren = () => {
+    if (abonniert || ws.readyState !== WebSocket.OPEN) return;
+    abonniert = true;
+    ws.send(JSON.stringify({ request: "Subscribe", id: "areadox-roulette-sub", events: { General: ["Custom"] } }));
+    status("Verbunden ✔ – warte auf die nächste Runde");
+  };
+  ws.onopen = () => setTimeout(abonnieren, 1500);
+  ws.onmessage = ev => {
+    let d;
+    try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.request === "Hello") {
+      if (d.authentication) {
+        abonniert = true;
+        const secret = b64(sha256(utf8(PASSWORT + d.authentication.salt)));
+        ws.send(JSON.stringify({ request: "Authenticate", id: "areadox-roulette-auth", authentication: b64(sha256(utf8(secret + d.authentication.challenge))) }));
+      } else abonnieren();
+      return;
+    }
+    if (d.id === "areadox-roulette-auth") {
+      if (d.status === "ok") { abonniert = false; abonnieren(); }
+      else status("Passwort falsch – ?passwort=… angeben");
+      return;
+    }
+    const v = findeRunde(d);
+    if (v) v.test ? testlauf(false) : einreihen(v);
+  };
+  ws.onclose = () => { status("Keine Verbindung ✘ – neuer Versuch in 3 s"); setTimeout(verbinden, 3000); };
+  ws.onerror = () => ws.close();
+}
+
+// Test mit den eigenen Feldern, ohne Action und Chatnachricht
+async function testlauf(bleibt) {
+  let e = {};
+  try { const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" }); if (r.ok) e = await r.json(); } catch { /* Beispielfelder */ }
+  let felder = (e.felder || []).filter(f => f && String(f.text || "").trim());
+  if (felder.length < 2) felder = ["Rot", "Schwarz", "Blau", "Grün", "Gold", "Niete"].map(text => ({ text }));
+  einreihen({
+    felder, nummer: Math.floor(Math.random() * felder.length), ort: 0.5, vorlauf: bleibt ? 0 : 3, drehdauer: bleibt ? 4 : Number(e.drehdauer) || 8,
+    anzeigedauer: Number(e.anzeigedauer) || 8, titel: e.titel ?? "Roulette", farbe: e.farbe, lautstaerke: e.lautstaerke ?? 0.5, name: "", bleibt,
+  });
+}
+
+verbinden();
+// Testmodus: roulette.html?test=1
+if (p.get("test")) testlauf(true);
+</script>
+</body>
+</html>
