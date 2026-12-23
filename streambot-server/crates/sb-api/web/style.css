@@ -497,6 +497,25 @@ main { max-width: 1840px; margin: 0 auto; }
 .ab-ende { margin-top: 10px; border-top: 1px solid #333; padding-top: 10px; }
 
 .update-liste { margin: 4px 0 10px; padding-left: 20px; max-height: 240px; overflow: auto; }
+.up-box { max-width: 860px; }
+.up-karte { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 14px 16px; margin: 4px 0 14px; }
+.up-karte.ok { border-left-color: var(--ok); color: inherit; }
+.up-karte.fehler { border-left-color: var(--err); color: inherit; }
+.up-karte p { margin: 8px 0 4px; overflow-wrap: anywhere; }
+.up-kopf { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.up-titel { font-size: 16px; }
+.up-karte.ok .up-titel { color: var(--ok); } .up-karte.fehler .up-titel { color: var(--err); }
+.up-balken { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; margin: 12px 0; }
+.up-balken i { display: block; width: 35%; height: 100%; border-radius: 3px; background: var(--accent); animation: up-lauf 1.6s ease-in-out infinite alternate; }
+@keyframes up-lauf { from { transform: translateX(-20%); } to { transform: translateX(205%); } }
+.up-schritte { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.up-schritte li { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: center; }
+.up-schritte li.offen { color: var(--muted); }
+.up-zeichen { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.fertig > .up-zeichen { background: var(--ok); border-color: var(--ok); color: #001; }
+.fehler > .up-zeichen { background: var(--err); border-color: var(--err); color: #001; }
+.laeuft > .up-zeichen { border-color: var(--accent); border-top-color: transparent; animation: up-dreh 1s linear infinite; }
+@keyframes up-dreh { to { transform: rotate(360deg); } }
 .update-log { max-height: 320px; overflow: auto; background: var(--panel); padding: 10px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; }
 
 .meld-raster { display: grid; grid-template-columns: minmax(0, 620px) minmax(0, 1fr); gap: 24px; align-items: start; }

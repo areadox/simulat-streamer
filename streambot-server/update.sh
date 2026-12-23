@@ -32,6 +32,46 @@ DIENST_VERSION=1
 j() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/ /g' | tr -d '\r\n'; }
 jetzt() { date -Iseconds; }
 
+# Ausgabe: im Terminal kurz mit Haken und Laufzeit, sonst (Weboberfläche) mit „==>“-Überschriften.
+SCHOEN=""; [ -t 1 ] && SCHOEN=1
+F_OK=""; F_ERR=""; F_AKZ=""; F_GRAU=""; F_FETT=""; F_AUS=""
+if [ -n "$SCHOEN" ] && [ -z "${NO_COLOR:-}" ]; then
+  F_OK=$'\e[32m'; F_ERR=$'\e[31m'; F_AKZ=$'\e[36m'; F_GRAU=$'\e[90m'; F_FETT=$'\e[1m'; F_AUS=$'\e[0m'
+fi
+dauer() { if [ "$1" -lt 60 ]; then echo "$1 s"; else printf '%d min %02d s' $(($1 / 60)) $(($1 % 60)); fi; }
+
+# schritt "Text" befehl …: im Terminal läuft der Befehl still mit Laufzeitanzeige, seine Ausgabe
+# landet in data/update/terminal.log; bei einem Fehler werden die letzten Zeilen gezeigt.
+schritt() {
+  local text="$1"; shift
+  if [ -z "$SCHOEN" ]; then
+    echo "==> $text …"
+    "$@"
+    return
+  fi
+  local log="$UPD/terminal.log" start=$SECONDS pid n=0 code=0 mehr zeichen=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+  mkdir -p "$UPD"
+  "$@" > "$log" 2>&1 &
+  pid=$!
+  trap 'kill "$pid" 2>/dev/null || true; printf "\n"; exit 130' INT TERM
+  while kill -0 "$pid" 2>/dev/null; do
+    mehr="$(grep -c ' Compiling ' "$log" || true)"
+    [ "$mehr" = 0 ] && mehr="" || mehr=", $mehr Pakete übersetzt"
+    printf '\r\e[K  %s%s%s %s %s%s%s%s' "$F_AKZ" "${zeichen[n % 10]}" "$F_AUS" "$text" "$F_GRAU" "$(dauer $((SECONDS - start)))" "$mehr" "$F_AUS"
+    n=$((n + 1)); sleep 0.2
+  done
+  wait "$pid" || code=$?
+  trap - INT TERM
+  if [ "$code" = 0 ]; then
+    printf '\r\e[K  %s✓%s %s %s%s%s\n' "$F_OK" "$F_AUS" "$text" "$F_GRAU" "$(dauer $((SECONDS - start)))" "$F_AUS"
+  else
+    printf '\r\e[K  %s✕ %s%s\n\n' "$F_ERR" "$text" "$F_AUS"
+    tail -n 20 "$log" | sed 's/^/    /'
+    printf '\n  Ganzes Protokoll: %s\n' "$log"
+  fi
+  return "$code"
+}
+
 # data/update/stand.json schreiben: aktueller Stand, neue Commits, letztes Update
 stand_schreiben() {
   local zustand="$1" meldung="$2" vorher="${3:-}" nachher="${4:-}"
@@ -44,8 +84,8 @@ stand_schreiben() {
   done < <(git log --format='%h %s' 'HEAD..@{u}' 2>/dev/null | head -50)
   # letztes Update aus der Weboberfläche steht in einer eigenen Datei
   if [ "$zustand" != "-" ]; then
-    printf '{"zustand":"%s","meldung":"%s","vorher":"%s","nachher":"%s","zeit":"%s"}' \
-      "$zustand" "$(j "$meldung")" "$vorher" "$nachher" "$(jetzt)" > "$UPD/letztes.json"
+    printf '{"zustand":"%s","meldung":"%s","vorher":"%s","nachher":"%s","zeit":"%s","dauer":%s}' \
+      "$zustand" "$(j "$meldung")" "$vorher" "$nachher" "$(jetzt)" "$SECONDS" > "$UPD/letztes.json"
   fi
   local update="null"
   [ -s "$UPD/letztes.json" ] && update="$(cat "$UPD/letztes.json")"
@@ -97,25 +137,35 @@ ExecStart=$ORDNER/update.sh --dienst
 
 # eigentliches Update; $1 = --immer
 aktualisieren() {
-  echo "==> Neuen Stand holen …"
+  [ -z "$SCHOEN" ] || printf '\n%sStreambot-Server aktualisieren%s\n\n' "$F_FETT" "$F_AUS"
   VORHER="$(git rev-parse --short HEAD)"
-  git pull --ff-only || return 1
+  schritt "Neuen Stand holen" git pull -q --ff-only || return 1
   NACHHER="$(git rev-parse --short HEAD)"
 
   if [ "$VORHER" = "$NACHHER" ] && [ "${1:-}" != "--immer" ]; then
-    echo "==> Schon aktuell ($NACHHER). Mit „update --immer“ trotzdem neu bauen."
+    if [ -n "$SCHOEN" ]; then
+      printf '\n%s✓ Schon aktuell%s %s(%s)%s\n  Trotzdem neu bauen: update --immer\n\n' "$F_OK" "$F_AUS" "$F_GRAU" "$NACHHER" "$F_AUS"
+    else
+      echo "==> Schon aktuell ($NACHHER). Mit „update --immer“ trotzdem neu bauen."
+    fi
     return 0
   fi
 
-  echo "==> Neu bauen und starten (dauert ein paar Minuten) …"
-  docker compose up -d --build || return 1
+  schritt "Neu bauen und starten" docker compose up -d --build || return 1
+  schritt "Alte Images aufräumen" docker image prune -f || true
 
-  echo "==> Alte Images aufräumen …"
-  docker image prune -f >/dev/null || true
-
-  echo "==> Fertig: $VORHER → $NACHHER"
-  git log --oneline "$VORHER..$NACHHER" 2>/dev/null | sed 's/^/    /' | head -20
-  echo "Installierte Overlays bekommen ihre neuen Dateien automatisch beim Start."
+  if [ -n "$SCHOEN" ]; then
+    printf '\n%s✓ Update fertig%s %s%s → %s, %s%s\n' "$F_OK" "$F_AUS" "$F_GRAU" "$VORHER" "$NACHHER" "$(dauer "$SECONDS")" "$F_AUS"
+    if [ "$VORHER" != "$NACHHER" ]; then
+      printf '\n%sNeu dabei:%s\n' "$F_FETT" "$F_AUS"
+      git --no-pager log --no-merges --format='  • %s' -20 "$VORHER..$NACHHER" 2>/dev/null || true
+    fi
+    printf '\n%sInstallierte Overlays bekommen ihre neuen Dateien automatisch beim Start.%s\n\n' "$F_GRAU" "$F_AUS"
+  else
+    echo "==> Fertig: $VORHER → $NACHHER"
+    git --no-pager log --format='    %h %s' -20 "$VORHER..$NACHHER" 2>/dev/null || true
+    echo "Installierte Overlays bekommen ihre neuen Dateien automatisch beim Start."
+  fi
 }
 
 case "${1:-}" in

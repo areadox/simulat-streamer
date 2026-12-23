@@ -457,7 +457,7 @@ const Wiki = (() => {
         <li><b>Alles sichern:</b> den Ordner ${c('streambot-server/data/')} auf der VM kopieren. Darin liegen Datenbanken, Overlays und Sounds aller Benutzer.</li>
       </ul>
       <h3>Update</h3>
-      ${block('cd ~/streamer-hilfen && git pull\ncd streambot-server && docker compose up -d --build')}
+      <p>Als Admin im Tab <i>Benutzer & Update</i> auf <b>Jetzt updaten</b> klicken. Du siehst dort die einzelnen Schritte und danach, was neu dabei ist. Auf der VM geht dasselbe mit dem Befehl ${c('update')}.</p>
       <p>Daten und Einstellungen bleiben dabei erhalten.</p>` },
 
     { id: 'umstieg', gruppe: 'Server', titel: 'Von Streamer.bot umsteigen', text: () => `
