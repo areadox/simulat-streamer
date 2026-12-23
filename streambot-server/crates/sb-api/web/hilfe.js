@@ -291,7 +291,7 @@ const Wiki = (() => {
       <p>Ein oder mehrere Räder mit deinen eigenen Feldern. Das Rad erscheint im Stream, zählt herunter, dreht sich und zeigt groß an, welches Feld gezogen wurde.</p>
       <ol>
         <li>Tab <i>Overlays</i> → bei <i>Roulette</i> auf <b>Installieren</b>. Wer „Alle Overlays zusammen“ nutzt, hat es damit schon in OBS.</li>
-        <li>Unter <b>Einstellungen</b> trägst du die Felder ein: Text, Farbe, Größe und auf Wunsch eine Action, die läuft, wenn das Feld gezogen wird. Ein Feld mit Größe 2 ist doppelt so breit und kommt doppelt so oft.</li>
+        <li>Unter <b>Einstellungen</b> trägst du die Felder ein: Text, Bild, Farbe und auf Wunsch eine Action, die läuft, wenn das Feld gezogen wird. <b>Größe</b> macht ein Feld breiter, <b>Anzahl</b> setzt es mehrfach auf das Rad. Beides erhöht die Chance, sie steht daneben.</li>
         <li>Starten: Chatbefehl ${c('!roulette')} (anfangs nur für Mods, änderbar im Tab <i>Befehle</i>), eine <b>Kanalpunkte-Belohnung</b>, <b>automatisch</b> alle paar Minuten oder der Knopf <b>Speichern und jetzt drehen</b>.</li>
       </ol>
       <h3>Mehrere Räder</h3>

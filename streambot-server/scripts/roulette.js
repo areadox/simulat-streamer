@@ -32,6 +32,26 @@ function einstellungen() {
   }
 }
 
+// Felder mit Anzahl > 1 mehrfach aufs Rad, gleichmäßig verteilt statt nebeneinander.
+// Steht genauso in roulette.html (für den Test).
+function verteilen(felder) {
+  const summe = felder.reduce((s, f) => s + f.anzahl, 0);
+  const rad = Array(summe).fill(null);
+  // häufigste zuerst, jeweils in gleichen Abständen auf den nächsten freien Platz
+  const folge = felder.map((_, i) => i).sort((a, b) => felder[b].anzahl - felder[a].anzahl);
+  for (const i of folge) {
+    const start = rad.indexOf(null);
+    for (let k = 0; k < felder[i].anzahl; k++) {
+      const ziel = Math.round(start + k * summe / felder[i].anzahl);
+      for (let d = 0; ; d++) {
+        const platz = [ziel + d, ziel - d].map(x => (x + summe) % summe).find(x => rad[x] === null);
+        if (platz !== undefined) { rad[platz] = felder[i]; break; }
+      }
+    }
+  }
+  return rad;
+}
+
 // Ein Feld ziehen; größere Felder (Gewicht) kommen entsprechend öfter
 function ziehen(felder) {
   let r = Math.random() * felder.reduce((s, f) => s + f.gewicht, 0);
@@ -70,7 +90,10 @@ function execute() {
 
   const felder = (Array.isArray(e.felder) ? e.felder : [])
     .filter(f => f && String(f.text || '').trim())
-    .map(f => ({ text: String(f.text).trim(), farbe: f.farbe || '', gewicht: zahl(f.gewicht, 1, 0.1, 100), action: String(f.action || '') }));
+    .map((f, i) => ({
+      text: String(f.text).trim(), farbe: f.farbe || '', bild: String(f.bild || ''), nr: i + 1,
+      gewicht: zahl(f.gewicht, 1, 0.1, 100), anzahl: Math.round(zahl(f.anzahl, 1, 1, 20)), action: String(f.action || ''),
+    }));
   if (felder.length < 2) {
     CPH.LogWarn('Roulette: Es sind mindestens zwei Felder nötig, Rad „' + (e.name || '') + '“ (Overlays → Roulette → Einstellungen).');
     return true;
@@ -80,12 +103,13 @@ function execute() {
   const vorlauf = zahl(e.vorlauf, 5, 0, 15);
   const drehdauer = zahl(e.drehdauer, 8, 2, 20);
   const anzeigedauer = zahl(e.anzeigedauer, 8, 2, 15);
-  const nummer = ziehen(felder);
-  const feld = felder[nummer];
+  const rad = verteilen(felder);
+  const nummer = ziehen(rad);
+  const feld = rad[nummer];
 
   CPH.WebsocketBroadcastJson(JSON.stringify({
     areadox: 'roulette',
-    felder: felder.map(f => ({ text: f.text, farbe: f.farbe, gewicht: f.gewicht })),
+    felder: rad.map(f => ({ text: f.text, farbe: f.farbe, bild: f.bild, gewicht: f.gewicht })),
     nummer, ort: 0.12 + Math.random() * 0.76,   // wo im Feld der Zeiger stehen bleibt
     vorlauf, drehdauer, anzeigedauer,
     titel: String(e.titel || ''), farbe: e.farbe || '', lautstaerke: zahl(e.lautstaerke, 0.5, 0, 1),
@@ -95,7 +119,7 @@ function execute() {
 
   CPH.SetArgument('rad', e.name || e.id);
   CPH.SetArgument('feld', feld.text);
-  CPH.SetArgument('feldNummer', nummer + 1);
+  CPH.SetArgument('feldNummer', feld.nr);
   CPH.LogInfo('Roulette „' + (e.name || '') + '“: ' + feld.text);
   const chat = String(e.chat || '').trim();
   if (chat) {
