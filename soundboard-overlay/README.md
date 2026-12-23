@@ -14,6 +14,8 @@ Sounds mit Bild, GIF oder Video: per Chatbefehl, Kanalpunkte-Belohnung oder Knop
 - Ohne feste Dauer bleibt das Bild so lange, wie Sound oder Video laufen (Bilder ohne Sound: 4 Sekunden).
 - Hat ein Video eigenen Ton und du wählst keinen Sound, läuft der Ton des Videos.
 - Der Text unter dem Bild kennt `%user%` (wer es ausgelöst hat) und `%name%`.
+- Pro Eintrag einstellbar: Position (auch zufällig), Animation (Reinzoomen, Einblenden, von oben/unten/links/rechts, Hüpfen, Reindrehen, keine) und Textfarbe.
+- Für den Chatbefehl: wer ihn nutzen darf (alle, Abonnenten und VIPs, VIPs, Moderatoren), Abklingzeit insgesamt und pro Zuschauer, dazu eine Chatnachricht beim Auslösen.
 - Alles liegt im Dateiordner unter `soundboard-overlay/` (`soundboard.json` und `medien/`).
 
 Copyright (C) 2026 areadox – GPL-3.0-or-later

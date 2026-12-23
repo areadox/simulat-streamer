@@ -14,24 +14,58 @@
     ?lautstaerke=0.8            Grundlautstärke 0–1
     ?test=1                     Vorschau: Platzhalter zeigen, nichts abspielen
     ?sound=0                    stumm (für die Vorschau)
+  Pro Eintrag (aus soundboard.json): position (mitte, oben, unten-rechts …, zufall),
+  animation (zoom, blende, oben, unten, links, rechts, huepfen, drehen, keine), textfarbe
   Copyright (C) 2026 areadox – GPL-3.0-or-later
 -->
 <style>
   html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden;
     font-family: "Segoe UI", system-ui, sans-serif; color: #fff; }
-  #buehne { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  #buehne { position: absolute; inset: 0; pointer-events: none; }
+  /* Platz bestimmt die Position (Eintrag: position), die Karte darin die Animation */
+  .platz { position: absolute; }
   .karte { display: flex; flex-direction: column; align-items: center; gap: 14px;
     animation: rein .35s cubic-bezier(.2,1.4,.5,1) both; }
   .karte.raus { animation: raus .35s ease-in both; }
+  .karte.a-blende { animation: blende-rein .5s ease-out both; }
+  .karte.a-blende.raus { animation: blende-raus .5s ease-in both; }
+  .karte.a-oben { animation: oben-rein .5s cubic-bezier(.2,1.2,.5,1) both; }
+  .karte.a-oben.raus { animation: oben-raus .4s ease-in both; }
+  .karte.a-unten { animation: unten-rein .5s cubic-bezier(.2,1.2,.5,1) both; }
+  .karte.a-unten.raus { animation: unten-raus .4s ease-in both; }
+  .karte.a-links { animation: links-rein .5s cubic-bezier(.2,1.2,.5,1) both; }
+  .karte.a-links.raus { animation: links-raus .4s ease-in both; }
+  .karte.a-rechts { animation: rechts-rein .5s cubic-bezier(.2,1.2,.5,1) both; }
+  .karte.a-rechts.raus { animation: rechts-raus .4s ease-in both; }
+  .karte.a-huepfen { animation: huepfen-rein .8s ease-out both; }
+  .karte.a-huepfen.raus { animation: raus .35s ease-in both; }
+  .karte.a-drehen { animation: drehen-rein .6s cubic-bezier(.2,1.2,.5,1) both; }
+  .karte.a-drehen.raus { animation: drehen-raus .45s ease-in both; }
+  .karte.a-keine, .karte.a-keine.raus { animation: none; }
   .karte img, .karte video { max-width: var(--max, 600px); max-height: var(--max, 600px); display: block;
     filter: drop-shadow(0 8px 24px rgba(0,0,0,.55)); }
   .karte .text { font-size: calc(var(--faktor, 1) * 40px); font-weight: 800; text-align: center; max-width: 1400px;
-    text-shadow: 0 0 6px #000, 0 2px 4px #000, 0 0 18px rgba(0,229,255,.6); }
+    color: var(--textfarbe, #fff);
+    text-shadow: 0 0 6px #000, 0 2px 4px #000, 0 0 18px var(--leuchten, rgba(0,229,255,.6)); }
   .platzhalter { width: var(--max, 600px); height: calc(var(--max, 600px) * 0.6); border: 4px dashed rgba(0,229,255,.8);
     border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 700;
     background: rgba(8,12,20,.55); color: #00e5ff; text-align: center; padding: 10px; box-sizing: border-box; }
   @keyframes rein { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @keyframes raus { to { transform: scale(.6); opacity: 0; } }
+  @keyframes blende-rein { from { opacity: 0; } }
+  @keyframes blende-raus { to { opacity: 0; } }
+  @keyframes oben-rein { from { transform: translateY(-1200px); } }
+  @keyframes oben-raus { to { transform: translateY(-1200px); } }
+  @keyframes unten-rein { from { transform: translateY(1200px); } }
+  @keyframes unten-raus { to { transform: translateY(1200px); } }
+  @keyframes links-rein { from { transform: translateX(-2000px); } }
+  @keyframes links-raus { to { transform: translateX(-2000px); } }
+  @keyframes rechts-rein { from { transform: translateX(2000px); } }
+  @keyframes rechts-raus { to { transform: translateX(2000px); } }
+  @keyframes huepfen-rein { 0% { transform: translateY(-900px); } 45% { transform: translateY(0); } 62% { transform: translateY(-120px); }
+    78% { transform: translateY(0); } 88% { transform: translateY(-35px); } 100% { transform: translateY(0); } }
+  @keyframes drehen-rein { from { transform: rotate(-540deg) scale(.1); opacity: 0; } }
+  @keyframes drehen-raus { to { transform: rotate(360deg) scale(.1); opacity: 0; } }
   #status { position: fixed; left: 8px; top: 8px; padding: 6px 10px; border-radius: 6px; background: #0d0f17cc;
     border: 1px solid #2a3047; font-size: 13px; display: none; }
   #status.zeigen { display: block; }
@@ -64,13 +98,37 @@
   const warte = ms => new Promise(r => setTimeout(r, ms));
   const mitText = (t, d) => String(t || '').replace(/%user%/gi, d.user || '').replace(/%name%/gi, d.name || '');
 
+  // Position: [links %, oben %, Verschiebung x %, Verschiebung y %]; 40 px Abstand zum Rand
+  const POSITIONEN = {
+    mitte: [50, 50, -50, -50], oben: [50, 0, -50, 0], unten: [50, 100, -50, -100], links: [0, 50, 0, -50], rechts: [100, 50, -100, -50],
+    'oben-links': [0, 0, 0, 0], 'oben-rechts': [100, 0, -100, 0], 'unten-links': [0, 100, 0, -100], 'unten-rechts': [100, 100, -100, -100],
+  };
+  const ANIMATIONEN = ['blende', 'oben', 'unten', 'links', 'rechts', 'huepfen', 'drehen', 'keine'];
+  const farbeOk = f => /^#[0-9a-f]{3,8}$/i.test(String(f || ''));
+
   function karte(d) {
     const k = document.createElement('div');
-    k.className = 'karte';
+    k.className = 'karte' + (ANIMATIONEN.includes(d.animation) ? ' a-' + d.animation : '');
     const g = (Number(d.groesse) || 100) / 100;
     k.style.setProperty('--max', Math.round(600 * g) + 'px');
     k.style.setProperty('--faktor', String(Math.max(0.5, g)));
+    if (farbeOk(d.textfarbe)) { k.style.setProperty('--textfarbe', d.textfarbe); k.style.setProperty('--leuchten', d.textfarbe + '99'); }
     return k;
+  }
+
+  // Karte an ihre Position setzen (Hülle .platz, damit die Animation frei bleibt)
+  function platzieren(k, d) {
+    const p = document.createElement('div');
+    p.className = 'platz';
+    let [l, o, vx, vy] = POSITIONEN[d.position] || POSITIONEN.mitte;
+    if (d.position === 'zufall') { l = 15 + Math.random() * 70; o = 15 + Math.random() * 70; vx = -50; vy = -50; }
+    const rand = v => v === 0 ? 40 : v === -100 ? -40 : 0;
+    p.style.left = `calc(${l}% + ${rand(vx)}px)`;
+    p.style.top = `calc(${o}% + ${rand(vy)}px)`;
+    p.style.transform = `translate(${vx}%, ${vy}%)`;
+    p.appendChild(k);
+    buehne.appendChild(p);
+    return p;
   }
 
   // Einen Eintrag abspielen: Bild/GIF/Video zeigen, Sound spielen, danach ausblenden
@@ -92,7 +150,7 @@
     }
     const text = mitText(d.text, d);
     if (text) { const t = document.createElement('div'); t.className = 'text'; t.textContent = text; k.appendChild(t); }
-    if (medium || text) buehne.appendChild(k);
+    const platz = medium || text ? platzieren(k, d) : null;
 
     let audio = null;
     if (d.sound && !STUMM) {
@@ -109,8 +167,8 @@
     if (audio && !audio.ended) audio.pause();
     if (medium && medium.tagName === 'VIDEO') medium.pause();
     k.classList.add('raus');
-    await warte(350);
-    k.remove();
+    await warte(d.animation === 'keine' ? 0 : ['blende', 'drehen'].includes(d.animation) ? 500 : 420);
+    if (platz) platz.remove();
   }
 
   const schlange = [];
@@ -134,7 +192,7 @@
       const k = karte(e || {});
       if (e) { const i = document.createElement('img'); i.src = url(e.bild); k.appendChild(i); }
       else { const p = document.createElement('div'); p.className = 'platzhalter'; p.textContent = 'Soundboard: hier erscheinen GIFs und Bilder'; k.appendChild(p); }
-      buehne.appendChild(k);
+      platzieren(k, e || {});
     });
     return;
   }

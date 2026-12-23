@@ -756,7 +756,13 @@ async function sbdSpeichern() {
 const sbdNachricht = (e, extra) => JSON.stringify(Object.assign({
   areadox: 'soundboard', id: e.id, name: e.name, sound: e.sound || '', bild: e.bild || '', dauer: Number(e.dauer) || 0,
   lautstaerke: e.lautstaerke == null ? 1 : Number(e.lautstaerke), groesse: Number(e.groesse) || 100, text: e.text || '', user: (ich && ich.name) || '',
-}, extra || {}));
+}, Object.fromEntries(['position', 'animation', 'textfarbe'].filter(k => e[k]).map(k => [k, e[k]])), extra || {}));
+const SBD_POSITIONEN = [['mitte', 'Mitte'], ['oben', 'oben'], ['unten', 'unten'], ['links', 'links'], ['rechts', 'rechts'], ['oben-links', 'oben links'],
+  ['oben-rechts', 'oben rechts'], ['unten-links', 'unten links'], ['unten-rechts', 'unten rechts'], ['zufall', 'zufällig']];
+const SBD_ANIMATIONEN = [['zoom', 'Reinzoomen'], ['blende', 'Einblenden'], ['oben', 'Von oben'], ['unten', 'Von unten'], ['links', 'Von links'],
+  ['rechts', 'Von rechts'], ['huepfen', 'Hüpfen'], ['drehen', 'Reindrehen'], ['keine', 'Keine']];
+const SBD_RECHTE = [['alle', 'alle'], ['abo', 'Abonnenten und VIPs'], ['vip', 'VIPs'], ['mod', 'nur Moderatoren']];
+const auswahlHtml = (liste, wert) => liste.map(([v, t]) => `<option value="${v}" ${v === wert ? 'selected' : ''}>${esc(t)}</option>`).join('');
 
 async function ladeSoundboard() {
   const [pakete] = await Promise.all([api('GET', 'overlays'), sbdLaden()]);
@@ -802,7 +808,8 @@ $('#sbd-install').onclick = versuch(async () => {
 $('#sbd-neu').onclick = () => sbdBearbeiten(null);
 
 function sbdBearbeiten(alt) {
-  const e = Object.assign({ id: 'e' + Date.now().toString(36), name: '', sound: '', bild: '', text: '', lautstaerke: 0.8, groesse: 100, dauer: 0, befehl: '', cooldown: 10, rewardId: '', rewardTitle: '', an: true }, alt || {});
+  const e = Object.assign({ id: 'e' + Date.now().toString(36), name: '', sound: '', bild: '', text: '', lautstaerke: 0.8, groesse: 100, dauer: 0, befehl: '', cooldown: 10, rewardId: '', rewardTitle: '', an: true,
+    position: 'mitte', animation: 'zoom', textfarbe: '#ffffff', recht: 'alle', cooldownNutzer: 0, chat: '' }, alt || {});
   const dlg = document.createElement('dialog');
   dlg.className = 'dialog sbd-dialog';
   dlg.innerHTML = `<h2>${alt ? 'Eintrag bearbeiten' : 'Neuer Soundboard-Eintrag'}</h2>
@@ -819,9 +826,17 @@ function sbdBearbeiten(alt) {
         <label>Dauer in Sek. (0 = so lang wie der Sound) <input type="number" min="0" max="120" data-f="dauer" value="${e.dauer}"></label>
       </div>
       <div class="sbd-zeile">
+        <label>Position <select data-f="position">${auswahlHtml(SBD_POSITIONEN, e.position)}</select></label>
+        <label>Animation <select data-f="animation">${auswahlHtml(SBD_ANIMATIONEN, e.animation)}</select></label>
+        <label>Textfarbe <input type="color" data-f="textfarbe" value="${esc(e.textfarbe || '#ffffff')}"></label>
+      </div>
+      <div class="sbd-zeile">
         <label>Chatbefehl (optional) <input data-f="befehl" value="${esc(e.befehl ? '!' + String(e.befehl).replace(/^!/, '') : '')}" placeholder="!airhorn"></label>
         <label>Abklingzeit Chat (Sek.) <input type="number" min="0" data-f="cooldown" value="${e.cooldown}"></label>
+        <label>Abklingzeit pro Zuschauer (Sek.) <input type="number" min="0" data-f="cooldownNutzer" value="${e.cooldownNutzer || 0}"></label>
+        <label>Wer darf den Befehl nutzen? <select data-f="recht">${auswahlHtml(SBD_RECHTE, e.recht)}</select></label>
       </div>
+      <label>Chatnachricht beim Auslösen per Chat oder Kanalpunkte (optional, %user% = wer) <input data-f="chat" value="${esc(e.chat || '')}" placeholder="%user% lässt es krachen 📯"></label>
       <label>Kanalpunkte-Belohnung (optional)
         <select data-f="reward"><option value="">– keine –</option><option value="__lade" disabled>lade Belohnungen …</option></select></label>
       <div class="sbd-zeile" data-neu-reward hidden>
@@ -892,6 +907,8 @@ function sbdBearbeiten(alt) {
     ...e, name: f('name').value.trim(), text: f('text').value.trim(), lautstaerke: Number(f('lautstaerke').value) / 100,
     groesse: Number(f('groesse').value) || 100, dauer: Number(f('dauer').value) || 0,
     befehl: f('befehl').value.trim().replace(/^!+/, '').split(/\s+/)[0] || '', cooldown: Number(f('cooldown').value) || 0, an: f('an').checked,
+    position: f('position').value, animation: f('animation').value, textfarbe: f('textfarbe').value, recht: f('recht').value,
+    cooldownNutzer: Number(f('cooldownNutzer').value) || 0, chat: f('chat').value.trim(),
   });
   q('[data-zu]').onclick = () => dlg.close();
   q('[data-probe]').onclick = versuch(async () => { await op('core.broadcastJson', { json: sbdNachricht(werte()) }); toast('Läuft im Stream'); });
@@ -2385,7 +2402,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
   const ebenen = [];
   for (const e of gespeichert) {
     const v = verfuegbar.find(x => x.pfad === e.pfad);
-    if (v) ebenen.push(Object.assign({}, v, { an: e.an !== false, x: Number(e.x) || 0, y: Number(e.y) || 0, groesse: Number(e.groesse) || 100 }));
+    if (v) ebenen.push(Object.assign({}, v, { an: e.an !== false, x: Number(e.x) || 0, y: Number(e.y) || 0, groesse: Number(e.groesse) || 100 }, ovExtras(e)));
   }
   for (const v of verfuegbar) if (!ebenen.some(e => e.pfad === v.pfad)) ebenen.push(Object.assign({}, v, { an: !v.eigen, x: 0, y: 0, groesse: 100 }));
   // neu dazugekommen oder gelöscht: gespeicherte Szene gleich anpassen
@@ -2404,7 +2421,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
   const speichern = () => {
     clearTimeout(speichernTimer);
     speichernTimer = setTimeout(versuch(async () => {
-      const daten = { ebenen: ebenen.map(e => ({ pfad: e.pfad, an: e.an, x: e.x, y: e.y, groesse: e.groesse })) };
+      const daten = { ebenen: ebenen.map(e => Object.assign({ pfad: e.pfad, an: e.an, x: e.x, y: e.y, groesse: e.groesse }, ovExtras(e))) };
       await jsonSchreiben('overlay-szene.json', daten);
       $('#ov-gesamt-stand').textContent = 'gespeichert ✔ (OBS übernimmt es nach ein paar Sekunden)';
     }), 500);
@@ -2485,14 +2502,18 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
     else e.y = Math.round(540 - (q.t + q.b) / 2 * g);
     zeichneLage(); felderAktualisieren(); speichern();
   };
-  const lage = (f, e) => { f.style.transform = `scale(${k()}) translate(${e.x}px, ${e.y}px) scale(${e.groesse / 100})`; };
+  const lage = (f, e) => {
+    f.style.transform = `scale(${k()}) ` + ovVerwandlung(e);
+    f.style.opacity = String(ovDeckkraft(e));
+    f.style.zIndex = String(Number(f.dataset.ov) + 1);
+  };
   const zeichneLage = () => {
     zeichneRaster();
     buehne.querySelectorAll('iframe').forEach(f => lage(f, ebenen[Number(f.dataset.ov)]));
     const r = $('#ov-auswahl'), e = ebenen[gewaehlt];
     if (r && e) {
       r.hidden = !e.an || e.unsichtbar;
-      r.style.transform = `scale(${k()}) translate(${e.x}px, ${e.y}px) scale(${e.groesse / 100})`;
+      r.style.transform = `scale(${k()}) ` + ovVerwandlung(e);
     }
     const g = $('#ov-ecke');
     if (g && e) {
@@ -2513,6 +2534,12 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
       <label>Größe % <input type="number" min="20" max="300" step="1" data-feld="groesse" value="${e.groesse}"></label>
       <button class="klein" id="ov-mitte-x" title="Sichtbaren Inhalt waagerecht in die Bildmitte">↔ mittig</button>
       <button class="klein" id="ov-mitte-y" title="Sichtbaren Inhalt senkrecht in die Bildmitte">↕ mittig</button>
+      <label>Deckkraft % <input type="number" min="0" max="100" step="5" data-feld="deckkraft" value="${e.deckkraft ?? 100}"></label>
+      <label>Drehung ° <input type="number" min="-180" max="180" step="1" data-feld="drehung" value="${e.drehung || 0}"></label>
+      <label title="Weiches Ein- und Ausblenden, z. B. per Stream Deck">Überblenden s <input type="number" min="0" max="10" step="0.5" data-feld="uebergang" value="${e.uebergang || 0}"></label>
+      <label><input type="checkbox" id="ov-spiegeln" ${e.spiegeln ? 'checked' : ''}> spiegeln</label>
+      <button class="klein" id="ov-vor" title="Vor die anderen Overlays legen" ${gewaehlt >= ebenen.length - 1 ? 'disabled' : ''}>▲ nach vorn</button>
+      <button class="klein" id="ov-hinter" title="Hinter die anderen Overlays legen" ${gewaehlt <= 0 ? 'disabled' : ''}>▼ nach hinten</button>
       <button class="klein" id="ov-zurueck">Zurücksetzen</button>
       ${OV_TEST[e.pfad.split('/')[0]] ? '<button class="klein" id="ov-test-obs" title="Zeigt in OBS ein Beispiel, ohne Chat-Nachricht oder andere Actions">▶ In OBS testen</button>' : ''}
       <span class="hinweis">In der Vorschau ziehen = verschieben, Ecke unten rechts ziehen = Größe</span>` : '';
@@ -2531,13 +2558,39 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
     $('#ov-gesamt-felder').querySelectorAll('[data-feld]').forEach(inp => inp.oninput = () => {
       const v = Number(inp.value);
       if (inp.value === '' || isNaN(v)) return;
-      ebenen[gewaehlt][inp.dataset.feld] = inp.dataset.feld === 'groesse' ? Math.max(20, Math.min(300, v)) : Math.round(v);
+      const feld = inp.dataset.feld, e = ebenen[gewaehlt];
+      const grenzen = { groesse: [20, 300], deckkraft: [0, 100], drehung: [-180, 180], uebergang: [0, 10] }[feld];
+      e[feld] = grenzen ? Math.max(grenzen[0], Math.min(grenzen[1], v)) : Math.round(v);
+      if (feld === 'drehung') ovMitteMerken(e, inhaltBox(gewaehlt));
       zeichneLage(); speichern();
     });
+    if ($('#ov-spiegeln')) $('#ov-spiegeln').onchange = () => {
+      const e = ebenen[gewaehlt];
+      e.spiegeln = $('#ov-spiegeln').checked;
+      ovMitteMerken(e, inhaltBox(gewaehlt));
+      zeichneLage(); speichern();
+    };
+    // Reihenfolge: weiter hinten in der Liste = weiter vorn im Bild
+    const tauschen = d => {
+      const j = gewaehlt + d;
+      if (j < 0 || j >= ebenen.length) return;
+      [ebenen[gewaehlt], ebenen[j]] = [ebenen[j], ebenen[gewaehlt]];
+      const a = buehne.querySelector(`iframe[data-ov="${gewaehlt}"]`), b = buehne.querySelector(`iframe[data-ov="${j}"]`);
+      if (a) a.dataset.ov = j;
+      if (b) b.dataset.ov = gewaehlt;
+      gewaehlt = j;
+      zeichneWahl(); zeichneLage(); speichern();
+    };
+    if ($('#ov-vor')) { $('#ov-vor').onclick = () => tauschen(1); $('#ov-hinter').onclick = () => tauschen(-1); }
     if ($('#ov-test-obs')) $('#ov-test-obs').onclick = versuch(() => overlayTesten(ebenen[gewaehlt].pfad.split('/')[0]));
     if ($('#ov-mitte-x')) { $('#ov-mitte-x').onclick = () => mittig('x'); $('#ov-mitte-y').onclick = () => mittig('y'); }
     const z = $('#ov-zurueck');
-    if (z) z.onclick = () => { Object.assign(ebenen[gewaehlt], { x: 0, y: 0, groesse: 100 }); zeichneWahl(); zeichneLage(); speichern(); };
+    if (z) z.onclick = () => {
+      const e = ebenen[gewaehlt];
+      Object.assign(e, { x: 0, y: 0, groesse: 100 });
+      for (const f of ['deckkraft', 'drehung', 'spiegeln', 'uebergang', 'mitte']) delete e[f];
+      zeichneWahl(); zeichneLage(); speichern();
+    };
   };
   const felderAktualisieren = () => {
     const e = ebenen[gewaehlt];
@@ -2609,6 +2662,32 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
   zeigeGesamtvorschau.neu = () => { groesseSetzen(); zeichneLage(); };
   $('#ov-gesamt-los').onclick = starten;
   zeichneWahl();
+}
+
+// Zusatz-Einstellungen einer Ebene in „Alle Overlays zusammen“ (nur was vom Standard abweicht).
+// Dieselbe Darstellung steht in alle-overlays.html (verwandlung) – beide gleich halten.
+function ovExtras(e) {
+  const x = {};
+  if (e.deckkraft != null && Number(e.deckkraft) !== 100) x.deckkraft = Number(e.deckkraft);
+  if (Number(e.drehung)) x.drehung = Number(e.drehung);
+  if (e.spiegeln) x.spiegeln = true;
+  if (Number(e.uebergang)) x.uebergang = Number(e.uebergang);
+  if ((x.drehung || x.spiegeln) && Array.isArray(e.mitte)) x.mitte = e.mitte.map(Number);
+  return x;
+}
+const ovDeckkraft = e => e.deckkraft == null ? 1 : Math.max(0, Math.min(1, Number(e.deckkraft) / 100));
+function ovVerwandlung(e) {
+  let t = `translate(${e.x}px, ${e.y}px) scale(${e.groesse / 100})`;
+  const dreh = Number(e.drehung) || 0;
+  if (dreh || e.spiegeln) {
+    const [mx, my] = Array.isArray(e.mitte) ? e.mitte : [960, 540];
+    t += ` translate(${mx}px, ${my}px) rotate(${dreh}deg)${e.spiegeln ? ' scaleX(-1)' : ''} translate(${-mx}px, ${-my}px)`;
+  }
+  return t;
+}
+// Drehpunkt = Mitte des sichtbaren Inhalts, damit sich das Overlay auf der Stelle dreht
+function ovMitteMerken(e, box) {
+  e.mitte = [Math.round((box.l + box.r) / 2), Math.round((box.t + box.b) / 2)];
 }
 
 async function kopieren(text) {

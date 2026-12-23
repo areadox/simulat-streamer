@@ -320,6 +320,7 @@ dialog.rl-einst { width: min(1120px, 96vw); }
 .ov-gesamt-felder { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .ov-gesamt-felder label { display: inline-flex; align-items: center; gap: 6px; }
 .ov-gesamt-felder input { width: 90px; }
+.ov-gesamt-felder input[type="checkbox"] { width: auto; }
 .ov-gesamt-felder .hinweis { margin: 0; }
 #ov-auswahl {
   position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0;

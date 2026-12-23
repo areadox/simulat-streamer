@@ -98,13 +98,19 @@ impl Core {
         };
         let g = zahl("groesse", 100.0);
         let groesse = if g > 0.0 { g } else { 100.0 };
-        let msg = json!({
+        let mut msg = json!({
             "areadox": "soundboard", "id": e["id"], "name": e["name"],
             "sound": e["sound"].as_str().unwrap_or(""), "bild": e["bild"].as_str().unwrap_or(""),
             "dauer": zahl("dauer", 0.0), "lautstaerke": zahl("lautstaerke", 1.0),
             "groesse": groesse,
             "text": e["text"].as_str().unwrap_or(""), "user": user,
         });
+        // Darstellung (Position, Animation, Textfarbe) wie im Tab Soundboard
+        for k in ["position", "animation", "textfarbe"] {
+            if let Some(v) = e[k].as_str().filter(|v| !v.is_empty()) {
+                msg[k] = json!(v);
+            }
+        }
         self.broadcast_json(&msg.to_string());
         Ok(json!({ "name": e["name"] }))
     }
