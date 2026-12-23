@@ -76,6 +76,57 @@ impl Core {
         Ok(d["eintraege"].as_array().cloned().unwrap_or_default())
     }
 
+    /// eingeschaltete Soundboard-Einträge
+    pub async fn soundboard_liste_an(&self) -> Result<Vec<Value>> {
+        Ok(self
+            .soundboard_eintraege()
+            .await?
+            .into_iter()
+            .filter(|e| {
+                e["an"].as_bool() != Some(false)
+                    && (e["sound"].as_str().is_some_and(|s| !s.is_empty())
+                        || e["bild"].as_str().is_some_and(|s| !s.is_empty()))
+            })
+            .collect())
+    }
+
+    /// Roulette-Rad drehen (Name oder ID, leer = erstes Rad)
+    pub async fn roulette_drehen(
+        self: &std::sync::Arc<Self>,
+        rad: &str,
+        user: &str,
+    ) -> Result<Value> {
+        let rad = rad.trim();
+        let raeder = self.roulette_raeder().await?;
+        if raeder.is_empty() {
+            bail!("Noch kein Roulette eingerichtet");
+        }
+        let r = if rad.is_empty() {
+            raeder[0].clone()
+        } else {
+            raeder
+                .iter()
+                .find(|r| r["id"].as_str() == Some(rad))
+                .or_else(|| {
+                    raeder.iter().find(|r| {
+                        r["name"]
+                            .as_str()
+                            .is_some_and(|n| n.eq_ignore_ascii_case(rad))
+                    })
+                })
+                .cloned()
+                .ok_or_else(|| anyhow!("Das Rad „{rad}“ gibt es nicht"))?
+        };
+        let mut args = crate::event::Args::new();
+        args.insert("rad".into(), r["id"].clone());
+        args.insert("user".into(), json!(user));
+        args.insert("__source".into(), json!("StreamDeck"));
+        self.run_action("Roulette", args, false)
+            .await
+            .map_err(|e| anyhow!("{e} (Roulette einmal im Tab Overlays einrichten)"))?;
+        Ok(json!({ "id": r["id"], "name": r["name"] }))
+    }
+
     /// Soundboard-Eintrag nach ID oder Name abspielen
     pub async fn soundboard_abspielen(&self, wer: &str, user: &str) -> Result<Value> {
         let l = self.soundboard_eintraege().await?;
@@ -190,35 +241,11 @@ pub fn register(core: &CoreRef) {
         "roulette.drehen",
         "Roulette-Rad drehen (Action „Roulette“). {rad (Name oder ID), user?}",
         |c, p| async move {
-            let rad = p["rad"].as_str().unwrap_or("").trim().to_string();
-            let raeder = c.roulette_raeder().await?;
-            if raeder.is_empty() {
-                bail!("Noch kein Roulette eingerichtet");
-            }
-            let r = if rad.is_empty() {
-                raeder[0].clone()
-            } else {
-                raeder
-                    .iter()
-                    .find(|r| r["id"].as_str() == Some(&rad))
-                    .or_else(|| {
-                        raeder.iter().find(|r| {
-                            r["name"]
-                                .as_str()
-                                .is_some_and(|n| n.eq_ignore_ascii_case(&rad))
-                        })
-                    })
-                    .cloned()
-                    .ok_or_else(|| anyhow!("Das Rad „{rad}“ gibt es nicht"))?
-            };
-            let mut args = crate::event::Args::new();
-            args.insert("rad".into(), r["id"].clone());
-            args.insert("user".into(), json!(p["user"].as_str().unwrap_or("")));
-            args.insert("__source".into(), json!("StreamDeck"));
-            c.run_action("Roulette", args, false)
-                .await
-                .map_err(|e| anyhow!("{e} (Roulette einmal im Tab Overlays einrichten)"))?;
-            Ok(json!({ "id": r["id"], "name": r["name"] }))
+            c.roulette_drehen(
+                p["rad"].as_str().unwrap_or(""),
+                p["user"].as_str().unwrap_or(""),
+            )
+            .await
         },
     );
     core.register_op("soundboard.liste", "Einträge des Soundboards.", |c, _p| async move {

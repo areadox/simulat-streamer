@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="pi.css"></head>
+<body>
+  <div class="zeile"><label>Modul</label><select id="modul"><option value="">– lädt –</option></select></div>
+  <div class="zeile"><label>Aktion</label><select id="aktion"></select></div>
+  <div class="zeile" id="wert-zeile" hidden><label>Wert</label><input id="wert"></div>
+  <div class="zeile"><label>Beschriftung</label><input data-feld="titel" placeholder="leer = Name der Aktion"></div>
+  <div class="hinweis">Subathon-Tasten mit Start/Pause zeigen die Restzeit. „Zurücksetzen“ braucht zwei Drücke innerhalb von 3 Sekunden. Das Overlay muss in OBS laufen.</div>
+  <div class="hinweis" id="fehler"></div>
+  <script src="pi.js"></script>
+  <script>
+    let module = [];
+    const mSel = document.getElementById('modul'), aSel = document.getElementById('aktion'), wert = document.getElementById('wert');
+    const opt = (v, t) => Object.assign(document.createElement('option'), { value: v, textContent: t });
+    function aktionenZeigen() {
+      const m = module.find(x => x.id === mSel.value);
+      aSel.innerHTML = '';
+      for (const a of (m ? m.aktionen : [])) aSel.appendChild(opt(a.id, a.name));
+      if (m && m.aktionen.some(a => a.id === einstellungen.aktion)) aSel.value = einstellungen.aktion;
+      wertZeigen();
+    }
+    function wertZeigen() {
+      const m = module.find(x => x.id === mSel.value);
+      const a = m && m.aktionen.find(x => x.id === aSel.value);
+      document.getElementById('wert-zeile').hidden = !(a && a.wert);
+      wert.placeholder = (a && a.wert) || '';
+    }
+    function merken() {
+      const m = module.find(x => x.id === mSel.value);
+      const a = m && m.aktionen.find(x => x.id === aSel.value);
+      einstellungen.modul = mSel.value; einstellungen.modulName = m ? m.name : '';
+      einstellungen.aktion = a ? a.id : ''; einstellungen.aktionName = a ? a.name : '';
+      einstellungen.wert = a && a.wert ? wert.value : '';
+      speichern();
+    }
+    mSel.onchange = () => { aktionenZeigen(); merken(); };
+    aSel.onchange = () => { wertZeigen(); merken(); };
+    wert.oninput = merken;
+    beiNachricht(p => {
+      if (p.art !== 'liste' || p.op !== 'module.liste') return;
+      module = p.liste;
+      mSel.innerHTML = '';
+      mSel.appendChild(opt('', '– Modul wählen –'));
+      for (const m of module) mSel.appendChild(opt(m.id, m.name));
+      mSel.value = einstellungen.modul || '';
+      wert.value = einstellungen.wert || '';
+      aktionenZeigen();
+      document.getElementById('fehler').textContent = p.fehler || '';
+    });
+    window.beimStart = () => anPlugin({ art: 'liste', op: 'module.liste' });
+  </script>
+</body></html>
