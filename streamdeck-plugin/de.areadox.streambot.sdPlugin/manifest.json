@@ -1,20 +1,31 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "Name": "Streambot",
-  "Version": "1.0.0.0",
+  "Version": "1.1.0.0",
   "Author": "areadox",
-  "Description": "Steuert den Streambot-Server: Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen.",
+  "Description": "Steuert den Streambot-Server: Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen, Soundboard und Overlays.",
   "Category": "Streambot",
   "CategoryIcon": "imgs/kategorie",
   "Icon": "imgs/plugin",
   "URL": "https://github.com/areadox/streamer-hilfen",
   "CodePath": "plugin.js",
-  "Nodejs": { "Version": "20", "Debug": "disabled" },
+  "Nodejs": {
+    "Version": "20",
+    "Debug": "disabled"
+  },
   "SDKVersion": 2,
-  "Software": { "MinimumVersion": "6.5" },
+  "Software": {
+    "MinimumVersion": "6.5"
+  },
   "OS": [
-    { "Platform": "windows", "MinimumVersion": "10" },
-    { "Platform": "mac", "MinimumVersion": "12" }
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "12"
+    }
   ],
   "UUID": "de.areadox.streambot",
   "Actions": [
@@ -24,7 +35,13 @@
       "Tooltip": "Führt eine Action im Streambot-Server aus",
       "Icon": "imgs/a-action",
       "PropertyInspectorPath": "pi/action.html",
-      "States": [{ "Image": "imgs/k-action", "TitleAlignment": "bottom", "FontSize": 11 }]
+      "States": [
+        {
+          "Image": "imgs/k-action",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ]
     },
     {
       "UUID": "de.areadox.streambot.multistream",
@@ -33,8 +50,16 @@
       "Icon": "imgs/a-multistream",
       "PropertyInspectorPath": "pi/einfach.html",
       "States": [
-        { "Image": "imgs/k-multistream-aus", "TitleAlignment": "bottom", "FontSize": 11 },
-        { "Image": "imgs/k-multistream-live", "TitleAlignment": "bottom", "FontSize": 11 }
+        {
+          "Image": "imgs/k-multistream-aus",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        },
+        {
+          "Image": "imgs/k-multistream-live",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
       ]
     },
     {
@@ -44,8 +69,16 @@
       "Icon": "imgs/a-test",
       "PropertyInspectorPath": "pi/einfach.html",
       "States": [
-        { "Image": "imgs/k-test-aus", "TitleAlignment": "bottom", "FontSize": 11 },
-        { "Image": "imgs/k-test-an", "TitleAlignment": "bottom", "FontSize": 11 }
+        {
+          "Image": "imgs/k-test-aus",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        },
+        {
+          "Image": "imgs/k-test-an",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
       ]
     },
     {
@@ -54,7 +87,60 @@
       "Tooltip": "Setzt Titel, Spiel und Tags auf Twitch, YouTube und Kick",
       "Icon": "imgs/a-streaminfo",
       "PropertyInspectorPath": "pi/streaminfo.html",
-      "States": [{ "Image": "imgs/k-streaminfo", "TitleAlignment": "bottom", "FontSize": 10 }]
+      "States": [
+        {
+          "Image": "imgs/k-streaminfo",
+          "TitleAlignment": "bottom",
+          "FontSize": 10
+        }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.soundboard",
+      "Name": "Soundboard",
+      "Tooltip": "Spielt einen Eintrag aus dem Soundboard ab",
+      "Icon": "imgs/a-soundboard",
+      "PropertyInspectorPath": "pi/soundboard.html",
+      "States": [
+        {
+          "Image": "imgs/k-soundboard",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.overlay",
+      "Name": "Overlay ein/aus",
+      "Tooltip": "Blendet ein Overlay in „Alle Overlays zusammen“ ein oder aus",
+      "Icon": "imgs/a-overlay",
+      "PropertyInspectorPath": "pi/overlay.html",
+      "States": [
+        {
+          "Image": "imgs/k-overlay-aus",
+          "TitleAlignment": "bottom",
+          "FontSize": 10
+        },
+        {
+          "Image": "imgs/k-overlay-an",
+          "TitleAlignment": "bottom",
+          "FontSize": 10
+        }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.overlayaktion",
+      "Name": "Overlay-Aktion",
+      "Tooltip": "Werbung zeigen, Abspann starten/stoppen, Soundboard stoppen",
+      "Icon": "imgs/a-overlayaktion",
+      "PropertyInspectorPath": "pi/overlayaktion.html",
+      "States": [
+        {
+          "Image": "imgs/k-overlayaktion",
+          "TitleAlignment": "bottom",
+          "FontSize": 10
+        }
+      ]
     }
   ]
 }

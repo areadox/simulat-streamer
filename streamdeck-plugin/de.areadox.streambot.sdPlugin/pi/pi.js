@@ -75,3 +75,26 @@ function connectElgatoStreamDeckSocket(port, piUuid, registerEvent, info, action
     empfaenger.forEach(f => f(p));
   };
 }
+
+// Auswahlliste vom Server füllen: op = soundboard.liste / overlays.ebenen / overlays.aktionen
+// feld = Tasten-Einstellung (z. B. "eintrag"), wert/name = Schlüssel in den Listeneinträgen
+function auswahl(op, selectId, feld, wert, name, leer) {
+  const laden = () => anPlugin({ art: 'liste', op });
+  beiNachricht(p => {
+    if (p.art !== 'liste' || p.op !== op) return;
+    const s = document.getElementById(selectId);
+    s.innerHTML = '';
+    s.appendChild(Object.assign(document.createElement('option'), { value: '', textContent: p.liste.length ? leer : '– nichts gefunden –' }));
+    for (const x of p.liste) {
+      const o = document.createElement('option');
+      o.value = x[wert]; o.textContent = x[name]; o.dataset.name = x[name];
+      s.appendChild(o);
+    }
+    s.value = einstellungen[feld] || '';
+    const f = document.getElementById('fehler');
+    if (f) { f.textContent = p.fehler || ''; f.className = 'hinweis fehler'; }
+  });
+  const alt = window.beimStart;
+  window.beimStart = () => { if (alt) alt(); laden(); };
+  return laden;
+}

@@ -52,11 +52,14 @@
   }
 
   async function aktualisiere() {
-    const liste = (await szene()).filter(e => e && e.an !== false && typeof e.pfad === 'string' && !/\.\.|^\//.test(e.pfad));
+    const liste = (await szene()).filter(e => e && typeof e.pfad === 'string' && !/\.\.|^\//.test(e.pfad));
     const neu = new Set(liste.map(e => e.pfad));
     for (const [pfad, f] of ebenen) if (!neu.has(pfad)) { f.remove(); ebenen.delete(pfad); }
     liste.forEach((e, i) => {
       let f = ebenen.get(e.pfad);
+      // ausgeschaltet: nur verstecken, damit das Overlay beim Wiedereinschalten seinen Stand behält
+      if (e.an === false) { if (f) f.style.display = 'none'; return; }
+      if (f) f.style.display = '';
       if (!f) {
         f = document.createElement('iframe');
         f.src = e.pfad.split('/').map(encodeURIComponent).join('/') + (suche ? '?' + suche : '');
@@ -79,8 +82,18 @@
       }
     }));
 
+  // alle 2 Sekunden nachsehen, ob sich die Szene geändert hat (z. B. Overlay per Stream Deck an/aus)
+  let zuletzt = '';
+  async function geaendert() {
+    try {
+      const r = await fetch('overlay-szene.json?v=' + Date.now(), { cache: 'no-store' });
+      const t = r.ok ? await r.text() : '';
+      if (t !== zuletzt) { zuletzt = t; await aktualisiere(); }
+    } catch {}
+  }
   aktualisiere();
   setInterval(aktualisiere, 15000);
+  setInterval(geaendert, 2000);
 </script>
 </body>
 </html>

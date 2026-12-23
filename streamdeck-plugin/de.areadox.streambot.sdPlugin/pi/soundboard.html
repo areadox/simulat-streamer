@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="pi.css"></head>
+<body>
+  <div class="zeile"><label>Eintrag</label><select id="liste" data-feld="eintrag"><option value="">– lädt –</option></select></div>
+  <div class="zeile"><label></label><button id="neu-laden">Liste neu laden</button></div>
+  <div class="zeile"><label>Beschriftung</label><input data-feld="titel" placeholder="leer = Name des Eintrags"></div>
+  <div class="hinweis">Spielt den Eintrag wie im Tab Soundboard ab. Die Overlay-Aktion „Soundboard stoppen“ hält ihn an.</div>
+  <div class="hinweis" id="fehler"></div>
+  <script src="pi.js"></script>
+  <script>document.getElementById('neu-laden').onclick = auswahl('soundboard.liste', 'liste', 'eintrag', 'id', 'name', '– Eintrag wählen –');</script>
+</body></html>
