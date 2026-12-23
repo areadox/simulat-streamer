@@ -2110,6 +2110,28 @@ async function overlayTesten(name) {
   toast('Test gesendet, schau in OBS');
 }
 
+// Vorschau eines einzelnen Overlays: Testmodus (sonst ist die Seite leer, bis etwas passiert)
+// auf dunklem Grund und auf Fenstergröße verkleinert
+function overlayVorschau(pfad, name) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog ov-vorschau';
+  dlg.innerHTML = `<h2>Vorschau: ${esc(name)}</h2>
+    <div class="ov-buehne"><iframe title="${esc(name)}" allow="autoplay"></iframe></div>
+    <p class="hinweis">Beispiel mit Testdaten, nur hier im Browser. In OBS erscheint davon nichts.</p>
+    <div class="knoepfe"><button class="primaer" data-neu>↻ Neu starten</button><button data-zu>Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  const buehne = dlg.querySelector('.ov-buehne'), f = dlg.querySelector('iframe');
+  const anpassen = new ResizeObserver(() => { f.style.transform = `scale(${buehne.clientWidth / 1920})`; });
+  const starten = () => { f.src = overlayUrl(pfad) + '&test=1&neu=' + Date.now(); };
+  // iframe mit entfernen, damit kein Ton weiterläuft
+  dlg.addEventListener('close', () => { anpassen.disconnect(); dlg.remove(); });
+  dlg.querySelector('[data-neu]').onclick = starten;
+  dlg.querySelector('[data-zu]').onclick = () => dlg.close();
+  dlg.showModal();
+  anpassen.observe(buehne);
+  starten();
+}
+
 async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
@@ -2123,7 +2145,9 @@ async function ladeOverlays() {
     const hatEinst = EINSTELLUNGEN[p.name] || einstSeite;
     const links = p.installed ? `<div class="ov-obs"><div class="ov-label">Für OBS</div>${obs.map(x => {
         const url = overlayUrl(p.name + '/' + x);
-        return `<div class="ov-link"><span>${esc(seitenName(x))}</span><button class="primaer klein" data-kopie="${esc(url)}">Adresse kopieren</button><a class="knopf klein" href="${esc(url)}" target="_blank" rel="noopener">Vorschau</a></div>`;
+        return `<div class="ov-link"><span>${esc(seitenName(x))}</span><button class="primaer klein" data-kopie="${esc(url)}">Adresse kopieren</button>${p.name === 'sound-overlay'
+          ? `<a class="knopf klein" href="${esc(url)}" target="_blank" rel="noopener" title="Nur Ton, darum gibt es kein Bild: zeigt den Verbindungsstatus">Öffnen</a>`
+          : `<button class="klein" data-vorschau="${esc(p.name + '/' + x)}">Vorschau</button>`}</div>`;
       }).join('')}</div>` : '';
     return `<div class="ov-karte ${p.installed ? 'installiert' : ''}">
       <div class="ov-kopf"><h3>${esc(NAMEN[p.name] || p.title || p.name)}</h3><span class="ov-marke">${p.installed ? '✔ installiert' : 'nicht installiert'}</span></div>
@@ -2137,6 +2161,10 @@ async function ladeOverlays() {
       </div>
     </div>`;
   }).join('') : '<p class="hinweis">Keine mitgelieferten Overlays gefunden.</p>';
+  $('#overlay-paket-liste').querySelectorAll('[data-vorschau]').forEach(b => b.onclick = () => {
+    const pfad = b.dataset.vorschau;
+    overlayVorschau(pfad, SEITEN_NAMEN[pfad] || NAMEN[pfad.split('/')[0]] || seitenName(pfad));
+  });
   $('#overlay-paket-liste').querySelectorAll('[data-einst]').forEach(b => b.onclick = versuch(() => {
     const f = EINSTELLUNGEN[b.dataset.einst];
     if (f) return f();
