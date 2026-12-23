@@ -55,6 +55,7 @@ pub fn ebenen_name(pfad: &str) -> String {
         ("sound-overlay", _) => "Sounds".into(),
         ("soundboard-overlay", _) => "Soundboard".into(),
         ("roulette-overlay", _) => "Roulette".into(),
+        ("zaehler-overlay", _) => "Zähler".into(),
         _ => pfad.to_string(),
     }
 }

@@ -474,6 +474,10 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 Err(e) => err(&id, e),
             }
         }
+        "GetZaehler" => match core.call_op("zaehler.get", json!({})).await {
+            Ok(v) => ok(&id, v),
+            Err(e) => err(&id, e),
+        },
         "CreditsFertig" => match core.call_op("streamende.abspannFertig", json!({})).await {
             Ok(v) => ok(&id, v),
             Err(e) => err(&id, e),
