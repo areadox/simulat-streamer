@@ -1570,6 +1570,7 @@ const EINSTELLUNGEN = {
   'abspann-overlay': abspannEinstellungen,
   'subathon-overlay': () => window.open(overlayUrl('subathon-overlay/subathon-dock.html'), '_blank'),
   'soundboard-overlay': () => zumTab('soundboard'),
+  'roulette-overlay': rouletteEinstellungen,
 };
 const EINST_TEXT = { 'subathon-overlay': '⏱ Steuerung', 'soundboard-overlay': '🔊 Einträge' };
 
@@ -1875,6 +1876,116 @@ async function vipEinstellungen() {
   dlg.showModal();
 }
 
+// Roulette: Felder, Zeiten, Auslöser (roulette-overlay/einstellungen.json, Timer „Roulette“)
+async function rouletteEinstellungen() {
+  const EINST = 'roulette-overlay/einstellungen.json', NAME = 'Roulette';
+  const FARBEN = ['#b026ff', '#00b8d4', '#ff2d78', '#1fa35c', '#ff9f1c', '#2f6bff', '#d62828', '#3a3350'];
+  const r0 = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' });
+  if (!r0.ok) throw new Error('Einstellungen nicht gefunden, bitte bei Roulette auf „Aktualisieren“ klicken');
+  const einst = Object.assign({ titel: '', felder: [], vorlauf: 5, drehdauer: 8, anzeigedauer: 8, chat: '', rewardId: '', rewardTitle: '', lautstaerke: 0.5, farbe: '#ffd34d' }, await r0.json());
+  const [acts, timers] = await Promise.all([api('GET', 'actions'), api('GET', 'timers')]);
+  let timer = timers.find(t => t.name === NAME);
+  let felder = einst.felder.map(f => Object.assign({ text: '', farbe: '', gewicht: 1, action: '' }, f));
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  dlg.innerHTML = `<h2>Roulette</h2>
+    <form id="rl-form">
+      <h3>Felder</h3>
+      <p class="hinweis">Größe 2 heißt: doppelt so breit und doppelt so oft gezogen. Die Action läuft, sobald das Rad auf dem Feld steht.</p>
+      <div class="so-tabelle"><table class="tabelle rl-felder"><thead><tr><th>Text</th><th>Farbe</th><th>Größe</th><th>Chance</th><th>Action</th><th></th></tr></thead><tbody id="rl-felder"></tbody></table></div>
+      <button type="button" id="rl-neu" style="margin-top:8px">+ Feld</button>
+      <div class="vip-form">
+        <label>Überschrift (leer = keine)<input name="titel"></label>
+        <label>Chatnachricht (leer = keine, {feld} {name})<input name="chat"></label>
+        <label>Countdown vor dem Drehen (Sek.)<input name="vorlauf" type="number" min="0" max="15"></label>
+        <label>Drehdauer (Sek.)<input name="drehdauer" type="number" min="2" max="20"></label>
+        <label>Ergebnis zeigen (Sek.)<input name="anzeigedauer" type="number" min="2" max="15"></label>
+        <label>Lautstärke %<input name="lautstaerke" type="number" min="0" max="100" step="5"></label>
+        <label>Farbe von Rahmen und Zeiger<input name="farbe" type="color"></label>
+        <label>Automatisch alle … Minuten (0 = aus)<input name="auto" type="number" min="0" max="1440"></label>
+        <label class="vip-voll">Kanalpunkte-Belohnung, die das Rad dreht<select name="reward"></select></label>
+        <p class="hinweis vip-voll">Automatisch dreht das Rad auch, wenn du nicht live bist. Der Chatbefehl ist <code>!roulette</code>, wer ihn nutzen darf, stellst du im Tab Befehle ein.</p>
+        <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button> <button type="button" id="rl-los">Speichern und jetzt drehen</button></div>
+      </div>
+    </form>
+    <div class="knoepfe" style="margin-top:12px"><button type="button" id="rl-zu">Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  const q = sel => dlg.querySelector(sel);
+  const f = q('#rl-form').elements;
+  for (const k of ['titel', 'chat', 'vorlauf', 'drehdauer', 'anzeigedauer', 'farbe']) f[k].value = einst[k] ?? '';
+  f.lautstaerke.value = Math.round((einst.lautstaerke ?? 0.5) * 100);
+  f.auto.value = timer && timer.enabled ? Math.round(timer.interval / 60) : 0;
+
+  const chancen = () => {
+    const gut = felder.filter(x => x.text.trim()), summe = gut.reduce((s, x) => s + x.gewicht, 0);
+    q('#rl-felder').querySelectorAll('[data-chance]').forEach((td, i) => {
+      td.textContent = felder[i].text.trim() ? (felder[i].gewicht / summe * 100).toFixed(1).replace('.', ',') + ' %' : '–';
+    });
+  };
+  const zeichnen = () => {
+    const namen = acts.map(a => a.name).sort((a, b) => a.localeCompare(b));
+    q('#rl-felder').innerHTML = felder.map((x, i) => `<tr data-i="${i}">
+      <td><input data-k="text" value="${esc(x.text)}" placeholder="z. B. 10 Liegestütze" maxlength="60" aria-label="Text"></td>
+      <td><input data-k="farbe" type="color" value="${esc(x.farbe || FARBEN[i % FARBEN.length])}" aria-label="Farbe"></td>
+      <td><input data-k="gewicht" type="number" min="0.1" max="100" step="any" value="${esc(x.gewicht)}" aria-label="Größe"></td>
+      <td data-chance></td>
+      <td><select data-k="action" aria-label="Action"><option value="">– keine –</option>${(x.action && !namen.includes(x.action) ? [x.action, ...namen] : namen).map(n => `<option value="${esc(n)}" ${n === x.action ? 'selected' : ''}>${esc(n === NAME ? NAME + ' (nochmal drehen)' : n)}</option>`).join('')}</select></td>
+      <td><button type="button" class="gefahr klein" data-weg="${i}">Löschen</button></td></tr>`).join('');
+    q('#rl-felder').querySelectorAll('[data-k]').forEach(el => el.oninput = () => {
+      const x = felder[el.closest('tr').dataset.i];
+      x[el.dataset.k] = el.dataset.k === 'gewicht' ? Math.min(100, Math.max(0.1, Number(el.value) || 1)) : el.value;
+      chancen();
+    });
+    q('#rl-felder').querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { felder.splice(Number(b.dataset.weg), 1); zeichnen(); });
+    chancen();
+  };
+  zeichnen();
+  q('#rl-neu').onclick = () => {
+    felder.push({ text: '', farbe: FARBEN[felder.length % FARBEN.length], gewicht: 1, action: '' });
+    zeichnen();
+    q('#rl-felder tr:last-child input').focus();
+  };
+
+  const belohnungen = (liste, info) => {
+    const alt = einst.rewardId && !liste.some(x => x.id === einst.rewardId) ? [{ id: einst.rewardId, title: einst.rewardTitle || einst.rewardId }] : [];
+    f.reward.innerHTML = `<option value="">${esc(info || '– keine –')}</option>` + [...alt, ...liste].map(x => `<option value="${esc(x.id)}" ${x.id === einst.rewardId ? 'selected' : ''}>${esc(x.title)}${x.cost ? ` (${x.cost})` : ''}</option>`).join('');
+  };
+  belohnungen([]);
+  op('twitch.rewards').then(r => belohnungen(Array.isArray(r) ? r : (r && r.rewards) || []))
+    .catch(() => belohnungen([], '– keine – (Belohnungen von Twitch nicht abrufbar)'));
+
+  const speichern = async () => {
+    const zahl = (k, std, min, max) => Math.min(max, Math.max(min, f[k].value === '' ? std : Number(f[k].value)));
+    const gut = felder.filter(x => x.text.trim()).map(x => ({ text: x.text.trim(), farbe: x.farbe, gewicht: x.gewicht, action: x.action }));
+    if (gut.length < 2) throw new Error('Das Rad braucht mindestens zwei Felder');
+    einst.rewardId = f.reward.value;
+    einst.rewardTitle = f.reward.value ? f.reward.selectedOptions[0].textContent.replace(/ \(\d+\)$/, '') : '';
+    await jsonSchreiben(EINST, {
+      titel: f.titel.value.trim(), felder: gut,
+      vorlauf: zahl('vorlauf', 5, 0, 15), drehdauer: zahl('drehdauer', 8, 2, 20), anzeigedauer: zahl('anzeigedauer', 8, 2, 15),
+      chat: f.chat.value.trim(), rewardId: einst.rewardId, rewardTitle: einst.rewardTitle,
+      lautstaerke: zahl('lautstaerke', 50, 0, 100) / 100, farbe: f.farbe.value,
+    });
+    // Automatik = Timer „Roulette“ (steht auch im Tab Timer)
+    const min = zahl('auto', 0, 0, 1440);
+    if (timer || min) {
+      timer = Object.assign({ id: uuid(), name: NAME }, timer, { enabled: min > 0 });
+      if (min) { timer.interval = Math.round(min * 60); delete timer.cron; }
+      await api('PUT', 'timers/' + timer.id, timer);
+    }
+  };
+  q('#rl-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); toast('Roulette gespeichert'); });
+  q('#rl-los').onclick = versuch(async () => {
+    await speichern();
+    await api('POST', 'actions/' + encodeURIComponent(NAME) + '/run', {});
+    toast('Das Rad startet, schau in OBS');
+  });
+  q('#rl-zu').onclick = () => dlg.close();
+  dlg.showModal();
+}
+
 // Test pro Overlay: schickt nur dem Overlay eine Beispiel-Nachricht, ohne Actions auszulösen
 // (also keine Chat-Nachricht, keine Punkte, kein Subathon-Timer).
 const OV_TEST = {
@@ -1883,6 +1994,7 @@ const OV_TEST = {
   'werbe-overlay': async () => ({ areadox: 'werbung', test: true }),
   'vip-overlay': async () => ({ areadox: 'vip', login: 'glitch_queen', name: 'Glitch_Queen', avatar: '', nachricht: 'Test vom Streambot-Server', test: true }),
   'abspann-overlay': async () => ({ areadox: 'abspann', aktion: 'start', test: true }),
+  'roulette-overlay': async () => ({ areadox: 'roulette', test: true }),
   'soundboard-overlay': async () => {
     const e = (await sbdLaden()).eintraege.find(x => x.sound || x.bild || x.text);
     if (!e) throw new Error('Im Soundboard ist noch kein Eintrag');
@@ -1905,7 +2017,7 @@ async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
-  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'abspann-overlay': 'Abspann', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard' };
+  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'abspann-overlay': 'Abspann', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard', 'roulette-overlay': 'Roulette' };
   const istEinst = pfad => /einstellungen|-dock\.html$/i.test(pfad);
   const seitenName = pfad => pfad.split('/').pop().replace(/\.html?$/i, '');
   $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => {
