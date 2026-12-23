@@ -19,6 +19,9 @@ const A = {
   multistream: 'de.areadox.streambot.multistream',
   test: 'de.areadox.streambot.test',
   streaminfo: 'de.areadox.streambot.streaminfo',
+  soundboard: 'de.areadox.streambot.soundboard',
+  overlay: 'de.areadox.streambot.overlay',
+  overlayaktion: 'de.areadox.streambot.overlayaktion',
 };
 
 let sd = null;
@@ -28,6 +31,8 @@ const tasten = new Map();
 /** Multistream-Stopp braucht einen zweiten Druck: context → Zeitpunkt des ersten */
 const stoppBestaetigen = new Map();
 let letzterStatus = null;
+/** Overlay-Ebenen (pfad → an), alle 2 Sekunden neu, solange eine Overlay-Taste sichtbar ist */
+let ebenen = null;
 
 function senden(event, extra) {
   if (sd && sd.readyState === WebSocket.OPEN) sd.send(JSON.stringify(Object.assign({ event }, extra)));
@@ -105,6 +110,15 @@ function tasteZeigen(context) {
     titel(context, an ? 'Test\nbeenden' : 'Test');
   } else if (t.action === A.streaminfo) {
     titel(context, t.settings.beschriftung || kurz(t.settings.spiel || t.settings.titel, 20) || 'Titel');
+  } else if (t.action === A.soundboard) {
+    titel(context, t.settings.titel || kurz(t.settings.eintragName, 18) || 'Sound');
+  } else if (t.action === A.overlayaktion) {
+    titel(context, t.settings.titel || kurz(t.settings.aktionName, 18) || 'Overlay');
+  } else if (t.action === A.overlay) {
+    const name = t.settings.titel || kurz(t.settings.pfadName, 14) || 'Overlay';
+    const e = ebenen && ebenen.find(x => x.pfad === t.settings.pfad);
+    zustand(context, e && e.an ? 1 : 0);
+    titel(context, !t.settings.pfad ? name : !ebenen ? name : !e ? name + '\nfehlt' : name + '\n' + (e.an ? 'AN' : 'AUS'));
   }
 }
 
@@ -119,6 +133,13 @@ async function statusHolen() {
   for (const [c, t] of tasten) if (t.action === A.multistream || t.action === A.test) tasteZeigen(c);
 }
 setInterval(statusHolen, 2000);
+
+async function ebenenHolen() {
+  if (![...tasten.values()].some(t => t.action === A.overlay)) return;
+  try { ebenen = await op('overlays.ebenen'); } catch { ebenen = null; }
+  for (const [c, t] of tasten) if (t.action === A.overlay) tasteZeigen(c);
+}
+setInterval(ebenenHolen, 2000);
 
 async function gedrueckt(context, action, settings) {
   try {
@@ -162,12 +183,25 @@ async function gedrueckt(context, action, settings) {
       const r = await op('streaminfo.setzen', neu);
       const fehler = Object.entries(r || {}).filter(([, v]) => !String(v).startsWith('ok') && !/beim Start/.test(String(v)));
       if (fehler.length) { log('Streaminfo: ' + JSON.stringify(r)); alarm(context); } else ok(context);
+    } else if (action === A.soundboard) {
+      if (!settings.eintrag) throw new Error('Kein Soundboard-Eintrag gewählt');
+      await op('soundboard.abspielen', { eintrag: settings.eintrag });
+      ok(context);
+    } else if (action === A.overlayaktion) {
+      if (!settings.aktion) throw new Error('Keine Overlay-Aktion gewählt');
+      await op('overlays.aktion', { aktion: settings.aktion });
+      ok(context);
+    } else if (action === A.overlay) {
+      if (!settings.pfad) throw new Error('Kein Overlay gewählt');
+      const modus = settings.modus || 'umschalten';
+      await op('overlays.schalten', { pfad: settings.pfad, an: modus === 'an' ? true : modus === 'aus' ? false : undefined });
+      await ebenenHolen();
     }
   } catch (e) {
     log(`Taste ${action}: ${e.message}`);
     alarm(context);
   }
-  setTimeout(statusHolen, 800);
+  if (action === A.multistream || action === A.test) setTimeout(statusHolen, 800);
 }
 
 // ---------- Einstellungsseite (Property Inspector) ----------
@@ -210,6 +244,15 @@ async function vonPi(action, context, p) {
       anPi(action, context, { art: 'streaminfo', fehler: e.message });
     }
   }
+  // Auswahllisten für die Einstellungsseiten: soundboard.liste, overlays.ebenen, overlays.aktionen
+  if (p.art === 'liste') {
+    try {
+      const l = await op(p.op);
+      anPi(action, context, { art: 'liste', op: p.op, liste: Array.isArray(l) ? l : [] });
+    } catch (e) {
+      anPi(action, context, { art: 'liste', op: p.op, liste: [], fehler: e.message });
+    }
+  }
   if (p.art === 'globalHolen') {
     anPi(action, context, { art: 'global', server: global.server, benutzer: global.benutzer, passwortGesetzt: !!global.passwort });
   }
@@ -236,6 +279,7 @@ function verbinden() {
         tasten.set(context, { action, settings });
         tasteZeigen(context);
         statusHolen();
+        if (action === A.overlay) ebenenHolen();
         break;
       case 'willDisappear':
         tasten.delete(context);

@@ -18,6 +18,9 @@ Plugin für das Elgato Stream Deck, das den Streambot-Server steuert.
 | Multistream starten/stoppen | zeigt LIVE und die Laufzeit; Start mit einem Druck, Stopp mit zwei Drücken innerhalb von 3 Sekunden |
 | Multistream-Test | Bild und Ton nur bis zum Server schicken, nochmal drücken beendet den Test |
 | Titel, Spiel und Tags | setzt die eingetragenen Werte auf Twitch und – wenn im Server verbunden – YouTube und Kick (leere Felder bleiben, wie sie sind) |
+| Soundboard | spielt einen Eintrag aus dem Tab Soundboard ab (Auswahlliste vom Server) |
+| Overlay ein/aus | blendet ein Overlay in „Alle Overlays zusammen“ ein oder aus; die Taste zeigt AN/AUS. Modus: umschalten, nur ein oder nur aus |
+| Overlay-Aktion | Werbung zeigen, Abspann starten/stoppen, Soundboard stoppen |
 
 ## Technik
 

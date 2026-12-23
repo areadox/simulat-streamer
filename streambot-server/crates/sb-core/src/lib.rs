@@ -8,6 +8,7 @@ pub mod engine;
 pub mod event;
 pub mod files;
 pub mod model;
+pub mod overlay_ops;
 pub mod sb_codes;
 pub mod sbimport;
 pub mod sound;

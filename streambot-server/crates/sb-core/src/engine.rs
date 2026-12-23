@@ -735,6 +735,7 @@ fn str_param(p: &Value, key: &str) -> Result<String> {
 pub(crate) fn register_core_ops(core: &CoreRef) {
     crate::files::register_file_ops(core);
     crate::sound::register_sound_ops(core);
+    crate::overlay_ops::register(core);
     core.register_op(
         "core.setActionEnabled",
         "Action ein- oder ausschalten. {action, enabled}",
