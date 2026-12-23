@@ -8,7 +8,7 @@
     "beschreibung": "Schickt Bild und mehrere Tonspuren an diesen Server, der an Twitch, YouTube und Kick verteilt. Mit Dock in OBS.",
     "server": "Gehört zu diesem Server (Tab Multistream)." },
   { "name": "Streambot für Stream Deck", "repo": "areadox/streamer-hilfen", "tag": "streamdeck-plugin", "art": "Stream-Deck-Plugin",
-    "beschreibung": "Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen, Soundboard abspielen, Overlays ein-/ausblenden.",
+    "beschreibung": "Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen, Soundboard abspielen, Overlays ein-/ausblenden, Roulette drehen (auch per Drehregler).",
     "server": "Gehört zu diesem Server." },
   { "name": "Subathon-Tool", "repo": "areadox/Subathon-Tool", "art": "Windows-Programm",
     "beschreibung": "Subathon-Timer als OBS-Browserquelle mit Dock und Chatbefehlen.",

@@ -1,9 +1,9 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "Name": "Streambot",
-  "Version": "1.1.0.0",
+  "Version": "1.2.0.0",
   "Author": "areadox",
-  "Description": "Steuert den Streambot-Server: Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen, Soundboard und Overlays.",
+  "Description": "Steuert den Streambot-Server: Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen, Soundboard, Overlays und Roulette.",
   "Category": "Streambot",
   "CategoryIcon": "imgs/kategorie",
   "Icon": "imgs/plugin",
@@ -139,6 +139,44 @@
           "Image": "imgs/k-overlayaktion",
           "TitleAlignment": "bottom",
           "FontSize": 10
+        }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.roulette",
+      "Name": "Roulette drehen",
+      "Tooltip": "Dreht ein bestimmtes Roulette-Rad",
+      "Icon": "imgs/a-roulette",
+      "PropertyInspectorPath": "pi/roulette.html",
+      "States": [
+        {
+          "Image": "imgs/k-roulette",
+          "TitleAlignment": "bottom",
+          "FontSize": 10
+        }
+      ]
+    },
+    {
+      "UUID": "de.areadox.streambot.rouletterad",
+      "Name": "Roulette (Drehregler)",
+      "Tooltip": "Stream Deck +: Rad mit dem Regler auswählen, Drücken dreht es",
+      "Icon": "imgs/a-roulette",
+      "PropertyInspectorPath": "pi/rouletterad.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "$A1",
+        "Icon": "imgs/d-roulette",
+        "TriggerDescription": {
+          "Rotate": "Rad auswählen",
+          "Push": "Rad drehen",
+          "Touch": "Rad drehen"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/k-roulette"
         }
       ]
     }

@@ -4,6 +4,8 @@
 //!   Tab Soundboard per `General.Custom` mit `{areadox: "soundboard", …}`.
 //! - Welche Overlays in „Alle Overlays zusammen“ sichtbar sind, steht in `overlay-szene.json`
 //!   (`ebenen[].an`); die Seite liest die Datei alle 2 Sekunden.
+//! - Roulette-Räder stehen in `roulette-overlay/einstellungen.json`; gedreht wird über die
+//!   Action „Roulette“ mit dem Argument `rad`.
 
 use crate::{Core, CoreRef};
 use anyhow::{Result, anyhow, bail};
@@ -11,6 +13,7 @@ use serde_json::{Value, json};
 
 const SBD: &str = "soundboard-overlay/soundboard.json";
 const SZENE: &str = "overlay-szene.json";
+const ROULETTE: &str = "roulette-overlay/einstellungen.json";
 
 /// feste Overlay-Aktionen: Kennung, Anzeigename, gesendete Nachricht
 const AKTIONEN: &[(&str, &str, &str)] = &[
@@ -105,6 +108,12 @@ impl Core {
         Ok(json!({ "name": e["name"] }))
     }
 
+    /// Räder des Roulettes (id, name); ältere Einstellungen kennen nur ein Rad
+    pub async fn roulette_raeder(&self) -> Result<Vec<Value>> {
+        let d = self.json_datei(ROULETTE).await?.unwrap_or(Value::Null);
+        Ok(roulette_raeder(&d))
+    }
+
     /// Ebenen aus overlay-szene.json mit Namen
     pub async fn overlay_ebenen(&self) -> Result<Vec<Value>> {
         let d = self.json_datei(SZENE).await?.unwrap_or(Value::Null);
@@ -140,7 +149,71 @@ impl Core {
     }
 }
 
+/// Räder aus den Roulette-Einstellungen (gleiche Regeln wie alleRaeder() in roulette.js)
+pub fn roulette_raeder(d: &Value) -> Vec<Value> {
+    let rad = |r: &Value| {
+        let id = r["id"].as_str().unwrap_or("rad1");
+        let name = r["name"]
+            .as_str()
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or(id);
+        json!({ "id": id, "name": name, "felder": r["felder"].as_array().map_or(0, |f| f.len()) })
+    };
+    match d["raeder"].as_array() {
+        Some(l) => l.iter().filter(|r| r.is_object()).map(rad).collect(),
+        None if d.is_object() => {
+            let mut r = d.clone();
+            r["id"] = json!("rad1");
+            if r["name"].as_str().is_none() {
+                r["name"] = json!("Roulette");
+            }
+            vec![rad(&r)]
+        }
+        None => vec![],
+    }
+}
+
 pub fn register(core: &CoreRef) {
+    core.register_op(
+        "roulette.raeder",
+        "Räder des Roulettes (id, name, felder).",
+        |c, _p| async move { Ok(json!(c.roulette_raeder().await?)) },
+    );
+    core.register_op(
+        "roulette.drehen",
+        "Roulette-Rad drehen (Action „Roulette“). {rad (Name oder ID), user?}",
+        |c, p| async move {
+            let rad = p["rad"].as_str().unwrap_or("").trim().to_string();
+            let raeder = c.roulette_raeder().await?;
+            if raeder.is_empty() {
+                bail!("Noch kein Roulette eingerichtet");
+            }
+            let r = if rad.is_empty() {
+                raeder[0].clone()
+            } else {
+                raeder
+                    .iter()
+                    .find(|r| r["id"].as_str() == Some(&rad))
+                    .or_else(|| {
+                        raeder.iter().find(|r| {
+                            r["name"]
+                                .as_str()
+                                .is_some_and(|n| n.eq_ignore_ascii_case(&rad))
+                        })
+                    })
+                    .cloned()
+                    .ok_or_else(|| anyhow!("Das Rad „{rad}“ gibt es nicht"))?
+            };
+            let mut args = crate::event::Args::new();
+            args.insert("rad".into(), r["id"].clone());
+            args.insert("user".into(), json!(p["user"].as_str().unwrap_or("")));
+            args.insert("__source".into(), json!("StreamDeck"));
+            c.run_action("Roulette", args, false)
+                .await
+                .map_err(|e| anyhow!("{e} (Roulette einmal im Tab Overlays einrichten)"))?;
+            Ok(json!({ "id": r["id"], "name": r["name"] }))
+        },
+    );
     core.register_op("soundboard.liste", "Einträge des Soundboards.", |c, _p| async move {
         Ok(json!(c
             .soundboard_eintraege()
@@ -210,6 +283,21 @@ pub fn register(core: &CoreRef) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn roulette_raeder_alt_und_neu() {
+        let neu =
+            json!({"raeder": [{"id": "a", "name": "Strafen", "felder": [1, 2]}, {"id": "b"}]});
+        let l = roulette_raeder(&neu);
+        assert_eq!(l[0], json!({"id": "a", "name": "Strafen", "felder": 2}));
+        assert_eq!(l[1]["name"], "b");
+        let alt = json!({"felder": [1, 2, 3]});
+        assert_eq!(
+            roulette_raeder(&alt),
+            vec![json!({"id": "rad1", "name": "Roulette", "felder": 3})]
+        );
+        assert!(roulette_raeder(&Value::Null).is_empty());
+    }
 
     #[test]
     fn namen() {
