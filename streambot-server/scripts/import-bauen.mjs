@@ -69,7 +69,7 @@ const data = {
       id: '11111111-0000-4000-8000-000000000009', name: 'Roulette', group: 'areadox', enabled: true, queue: 'Roulette',
       triggers: [
         { id: '22222222-0000-4000-8000-000000000090', type: 'Command.Triggered', filter: { commandName: 'Roulette' } },
-        { id: '22222222-0000-4000-8000-000000000091', type: 'Timer.Elapsed', filter: { timerName: 'Roulette' } },
+        { id: '22222222-0000-4000-8000-000000000091', type: 'Timer.Elapsed', filter: { timerName: 're:^Roulette' } },
         { id: '22222222-0000-4000-8000-000000000092', type: 'Twitch.RewardRedemption' },
       ],
       subActions: script('000000000009', 'roulette.js'),

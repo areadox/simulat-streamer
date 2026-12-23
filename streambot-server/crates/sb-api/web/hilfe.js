@@ -287,13 +287,16 @@ const Wiki = (() => {
       ${tipp('Hinter allem steckt die Action <i>Soundboard</i>. Sie reagiert auf Chatnachrichten und Einlösungen und liest ' + c('soundboard-overlay/soundboard.json') + '. Lass sie eingeschaltet.')}` },
 
     { id: 'roulette', gruppe: 'Overlays & Sounds', titel: 'Roulette', text: `
-      <p>Ein Rad mit deinen eigenen Feldern. Es erscheint im Stream, zählt herunter, dreht sich und zeigt groß an, welches Feld gezogen wurde.</p>
+      <p>Ein oder mehrere Räder mit deinen eigenen Feldern. Das Rad erscheint im Stream, zählt herunter, dreht sich und zeigt groß an, welches Feld gezogen wurde.</p>
       <ol>
         <li>Tab <i>Overlays</i> → bei <i>Roulette</i> auf <b>Installieren</b>. Wer „Alle Overlays zusammen“ nutzt, hat es damit schon in OBS.</li>
         <li>Unter <b>Einstellungen</b> trägst du die Felder ein: Text, Farbe, Größe und auf Wunsch eine Action, die läuft, wenn das Feld gezogen wird. Ein Feld mit Größe 2 ist doppelt so breit und kommt doppelt so oft.</li>
         <li>Starten: Chatbefehl ${c('!roulette')} (anfangs nur für Mods, änderbar im Tab <i>Befehle</i>), eine <b>Kanalpunkte-Belohnung</b>, <b>automatisch</b> alle paar Minuten oder der Knopf <b>Speichern und jetzt drehen</b>.</li>
       </ol>
-      <p>In der Action des Feldes stehen ${c('%feld%')}, ${c('%feldNummer%')} und bei Befehl oder Belohnung ${c('%user%')} bereit.</p>
+      <h3>Mehrere Räder</h3>
+      <p>Mit <b>+ Rad</b> legst du weitere Räder an. Jedes hat eigene Felder, einen eigenen Chatbefehl, eine eigene Belohnung und eine eigene Automatik. ${c('!roulette Name')} dreht ein Rad nach Namen. Ein Feld kann auch ein anderes Rad starten, das dann direkt danach dreht.</p>
+      <p>Aus einer eigenen Action: Argument ${c('rad')} auf den Namen des Rads setzen, dann die Action <i>Roulette</i> starten.</p>
+      <p>In der Action des Feldes stehen ${c('%rad%')}, ${c('%feld%')}, ${c('%feldNummer%')} und bei Befehl oder Belohnung ${c('%user%')} bereit.</p>
       ${tipp('Mehrere Starts laufen nacheinander. <b>▶ In OBS testen</b> dreht nur das Rad, ohne Chatnachricht und ohne Action.')}` },
 
     { id: 'subathon', gruppe: 'Overlays & Sounds', titel: 'Subathon', text: `

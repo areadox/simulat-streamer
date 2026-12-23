@@ -261,6 +261,9 @@ button.leise { background: transparent; color: var(--muted); }
 .vip-form .vip-voll { grid-column: 1 / -1; }
 .vip-form input[type=color] { height: 36px; padding: 2px; }
 @media (max-width: 600px) { .vip-form { grid-template-columns: minmax(0, 1fr); } }
+.rl-raeder { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.rl-raeder button.aktiv { border-color: var(--accent); color: var(--accent); background: rgba(0, 229, 255, .08); }
+.vip-form.rl-kopf { border-bottom: 0; padding-bottom: 0; margin-bottom: 4px; }
 .rl-felder input:not([type=color]), .rl-felder select { width: 100%; box-sizing: border-box; }
 .rl-felder td:nth-child(1) { min-width: 180px; }
 .rl-felder td:nth-child(2) input { width: 44px; height: 34px; padding: 2px; }

@@ -3,13 +3,17 @@
 // Einstellungen und Felder kommen aus roulette-overlay/einstellungen.json
 // (im Streambot-Server unter Overlays → Roulette → Einstellungen).
 //
-// Trigger: Befehl „Roulette“ (!roulette), Timer „Roulette“, Kanalpunkte (nur die eingestellte
-// Belohnung). Per Hand, aus anderen Actions oder vom Stream Deck startet das Rad immer.
-// Danach stehen feld und feldNummer als Argumente bereit, auch in der Action des Feldes.
+// Es kann mehrere Räder geben. Welches dreht, bestimmt (in dieser Reihenfolge):
+//   Argument rad (Name oder ID des Rads, z. B. aus einer anderen Action), die Kanalpunkte-
+//   Belohnung des Rads, sein Timer, sein Chatbefehl oder „!roulette <Name>“. Sonst das erste.
+//
+// Trigger: Befehl „Roulette“, Timer „Roulette…“, Kanalpunkte (nur eingestellte Belohnungen).
+// Danach stehen rad, feld und feldNummer als Argumente bereit, auch in der Action des Feldes.
 // ORDNER ist relativ zum Dateiordner des Servers.
 // Copyright (C) 2026 areadox – GPL-3.0-or-later
 
 const ORDNER = 'roulette-overlay';
+const DIESE_ACTION = '11111111-0000-4000-8000-000000000009';
 const ALS_BOT = true;   // Chatnachricht über das Bot-Konto (falls verbunden)
 
 const zahl = (x, std, min, max) => {
@@ -38,15 +42,37 @@ function ziehen(felder) {
   return felder.length - 1;
 }
 
+const klein = x => String(x === undefined || x === null ? '' : x).trim().toLowerCase();
+
+// Alle Räder; ältere Einstellungen kennen nur eins, dessen Werte direkt in der Datei stehen
+function alleRaeder(e) {
+  if (Array.isArray(e.raeder)) return e.raeder.filter(Boolean);
+  return [Object.assign({ id: 'rad1', name: 'Roulette', befehl: '!roulette' }, e)];
+}
+
+function waehleRad(raeder) {
+  const nach = x => raeder.find(r => klein(r.id) === klein(x) || klein(r.name) === klein(x));
+  if (klein(args.rad)) {
+    const r = nach(args.rad);
+    if (!r) CPH.LogWarn('Roulette: Das Rad „' + args.rad + '“ gibt es nicht.');
+    return r;
+  }
+  if (args.triggerType === 'Twitch.RewardRedemption') return raeder.find(r => r.rewardId && r.rewardId === String(args.rewardId || ''));
+  if (args.triggerType === 'Timer.Elapsed') return raeder.find(r => r.timerId && r.timerId === String(args.timerId || '')) || raeder[0];
+  if (args.triggerType === 'Command.Triggered')
+    return (klein(args.rawInput) && nach(args.rawInput)) || raeder.find(r => klein(r.befehl) && klein(r.befehl) === klein(args.command)) || raeder[0];
+  return raeder[0];
+}
+
 function execute() {
-  const e = einstellungen();
-  if (args.triggerType === 'Twitch.RewardRedemption' && (!e.rewardId || String(args.rewardId || '') !== e.rewardId)) return true;
+  const e = waehleRad(alleRaeder(einstellungen()));
+  if (!e) return true;
 
   const felder = (Array.isArray(e.felder) ? e.felder : [])
     .filter(f => f && String(f.text || '').trim())
     .map(f => ({ text: String(f.text).trim(), farbe: f.farbe || '', gewicht: zahl(f.gewicht, 1, 0.1, 100), action: String(f.action || '') }));
   if (felder.length < 2) {
-    CPH.LogWarn('Roulette: Es sind mindestens zwei Felder nötig (Overlays → Roulette → Einstellungen).');
+    CPH.LogWarn('Roulette: Es sind mindestens zwei Felder nötig, Rad „' + (e.name || '') + '“ (Overlays → Roulette → Einstellungen).');
     return true;
   }
 
@@ -67,17 +93,23 @@ function execute() {
   }));
   CPH.Wait(Math.round((vorlauf + drehdauer) * 1000));
 
+  CPH.SetArgument('rad', e.name || e.id);
   CPH.SetArgument('feld', feld.text);
   CPH.SetArgument('feldNummer', nummer + 1);
-  CPH.LogInfo('Roulette: ' + feld.text);
+  CPH.LogInfo('Roulette „' + (e.name || '') + '“: ' + feld.text);
   const chat = String(e.chat || '').trim();
   if (chat) {
     try {
-      CPH.SendMessage(chat.split('{feld}').join(feld.text).split('{name}').join(String(args.user || '')).trim(), ALS_BOT);
+      CPH.SendMessage(chat.split('{feld}').join(feld.text).split('{name}').join(String(args.user || '')).split('{rad}').join(e.name || '').trim(), ALS_BOT);
     } catch (err) { CPH.LogWarn('Roulette: Chatnachricht nicht möglich: ' + err.message); }
   }
   if (feld.action) {
     try {
+      // „rad:<id>“ = danach dieses Rad drehen (diese Action nochmal, sie reiht sich hinten ein)
+      if (feld.action.startsWith('rad:')) {
+        CPH.SetArgument('rad', feld.action.slice(4));
+        feld.action = DIESE_ACTION;
+      }
       CPH.RunAction(feld.action, false);
     } catch (err) { CPH.LogWarn('Roulette: Action „' + feld.action + '“: ' + err.message); }
   }

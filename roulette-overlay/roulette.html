@@ -330,6 +330,7 @@ function verbinden() {
 async function testlauf(bleibt) {
   let e = {};
   try { const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" }); if (r.ok) e = await r.json(); } catch { /* Beispielfelder */ }
+  if (Array.isArray(e.raeder)) e = e.raeder.find(r => r.id === p.get("rad") || r.name === p.get("rad")) || e.raeder[0] || {};
   let felder = (e.felder || []).filter(f => f && String(f.text || "").trim());
   if (felder.length < 2) felder = ["Rot", "Schwarz", "Blau", "Grün", "Gold", "Niete"].map(text => ({ text }));
   einreihen({

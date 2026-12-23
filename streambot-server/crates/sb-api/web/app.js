@@ -1876,37 +1876,54 @@ async function vipEinstellungen() {
   dlg.showModal();
 }
 
-// Roulette: Felder, Zeiten, Auslöser (roulette-overlay/einstellungen.json, Timer „Roulette“)
+// Roulette: Räder mit Feldern, Zeiten, Auslösern (roulette-overlay/einstellungen.json).
+// Dazu gehören der Befehl „Roulette“ (ein Auslöser pro Rad) und je Rad ein Timer „Roulette: <Name>“.
 async function rouletteEinstellungen() {
   const EINST = 'roulette-overlay/einstellungen.json', NAME = 'Roulette';
+  const ACTION_ID = '11111111-0000-4000-8000-000000000009', BEFEHL_ID = '33333333-0000-4000-8000-000000000002';
   const FARBEN = ['#b026ff', '#00b8d4', '#ff2d78', '#1fa35c', '#ff9f1c', '#2f6bff', '#d62828', '#3a3350'];
+  const STD = { titel: '', felder: [], vorlauf: 5, drehdauer: 8, anzeigedauer: 8, chat: '', rewardId: '', rewardTitle: '', lautstaerke: 0.5, farbe: '#ffd34d', befehl: '', timerId: '' };
   const r0 = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' });
   if (!r0.ok) throw new Error('Einstellungen nicht gefunden, bitte bei Roulette auf „Aktualisieren“ klicken');
-  const einst = Object.assign({ titel: '', felder: [], vorlauf: 5, drehdauer: 8, anzeigedauer: 8, chat: '', rewardId: '', rewardTitle: '', lautstaerke: 0.5, farbe: '#ffd34d' }, await r0.json());
-  const [acts, timers] = await Promise.all([api('GET', 'actions'), api('GET', 'timers')]);
-  let timer = timers.find(t => t.name === NAME);
-  let felder = einst.felder.map(f => Object.assign({ text: '', farbe: '', gewicht: 1, action: '' }, f));
+  const daten = await r0.json();
+  const [acts, timers, befehle] = await Promise.all([api('GET', 'actions'), api('GET', 'timers'), api('GET', 'commands')]);
+  // ältere Einstellungen kennen nur ein Rad, dessen Werte direkt in der Datei stehen
+  const raeder = (Array.isArray(daten.raeder) && daten.raeder.length ? daten.raeder : [Object.assign({ id: 'rad1', name: NAME, befehl: '!roulette' }, daten)])
+    .map(r => Object.assign({}, STD, r, { felder: (r.felder || []).map(f => Object.assign({ text: '', farbe: '', gewicht: 1, action: '' }, f)) }));
+  for (const r of raeder) {
+    const t = timers.find(x => x.id === r.timerId) || (r === raeder[0] && timers.find(x => x.name === NAME));
+    r.timerId = t ? t.id : '';
+    r.auto = t && t.enabled ? Math.round(t.interval / 60) : 0;
+    for (const f of r.felder) if (f.action === NAME) f.action = 'rad:' + r.id;
+  }
+  const alteBefehle = raeder.map(r => r.befehl.toLowerCase()), alteTimer = raeder.map(r => r.timerId).filter(Boolean);
+  let rad = raeder[0];
 
   const dlg = document.createElement('dialog');
   dlg.className = 'dialog so-einst';
   dlg.innerHTML = `<h2>Roulette</h2>
+    <div class="rl-raeder" id="rl-raeder"></div>
     <form id="rl-form">
+      <div class="vip-form rl-kopf">
+        <label>Name des Rads<input name="name" maxlength="40" autocomplete="off"></label>
+        <label>Chatbefehl (leer = keiner)<input name="befehl" placeholder="z. B. !strafe" autocomplete="off"></label>
+      </div>
       <h3>Felder</h3>
       <p class="hinweis">Größe 2 heißt: doppelt so breit und doppelt so oft gezogen. Die Action läuft, sobald das Rad auf dem Feld steht.</p>
-      <div class="so-tabelle"><table class="tabelle rl-felder"><thead><tr><th>Text</th><th>Farbe</th><th>Größe</th><th>Chance</th><th>Action</th><th></th></tr></thead><tbody id="rl-felder"></tbody></table></div>
+      <div class="so-tabelle"><table class="tabelle rl-felder"><thead><tr><th>Text</th><th>Farbe</th><th>Größe</th><th>Chance</th><th>Danach</th><th></th></tr></thead><tbody id="rl-felder"></tbody></table></div>
       <button type="button" id="rl-neu" style="margin-top:8px">+ Feld</button>
       <div class="vip-form">
         <label>Überschrift (leer = keine)<input name="titel"></label>
-        <label>Chatnachricht (leer = keine, {feld} {name})<input name="chat"></label>
+        <label>Chatnachricht (leer = keine, {feld} {name} {rad})<input name="chat"></label>
         <label>Countdown vor dem Drehen (Sek.)<input name="vorlauf" type="number" min="0" max="15"></label>
         <label>Drehdauer (Sek.)<input name="drehdauer" type="number" min="2" max="20"></label>
         <label>Ergebnis zeigen (Sek.)<input name="anzeigedauer" type="number" min="2" max="15"></label>
         <label>Lautstärke %<input name="lautstaerke" type="number" min="0" max="100" step="5"></label>
         <label>Farbe von Rahmen und Zeiger<input name="farbe" type="color"></label>
         <label>Automatisch alle … Minuten (0 = aus)<input name="auto" type="number" min="0" max="1440"></label>
-        <label class="vip-voll">Kanalpunkte-Belohnung, die das Rad dreht<select name="reward"></select></label>
-        <p class="hinweis vip-voll">Automatisch dreht das Rad auch, wenn du nicht live bist. Der Chatbefehl ist <code>!roulette</code>, wer ihn nutzen darf, stellst du im Tab Befehle ein.</p>
-        <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button> <button type="button" id="rl-los">Speichern und jetzt drehen</button></div>
+        <label class="vip-voll">Kanalpunkte-Belohnung, die dieses Rad dreht<select name="reward"></select></label>
+        <p class="hinweis vip-voll">Automatisch dreht das Rad auch, wenn du nicht live bist. Wer die Chatbefehle nutzen darf und die Abklingzeit stellst du für alle Räder zusammen im Tab Befehle bei „Roulette“ ein.</p>
+        <div class="so-form-knoepfe vip-voll"><button class="primaer">Alles speichern</button> <button type="button" id="rl-los">Speichern und dieses Rad drehen</button> <button type="button" id="rl-kopie">Rad kopieren</button> <button type="button" id="rl-weg" class="gefahr">Rad löschen</button></div>
       </div>
     </form>
     <div class="knoepfe" style="margin-top:12px"><button type="button" id="rl-zu">Schließen</button></div>`;
@@ -1914,73 +1931,153 @@ async function rouletteEinstellungen() {
   dlg.addEventListener('close', () => dlg.remove());
   const q = sel => dlg.querySelector(sel);
   const f = q('#rl-form').elements;
-  for (const k of ['titel', 'chat', 'vorlauf', 'drehdauer', 'anzeigedauer', 'farbe']) f[k].value = einst[k] ?? '';
-  f.lautstaerke.value = Math.round((einst.lautstaerke ?? 0.5) * 100);
-  f.auto.value = timer && timer.enabled ? Math.round(timer.interval / 60) : 0;
+  let rewards = [], rewardInfo = '';
 
-  const chancen = () => {
-    const gut = felder.filter(x => x.text.trim()), summe = gut.reduce((s, x) => s + x.gewicht, 0);
-    q('#rl-felder').querySelectorAll('[data-chance]').forEach((td, i) => {
-      td.textContent = felder[i].text.trim() ? (felder[i].gewicht / summe * 100).toFixed(1).replace('.', ',') + ' %' : '–';
+  // Formular → aktuelles Rad (vor jedem Wechsel und beim Speichern)
+  const uebernehmen = () => {
+    const zahl = (k, std, min, max) => Math.min(max, Math.max(min, f[k].value === '' ? std : Number(f[k].value)));
+    const befehl = f.befehl.value.trim().toLowerCase().split(/\s+/)[0];
+    Object.assign(rad, {
+      name: f.name.value.trim(), befehl: befehl && !/^\W/.test(befehl) ? '!' + befehl : befehl,
+      titel: f.titel.value.trim(), chat: f.chat.value.trim(), farbe: f.farbe.value,
+      vorlauf: zahl('vorlauf', 5, 0, 15), drehdauer: zahl('drehdauer', 8, 2, 20), anzeigedauer: zahl('anzeigedauer', 8, 2, 15),
+      lautstaerke: zahl('lautstaerke', 50, 0, 100) / 100, auto: zahl('auto', 0, 0, 1440),
+      rewardId: f.reward.value, rewardTitle: f.reward.value ? f.reward.selectedOptions[0].dataset.titel : '',
     });
   };
-  const zeichnen = () => {
-    const namen = acts.map(a => a.name).sort((a, b) => a.localeCompare(b));
-    q('#rl-felder').innerHTML = felder.map((x, i) => `<tr data-i="${i}">
+  const chancen = () => {
+    const summe = rad.felder.filter(x => x.text.trim()).reduce((s, x) => s + x.gewicht, 0);
+    q('#rl-felder').querySelectorAll('[data-chance]').forEach((td, i) => {
+      td.textContent = rad.felder[i].text.trim() ? (rad.felder[i].gewicht / summe * 100).toFixed(1).replace('.', ',') + ' %' : '–';
+    });
+  };
+  const zeichneReiter = () => {
+    q('#rl-raeder').innerHTML = raeder.map((r, i) => `<button type="button" data-rad="${i}" class="${r === rad ? 'aktiv' : ''}" aria-pressed="${r === rad}">${esc(r.name || 'Ohne Namen')}</button>`).join('') + '<button type="button" id="rl-rad-neu">+ Rad</button>';
+    q('#rl-raeder').querySelectorAll('[data-rad]').forEach(b => b.onclick = () => { uebernehmen(); rad = raeder[b.dataset.rad]; zeichnen(); });
+    q('#rl-rad-neu').onclick = () => {
+      uebernehmen();
+      dazu({ name: freierName('Rad ' + (raeder.length + 1)), titel: '', felder: [0, 1, 2, 3].map(i => ({ text: 'Feld ' + (i + 1), farbe: FARBEN[i], gewicht: 1, action: '' })) });
+    };
+    q('#rl-weg').disabled = raeder.length < 2;
+  };
+  const freierName = n => { let x = n, i = 2; while (raeder.some(r => r.name.toLowerCase() === x.toLowerCase())) x = `${n} (${i++})`; return x; };
+  // neues Rad: Zeiten, Farbe und Ton wie beim aktuellen, aber eigene Auslöser
+  const dazu = werte => {
+    rad = Object.assign({}, rad, { id: 'rad' + Date.now().toString(36), befehl: '', rewardId: '', rewardTitle: '', timerId: '', auto: 0 }, werte);
+    raeder.push(rad);
+    zeichnen();
+    f.name.focus(); f.name.select();
+  };
+  const zeichneFelder = () => {
+    const namen = acts.filter(a => a.id !== ACTION_ID).map(a => a.name).sort((a, b) => a.localeCompare(b));
+    const wahl = (wert, text, x) => `<option value="${esc(wert)}" ${wert === x.action ? 'selected' : ''}>${esc(text)}</option>`;
+    q('#rl-felder').innerHTML = rad.felder.map((x, i) => `<tr data-i="${i}">
       <td><input data-k="text" value="${esc(x.text)}" placeholder="z. B. 10 Liegestütze" maxlength="60" aria-label="Text"></td>
       <td><input data-k="farbe" type="color" value="${esc(x.farbe || FARBEN[i % FARBEN.length])}" aria-label="Farbe"></td>
       <td><input data-k="gewicht" type="number" min="0.1" max="100" step="any" value="${esc(x.gewicht)}" aria-label="Größe"></td>
       <td data-chance></td>
-      <td><select data-k="action" aria-label="Action"><option value="">– keine –</option>${(x.action && !namen.includes(x.action) ? [x.action, ...namen] : namen).map(n => `<option value="${esc(n)}" ${n === x.action ? 'selected' : ''}>${esc(n === NAME ? NAME + ' (nochmal drehen)' : n)}</option>`).join('')}</select></td>
+      <td><select data-k="action" aria-label="Danach"><option value="">– nichts –</option>
+        <optgroup label="Rad drehen">${raeder.map(r => wahl('rad:' + r.id, r === rad ? 'Nochmal drehen' : 'Rad: ' + r.name, x)).join('')}</optgroup>
+        <optgroup label="Action starten">${(x.action && !x.action.startsWith('rad:') && !namen.includes(x.action) ? [x.action, ...namen] : namen).map(n => wahl(n, n, x)).join('')}</optgroup></select></td>
       <td><button type="button" class="gefahr klein" data-weg="${i}">Löschen</button></td></tr>`).join('');
     q('#rl-felder').querySelectorAll('[data-k]').forEach(el => el.oninput = () => {
-      const x = felder[el.closest('tr').dataset.i];
+      const x = rad.felder[el.closest('tr').dataset.i];
       x[el.dataset.k] = el.dataset.k === 'gewicht' ? Math.min(100, Math.max(0.1, Number(el.value) || 1)) : el.value;
       chancen();
     });
-    q('#rl-felder').querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { felder.splice(Number(b.dataset.weg), 1); zeichnen(); });
+    q('#rl-felder').querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { rad.felder.splice(Number(b.dataset.weg), 1); zeichneFelder(); });
     chancen();
   };
+  const zeichneBelohnungen = () => {
+    const alt = rad.rewardId && !rewards.some(x => x.id === rad.rewardId) ? [{ id: rad.rewardId, title: rad.rewardTitle || rad.rewardId }] : [];
+    f.reward.innerHTML = `<option value="">– keine –${esc(rewardInfo)}</option>` + [...alt, ...rewards].map(x => `<option value="${esc(x.id)}" data-titel="${esc(x.title)}" ${x.id === rad.rewardId ? 'selected' : ''}>${esc(x.title)}${x.cost ? ` (${x.cost})` : ''}</option>`).join('');
+  };
+  const zeichnen = () => {
+    for (const k of ['name', 'befehl', 'titel', 'chat', 'vorlauf', 'drehdauer', 'anzeigedauer', 'farbe', 'auto']) f[k].value = rad[k] ?? '';
+    f.lautstaerke.value = Math.round((rad.lautstaerke ?? 0.5) * 100);
+    zeichneReiter(); zeichneFelder(); zeichneBelohnungen();
+  };
   zeichnen();
+  f.name.oninput = () => { rad.name = f.name.value; const b = q('#rl-raeder .aktiv'); if (b) b.textContent = rad.name || 'Ohne Namen'; };
   q('#rl-neu').onclick = () => {
-    felder.push({ text: '', farbe: FARBEN[felder.length % FARBEN.length], gewicht: 1, action: '' });
-    zeichnen();
+    rad.felder.push({ text: '', farbe: FARBEN[rad.felder.length % FARBEN.length], gewicht: 1, action: '' });
+    zeichneFelder();
     q('#rl-felder tr:last-child input').focus();
   };
-
-  const belohnungen = (liste, info) => {
-    const alt = einst.rewardId && !liste.some(x => x.id === einst.rewardId) ? [{ id: einst.rewardId, title: einst.rewardTitle || einst.rewardId }] : [];
-    f.reward.innerHTML = `<option value="">${esc(info || '– keine –')}</option>` + [...alt, ...liste].map(x => `<option value="${esc(x.id)}" ${x.id === einst.rewardId ? 'selected' : ''}>${esc(x.title)}${x.cost ? ` (${x.cost})` : ''}</option>`).join('');
+  q('#rl-kopie').onclick = () => {
+    uebernehmen();
+    const alt = 'rad:' + rad.id, id = 'rad' + Date.now().toString(36);
+    dazu({ id, name: freierName(rad.name + ' Kopie'), felder: rad.felder.map(x => Object.assign({}, x, x.action === alt ? { action: 'rad:' + id } : {})) });
   };
-  belohnungen([]);
-  op('twitch.rewards').then(r => belohnungen(Array.isArray(r) ? r : (r && r.rewards) || []))
-    .catch(() => belohnungen([], '– keine – (Belohnungen von Twitch nicht abrufbar)'));
+  q('#rl-weg').onclick = () => {
+    if (raeder.length < 2 || !confirm(`Rad „${rad.name}“ löschen? Endgültig weg ist es erst mit „Alles speichern“.`)) return;
+    const i = raeder.indexOf(rad), ziel = 'rad:' + rad.id;
+    raeder.splice(i, 1);
+    for (const r of raeder) for (const x of r.felder) if (x.action === ziel) x.action = '';
+    rad = raeder[Math.max(0, i - 1)];
+    zeichnen();
+  };
+  op('twitch.rewards').then(r => { rewards = Array.isArray(r) ? r : []; })
+    .catch(() => { rewardInfo = ' (Belohnungen von Twitch nicht abrufbar)'; })
+    .then(() => { const jetzt = f.reward.value; rad.rewardId = jetzt; zeichneBelohnungen(); });
 
   const speichern = async () => {
-    const zahl = (k, std, min, max) => Math.min(max, Math.max(min, f[k].value === '' ? std : Number(f[k].value)));
-    const gut = felder.filter(x => x.text.trim()).map(x => ({ text: x.text.trim(), farbe: x.farbe, gewicht: x.gewicht, action: x.action }));
-    if (gut.length < 2) throw new Error('Das Rad braucht mindestens zwei Felder');
-    einst.rewardId = f.reward.value;
-    einst.rewardTitle = f.reward.value ? f.reward.selectedOptions[0].textContent.replace(/ \(\d+\)$/, '') : '';
-    await jsonSchreiben(EINST, {
-      titel: f.titel.value.trim(), felder: gut,
-      vorlauf: zahl('vorlauf', 5, 0, 15), drehdauer: zahl('drehdauer', 8, 2, 20), anzeigedauer: zahl('anzeigedauer', 8, 2, 15),
-      chat: f.chat.value.trim(), rewardId: einst.rewardId, rewardTitle: einst.rewardTitle,
-      lautstaerke: zahl('lautstaerke', 50, 0, 100) / 100, farbe: f.farbe.value,
-    });
-    // Automatik = Timer „Roulette“ (steht auch im Tab Timer)
-    const min = zahl('auto', 0, 0, 1440);
-    if (timer || min) {
-      timer = Object.assign({ id: uuid(), name: NAME }, timer, { enabled: min > 0 });
-      if (min) { timer.interval = Math.round(min * 60); delete timer.cron; }
-      await api('PUT', 'timers/' + timer.id, timer);
+    uebernehmen();
+    // erst alles prüfen, dann schreiben
+    const fehler = (r, text) => { rad = r; zeichnen(); throw new Error(text); };
+    const doppelt = (r, k) => r[k] && raeder.some(x => x !== r && x[k].toLowerCase() === r[k].toLowerCase());
+    const eigener = befehle.find(b => b.id === BEFEHL_ID) || befehle.find(b => b.name === NAME);
+    for (const r of [rad, ...raeder.filter(x => x !== rad)]) {   // offenes Rad zuerst, damit man bei ihm bleibt
+      if (!r.name) fehler(r, 'Jedes Rad braucht einen Namen');
+      if (doppelt(r, 'name')) fehler(r, `Den Namen „${r.name}“ gibt es zweimal`);
+      if (r.felder.filter(x => x.text.trim()).length < 2) fehler(r, `Das Rad „${r.name}“ braucht mindestens zwei Felder`);
+      if (doppelt(r, 'befehl')) fehler(r, `Den Befehl ${r.befehl} haben zwei Räder`);
+      const fremd = r.befehl && befehle.find(b => b !== eigener && b.commands.some(c => c.trim().toLowerCase() === r.befehl));
+      if (fremd) fehler(r, `${r.befehl} gehört schon zum Befehl „${fremd.name}“`);
+      if (doppelt(r, 'rewardId')) fehler(r, `Die Belohnung „${r.rewardTitle}“ ist bei zwei Rädern eingetragen`);
     }
+
+    // Action: Timer-Bedingung älterer Versionen auf alle Roulette-Timer erweitern
+    const action = acts.find(a => a.id === ACTION_ID);
+    if (action) {
+      let neu = false;
+      for (const t of action.triggers || []) if (t.type === 'Timer.Elapsed' && t.filter && t.filter.timerName === NAME) { t.filter.timerName = 're:^Roulette'; neu = true; }
+      if (neu) await api('PUT', 'actions/' + action.id, action);
+    }
+    // Automatik: je Rad ein Timer (steht auch im Tab Timer)
+    for (const r of raeder) {
+      const alt = timers.find(t => t.id === r.timerId);
+      if (!alt && !r.auto) continue;
+      const t = Object.assign({ id: uuid() }, alt, { name: NAME + ': ' + r.name, enabled: r.auto > 0 });
+      if (r.auto) { t.interval = Math.round(r.auto * 60); delete t.cron; }
+      await api('PUT', 'timers/' + t.id, t);
+      if (alt) Object.assign(alt, t); else timers.push(t);
+      r.timerId = t.id;
+    }
+    for (const id of alteTimer) if (!raeder.some(r => r.timerId === id)) await api('DELETE', 'timers/' + id).catch(() => {});
+    alteTimer.splice(0, Infinity, ...raeder.map(r => r.timerId).filter(Boolean));
+
+    await jsonSchreiben(EINST, { raeder: raeder.map(({ auto, ...r }) => Object.assign(r, { felder: r.felder.filter(x => x.text.trim()).map(x => Object.assign({}, x, { text: x.text.trim() })) })) });
+
+    // Chatbefehle: ein Eintrag „Roulette“ mit einem Auslöser pro Rad; von Hand ergänzte Auslöser bleiben
+    const eigene = raeder.map(r => r.befehl).filter(Boolean);
+    const extra = eigener && (eigener.enabled || alteBefehle.some(Boolean)) ? eigener.commands.filter(c => !alteBefehle.includes(c.trim().toLowerCase()) && !eigene.includes(c.trim().toLowerCase())) : [];
+    const alle = [...eigene, ...extra];
+    if (alle.length || eigener) {
+      const b = Object.assign({ id: BEFEHL_ID, name: NAME, enabled: true, mode: 'startsWith', permission: 'moderator', globalCooldown: 30, userCooldown: 0 }, eigener);
+      // ganz ohne Auslöser geht nicht, dann den Eintrag ausschalten
+      if (alle.length) { if (eigener && !alteBefehle.some(Boolean)) b.enabled = true; b.commands = alle; } else b.enabled = false;
+      await api('PUT', 'commands/' + b.id, b);
+      if (eigener) Object.assign(eigener, b); else befehle.push(b);
+    }
+    alteBefehle.splice(0, Infinity, ...raeder.map(r => r.befehl));
+    zeichnen();
   };
   q('#rl-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); toast('Roulette gespeichert'); });
   q('#rl-los').onclick = versuch(async () => {
     await speichern();
-    await api('POST', 'actions/' + encodeURIComponent(NAME) + '/run', {});
-    toast('Das Rad startet, schau in OBS');
+    await api('POST', 'actions/' + ACTION_ID + '/run', { args: { rad: rad.id } });
+    toast(`„${rad.name}“ startet, schau in OBS`);
   });
   q('#rl-zu').onclick = () => dlg.close();
   dlg.showModal();
