@@ -46,9 +46,42 @@
     return liste;
   }
 
-  function lage(f, e) {
+  // Lage, Größe, Drehung und Spiegeln (um die Mitte des Inhalts, gespeichert als mitte [x, y])
+  function verwandlung(e) {
     const x = Number(e.x) || 0, y = Number(e.y) || 0, g = (Number(e.groesse) || 100) / 100;
-    f.style.transform = `translate(${x}px, ${y}px) scale(${g})`;
+    let t = `translate(${x}px, ${y}px) scale(${g})`;
+    const dreh = Number(e.drehung) || 0;
+    if (dreh || e.spiegeln) {
+      const [mx, my] = Array.isArray(e.mitte) ? e.mitte.map(Number) : [960, 540];
+      t += ` translate(${mx}px, ${my}px) rotate(${dreh}deg)${e.spiegeln ? ' scaleX(-1)' : ''} translate(${-mx}px, ${-my}px)`;
+    }
+    return t;
+  }
+  const deckkraft = e => e.deckkraft == null || e.deckkraft === '' ? 1 : Math.max(0, Math.min(1, Number(e.deckkraft) / 100));
+
+  function lage(f, e) {
+    f.style.transform = verwandlung(e);
+    const ueb = Math.max(0, Math.min(10, Number(e.uebergang) || 0));
+    f.style.transition = ueb ? `opacity ${ueb}s ease` : '';
+    f.dataset.uebergang = ueb;
+  }
+
+  // ein- und ausblenden, mit Übergang falls eingestellt
+  function zeigen(f, e) {
+    clearTimeout(f._aus);
+    if (f.style.display === 'none') {
+      f.style.opacity = '0';
+      f.style.display = '';
+      void f.offsetWidth;   // Startwert übernehmen, damit der Übergang läuft
+    }
+    f.style.opacity = String(deckkraft(e));
+  }
+  function verstecken(f) {
+    if (f.style.display === 'none') return;
+    const ueb = Number(f.dataset.uebergang) || 0;
+    f.style.opacity = '0';
+    clearTimeout(f._aus);
+    f._aus = setTimeout(() => { f.style.display = 'none'; }, ueb * 1000);
   }
 
   async function aktualisiere() {
@@ -58,8 +91,7 @@
     liste.forEach((e, i) => {
       let f = ebenen.get(e.pfad);
       // ausgeschaltet: nur verstecken, damit das Overlay beim Wiedereinschalten seinen Stand behält
-      if (e.an === false) { if (f) f.style.display = 'none'; return; }
-      if (f) f.style.display = '';
+      if (e.an === false) { if (f) { lage(f, e); verstecken(f); } return; }
       if (!f) {
         f = document.createElement('iframe');
         f.src = e.pfad.split('/').map(encodeURIComponent).join('/') + (suche ? '?' + suche : '');
@@ -70,6 +102,7 @@
       }
       f.style.zIndex = String(i + 1);
       lage(f, e);
+      zeigen(f, e);
     });
   }
 
