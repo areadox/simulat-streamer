@@ -23,6 +23,7 @@ Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und We
 | Container mit mehr Rechten als nötig | mittel | Fast alle Sonderrechte entzogen | immer |
 | Sicherheitsupdates des Grundsystems im Container kamen nicht sicher an | mittel | `update` holt die Grundimages mit | immer |
 | Datenbanken mit Zugängen für alle Konten auf dem Host lesbar | niedrig | Nur noch für den Dienst (root) lesbar | immer |
+| Zwei Bibliotheken mit bekannten Lücken (SQLite, RSA) | niedrig bis mittel | aktualisiert; ein GitHub-Workflow (`streambot-audit.yaml`) prüft jetzt jede Woche und bei jeder Änderung der Abhängigkeiten | immer |
 | Schutz-Kopfzeilen fehlten (Einbetten in fremde Seiten) | niedrig | ergänzt | immer |
 
 ## Noch offen
@@ -33,7 +34,7 @@ Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und We
 4. **Sicherungen liegen nur auf demselben Server.** Den Ordner `data/` regelmäßig woanders hin kopieren.
 5. **Container laufen als root**, wenn auch mit stark beschnittenen Rechten.
 6. **Programme ohne `wss`** können sich im Internetbetrieb nicht verbinden, z. B. das Giveaway-Tool. OBS-Overlays, das Stream-Deck-Plugin und das Dock funktionieren über https.
-7. **Bekannte Lücken in Bibliotheken** prüft ein GitHub-Workflow (`streambot-audit.yaml`) jede Woche und bei jeder Änderung der Abhängigkeiten.
+7. **Die Zeit-Bibliothek `chrono` wird nicht mehr gepflegt.** Eine Lücke ist nicht bekannt, sie sollte aber irgendwann ersetzt werden.
 
 ## Was du beim Hoster selbst erledigen musst
 
