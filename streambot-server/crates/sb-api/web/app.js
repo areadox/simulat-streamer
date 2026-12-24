@@ -1998,19 +1998,30 @@ async function zaehlerEinstellungen() {
   });
   const englisch = document.documentElement.lang === 'en';
   const arten = window.ZAEHLER_ARTEN.map(a => englisch && a.en ? { ...a, name: a.en, info: a.infoEn || a.info } : a);
-  let einst = { darstellung: 'leiste', position: 'unten-mitte', groesse: 100, farbe: '#00e5ff', hintergrund: true, wechsel: 6 };
+  const STD = { darstellung: 'leiste', position: 'unten-mitte', groesse: 100, farbe: '#00e5ff', hintergrund: true, wechsel: 6 };
+  let einst = {};
   try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
   // gespeicherte Reihenfolge zuerst, danach alle übrigen Zähler ausgeschaltet
-  const alt = Array.isArray(einst.zaehler) ? einst.zaehler : arten.filter(a => a.an).map(a => ({ id: a.id }));
-  const liste = alt.filter(z => z && arten.some(a => a.id === z.id)).map(z => ({ id: z.id, an: z.an !== false, name: z.name || '' }));
-  for (const a of arten) if (!liste.some(z => z.id === a.id)) liste.push({ id: a.id, an: false, name: '' });
+  const listeAus = z0 => {
+    const l = z0.filter(z => z && arten.some(a => a.id === z.id)).map(z => ({ id: z.id, an: z.an !== false, name: z.name || '' }));
+    for (const a of arten) if (!l.some(z => z.id === a.id)) l.push({ id: a.id, an: false, name: '' });
+    return l;
+  };
+  const neueId = () => 'z' + Date.now().toString(36);
+  // ältere Einstellungen kennen nur eine Gruppe, deren Werte direkt in der Datei stehen
+  const gruppen = (Array.isArray(einst.gruppen) && einst.gruppen.length ? einst.gruppen : [einst]).map((g, i) => Object.assign({ id: 'z' + (i + 1), name: `Zähler ${i + 1}` }, STD, g,
+    { zaehler: listeAus(Array.isArray(g.zaehler) ? g.zaehler : arten.filter(a => a.an).map(a => ({ id: a.id }))) }));
+  let gruppe = gruppen[0], liste = gruppe.zaehler;
   // aktuelle Zahlen daneben zeigen; ohne Verbindung bleibt die Spalte leer
   let jetzt = {};
 
   const dlg = document.createElement('dialog');
   dlg.className = 'dialog so-einst';
   dlg.innerHTML = `<h2>Zähler</h2>
+    <p class="hinweis">Jeder Zähler hat seine eigene Auswahl, Position und sein eigenes Aussehen.</p>
+    <div class="rl-raeder" id="zl-gruppen"></div>
     <form id="zl-form" class="vip-form">
+      <label>Name<input name="name" maxlength="40"></label>
       <label>Darstellung<select name="darstellung">
         <option value="leiste">Leiste nebeneinander</option><option value="liste">Liste untereinander</option><option value="wechsel">Einer nach dem anderen</option></select></label>
       <label data-nur-wechsel>Wechsel alle (Sek.)<input name="wechsel" type="number" min="2" max="120"></label>
@@ -2021,17 +2032,42 @@ async function zaehlerEinstellungen() {
       <h3 class="vip-voll">Was wird gezeigt?</h3>
       <p class="hinweis vip-voll">Zähler ohne Zahl werden im Stream ausgeblendet, z. B. Kick, solange es nicht verbunden ist. YouTube und Kick verbindest du im Tab Multistream.</p>
       <div class="so-tabelle zl-rahmen vip-voll"><table class="tabelle zl-tabelle"><thead><tr><th></th><th>Zähler</th><th>Beschriftung</th><th>Jetzt</th><th></th></tr></thead><tbody id="zl-liste"></tbody></table></div>
-      <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button><button type="button" id="zl-vorschau">Speichern und Vorschau</button></div>
+      <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button><button type="button" id="zl-vorschau">Speichern und Vorschau</button><button type="button" id="zl-adresse" title="Für eine eigene Browserquelle in OBS, die nur diesen Zähler zeigt">Adresse nur für diesen Zähler</button><button type="button" class="gefahr" id="zl-weg">Diesen Zähler löschen</button></div>
     </form>
     <div class="knoepfe"><button type="button" id="zl-null" title="Für die Zähler seit Streamstart, z. B. nach einem Test">Zähler seit Streamstart auf 0</button><button type="button" id="zl-zu">Schließen</button></div>`;
   document.body.appendChild(dlg);
   dlg.addEventListener('close', () => dlg.remove());
   const q = sel => dlg.querySelector(sel);
   const f = q('#zl-form').elements;
-  for (const k of ['darstellung', 'wechsel', 'position', 'groesse', 'farbe']) f[k].value = einst[k];
-  f.hintergrund.checked = einst.hintergrund !== false;
   const form = () => { q('[data-nur-wechsel]').hidden = f.darstellung.value !== 'wechsel'; };
-  f.darstellung.onchange = form; form();
+  f.darstellung.onchange = form;
+  const grenze = (n, min, max, std) => Math.min(max, Math.max(min, Number(n) || std));
+  const uebernehmen = () => Object.assign(gruppe, {
+    name: f.name.value.trim(), darstellung: f.darstellung.value, position: f.position.value,
+    groesse: grenze(f.groesse.value, 40, 300, 100), farbe: f.farbe.value,
+    hintergrund: f.hintergrund.checked, wechsel: grenze(f.wechsel.value, 2, 120, 6),
+  });
+  const zeigeGruppe = g => {
+    gruppe = g; liste = g.zaehler;
+    for (const k of ['name', 'darstellung', 'wechsel', 'position', 'groesse', 'farbe']) f[k].value = g[k];
+    f.hintergrund.checked = g.hintergrund !== false;
+    form();
+    q('#zl-weg').hidden = gruppen.length < 2;
+    q('#zl-gruppen').innerHTML = gruppen.map((x, i) => `<button type="button" data-gruppe="${i}" class="${x === g ? 'aktiv' : ''}" aria-pressed="${x === g}">${esc(x.name || 'Ohne Namen')}</button>`).join('') + '<button type="button" id="zl-neu">+ Zähler</button>';
+    q('#zl-gruppen').querySelectorAll('[data-gruppe]').forEach(b => b.onclick = () => { uebernehmen(); zeigeGruppe(gruppen[b.dataset.gruppe]); });
+    q('#zl-neu').onclick = () => {
+      uebernehmen();
+      // Aussehen übernehmen, aber eine freie Position nehmen
+      const frei = [...f.position.options].map(o => o.value).reverse().find(o => !gruppen.some(x => x.position === o)) || STD.position;
+      let n = gruppen.length + 1;
+      while (gruppen.some(x => x.name === `Zähler ${n}`)) n++;
+      const neu = Object.assign({}, gruppe, { id: neueId(), name: `Zähler ${n}`, position: frei, zaehler: listeAus([]) });
+      gruppen.push(neu);
+      zeigeGruppe(neu);
+    };
+    zeichnen();
+  };
+  f.name.oninput = () => { const b = q('#zl-gruppen .aktiv'); if (b) b.textContent = f.name.value.trim() || 'Ohne Namen'; };
 
   const wert = id => {
     const n = jetzt[id];
@@ -2059,24 +2095,33 @@ async function zaehlerEinstellungen() {
     dlg.querySelectorAll('.zl-wert').forEach((td, i) => { td.textContent = wert(liste[i].id); });
   };
   const speichern = async () => {
-    if (!liste.some(z => z.an)) throw new Error('Bitte mindestens einen Zähler anhaken');
-    const grenze = (n, min, max, std) => Math.min(max, Math.max(min, Number(n) || std));
-    await jsonSchreiben(EINST, {
-      zaehler: liste.map(z => Object.assign({ id: z.id, an: z.an }, z.name.trim() ? { name: z.name.trim() } : {})),
-      darstellung: f.darstellung.value, position: f.position.value,
-      groesse: grenze(f.groesse.value, 40, 300, 100), farbe: f.farbe.value,
-      hintergrund: f.hintergrund.checked, wechsel: grenze(f.wechsel.value, 2, 120, 6),
-    });
+    uebernehmen();
+    const leer = [gruppe, ...gruppen].find(g => !g.zaehler.some(z => z.an));
+    if (leer) { zeigeGruppe(leer); throw new Error(`Bei „${leer.name || 'Ohne Namen'}“ ist noch nichts angehakt`); }
+    await jsonSchreiben(EINST, { gruppen: gruppen.map(g => Object.assign({}, g, {
+      zaehler: g.zaehler.map(z => Object.assign({ id: z.id, an: z.an }, z.name.trim() ? { name: z.name.trim() } : {})),
+    })) });
     toast('Zähler gespeichert, OBS übernimmt es nach ein paar Sekunden');
   };
   q('#zl-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); });
   q('#zl-vorschau').onclick = versuch(async () => { await speichern(); overlayVorschau(ORDNER + 'zaehler.html', 'Zähler'); });
+  q('#zl-adresse').onclick = versuch(async () => {
+    await speichern();
+    await kopieren(overlayUrl(ORDNER + 'zaehler.html') + '&gruppe=' + encodeURIComponent(gruppe.id));
+    toast('Gespeichert und Adresse kopiert');
+  });
+  q('#zl-weg').onclick = () => {
+    if (!confirm(`„${f.name.value.trim() || 'Ohne Namen'}“ löschen? Endgültig weg ist er erst mit „Speichern“.`)) return;
+    const i = gruppen.indexOf(gruppe);
+    gruppen.splice(i, 1);
+    zeigeGruppe(gruppen[Math.max(0, i - 1)]);
+  };
   q('#zl-null').onclick = versuch(async () => {
     if (!confirm('Alle Zähler seit Streamstart auf 0 setzen?')) return;
     await op('zaehler.nullen'); await zahlenHolen(); toast('Zähler stehen auf 0');
   });
   q('#zl-zu').onclick = () => dlg.close();
-  zeichnen();
+  zeigeGruppe(gruppe);
   dlg.showModal();
   zahlenHolen().catch(() => {});
 }
