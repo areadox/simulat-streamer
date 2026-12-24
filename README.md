@@ -56,6 +56,10 @@ Diese Tools haben jeweils ein eigenes Repo mit fertigen Downloads:
 - [areadox-blur](https://github.com/areadox/areadox-blur): Weichzeichner-Plugin für OBS
 - [Chat Collection](https://github.com/areadox/streamer-hilfen/tree/main/chat-collection): Sammelspiel für den Twitch-Chat
 
+## Unterstützen
+
+Wenn dir das Programm hilft, freue ich mich über einen Kaffee: [ko-fi.com/areadox](https://ko-fi.com/areadox) – freiwillig und ohne Gegenleistung.
+
 ## Lizenz
 
 Copyright (C) 2026 areadox
