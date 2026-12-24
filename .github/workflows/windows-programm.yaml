@@ -40,7 +40,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -89,7 +89,16 @@ jobs:
           Get-Content fertig/stand.json
           Get-ChildItem fertig, paket | Format-Table Name, Length
 
+      # vor dem Ausprobieren, damit auch ein Lauf mit Fehlern den nächsten beschleunigt
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            streambot-server/target
+          key: windows-${{ hashFiles('streambot-server/Cargo.lock') }}-${{ github.sha }}
+
       - name: Ausprobieren
+        timeout-minutes: 15
         working-directory: streambot-server
         run: ./crates/programm/test/probe.ps1 -Alt alt/simulat-streamer-setup.exe -Neu fertig
 

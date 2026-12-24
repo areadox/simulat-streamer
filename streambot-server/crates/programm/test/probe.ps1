@@ -40,8 +40,10 @@ function Bild($name) {
 
 try {
   # ---------- Installieren ----------
-  $p = Start-Process $Alt '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
-  Pruefe 'Installer läuft durch' ($p.ExitCode -eq 0)
+  # ohne -Wait: das würde auch auf das Programm warten, das der Installer startet
+  $p = Start-Process $Alt '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+  $null = $p.Handle
+  Pruefe 'Installer läuft durch' ($p.WaitForExit(180000) -and $p.ExitCode -eq 0)
   Warte 'Weboberfläche antwortet ohne Anmeldung' { (Api me).openMode }
   $ich = Api me
   Pruefe 'WebSocket-Passwort ist gesetzt' ($ich.wsPassword.Length -eq 32)
