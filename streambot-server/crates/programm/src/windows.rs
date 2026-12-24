@@ -140,7 +140,11 @@ fn andere_beenden() -> bool {
             CloseHandle(ev);
         }
     }
-    allein(true)
+    let beendet = allein(true);
+    // Der Mutex ist frei, kurz bevor Windows das Programm und sein FFmpeg ganz abgeräumt hat. Erst
+    // dann lassen sich ihre Dateien ersetzen.
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    beendet
 }
 
 fn selbst_starten() -> Result<()> {
