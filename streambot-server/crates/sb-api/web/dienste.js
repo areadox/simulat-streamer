@@ -203,6 +203,8 @@ function dnImDialog(titel, el) {
     dlg.appendChild(el);
     document.body.appendChild(dlg);
     dlg.querySelector('[data-zu]').onclick = () => dlg.close();
+    // Links in die Hilfe: Dialog schließen, sonst verdeckt er die Seite
+    dlg.addEventListener('click', ev => { if (ev.target.closest('a[href^="#"]')) dlg.close(); });
     dlg.addEventListener('close', ev => {
       if (ev.target !== dlg) return;
       platz.replaceWith(el);
