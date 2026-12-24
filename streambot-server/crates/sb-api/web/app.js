@@ -2535,12 +2535,14 @@ async function ladeOverlays() {
       .sort((a, b) => a.length - b.length); // Hauptseite zuerst (subathon.html vor subathon-legende.html)
     const einstSeite = (p.pages || []).find(istEinst);
     const titel = esc(NAMEN[p.name] || p.title || p.name);
+    const neu = p.update ? '<i class="ov-neu"></i>' : '';
     return `<div class="ov-karte">
       ${kopf(p)}
-      <details class="ov-menue rechts"><summary class="knopf klein leise" title="Mehr" aria-label="Mehr zu ${titel}">⋯</summary><div>
+      <details class="ov-menue rechts"><summary class="knopf klein leise" title="${p.update ? 'Update verfügbar' : 'Mehr'}" aria-label="${p.update ? `Mehr zu ${titel}, Update verfügbar` : `Mehr zu ${titel}`}">⋯${neu}</summary><div>
         ${OV_TEST[p.name] ? `<button class="klein" data-ovtest="${esc(p.name)}" title="Zeigt in OBS ein Beispiel, ohne Chat-Nachricht oder andere Actions">▶ In OBS testen</button>` : ''}
         ${p.name === 'subathon-overlay' ? `<button class="klein" data-kopie="${esc(overlayUrl('subathon-overlay/subathon-dock.html'))}" title="In OBS: Docks → Benutzerdefinierte Browser-Docks">Dock-Adresse für OBS</button>` : ''}
-        <button class="klein" data-install="${esc(p.name)}" title="Holt die neueste Version, deine Einstellungen bleiben">Aktualisieren</button>
+        ${p.update === 'server' ? `<button class="klein" data-serverupdate title="Die neue Version kommt mit dem nächsten Server-Update">Zum Server-Update${neu}</button>` : ''}
+        <button class="klein" data-install="${esc(p.name)}" title="Holt die neueste Version, deine Einstellungen bleiben">Aktualisieren${p.update === 'overlay' ? neu : ''}</button>
       </div></details>
       <div class="ov-knoepfe">
         ${EINSTELLUNGEN[p.name] || einstSeite ? `<button class="klein" data-einst="${esc(p.name)}" data-seite="${esc(einstSeite || '')}">${EINST_TEXT[p.name] || '⚙ Einstellungen'}</button>` : ''}
@@ -2566,6 +2568,7 @@ async function ladeOverlays() {
     if (f) return f();
     window.open(overlayUrl(b.dataset.einst + '/' + b.dataset.seite), '_blank');
   }));
+  $('#overlay-paket-liste').querySelectorAll('[data-serverupdate]').forEach(b => b.onclick = () => zumTab('benutzer'));
   $('#overlay-paket-liste').querySelectorAll('[data-ovtest]').forEach(b => b.onclick = versuch(() => overlayTesten(b.dataset.ovtest)));
   $('#overlay-paket-liste').querySelectorAll('[data-install]').forEach(b => b.onclick = versuch(async () => {
     b.disabled = true;

@@ -70,6 +70,30 @@ fn lese(p: &Path) -> Value {
         .unwrap_or(Value::Null)
 }
 
+/// Was eine neue Version bringt: Commits (neueste zuerst) und die Overlays, die sich ändern.
+#[derive(Default)]
+struct Neues {
+    commits: Vec<Value>,
+    overlays: Vec<String>,
+}
+
+/// Mitgelieferte Overlays, deren Programmdateien (HTML/JS/CSS) unter den geänderten Dateien sind.
+fn geaenderte_overlays(compare: &Value) -> Vec<String> {
+    let mut l: Vec<String> = compare["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|f| f["filename"].as_str())
+        .filter(|p| [".html", ".js", ".css"].iter().any(|e| p.ends_with(e)))
+        .filter_map(|p| p.split_once('/'))
+        .filter(|(ordner, _)| ordner.ends_with("-overlay"))
+        .map(|(ordner, _)| ordner.to_string())
+        .collect();
+    l.sort();
+    l.dedup();
+    l
+}
+
 /// Erst in eine Nebendatei, damit die Weboberfläche nie eine halbe Datei liest.
 fn schreibe(p: &Path, v: &Value) -> Result<()> {
     let tmp = p.with_extension("json.tmp");
@@ -120,7 +144,7 @@ impl Updater {
     }
 
     /// `stand.json` neu schreiben. Ohne `neu` bleibt die Liste der Neuerungen.
-    fn stand(&self, neu: Option<Value>) -> Result<()> {
+    fn stand(&self, neu: Option<Neues>) -> Result<()> {
         let p = self.dir.join("stand.json");
         let alt = lese(&p);
         // nach einem Update gilt die alte Liste nicht mehr
@@ -129,19 +153,25 @@ impl Updater {
             (None, Some(g)) => g.to_string(),
             _ => jetzt(),
         };
-        let neu = neu.unwrap_or_else(|| {
-            if gleich && alt["neu"].is_array() {
-                alt["neu"].clone()
-            } else {
-                json!([])
+        let (neu, overlays) = match neu {
+            Some(n) => (json!(n.commits), json!(n.overlays)),
+            None => {
+                let behalten = |k: &str| {
+                    if gleich && alt[k].is_array() {
+                        alt[k].clone()
+                    } else {
+                        json!([])
+                    }
+                };
+                (behalten("neu"), behalten("overlays"))
             }
-        });
+        };
         self.neuerungen
             .store(neu.as_array().map_or(0, Vec::len), Ordering::Relaxed);
         schreibe(
             &p,
             &json!({ "dienst": 1, "aktuell": self.ich.commit, "aktuellText": self.ich.text,
-                "aktuellZeit": self.ich.zeit, "geprueft": geprueft, "neu": neu,
+                "aktuellZeit": self.ich.zeit, "geprueft": geprueft, "neu": neu, "overlays": overlays,
                 "update": lese(&self.dir.join("letztes.json")) }),
         )
     }
@@ -158,8 +188,8 @@ impl Updater {
             .context("Antwort von GitHub nicht lesbar")
     }
 
-    /// Commits zwischen dem eigenen und dem neuen Stand, neueste zuerst.
-    async fn aenderungen(&self, neu: &Stand) -> Result<Vec<Value>> {
+    /// Unterschied zwischen dem eigenen und dem neuen Stand.
+    async fn aenderungen(&self, neu: &Stand) -> Result<Neues> {
         let v: Value = self
             .http
             .get(format!(
@@ -172,7 +202,7 @@ impl Updater {
             .error_for_status()?
             .json()
             .await?;
-        Ok(v["commits"]
+        let commits = v["commits"]
             .as_array()
             .into_iter()
             .flatten()
@@ -183,24 +213,29 @@ impl Updater {
                 let text = c["commit"]["message"].as_str().unwrap_or("");
                 json!({ "hash": hash.collect::<String>(), "text": text.lines().next() })
             })
-            .collect())
+            .collect();
+        Ok(Neues {
+            commits,
+            overlays: geaenderte_overlays(&v),
+        })
     }
 
-    async fn neues(&self) -> Result<Option<(Angebot, Vec<Value>)>> {
+    async fn neues(&self) -> Result<Option<(Angebot, Neues)>> {
         let a = self.angebot().await.context("GitHub nicht erreichbar")?;
         if a.stand.nummer <= self.ich.nummer {
             return Ok(None);
         }
         let mut l = self.aenderungen(&a.stand).await.unwrap_or_default();
-        if l.is_empty() {
-            l.push(json!({ "hash": a.stand.commit, "text": a.stand.text }));
+        if l.commits.is_empty() {
+            l.commits
+                .push(json!({ "hash": a.stand.commit, "text": a.stand.text }));
         }
         Ok(Some((a, l)))
     }
 
     async fn pruefen(&self) -> Result<()> {
         let neu = self.neues().await?.map(|(_, l)| l).unwrap_or_default();
-        self.stand(Some(json!(neu)))
+        self.stand(Some(neu))
     }
 
     /// Lädt den Installer und gibt seinen Pfad zurück; `None`, wenn es nichts Neues gibt.
@@ -212,7 +247,7 @@ impl Updater {
         let Some((a, neu)) = self.neues().await? else {
             self.log(false, "Es gibt nichts Neues.");
             self.letztes("aktuell", "Schon aktuell", &self.ich.commit, 0)?;
-            self.stand(Some(json!([])))?;
+            self.stand(Some(Neues::default()))?;
             return Ok(None);
         };
         let daten = self
@@ -239,7 +274,7 @@ impl Updater {
         // liest das neue Programm nach dem Start, siehe `abschliessen`
         schreibe(
             &self.dir.join("neu.json"),
-            &json!({ "nummer": a.stand.nummer, "neu": neu, "sekunden": start.elapsed().as_secs() }),
+            &json!({ "nummer": a.stand.nummer, "neu": neu.commits, "sekunden": start.elapsed().as_secs() }),
         )?;
         self.log(
             false,
@@ -336,7 +371,11 @@ mod tests {
             .route("/repos/areadox/simulat-streamer/compare/{x}", get(|| async {
                 axum::Json(json!({ "commits": [
                     { "sha": "aaaaaaaaaaaa", "commit": { "message": "Erstes\n\nmehr" } },
-                    { "sha": "bbbbbbbbbbbb", "commit": { "message": "Zweites" } } ] }))
+                    { "sha": "bbbbbbbbbbbb", "commit": { "message": "Zweites" } } ], "files": [
+                    { "filename": "alert-overlay/follow-alert.html" },
+                    { "filename": "alert-overlay/standard.js" },
+                    { "filename": "vip-overlay/README.md" },
+                    { "filename": "streambot-server/crates/sb-api/web/app.js" } ] }))
             }));
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", l.local_addr().unwrap());
@@ -369,6 +408,7 @@ mod tests {
         let s = lese(&u.dir.join("stand.json"));
         assert_eq!(s["neu"][0], json!({ "hash": "bbbbbbb", "text": "Zweites" }));
         assert_eq!(s["neu"][1]["text"], "Erstes");
+        assert_eq!(s["overlays"], json!(["alert-overlay"]));
         assert_eq!(u.neuerungen.load(Ordering::Relaxed), 2);
 
         let p = u.holen().await.unwrap().unwrap();
@@ -385,6 +425,7 @@ mod tests {
         let s = lese(&u.dir.join("stand.json"));
         assert_eq!(s["update"]["zustand"], "fertig");
         assert_eq!(s["neu"], json!([]));
+        assert_eq!(s["overlays"], json!([]));
         assert!(!p.exists());
         let log = std::fs::read_to_string(u.dir.join("log.txt")).unwrap();
         assert!(log.contains("==> Fertig: 1234567 → bbbbbbb\n    bbbbbbb Zweites\n"));

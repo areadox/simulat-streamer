@@ -303,6 +303,7 @@ const Wiki = (() => {
       <p>Dateien oder ganze Ordner auf das Upload-Feld ziehen. HTML-Seiten bekommen automatisch eine Adresse mit Verbindungsdaten. Dein Overlay verbindet sich mit ${c('ws://host:port' + '/u/<name>')} (Parameter ${c('host')}, ${c('port')}, ${c('endpoint')}, ${c('passwort')} in der Adresse) und abonniert Ereignisse wie bei Streamer.bot. Siehe ${link('websocket', 'WebSocket für Overlays')}.</p>
       <h3>Aktualisieren</h3>
       <p><b>Aktualisieren</b> im Menü ⋯ holt neue Versionen der HTML-Dateien. Deine Einstellungen und eigene Sounds bleiben erhalten.</p>
+      <p>Ein roter Punkt am Menü ⋯ heißt: Für dieses Overlay gibt es eine neue Version. Meistens kommt sie mit dem Server-Update, <b>Zum Server-Update</b> im Menü führt dorthin. Danach sind installierte Overlays von selbst aktuell.</p>
       ${tipp('Ändert sich dein WebSocket-Passwort, musst du die Adressen in OBS neu eintragen.')}` },
 
     { id: 'sounds', gruppe: 'Overlays & Sounds', titel: 'Sounds', text: `

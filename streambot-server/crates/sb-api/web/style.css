@@ -251,6 +251,9 @@ dialog.so-einst { width: min(900px, 96vw); }
 .ov-menue summary { list-style: none; margin: 0; color: var(--text); }
 .ov-menue summary::-webkit-details-marker { display: none; }
 .ov-menue summary.leise { background: transparent; color: var(--muted); font-weight: 700; }
+.ov-neu { width: 11px; height: 11px; border-radius: 50%; background: #ff2d4a; box-shadow: 0 0 6px #ff2d4a; }
+.ov-menue summary .ov-neu { position: absolute; top: -5px; right: -5px; border: 2px solid var(--panel); box-sizing: content-box; }
+.ov-menue > div .ov-neu { display: inline-block; margin-left: 8px; }
 .ov-menue[open] summary { border-color: var(--accent); }
 .ov-menue > div { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; display: grid; gap: 4px; min-width: 100%; width: max-content; padding: 6px; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px #0008; }
 .ov-menue.rechts > div { left: auto; right: 0; }
