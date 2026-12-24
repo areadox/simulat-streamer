@@ -14,7 +14,7 @@ Zeigt Zahlen zum Stream an: Zuschauer, Follower, Subs, Bits, Spenden und mehr, z
 
 1. Im Tab **Overlays** bei *Zähler* auf **Installieren** klicken.
 2. Unter **Einstellungen** hakst du an, was zu sehen sein soll, sortierst die Zähler und wählst Leiste, Liste oder „einer nach dem anderen“.
-3. Mit **+ Zähler** legst du weitere an, jeder mit eigener Auswahl, Position und eigenem Aussehen. Zwei an derselben Position stehen untereinander.
+3. Mit **+ Zähler** legst du weitere an, jeder mit eigener Auswahl, Position und eigenem Aussehen. In „Alle Overlays zusammen“ hat jeder seine eigene Ebene zum Verschieben.
 4. Das Overlay ist automatisch in „Alle Overlays zusammen“ dabei.
 
 YouTube und Kick zählen mit, wenn sie im Tab **Multistream** verbunden sind. Ein Zähler, für den es keine Zahl gibt (z. B. Twitch-Subs ohne Affiliate), wird ausgeblendet. Die Zähler „seit Streamstart“ beginnen bei jedem Stream bei 0.
