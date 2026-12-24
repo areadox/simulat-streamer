@@ -312,7 +312,7 @@ async function spendeEinrichten(key, d) {
   const { adresse } = await ladeNetz();
   const r = await formDialog('Ko-fi verbinden', [
     { name: 'enabled', type: 'checkbox', label: 'Ko-fi-Spenden empfangen' },
-    { name: 'verificationToken', type: 'password', label: 'Verification Token: ko-fi.com → Einstellungen → More → API → „Advanced“ → Verification Token', placeholder: x.hasToken ? 'gesetzt – leer lassen für unverändert' : 'Token einfügen' },
+    { name: 'verificationToken', label: 'Verification Token: ko-fi.com → Einstellungen → More → API → „Advanced“ → Verification Token', placeholder: x.hasToken ? 'gesetzt – leer lassen für unverändert' : 'Token einfügen' },
     { name: 'pfad', label: adresse ? 'Webhook-Adresse, bei Ko-fi unter „Webhook URL“ eintragen'
       : 'Webhook-Adresse: Ko-fi braucht eine Adresse aus dem Internet. Schalte dafür unter Dienste „Adresse für Kick und Ko-fi“ ein, dann steht sie hier komplett. Bisher nur der hintere Teil' },
     { name: 'newKey', type: 'checkbox', label: 'Neuen geheimen Pfad erzeugen (alte Adresse geht dann nicht mehr)' },
@@ -399,7 +399,7 @@ function formDialog(titel, felder, werte) {
       if (x.type === 'checkbox') return `<label><input type="checkbox" name="${x.name}" ${v ? 'checked' : ''}> ${esc(x.label)}</label>`;
       if (x.type === 'textarea') return `<label>${esc(x.label)}<textarea name="${x.name}" rows="8" placeholder="${esc(x.placeholder || '')}">${esc(v ?? '')}</textarea></label>`;
       if (x.type === 'select') return `<label>${esc(x.label)}<select name="${x.name}">${x.options.map(o => `<option value="${o[0]}" ${o[0] === v ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
-      return `<label>${esc(x.label)}<input name="${x.name}" type="${x.type || 'text'}" value="${esc(v ?? '')}" placeholder="${esc(x.placeholder || '')}"></label>`;
+      return `<label>${esc(x.label)}<input name="${x.name}" type="${x.type || 'text'}" autocomplete="${x.type === 'password' ? 'new-password' : 'off'}" value="${esc(v ?? '')}" placeholder="${esc(x.placeholder || '')}"></label>`;
     }).join('') + `</div><div class="knoepfe" style="margin-top:12px"><button value="ok" class="primaer">Speichern</button><button value="">Abbrechen</button></div>`;
     d.onclose = () => {
       if (d.returnValue !== 'ok') return resolve(null);
