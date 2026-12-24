@@ -12,12 +12,12 @@ use std::path::{Path, PathBuf};
 const NEU_ANFANGEN: &str = "neu-anfangen";
 
 pub fn oeffnen(config: &Config, users: &mut Connection) -> Result<Tresor> {
-    let dir = config.schluessel_dir.clone().unwrap_or_else(|| {
+    let dir = config.schluessel_ordner();
+    if config.schluessel_dir.is_none() {
         tracing::warn!(
             "STREAMBOT_SCHLUESSEL_DIR fehlt: Der Schlüssel für die Zugänge liegt im Datenordner und damit neben den Datenbanken"
         );
-        config.data_dir.join("schluessel")
-    });
+    }
     let vorhanden = Tresor::laden(&dir)?;
     let neuer = vorhanden.is_none();
     let tresor = vorhanden.unwrap_or_else(Tresor::neu);
@@ -46,7 +46,8 @@ pub fn oeffnen(config: &Config, users: &mut Connection) -> Result<Tresor> {
     let neu_anfangen = dir.join(NEU_ANFANGEN);
     if unlesbar > 0 && !neu_anfangen.exists() {
         bail!(
-            "Der Schlüssel in {dir:?} {}. Bitte die Datei streambot.key aus deiner Kopie dorthin zurücklegen. \
+            "Der Schlüssel in {dir:?} {}. Bitte die Datei streambot.key aus deiner Kopie dorthin zurücklegen \
+             oder eine heruntergeladene Schlüsseldatei mit „streambot schluessel-wiederherstellen“ einspielen. \
              Gibt es keine Kopie mehr: im selben Ordner eine leere Datei „{NEU_ANFANGEN}“ anlegen und neu starten, \
              dann musst du Twitch, OBS, Stream-Keys usw. neu eintragen (Actions, Punkte und Overlays bleiben)",
             if neuer {

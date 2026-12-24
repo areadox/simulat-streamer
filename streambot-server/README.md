@@ -59,7 +59,7 @@ Den Standort änderst du später mit einem erneuten Aufruf, Daten und Einstellun
 
 Der erste Build dauert einige Minuten. Danach läuft der Server mit dem System mit (`restart: unless-stopped`). Die Datenbank liegt in `streambot-server/data/`.
 
-**Schlüssel sichern:** Stream-Keys, Tokens und Passwörter stehen nur verschlüsselt in der Datenbank und in den täglichen Sicherungen. Den Schlüssel dazu legt der Server beim ersten Start in `streambot-server/schluessel/streambot.key` an. Kopiere die Datei einmal an einen anderen Ort als die Sicherungen (z. B. Passwort-Manager). Fehlt sie später, startet der Server nicht, bis sie wieder da ist. Gibt es keine Kopie mehr, eine leere Datei `schluessel/neu-anfangen` anlegen und neu starten; dann müssen nur die Zugänge neu eingetragen werden.
+**Schlüssel sichern:** Stream-Keys, Tokens und Passwörter stehen nur verschlüsselt in der Datenbank und in den täglichen Sicherungen. Den Schlüssel dazu legt der Server beim ersten Start in `streambot-server/schluessel/streambot.key` an. Der Admin lädt ihn unter *Übersicht → Tägliche Sicherungen → Schlüssel herunterladen* herunter (nach erneuter Passworteingabe, die Datei bekommt ein eigenes Passwort) und bewahrt ihn an einem anderen Ort als die Sicherungen auf. Fehlt der Schlüssel später, startet der Server nicht. Dann `streambot-schluessel.txt` in den Ordner `schluessel/` legen und `docker compose run --rm streambot streambot schluessel-wiederherstellen` ausführen, danach `docker compose up -d`. Gibt es keine Kopie mehr, eine leere Datei `schluessel/neu-anfangen` anlegen und neu starten; dann müssen nur die Zugänge neu eingetragen werden.
 
 ### 3. Weboberfläche
 

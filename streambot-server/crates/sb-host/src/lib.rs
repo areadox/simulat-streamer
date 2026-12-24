@@ -95,6 +95,8 @@ pub struct Host {
     instances: RwLock<BTreeMap<String, Arc<Instance>>>,
     /// Bremse gegen das Durchprobieren von Passwörtern
     pub sperre: Sperre,
+    /// eigene Bremse für die Passwortabfrage beim Schlüssel-Download
+    pub schluessel_sperre: Sperre,
     /// schon geprüfte Anmeldungen, damit nicht jede Anfrage den langsamen Hash rechnet
     geprueft: Mutex<std::collections::HashSet<String>>,
     geheim: String,
@@ -138,6 +140,7 @@ impl Host {
             tresor,
             instances: RwLock::new(BTreeMap::new()),
             sperre: Sperre::default(),
+            schluessel_sperre: Sperre::default(),
             geprueft: Mutex::default(),
             geheim: random_b64(32),
         });
@@ -342,6 +345,11 @@ impl Host {
             g.insert(merker);
         }
         Some(inst)
+    }
+
+    /// Schlüssel für die gespeicherten Zugänge als Datei, mit `passwort` geschützt.
+    pub fn schluessel_kopie(&self, passwort: &str) -> Result<String> {
+        self.tresor.kopie(passwort)
     }
 
     /// Mindestlänge für Passwörter; im Internet strenger.
