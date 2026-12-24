@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Werbung einstellen</title>
+<script src="sprache.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap');
 
@@ -19,6 +20,8 @@
       linear-gradient(315deg, rgba(5,217,232,0.07), transparent 40%);
     min-height: 100vh;
   }
+  .sprache { font-size: 13px; opacity: .8; white-space: nowrap; }
+  .sprache select { width: auto; }
   header {
     display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
     padding: 14px 24px; border-bottom: 2px solid var(--cyan);
@@ -143,6 +146,7 @@
   <button id="btnSb" class="gelb">Mit dem Server verbinden</button>
   <button id="btnOrdner">Overlay-Ordner wählen</button>
   <span class="spacer"></span>
+  <label class="sprache">Sprache / Language <select id="sprachwahl"><option value="">Automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
   <span class="dirty" id="dirty">● ungespeicherte Änderungen</span>
   <button id="btnSpeichern" class="haupt" disabled>Speichern</button>
 </header>

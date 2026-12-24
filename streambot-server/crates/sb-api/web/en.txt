@@ -1,7 +1,7 @@
 # Texte der Weboberfläche: deutsch => englisch. Aufbau siehe crates/sb-sprache/src/web.rs
 Menü => Menu
 Twitch => Twitch
-Spenden => Donation
+Spenden => Donations
 Name (TestUser) => Name (TestUser)
 Anzahl => Number
 Anzahl, Bits, Zuschauer oder Betrag => Number, bits, viewers or amount

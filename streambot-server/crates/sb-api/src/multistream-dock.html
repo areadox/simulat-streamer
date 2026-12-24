@@ -4,6 +4,159 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multistream</title>
+<script>
+/* Englische Fassung dieser Seite. Die Seite selbst ist deutsch, hier steht das Englische dazu
+   (deutsch: englisch, `{}` = eingesetzter Wert); übersetzt wird im Browser, auch per file://.
+   Einstellseiten und Docks: Wahl unter „Sprache / Language“, sonst Browsersprache.
+   Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe LICENSE */
+(function () {
+  'use strict';
+  const EN = {
+    "Ziele": "Targets",
+    "OBS-Plugin": "OBS plugin",
+    "Nicht mit dem Simulat-Streamer verbunden": "Not connected to the Simulat-Streamer",
+    "Keine Antwort vom Server": "No answer from the server",
+    "Fehler": "Error",
+    "Passwort falsch – Adresse im Tab Multistream neu kopieren": "Wrong password – copy the address again in the Multistream tab",
+    "Keine Verbindung zum Simulat-Streamer, versuche es erneut …": "No connection to the Simulat-Streamer, trying again …",
+    "verbindet …": "connecting …",
+    "wartet": "waiting",
+    "aus": "off",
+    "Multistream aus": "Multistream off",
+    "FFmpeg fehlt": "FFmpeg is missing",
+    "TEST (nur bis zum Server)": "TEST (only as far as the server)",
+    "Verbindet …": "Connecting …",
+    "Bereit": "Ready",
+    "Im Simulat-Streamer-Tab Multistream einschalten und Ziele anlegen.": "Switch on Multistream in its Simulat-Streamer tab and create targets.",
+    "Wirklich stoppen? Nochmal klicken": "Really stop? Click again",
+    "■ Multistream stoppen": "■ Stop multistream",
+    "▶ Multistream starten": "▶ Start multistream",
+    "Keine Ziele eingeschaltet.": "No targets switched on.",
+    "Plugin nicht gefunden": "Plugin not found",
+    "Noch nicht eingestellt: im Simulat-Streamer-Tab Multistream speichern, während OBS verbunden ist.": "Not set up yet: save the Multistream tab in the Simulat-Streamer while OBS is connected.",
+    "Stoppe …": "Stopping …",
+    "Starte …": "Starting …",
+    "Automatisch": "Automatic",
+    "{} nicht gefunden": "{} not found",
+    "{} nicht gespeichert": "{} was not saved",
+    "Datei {} lesen": "Reading file {}",
+    "Datei {} schreiben": "Writing file {}",
+    "Bild {} nicht gefunden": "Picture {} not found",
+    "Zeitüberschreitung beim Verbinden": "Timeout while connecting",
+    "Zeitüberschreitung": "Timeout",
+    "Zeitüberschreitung bei {}": "Timeout at {}",
+    "Stream starten": "Start stream",
+    "Verbindung beendet": "Connection ended",
+    "nicht verbunden": "not connected",
+    "Der Stream endet, sobald der Raid losgeht.": "The stream ends as soon as the raid starts.",
+    "Der Stream endet nach dem Abspann.": "The stream ends after the end credits.",
+    "{} – Stream endet in {} s": "{} – the stream ends in {} s",
+    "Abspann ist durch": "The end credits are over",
+    "Raid-Countdown läuft bei Twitch (bis 90 s). Mit „Jetzt raiden“ auf Twitch geht es sofort.": "The raid countdown is running on Twitch (up to 90 s). “Raid now” on Twitch starts it immediately.",
+    "Raid zu {} ist raus": "The raid to {} has gone out",
+    "OBS schickt keine Tonspur {}": "OBS sends no audio track {}",
+    "Steht der Server im Internet, braucht der Multistream ein SRT-Passwort": "If the server is on the internet, the multistream needs an SRT password",
+    "Das SRT-Passwort muss 10 bis 79 Zeichen lang sein": "The SRT password must be 10 to 79 characters long",
+    "Das SRT-Passwort darf kein &, ?, # oder Leerzeichen enthalten": "The SRT password must not contain &, ?, # or spaces",
+    "Bitte einen Port ab 1024 wählen": "Please choose a port from 1024 upwards",
+    "Die Server-Adresse von „{}“ muss mit rtmp://, rtmps:// oder srt:// beginnen": "The server address of “{}” must start with rtmp://, rtmps:// or srt://",
+    "Ungültiger Rechnername": "Invalid host name",
+    "Auflösung bitte als Breite x Höhe, z. B. 1920x1080": "Please give the resolution as width x height, e.g. 1920x1080",
+    "OBS ist nicht mit dem Server verbunden (Übersicht → OBS)": "OBS is not connected to the server (Overview → OBS)",
+    "Das OBS-Plugin „Simulat-Streamer Multistream“ ist nicht installiert (Anleitung im Tab Multistream)": "The OBS plugin “Simulat-Streamer Multistream” is not installed (instructions in the Multistream tab)",
+    "Bitte den Tab Multistream einmal speichern": "Please save the Multistream tab once",
+    "Multistream ist im Tab ausgeschaltet": "The multistream is switched off in its tab",
+    "Das OBS-Plugin sendet an {}:{}, aber am Server kommt nichts an. {}": "The OBS plugin is sending to {}:{}, but nothing arrives at the server. {}",
+    "Läuft OBS auf diesem PC, muss die Server-Adresse für OBS 127.0.0.1 sein. Läuft es auf einem anderen, im Symbol neben der Uhr „Im Heimnetz erreichbar“ einschalten.": "If OBS runs on this PC, the server address for OBS must be 127.0.0.1. If it runs on another one, switch on “Reachable in the home network” in the icon next to the clock.",
+    "Prüfe die Server-Adresse für OBS, den Port (mit Docker nur 9000–9009) und eine Firewall auf der VM (ufw/Proxmox).": "Check the server address for OBS, the port (with Docker only 9000–9009) and a firewall on the VM (ufw/Proxmox).",
+    "AMF zu kurz": "AMF too short",
+    "AMF-Typ {} unbekannt": "AMF type {} unknown",
+    "Für die VOD-Spur muss die Adresse mit rtmp:// oder rtmps:// beginnen": "For the VOD track the address must start with rtmp:// or rtmps://",
+    "Adresse ohne App": "Address without an app",
+    "Port in der Adresse": "Port in the address",
+    "Stream-Key fehlt": "Stream key is missing",
+    "Server antwortet nicht (Handshake)": "The server does not answer (handshake)",
+    "Server bestätigt den Stream nicht": "The server does not confirm the stream",
+    "Verbindung getrennt ({})": "Connection lost ({})",
+    "Senden hängt": "Sending is stuck",
+    "Server lehnt ab: {}": "The server refuses: {}",
+    "Server antwortet nicht": "The server does not answer",
+    "OBS schickt nicht beide Tonspuren ({} und {})": "OBS does not send both audio tracks ({} and {})",
+    "FFmpeg liefert die VOD-Spur nicht": "FFmpeg does not deliver the VOD track",
+    "Kein Bild von OBS": "No picture from OBS",
+    "FFmpeg beendet": "FFmpeg ended",
+    "Verbindung beendet ({})": "Connection ended ({})",
+    "Im Heimnetz erreichbar": "Reachable in the home network",
+    "Plugin meldet: {}": "The plugin reports: {}",
+    "Raid abgebrochen": "Raid cancelled",
+    "Raid fehlgeschlagen: {}": "Raid failed: {}",
+    "Start fehlgeschlagen": "Start failed",
+    "ausgeschaltet": "switched off",
+    "eingeschaltet": "switched on",
+  };
+
+  const imStream = document.currentScript.hasAttribute('data-stream');
+  const adresse = new URLSearchParams(location.search).get('sprache');
+  let wahl = (document.cookie.match(/(?:^|; )sprache=(de|en)/) || [])[1] || '';
+  if (!wahl) try { wahl = localStorage.getItem('sprache') || ''; } catch (e) {}
+  const englisch = imStream ? adresse === 'en' : wahl || adresse ? (wahl || adresse) === 'en' : !/^de/i.test(navigator.language || 'de');
+
+  // Auswahl „Sprache / Language“, falls die Seite eine hat
+  document.addEventListener('DOMContentLoaded', () => {
+    const s = document.getElementById('sprachwahl');
+    if (!s) return;
+    s.value = wahl;
+    s.onchange = () => {
+      document.cookie = `sprache=${s.value}; Path=/; SameSite=Lax; Max-Age=${s.value ? 31536000 : 0}`;
+      try { s.value ? localStorage.setItem('sprache', s.value) : localStorage.removeItem('sprache'); } catch (e) {}
+      location.reload();
+    };
+  });
+  if (!englisch) return;
+
+  const fest = new Map(), vorlagen = [];
+  for (const [de, en] of Object.entries(EN)) {
+    if (de.includes('{}')) vorlagen.push([new RegExp('^' + de.split('{}').map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([\\s\\S]*?)') + '$'), en]);
+    else fest.set(de, en);
+  }
+  const t = s => {
+    const kern = String(s).trim(), k = kern.replace(/[ \t\n]+/g, ' ');
+    if (!k) return s;
+    let en = fest.get(k);
+    if (en === undefined) for (const [re, vorlage] of vorlagen) {
+      const m = re.exec(k);
+      if (m) { let i = 1; en = vorlage.replace(/\{\}/g, () => t(m[i++])); break; }
+    }
+    return en === undefined ? s : String(s).replace(kern, () => en);
+  };
+  const setze = (alt, neu, tun) => { if (neu !== alt) tun(neu); };
+  const element = e => {
+    for (const a of ['title', 'placeholder', 'aria-label', 'label', 'alt']) {
+      const v = e.getAttribute(a);
+      if (v) setze(v, t(v), n => e.setAttribute(a, n));
+    }
+  };
+  const gehe = n => {
+    if (n.nodeType === 3) {
+      const p = n.parentNode && n.parentNode.nodeName;
+      if (p !== 'SCRIPT' && p !== 'STYLE' && p !== 'TEXTAREA') setze(n.nodeValue, t(n.nodeValue), x => { n.nodeValue = x; });
+    } else if (n.nodeType === 1) {
+      element(n);
+      n.childNodes.forEach(gehe);
+    }
+  };
+  new MutationObserver(liste => {
+    for (const m of liste) {
+      if (m.type === 'childList') m.addedNodes.forEach(gehe);
+      else if (m.type === 'characterData') gehe(m.target);
+      else element(m.target);
+    }
+  }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder', 'aria-label', 'label', 'alt'] });
+  for (const f of ['confirm', 'alert']) { const alt = window[f].bind(window); window[f] = s => alt(t(s)); }
+  document.documentElement.lang = 'en';
+  gehe(document.documentElement);
+})();
+</script>
 <!-- OBS-Dock für den Multistream des Simulat-Streamers.
      In OBS: Docks → Benutzerdefinierte Browser-Docks, Adresse aus dem Tab Multistream. -->
 <style>
@@ -47,6 +200,7 @@
   <h2>OBS-Plugin</h2>
   <div id="plugin"></div>
   <div class="getrennt" id="getrennt"></div>
+  <label style="display:block;margin:12px 2px;font-size:12px;color:var(--leise)">Sprache / Language <select id="sprachwahl"><option value="">Automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select></label>
 <script>
 const P = new URLSearchParams(location.search);
 const WS_URL = "ws://" + (P.get("host") || "127.0.0.1") + ":" + (P.get("port") || "8080") + (P.get("endpoint") || "/");

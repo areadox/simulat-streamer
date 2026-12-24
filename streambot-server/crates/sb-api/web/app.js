@@ -1553,6 +1553,8 @@ function overlayUrl(pfad) {
   const ws = (status.modules && status.modules.websocket) || {};
   const q = new URLSearchParams({ host: location.hostname, port: ws.port || 8080, endpoint: '/u/' + ich.name });
   if (ich.wsPassword) q.set('passwort', ich.wsPassword);
+  // Overlays richten sich nach ihrer Adresse, damit sich ein laufender Stream nie von selbst umstellt
+  if (document.documentElement.lang === 'en') q.set('sprache', 'en');
   return overlayBasis() + pfadUrl(pfad) + '?' + q.toString().replace(/%2F/g, '/');
 }
 // Abspann: Texte, Tempo, Farben, Abschnitte, Start (abspann-overlay/einstellungen.json)
@@ -1983,7 +1985,8 @@ async function zaehlerEinstellungen() {
     s.onerror = () => f(new Error('Liste der Zähler nicht gefunden, bitte bei Zähler auf „Aktualisieren“ klicken'));
     document.head.appendChild(s);
   });
-  const arten = window.ZAEHLER_ARTEN;
+  const englisch = document.documentElement.lang === 'en';
+  const arten = window.ZAEHLER_ARTEN.map(a => englisch && a.en ? { ...a, name: a.en, info: a.infoEn || a.info } : a);
   let einst = { darstellung: 'leiste', position: 'unten-mitte', groesse: 100, farbe: '#00e5ff', hintergrund: true, wechsel: 6 };
   try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
   // gespeicherte Reihenfolge zuerst, danach alle übrigen Zähler ausgeschaltet
