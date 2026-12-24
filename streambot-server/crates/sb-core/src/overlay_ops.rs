@@ -181,7 +181,10 @@ impl Core {
             .flatten()
             .filter_map(|e| {
                 let pfad = e["pfad"].as_str()?;
-                Some(json!({ "pfad": pfad, "name": ebenen_name(pfad), "an": e["an"].as_bool() != Some(false) }))
+                let name = e["name"]
+                    .as_str()
+                    .map_or_else(|| ebenen_name(pfad), String::from);
+                Some(json!({ "pfad": pfad, "name": name, "an": e["an"].as_bool() != Some(false) }))
             })
             .collect())
     }

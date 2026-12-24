@@ -9,23 +9,29 @@
 <body>
 <header>
   <h1>Streambot<span>-Server</span></h1>
+  <button id="menue-knopf" aria-label="Menü" aria-expanded="false" aria-controls="tabs">☰ <span id="menue-titel">Übersicht</span></button>
   <nav id="tabs">
     <button data-tab="uebersicht" class="aktiv">Übersicht</button>
+    <button data-tab="dienste">Dienste</button>
+    <h2>Im Stream</h2>
     <button data-tab="overlays">Overlays</button>
+    <button data-tab="soundboard">Soundboard</button>
+    <button data-tab="multistream">Multistream</button>
+    <h2>Automatik</h2>
     <button data-tab="actions">Actions</button>
     <button data-tab="befehle">Befehle</button>
     <button data-tab="kanalpunkte">Kanalpunkte</button>
-    <button data-tab="soundboard">Soundboard</button>
-    <button data-tab="multistream">Multistream</button>
     <button data-tab="timer">Timer</button>
-    <button data-tab="community">Community</button>
     <button data-tab="globals">Variablen</button>
+    <h2>Zuschauer</h2>
+    <button data-tab="community">Community</button>
+    <h2>Server</h2>
     <button data-tab="log">Live-Log</button>
     <button data-tab="tools">Tools</button>
-    <button data-tab="hilfe">Hilfe</button>
     <button data-tab="benutzer" id="tab-benutzer" hidden>Benutzer</button>
+    <button data-tab="hilfe">Hilfe</button>
+    <span id="ich" class="hinweis"></span>
   </nav>
-  <span id="ich" class="hinweis" style="margin-left:auto"></span>
 </header>
 
 <main>
@@ -37,8 +43,7 @@
       <div class="kachel" id="k-twitch"></div>
       <div class="kachel" id="k-obs"></div>
       <div class="kachel" id="k-overlays"></div>
-      <div class="kachel" id="k-spenden"></div>
-      <div class="kachel" id="k-zugaenge"></div>
+      <div class="kachel" id="k-dienste"></div>
     </div>
     <div class="ue-zahlen" id="ue-zahlen"></div>
     <div class="ue-spalten">
@@ -78,6 +83,11 @@
       <a class="knopf" href="#hilfe/start">Hilfe</a>
       <span class="hinweis" id="ue-version"></span>
     </div>
+  </section>
+
+  <!-- Dienste -->
+  <section id="dienste" class="tab">
+    <div id="dn-inhalt"><p class="hinweis">Wird geladen …</p></div>
   </section>
 
   <!-- Overlays -->
@@ -429,6 +439,7 @@
 
 <dialog id="dialog"><form method="dialog" id="dialog-form"></form></dialog>
 <div id="toast" popover="manual"></div>
+<script src="dienste.js"></script>
 <script src="app.js"></script>
 <script src="editor.js"></script>
 <script src="hilfe.js"></script>

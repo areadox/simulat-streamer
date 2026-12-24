@@ -4,13 +4,9 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-header { display: flex; align-items: center; gap: 24px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 h1 { margin: 0; font-size: 20px; letter-spacing: .5px; color: var(--accent); }
 h1 span { color: var(--text); font-weight: 400; }
 h2 { margin: 0 0 10px; font-size: 16px; color: var(--accent); }
-nav { display: flex; gap: 4px; flex-wrap: wrap; }
-nav button { background: none; border: 0; color: var(--muted); padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 14px; }
-nav button.aktiv, nav button:hover { color: var(--text); background: var(--panel2); }
 main { padding: 20px; }
 .tab { display: none; }
 .tab.aktiv { display: block; }
@@ -109,7 +105,7 @@ textarea.ae-code[rows="14"] { min-height: 280px; }
 .ae-neu { justify-self: start; font-size: 13px; padding: 4px 10px; border-style: dashed; }
 .ae-wahl { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; }
 .ae-wahl .hinweis { width: 100%; }
-.unternav { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.unternav { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 .unternav button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); }
 .unternav button.aktiv { color: var(--text); border-bottom-color: var(--accent); }
 .cteil { display: none; }
@@ -442,12 +438,17 @@ dialog.ov-vorschau { width: min(1280px, 95vw, calc((92vh - 190px) * 16 / 9)); }
 dialog .zs-liste { position: static; margin-top: 4px; }
 .at-feld { display: block; margin-bottom: 10px; } .at-feld input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
 
-/* Kleinere Auflösungen: Kopfzeile in einer Reihe, Tabellen scrollen, Editor bricht um */
-header { flex-wrap: nowrap; gap: 16px; position: sticky; top: 0; z-index: 20; }
-header h1 { white-space: nowrap; flex: none; }
-nav { min-width: 0; flex: 1; }
-nav button { white-space: nowrap; flex: none; }
-#ich { flex: none; white-space: nowrap; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; }
+/* Menü links; auf schmalen Bildschirmen oben mit ☰ */
+body { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; }
+header { position: sticky; top: 0; z-index: 20; height: 100vh; overflow-y: auto; padding: 16px 12px; background: var(--panel); border-right: 1px solid var(--border); }
+header h1 { padding: 0 10px 12px; white-space: nowrap; font-size: 18px; }
+nav { display: flex; flex-direction: column; gap: 2px; }
+nav h2 { margin: 14px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+nav button { background: none; border: 0; color: var(--text); padding: 7px 10px; border-radius: 6px; text-align: left; }
+nav button:hover { background: var(--panel2); }
+nav button.aktiv { background: var(--panel2); color: var(--accent); font-weight: 600; }
+#menue-knopf { display: none; }
+#ich { margin: 16px 10px 0; overflow-wrap: anywhere; }
 .karten { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
 #toast { max-width: min(420px, calc(100vw - 40px)); }
 dialog { max-width: 95vw; max-height: 92vh; overflow: auto; }
@@ -462,20 +463,13 @@ dialog input:not([type=checkbox]):not([type=radio]):not([type=color]), dialog se
 .editor .zeile > label { min-width: 0; }
 .editor input, .editor select { max-width: 100%; }
 .spalten > * { min-width: 0; }
-@media (max-width: 1200px) { .spalten { grid-template-columns: 240px 1fr; } }
-@media (max-width: 1500px) { header { gap: 14px; } nav { gap: 2px; } nav button { padding: 7px 9px; font-size: 13.5px; } }
-@media (max-width: 1100px) {
+@media (max-width: 1410px) { .spalten { grid-template-columns: 240px 1fr; } }
+@media (max-width: 1310px) {
   .tabelle { display: block; overflow-x: auto; }
 }
 @media (max-width: 800px) {
   .spalten { grid-template-columns: 1fr; }
   .spalten .liste { max-height: 40vh; }
-  header { padding: 8px 12px; gap: 10px; }
-  header h1 { font-size: 17px; }
-  header h1 span { display: none; }
-  #ich { display: none; }
-  nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 85%, transparent); }
-  nav button { padding: 7px 9px; }
   main { padding: 12px; }
   .karte, .editor { padding: 12px; }
   .log li { grid-template-columns: 70px 1fr; }
@@ -489,7 +483,7 @@ dialog input:not([type=checkbox]):not([type=radio]):not([type=color]), dialog se
 .formular input, .formular select, .formular label { min-width: 0; max-width: 100%; }
 .sbd-zeile > label { min-width: min(160px, 100%); }
 /* Große Bildschirme: Inhalt nicht endlos breit ziehen */
-main { max-width: 1840px; margin: 0 auto; }
+main { width: 100%; max-width: 1840px; margin: 0 auto; }
 @media (min-width: 1900px) { body { font-size: 16px; } }
 .ab-liste { display: grid; gap: 6px; margin-top: 6px; }
 .ab-zeile { display: flex; gap: 6px; align-items: center; }
@@ -558,3 +552,44 @@ textarea.meld-text { font-family: inherit; font-size: 14px; min-height: 0; }
 .tool-server { font-size: 13px; color: var(--accent); }
 .tool-karte .knoepfe { margin-top: auto; padding-top: 6px; }
 .tool-karte .knopf small { opacity: .75; }
+@media (max-width: 900px) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  header { height: auto; max-height: 100vh; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  header h1 { padding: 0; }
+  #menue-knopf { display: block; }
+  nav { display: none; width: 100%; padding: 8px 0; }
+  header.offen nav { display: flex; }
+  nav button { padding: 10px; }
+}
+
+/* Dienste */
+.dn-titel { margin: 26px 0 10px; }
+#dn-inhalt > .dn-titel:first-child { margin-top: 0; }
+.dn-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 14px; }
+.dn-karte { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.dn-karte p { margin: 0; }
+.dn-kopf { display: flex; align-items: center; }
+.dn-kopf h3 { margin: 0; font-size: 16px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dn-stand { color: var(--muted); overflow-wrap: anywhere; }
+.dn-karte.fehler .dn-stand, .dn-warn { color: var(--err); }
+.dn-karte.fehler { color: inherit; }
+.dn-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 8px; }
+.dn-web { background: none; border-color: transparent; color: var(--muted); }
+.dn-web:first-child { margin-left: -14px; }
+.dn-fremdkopf { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 26px 0 8px; }
+.dn-fremdkopf .dn-titel { margin: 0; }
+.dn-fremdkopf + .hinweis { margin: 0 0 12px; }
+.dn-leer { color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; padding: 18px; margin: 0; }
+.dn-dialog { width: min(860px, 95vw); }
+.dn-dialogkopf { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dn-dialogkopf h2 { margin: 0; }
+.schalter { position: relative; flex: none; cursor: pointer; }
+.schalter input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.schalter i { display: block; width: 40px; height: 22px; border-radius: 11px; background: var(--border); transition: background .15s; }
+.schalter i::after { content: ''; display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--text); translate: 3px 3px; transition: translate .15s; }
+.schalter input:checked + i { background: var(--ok); }
+.schalter input:checked + i::after { translate: 21px 3px; }
+.schalter input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.schalter input:disabled + i { opacity: .5; }
+#si-konten-inhalt label, #si-konten-inhalt input { min-width: 0; max-width: 100%; }
+#si-konten-inhalt { overflow-wrap: anywhere; }

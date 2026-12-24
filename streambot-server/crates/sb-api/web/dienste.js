@@ -1,0 +1,372 @@
+// Tab „Dienste“: alle Streaming-Dienste an einer Stelle (Status, an/aus, Einstellungen).
+// - eingebaute Dienste (Twitch, OBS, Spenden …) nutzen die Einstellungen aus app.js
+// - fremde Dienste ohne Schnittstelle (Tangia, Sound Alerts …) stehen in dienste.json und laufen
+//   über ihren Overlay-Link: als Ebene in „Alle Overlays zusammen“ (kleine Seite dienste/<id>.html,
+//   die den Link lädt) oder als eigene Browserquelle, die der Server in OBS anlegt.
+// Wird vor app.js geladen: hier oben nichts ausführen, was app.js braucht.
+'use strict';
+
+const DN_DATEI = 'dienste.json';
+const DN_VORLAGEN = {
+  tangia: { name: 'Tangia', website: 'https://www.tangia.co' },
+  soundalerts: { name: 'Sound Alerts', website: 'https://soundalerts.com' },
+  streamelements: { name: 'StreamElements-Overlay', website: 'https://streamelements.com/dashboard' },
+  streamlabs: { name: 'Streamlabs-Overlay', website: 'https://streamlabs.com/dashboard' },
+  eigen: { name: '', website: '' },
+};
+const DN_WEB = {
+  twitch: 'https://dashboard.twitch.tv', youtube: 'https://studio.youtube.com', kick: 'https://kick.com',
+  streamelements: 'https://streamelements.com/dashboard', streamlabs: 'https://streamlabs.com/dashboard', kofi: 'https://ko-fi.com',
+  freesound: 'https://freesound.org', klipy: 'https://klipy.com',
+};
+const dnSeite = id => `dienste/${id}.html`;
+const dnIstDienst = pfad => pfad.startsWith('dienste/');
+
+async function dnLesen(datei, leer) {
+  const r = await fetch(overlayBasis() + datei + '?v=' + Date.now(), { cache: 'no-store' });
+  if (r.status === 404) return leer;
+  if (!r.ok) throw new Error(`${datei} konnte nicht gelesen werden`);
+  return r.json();
+}
+const dnListe = async () => (await dnLesen(DN_DATEI, {})).dienste || [];
+const dnListeSpeichern = dienste => jsonSchreiben(DN_DATEI, { dienste });
+
+// ---------- Anzeige ----------
+// zustand: 'an' (grün), 'fehler' (rot), 'aus' (grau); schalter: true/false oder null = kein Schalter
+function dnKarte(k) {
+  return `<div class="dn-karte ${k.zustand}">
+    <div class="dn-kopf"><span class="punkt ${k.zustand === 'fehler' ? '' : k.zustand}"></span><h3>${esc(k.name)}</h3>
+      ${k.schalter == null ? '' : `<label class="schalter" title="${k.schalter ? 'ausschalten' : 'einschalten'}"><input type="checkbox" data-dn-an="${esc(k.id)}" aria-label="${esc(k.name)} an oder aus" ${k.schalter ? 'checked' : ''}><i></i></label>`}</div>
+    <p class="dn-stand">${esc(k.stand)}</p>
+    ${k.inhalt || ''}
+    <div class="dn-knoepfe">${k.knopf ? `<button data-dn-einst="${esc(k.id)}">${esc(k.knopf)}</button>` : ''}${k.extra || ''}${k.web ? `<a class="knopf dn-web" href="${esc(k.web)}" target="_blank" rel="noopener">Webseite ↗</a>` : ''}</div>
+  </div>`;
+}
+
+let dnAktionen = {};
+async function ladeDienste() {
+  if (!ich) await ladeIch();
+  await ladeStatus();
+  const leise = (name, p) => op(name, p).catch(() => null);
+  const [si, bot, com, ms, msSt, eigene, ebenen] = await Promise.all([
+    leise('streaminfo.get'), leise('discordBot.status'), leise('community.config'),
+    leise('multistream.config'), leise('multistream.status'), dnListe(), leise('overlays.ebenen')]);
+  const m = status.modules, akt = {};
+  const karte = (id, x, aktionen) => { akt[id] = aktionen || {}; return dnKarte(Object.assign({ id, zustand: 'aus', schalter: null }, x)); };
+
+  // Plattformen
+  const tw = m.twitch || {}, pl = tw.pendingLogin;
+  const konto = (rolle, titel) => `<p class="zeile"><span><b>${titel}:</b> ${tw[rolle] ? esc(tw[rolle].name) : '<span class="hinweis">nicht angemeldet</span>'}</span>${tw[rolle]
+    ? `<button class="klein gefahr" data-dn-logout="${rolle}" title="trennen">✕</button>` : `<button class="klein" data-dn-login="${rolle}">anmelden</button>`}</p>`;
+  const rechteFehlen = tw.broadcaster && (tw.missingScopes || []).length;
+  const plattformen = [
+    karte('twitch', {
+      name: 'Twitch', web: DN_WEB.twitch,
+      zustand: tw.broadcaster ? (tw.eventsub ? 'an' : 'fehler') : 'aus',
+      stand: !tw.configured ? 'TWITCH_CLIENT_ID fehlt in der .env' : !tw.broadcaster ? 'nicht verbunden' : tw.eventsub ? 'verbunden, Ereignisse kommen an' : 'angemeldet, aber Ereignisse kommen nicht an',
+      inhalt: !tw.configured ? '' : konto('broadcaster', 'Kanal') + konto('bot', 'Bot')
+        + (rechteFehlen ? '<p class="dn-warn">Es fehlen Berechtigungen. <button class="klein" data-dn-login="broadcaster">Neu anmelden</button></p>' : '')
+        + (pl ? `<div class="dn-code">Code auf <a href="${esc(pl.verificationUri)}" target="_blank" rel="noopener">twitch.tv</a> eingeben (${pl.role === 'bot' ? 'Bot-Konto' : 'Kanal'}):<div class="code-box">${esc(pl.userCode)}</div></div>` : ''),
+      extra: tw.configured ? '' : '<a class="knopf" href="#hilfe/twitch">Anleitung</a>',
+    }),
+    ...[['youtube', 'YouTube'], ['kick', 'Kick']].map(([id, name]) => {
+      const x = (si || {})[id] || {};
+      return karte(id, {
+        name, web: DN_WEB[id], zustand: x.verbunden ? 'an' : 'aus',
+        stand: x.verbunden ? 'verbunden' + (x.name ? ' als ' + x.name : '') : x.clientGesetzt ? 'Zugang gespeichert, noch nicht angemeldet' : 'nicht eingerichtet',
+        knopf: x.verbunden ? 'Einstellen' : 'Einrichten',
+      }, { einst: dnKonten });
+    }),
+  ];
+
+  // OBS und Übertragung
+  const o = m.obs || {};
+  const ziele = ms ? ms.ziele.filter(z => z.an) : [];
+  const live = msSt && msSt.eingang === 'live';
+  const stream = [
+    karte('obs', {
+      name: 'OBS', schalter: !!o.enabled, knopf: o.host ? 'Einstellen' : 'Einrichten',
+      zustand: !o.enabled ? 'aus' : o.connected ? 'an' : 'fehler',
+      stand: !o.enabled ? 'ausgeschaltet' : o.info || (o.connected ? 'verbunden' : 'getrennt'),
+      inhalt: o.enabled && !o.connected && o.host ? `<p class="hinweis">${esc(o.host)}:${esc(o.port)}</p>` : '',
+    }, { einst: obsEinstellen, an: an => an && !o.host ? obsEinstellen() : op('obs.configure', { enabled: an }) }),
+    karte('multistream', {
+      name: 'Multistream', schalter: ms ? !!ms.an : null, knopf: 'Zum Multistream',
+      zustand: !ms || !ms.an ? 'aus' : msSt && (msSt.eingang === 'fehler' || !msSt.ffmpeg) ? 'fehler' : 'an',
+      stand: !ms || !ms.an ? 'ausgeschaltet' : live ? 'OBS sendet gerade' : msSt && msSt.fehler ? msSt.fehler : 'bereit',
+      inhalt: ziele.length ? `<p class="hinweis">Ziele: ${esc(ziele.map(z => z.name || z.plattform).join(', '))}</p>` : '<p class="hinweis">noch keine Ziele</p>',
+    }, {
+      einst: () => zumTab('multistream'),
+      an: an => {
+        if (an && !ziele.length) return zumTab('multistream');
+        if (!an && live && !confirm('OBS sendet gerade. Multistream wirklich ausschalten? Die Übertragung bricht dann ab.')) return;
+        return op('multistream.setConfig', { ...ms, an });
+      },
+    }),
+  ];
+
+  // Community
+  const hooks = com ? com.discord.webhooks : [], liveAn = !!(com && com.discord.live.enabled);
+  const setLive = enabled => op('community.setConfig', { discord: { live: { ...com.discord.live, enabled } } });
+  const community = [
+    karte('discord', {
+      name: 'Discord-Meldungen', knopf: hooks.length ? 'Einstellen' : 'Einrichten', schalter: com ? liveAn : null,
+      zustand: liveAn ? (hooks.length ? 'an' : 'fehler') : 'aus',
+      stand: liveAn ? (hooks.length ? 'Live-Meldung ist an' : 'Webhook fehlt') : 'Live-Meldung ist aus',
+      inhalt: `<p class="hinweis">${hooks.length ? 'Webhooks: ' + esc(hooks.map(h => h.name).join(', ')) : 'noch kein Webhook'}</p>`,
+    }, { einst: dnDiscord, an: an => an && !hooks.length ? dnDiscord() : setLive(an) }),
+    karte('discordbot', {
+      name: 'Discord-Bot', knopf: bot && bot.hasToken ? 'Einstellen' : 'Einrichten', schalter: bot ? !!bot.enabled : null,
+      zustand: !bot || !bot.enabled ? 'aus' : bot.connected ? 'an' : 'fehler',
+      stand: !bot || !bot.enabled ? 'ausgeschaltet' : !bot.hasToken ? 'Token fehlt' : bot.info || (bot.connected ? 'verbunden' : 'getrennt'),
+    }, { einst: dnDiscord, an: an => an && !bot.hasToken ? dnDiscord() : op('discordBot.configure', { enabled: an }) }),
+  ];
+
+  // Spenden
+  const d = m.donations || {};
+  const spenden = [['streamelements', 'StreamElements'], ['streamlabs', 'Streamlabs'], ['kofi', 'Ko-fi']].map(([id, name]) => {
+    const x = d[id] || {}, ok = id === 'kofi' ? x.hasToken : x.connected;
+    const einst = () => spendeEinrichten(id, d);
+    return karte(id, {
+      name, web: DN_WEB[id], schalter: !!x.enabled, knopf: x.hasToken ? 'Einstellen' : 'Einrichten',
+      zustand: !x.enabled ? 'aus' : ok ? 'an' : 'fehler',
+      stand: !x.enabled ? 'ausgeschaltet' : !x.hasToken ? 'Token fehlt' : id === 'kofi' ? 'bereit' : x.connected ? 'verbunden' : x.info || 'getrennt',
+    }, { einst, an: an => an && !x.hasToken ? einst() : op('donations.configure', { [id]: { enabled: an } }) });
+  });
+
+  // Suche nach Sounds und GIFs
+  const z = m.medien || {};
+  const medien = [['freesound', 'Freesound', 'freien Sounds'], ['klipy', 'KLIPY', 'GIFs']].map(([id, name, was]) => karte(id, {
+    name, web: DN_WEB[id], zustand: z[id] ? 'an' : 'aus', stand: z[id] ? 'Schlüssel eingetragen' : 'nicht eingerichtet',
+    inhalt: `<p class="hinweis">Suche nach ${was} im Soundboard</p>`, knopf: z[id] ? 'Einstellen' : 'Einrichten',
+  }, { einst: () => zugangEintragen(id, !!z[id]) }));
+
+  // Fremde Dienste
+  const fremd = await Promise.all(eigene.map(async x => {
+    const id = 'fremd-' + x.id;
+    let an = null, zustand = 'aus', stand = 'nur Link, kein Overlay eingetragen';
+    if (x.overlay && x.ort === 'obs') {
+      an = o.connected ? await dnObsAn(x).catch(() => null) : null;
+      stand = !o.connected ? 'OBS ist nicht verbunden' : an === null ? 'Quelle in OBS nicht gefunden' : an ? 'an, eigene Browserquelle in OBS' : 'ausgeblendet';
+      if (an === null && o.connected) zustand = 'fehler';
+    } else if (x.overlay) {
+      const e = (ebenen || []).find(e => e.pfad === dnSeite(x.id));
+      an = !!(e && e.an);
+      stand = an ? 'an, in „Alle Overlays zusammen“' : 'ausgeblendet';
+    }
+    if (an) zustand = 'an';
+    return karte(id, { name: x.name, web: x.website, schalter: an, zustand, stand, knopf: 'Einstellen',
+      extra: `<button class="gefahr" data-dn-weg="${esc(x.id)}">Entfernen</button>` },
+    { einst: () => dnBearbeiten(x), an: ein => dnSchalten(x, ein) });
+  }));
+
+  const gruppe = (titel, karten) => `<h2 class="dn-titel">${titel}</h2><div class="dn-raster">${karten.join('')}</div>`;
+  const html = gruppe('Plattformen', plattformen) + gruppe('OBS und Übertragung', stream) + gruppe('Discord', community) + gruppe('Spenden', spenden)
+    + `<div class="dn-fremdkopf"><h2 class="dn-titel">Weitere Dienste</h2><button class="primaer" id="dn-neu">+ Dienst hinzufügen</button></div>
+      <p class="hinweis">Dienste mit eigenem Overlay, z. B. Tangia oder Sound Alerts. Hier blendest du sie ein und aus. Preise, Sounds und Ähnliches stellst du auf ihrer Webseite ein.</p>`
+    + (fremd.length ? `<div class="dn-raster">${fremd.join('')}</div>` : '<p class="dn-leer">Noch kein weiterer Dienst eingetragen.</p>')
+    + gruppe('Sounds und GIFs', medien);
+  dnAktionen = akt;
+  const box = $('#dn-inhalt');
+  if (box.dataset.stand === html) return;   // nichts Neues: Fokus und Mausziel behalten
+  box.dataset.stand = html;
+  box.innerHTML = html;
+  const danach = fn => versuch(async () => {
+    try { await fn(); } finally {
+      box.dataset.stand = '';               // Schalter immer auf den echten Stand zurücksetzen
+      if ($('#dienste').classList.contains('aktiv')) await ladeDienste();
+    }
+  });
+  box.querySelectorAll('[data-dn-einst]').forEach(b => b.onclick = danach(() => dnAktionen[b.dataset.dnEinst].einst()));
+  box.querySelectorAll('[data-dn-an]').forEach(c => c.onchange = () => { c.disabled = true; danach(() => dnAktionen[c.dataset.dnAn].an(c.checked))(); });
+  box.querySelectorAll('[data-dn-login]').forEach(b => b.onclick = danach(() => op('twitch.startLogin', { role: b.dataset.dnLogin })));
+  box.querySelectorAll('[data-dn-logout]').forEach(b => b.onclick = danach(async () => {
+    if (confirm('Konto wirklich trennen?')) await op('twitch.logout', { role: b.dataset.dnLogout });
+  }));
+  box.querySelectorAll('[data-dn-weg]').forEach(b => b.onclick = danach(() => dnEntfernen(eigene.find(x => x.id === b.dataset.dnWeg))));
+  $('#dn-neu').onclick = danach(() => dnBearbeiten(null));
+}
+// offene Ansicht auffrischen, aber nicht hinter einem offenen Dialog
+setInterval(() => {
+  if (document.querySelector('#dienste.aktiv') && !document.querySelector('dialog[open]')) ladeDienste().catch(() => {});
+}, 5000);
+
+// ---------- Vorhandene Einstellungen im Dialog zeigen ----------
+// Leiht sich den Bereich aus seinem Tab und gibt ihn beim Schließen zurück (gleiche Felder, eine Stelle im Code).
+function dnImDialog(titel, el) {
+  return new Promise(fertig => {
+    const platz = document.createComment('im Dialog');
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dn-dialog';
+    dlg.innerHTML = `<div class="dn-dialogkopf"><h2>${esc(titel)}</h2><button data-zu>Schließen</button></div>`;
+    el.replaceWith(platz);
+    dlg.appendChild(el);
+    document.body.appendChild(dlg);
+    dlg.querySelector('[data-zu]').onclick = () => dlg.close();
+    dlg.addEventListener('close', ev => {
+      if (ev.target !== dlg) return;
+      platz.replaceWith(el);
+      dlg.remove();
+      fertig();
+    });
+    dlg.showModal();
+  });
+}
+async function dnKonten() {
+  await siLaden();
+  await dnImDialog('YouTube und Kick verbinden', $('#si-konten-inhalt'));
+}
+async function dnDiscord() {
+  community = await op('community.config');
+  ladeDiscord();
+  const el = $('#cteil-discord'), war = el.classList.contains('aktiv');
+  el.classList.add('aktiv');
+  await dnImDialog('Discord', el);
+  el.classList.toggle('aktiv', war);
+}
+
+// ---------- Fremde Dienste ----------
+function dnBearbeiten(alt) {
+  return new Promise(fertig => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dn-dialog';
+    dlg.innerHTML = `<h2>${alt ? esc(alt.name) : 'Dienst hinzufügen'}</h2>
+      <div class="formular">
+        ${alt ? '' : `<label>Dienst<select data-f="vorlage">${Object.entries(DN_VORLAGEN).map(([k, v]) => `<option value="${k}">${esc(v.name || 'Anderer Dienst')}</option>`).join('')}</select></label>`}
+        <label>Name<input data-f="name" maxlength="60"></label>
+        <label>Overlay-Link (die Adresse, die der Dienst für die Browserquelle in OBS anzeigt)<input data-f="overlay" placeholder="https://…" autocomplete="off"></label>
+        <label>Webseite für die Einstellungen<input data-f="website" placeholder="https://…"></label>
+        <label>Anzeigen über<select data-f="ort">
+          <option value="szene">„Alle Overlays zusammen“ (Position im Tab Overlays)</option>
+          <option value="obs">Eigene Browserquelle in OBS (legt der Server an)</option></select></label>
+      </div>
+      <p class="dn-warn" data-meldung hidden></p>
+      <p class="hinweis">Der Overlay-Link ist geheim, zeig ihn nicht im Stream. Nimm die alte Browserquelle des Dienstes danach aus OBS, sonst kommt alles doppelt.</p>
+      <div class="knoepfe" style="margin-top:12px"><button class="primaer" data-ok>Speichern</button><button data-zu>Abbrechen</button></div>`;
+    document.body.appendChild(dlg);
+    const f = n => dlg.querySelector(`[data-f="${n}"]`);
+    const melde = t => { const p = dlg.querySelector('[data-meldung]'); p.textContent = t; p.hidden = !t; };
+    for (const n of ['name', 'overlay', 'website']) f(n).value = (alt || DN_VORLAGEN.tangia)[n] || '';
+    f('ort').value = (alt && alt.ort) || 'szene';
+    if (f('vorlage')) f('vorlage').onchange = () => { const v = DN_VORLAGEN[f('vorlage').value]; f('name').value = v.name; f('website').value = v.website; };
+    dlg.addEventListener('close', () => { dlg.remove(); fertig(); });
+    dlg.querySelector('[data-zu]').onclick = () => dlg.close();
+    dlg.querySelector('[data-ok]').onclick = async () => {
+      const ok = dlg.querySelector('[data-ok]');
+      ok.disabled = true; melde('');
+      try {
+        const neu = { id: alt ? alt.id : uuid().slice(0, 8), name: f('name').value.trim(), overlay: f('overlay').value.trim(), website: f('website').value.trim(), ort: f('ort').value };
+        if (alt && alt.quelle) neu.quelle = alt.quelle;
+        if (!neu.name) throw new Error('Bitte einen Namen eintragen');
+        for (const [n, t] of [['overlay', 'Overlay-Link'], ['website', 'Webseite']])
+          if (neu[n] && !dnUrlOk(neu[n])) throw new Error(`${t}: bitte eine vollständige Adresse mit https:// eintragen`);
+        if (!neu.overlay && !neu.website) throw new Error('Bitte mindestens den Overlay-Link oder die Webseite eintragen');
+        if (neu.overlay && neu.ort === 'szene' && (!alt || alt.overlay !== neu.overlay || alt.ort !== 'szene')) {
+          const r = await op('dienste.pruefen', { url: neu.overlay });
+          if (r.einbettbar === false) {
+            f('ort').value = 'obs';
+            throw new Error('Dieser Dienst lässt sich nicht in „Alle Overlays zusammen“ einbetten. Ich habe auf „Eigene Browserquelle in OBS“ umgestellt, bitte noch einmal speichern.');
+          }
+          if (r.hinweis) toast(r.hinweis, true);
+        }
+        await dnUebernehmen(alt, neu);
+        toast('Gespeichert');
+        dlg.close();
+      } catch (e) { melde(e.message); ok.disabled = false; }
+    };
+    dlg.showModal();
+  });
+}
+function dnUrlOk(s) {
+  try { return ['https:', 'http:'].includes(new URL(s).protocol); } catch { return false; }
+}
+
+async function dnUebernehmen(alt, neu) {
+  const war = alt && alt.overlay ? alt.ort : null, wird = neu.overlay ? neu.ort : null;
+  if (wird === 'obs') await dnObsAnlegen(neu);      // zuerst: ohne OBS bleibt alles beim Alten
+  else delete neu.quelle;
+  if (wird === 'szene') {
+    await dateiSchreiben(dnSeite(neu.id), dnHtml(neu));
+    await dnSzene(l => {
+      const e = l.find(e => e.pfad === dnSeite(neu.id));
+      if (e) e.name = neu.name; else l.push({ pfad: dnSeite(neu.id), name: neu.name, an: true, x: 0, y: 0, groesse: 100 });
+    });
+  }
+  const liste = await dnListe();
+  const i = liste.findIndex(x => x.id === neu.id);
+  if (i < 0) liste.push(neu); else liste[i] = neu;
+  await dnListeSpeichern(liste);
+  if (war && war !== wird) await dnAufraeumen(alt);
+}
+async function dnEntfernen(x) {
+  if (!confirm(`„${x.name}“ entfernen?` + (x.overlay && x.ort === 'obs' ? `\n\nDie Browserquelle „${x.quelle}“ wird auch in OBS gelöscht.` : ''))) return;
+  await dnListeSpeichern((await dnListe()).filter(y => y.id !== x.id));
+  if (x.overlay) await dnAufraeumen(x);
+  toast(`„${x.name}“ entfernt`);
+}
+// alten Platz des Overlays freigeben
+async function dnAufraeumen(x) {
+  if (x.ort === 'obs') {
+    try { await dnObs('RemoveInput', { inputName: x.quelle }); } catch { throw new Error(`Die Browserquelle „${x.quelle}“ konnte in OBS nicht gelöscht werden, bitte dort selbst entfernen.`); }
+    return;
+  }
+  await dnSzene(l => { const i = l.findIndex(e => e.pfad === dnSeite(x.id)); if (i >= 0) l.splice(i, 1); });
+  await api('DELETE', 'files?path=' + encodeURIComponent(dnSeite(x.id)));
+}
+async function dnSzene(aendern) {
+  const s = await dnLesen('overlay-szene.json', {});
+  s.ebenen = s.ebenen || [];
+  aendern(s.ebenen);
+  await jsonSchreiben('overlay-szene.json', s);
+}
+const dnSchalten = (x, an) => x.ort === 'obs' ? dnObsSchalten(x, an) : op('overlays.schalten', { pfad: dnSeite(x.id), an });
+
+// Seite, die das fremde Overlay lädt. Mit ?test=1 (Vorschau) nur ein Platzhalter, damit nichts doppelt abspielt.
+function dnHtml(x) {
+  return `<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>${esc(x.name)}</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+  iframe { width: 1920px; height: 1080px; border: 0; display: block; }
+  #platz { box-sizing: border-box; width: 1920px; height: 1080px; border: 6px dashed #00e5ff; display: grid; place-items: center; font: 700 64px system-ui, sans-serif; color: #00e5ff; }
+</style></head><body>
+<template id="dienst"><iframe src="${esc(x.overlay)}" title="${esc(x.name)}" allow="autoplay *; encrypted-media *"></iframe></template>
+<template id="vorschau"><div id="platz">${esc(x.name)}</div></template>
+<script>
+  const test = new URLSearchParams(location.search).get('test') === '1';
+  document.body.appendChild(document.getElementById(test ? 'vorschau' : 'dienst').content.cloneNode(true));
+</script>
+</body></html>
+`;
+}
+
+// ---------- Eigene Browserquelle in OBS ----------
+const dnObs = (requestType, requestData) => op('obs.request', { requestType, requestData: requestData || {} });
+async function dnObsAnlegen(x) {
+  if (!((status.modules || {}).obs || {}).connected) throw new Error('OBS ist nicht verbunden. Bitte OBS starten und dann noch einmal speichern.');
+  x.quelle = x.quelle || `${x.name} (Streambot)`;
+  const inputSettings = { url: x.overlay, width: 1920, height: 1080, shutdown: true };
+  const da = (await dnObs('GetInputList')).inputs.some(i => i.inputName === x.quelle);
+  if (da) return dnObs('SetInputSettings', { inputName: x.quelle, inputSettings });
+  const s = await dnObs('GetCurrentProgramScene');
+  await dnObs('CreateInput', { sceneName: s.currentProgramSceneName || s.sceneName, inputName: x.quelle, inputKind: 'browser_source', inputSettings, sceneItemEnabled: true });
+}
+// alle Szenen, in denen die Quelle liegt: [{sceneName, sceneItemId}]
+async function dnObsStellen(x) {
+  const { scenes } = await dnObs('GetSceneList');
+  const l = await Promise.all(scenes.map(async ({ sceneName }) => {
+    try { return { sceneName, sceneItemId: (await dnObs('GetSceneItemId', { sceneName, sourceName: x.quelle })).sceneItemId }; } catch { return null; }
+  }));
+  return l.filter(Boolean);
+}
+async function dnObsAn(x) {
+  const l = await dnObsStellen(x);
+  if (!l.length) return null;
+  const an = await Promise.all(l.map(s => dnObs('GetSceneItemEnabled', s)));
+  return an.some(a => a.sceneItemEnabled);
+}
+async function dnObsSchalten(x, an) {
+  const l = await dnObsStellen(x);
+  if (!l.length) throw new Error(`„${x.quelle}“ gibt es in OBS nicht mehr`);
+  for (const s of l) await dnObs('SetSceneItemEnabled', { ...s, sceneItemEnabled: an });
+}

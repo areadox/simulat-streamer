@@ -56,10 +56,18 @@ function anhoeren(pfad) {
 }
 
 // ---------- Tabs ----------
+// Auf schmalen Bildschirmen klappt das Menü über den ☰-Knopf auf
+function menueZeigen(auf) {
+  $('header').classList.toggle('offen', auf);
+  $('#menue-knopf').setAttribute('aria-expanded', String(auf));
+}
+$('#menue-knopf').onclick = () => menueZeigen(!$('header').classList.contains('offen'));
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button, .tab').forEach(x => x.classList.remove('aktiv'));
   b.classList.add('aktiv');
-  b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // auf dem Handy scrollt die Leiste mit
+  b.scrollIntoView({ block: 'nearest' });
+  $('#menue-titel').textContent = b.textContent;
+  menueZeigen(false);
   $('#' + b.dataset.tab).classList.add('aktiv');
   const f = laden[b.dataset.tab]; if (f) versuch(f)();
   if (!location.hash.startsWith('#' + b.dataset.tab + '/')) location.hash = b.dataset.tab;
@@ -148,25 +156,13 @@ async function ladeStatus() {
   $('#ue-overlays').onclick = () => zumTab('overlays');
   $('#ue-verbindung').onclick = () => verbindungsdaten(w);
 
-  // Spenden
+  // Dienste: Kurzfassung, verwaltet wird im Tab Dienste
   const d = m.donations || {};
-  const dienst = (key, name, x) => {
-    x = x || {};
-    const ok = x.enabled && (key === 'kofi' ? x.hasToken : x.connected);
-    const text = !x.enabled ? 'aus' : key === 'kofi' ? (x.hasToken ? 'bereit' : 'Token fehlt') : (x.connected ? 'verbunden' : 'getrennt');
-    return `<p class="zeile" title="${esc(x.info || '')}"><span>${x.enabled ? punkt(ok) : '<span class="punkt aus"></span>'}${name} <span class="hinweis">${text}</span></span><button class="klein" data-spende="${key}">${x.enabled ? 'ändern' : 'einrichten'}</button></p>`;
-  };
-  const anyOn = ['streamelements', 'streamlabs', 'kofi'].some(k => d[k] && d[k].enabled);
-  kachel('#k-spenden', 'Spenden', null, dienst('streamelements', 'StreamElements', d.streamelements) + dienst('streamlabs', 'Streamlabs', d.streamlabs) + dienst('kofi', 'Ko-fi', d.kofi),
-    anyOn ? '' : '<a class="knopf" href="#hilfe/spenden">Anleitung</a>');
-  $('#k-spenden').querySelectorAll('[data-spende]').forEach(b => b.onclick = versuch(() => spendeEinrichten(b.dataset.spende, d)));
-
-  // Zugänge (API-Schlüssel für die Soundboard-Suche)
-  const z = m.medien || {};
-  const zugang = (key, name, an, wofuer) => `<p class="zeile"><span>${an ? punkt(true) : '<span class="punkt aus"></span>'}${name} <span class="hinweis">${an ? 'eingetragen' : wofuer}</span></span><button class="klein" data-zugang="${key}">${an ? 'ändern' : 'eintragen'}</button></p>`;
-  kachel('#k-zugaenge', 'Zugänge', null, zugang('freesound', 'Freesound', z.freesound, 'freie Sounds') + zugang('klipy', 'KLIPY', z.klipy, 'GIFs'),
-    '<a class="knopf" href="#hilfe/zugaenge">Anleitung</a>');
-  $('#k-zugaenge').querySelectorAll('[data-zugang]').forEach(b => b.onclick = () => zugangEintragen(b.dataset.zugang, !!z[b.dataset.zugang]));
+  kachel('#k-dienste', 'Dienste', null, [['streamelements', 'StreamElements'], ['streamlabs', 'Streamlabs'], ['kofi', 'Ko-fi']].map(([key, name]) => {
+    const x = d[key] || {}, ok = key === 'kofi' ? x.hasToken : x.connected;
+    return `<p title="${esc(x.info || '')}">${x.enabled ? punkt(ok) : '<span class="punkt aus"></span>'}${name} <span class="hinweis">${!x.enabled ? 'aus' : ok ? 'verbunden' : 'nicht verbunden'}</span></p>`;
+  }).join(''), '<button id="ue-dienste">Alle Dienste verwalten</button>');
+  $('#ue-dienste').onclick = () => zumTab('dienste');
 
   $('#ue-hinweise').innerHTML = hinweise.join('');
   updateHinweis();
@@ -176,7 +172,8 @@ async function ladeStatus() {
     await op('twitch.logout', { role: b.dataset.logout }); ladeStatus();
   }));
   ladeZahlen().catch(() => {});
-  if (tw.pendingLogin) setTimeout(ladeStatus, 3000);
+  clearTimeout(ladeStatus.timer);
+  if (tw.pendingLogin) ladeStatus.timer = setTimeout(() => ladeStatus().catch(() => {}), 3000);
 }
 
 // kleine Zahlenleiste: was ist eingerichtet?
@@ -708,8 +705,8 @@ function medienSuche(art, vorschlag) {
       let r;
       try { r = await op(sound ? 'medien.sounds' : 'medien.gifs', { q: begriff, page: seite }); }
       catch (e) {
-        box.innerHTML = `<p class="hinweis">${esc(e.message)}</p>` + (/Schlüssel/.test(e.message) ? '<button data-zur-uebersicht>Zur Übersicht (Zugänge)</button>' : '');
-        const zb = q('[data-zur-uebersicht]'); if (zb) zb.onclick = () => { dlg.close(); zumTab('uebersicht'); };
+        box.innerHTML = `<p class="hinweis">${esc(e.message)}</p>` + (/Schlüssel/.test(e.message) ? '<button data-zur-uebersicht>Zu den Diensten</button>' : '');
+        const zb = q('[data-zur-uebersicht]'); if (zb) zb.onclick = () => { dlg.close(); zumTab('dienste'); };
         return;
       }
       if (neu) box.innerHTML = '';
@@ -2340,9 +2337,11 @@ async function ladeOverlays() {
 
   // eigene Seiten: alles außerhalb der mitgelieferten Overlay-Ordner
   const paketOrdner = pakete.map(p => p.name + '/');
-  const seiten = dateien.filter(d => /\.html?$/i.test(d.path) && !paketOrdner.some(o => d.path.startsWith(o)) && d.path !== 'alle-overlays.html');
+  const seiten = dateien.filter(d => /\.html?$/i.test(d.path) && !paketOrdner.some(o => d.path.startsWith(o)) && d.path !== 'alle-overlays.html' && !dnIstDienst(d.path));
+  // Overlays fremder Dienste (Tab Dienste)
+  const dienste = (await dnListe()).filter(x => x.overlay && x.ort !== 'obs').map(x => ({ name: x.name, pfad: dnSeite(x.id) }));
 
-  zeigeGesamtvorschau(pakete, istEinst, NAMEN, seiten.filter(d => !istEinst(d.path)).map(d => d.path));
+  zeigeGesamtvorschau(pakete, istEinst, NAMEN, seiten.filter(d => !istEinst(d.path)).map(d => d.path), dienste);
   $('#overlay-seiten').innerHTML = seiten.length ? seiten.map(d => {
     const url = overlayUrl(d.path);
     const einst = istEinst(d.path);
@@ -2379,7 +2378,7 @@ async function ladeOverlays() {
 // Gespeichert in overlay-szene.json (liest alle-overlays.html).
 // Overlays mit mehreren Ebenen: Namen je Seite
 const SEITEN_NAMEN = { 'subathon-overlay/subathon.html': 'Subathon-Timer', 'subathon-overlay/subathon-feuerwerk.html': 'Subathon-Feuerwerk', 'subathon-overlay/subathon-legende.html': 'Subathon-Legende' };
-async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
+async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste = []) {
   const verfuegbar = [];
   for (const p of pakete) {
     if (!p.installed) continue;
@@ -2389,6 +2388,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
   // eigene hochgeladene Seiten (oft ganze Szenen mit Hintergrund) – darum anfangs ausgeschaltet
   for (const pfad of eigene)
     verfuegbar.push({ name: pfad.replace(/\.html?$/i, '').split('/').pop(), pfad, eigen: true });
+  verfuegbar.push(...dienste);
   const box = $('#ov-gesamt');
   box.hidden = !verfuegbar.length;
   if (!verfuegbar.length) return;
@@ -2410,6 +2410,12 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
 
   const buehne = $('#ov-buehne');
   const wahl = $('#ov-gesamt-wahl');
+  // laufende Vorschau gehört zu einer anderen Ebenen-Liste (Overlay dazu oder weg): neu starten lassen
+  const stand = JSON.stringify(ebenen.map(e => e.pfad));
+  if (buehne.dataset.stand !== stand && buehne.querySelector('iframe')) {
+    buehne.innerHTML = '<p class="hinweis">Die Overlays haben sich geändert. Auf „Vorschau starten“ klicken.</p>';
+    $('#ov-gesamt-los').textContent = '▶ Vorschau starten';
+  }
   let gewaehlt = ebenen.findIndex(e => !e.unsichtbar);
   const obsUrl = overlayUrl('alle-overlays.html');
   $('#ov-gesamt-link').innerHTML = `<button class="primaer" id="ov-alle-kopie">Adresse für OBS kopieren</button>
@@ -2435,7 +2441,8 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
     const eltern = buehne.parentElement, cs = getComputedStyle(eltern);
     const platz = eltern.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
     // auf großen Bildschirmen nicht höher als das Fenster (minus Kopfzeile), damit alles sichtbar bleibt
-    const kopf = document.querySelector('header')?.offsetHeight || 0;
+    const leiste = document.querySelector('header');
+    const kopf = leiste.offsetWidth >= innerWidth - 20 ? leiste.offsetHeight : 0; // nur wenn sie oben liegt
     const maxB = (innerHeight - kopf - 40) / 9 * 16;
     const b = Math.max(240, Math.floor(Math.min(platz, maxB) / 16) * 16);
     if (buehne.clientWidth !== b) { buehne.style.width = b + 'px'; buehne.style.height = (b / 16 * 9) + 'px'; }
@@ -2599,6 +2606,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
 
   const starten = () => {
     buehne.innerHTML = '';
+    buehne.dataset.stand = JSON.stringify(ebenen.map(e => e.pfad));
     ebenen.forEach((e, i) => {
       if (e.unsichtbar) return;
       const f = document.createElement('iframe');
@@ -2668,6 +2676,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = []) {
 // Dieselbe Darstellung steht in alle-overlays.html (verwandlung) – beide gleich halten.
 function ovExtras(e) {
   const x = {};
+  if (dnIstDienst(e.pfad) && e.name) x.name = e.name;   // für Stream Deck
   if (e.deckkraft != null && Number(e.deckkraft) !== 100) x.deckkraft = Number(e.deckkraft);
   if (Number(e.drehung)) x.drehung = Number(e.drehung);
   if (e.spiegeln) x.spiegeln = true;
@@ -3323,7 +3332,7 @@ $('#gruppe-neu').onclick = versuch(async () => {
   aktuelleGruppe = r.name.trim(); ladeGruppen();
 });
 
-const laden = { tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
+const laden = { tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dienste: () => ladeDienste(), actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
 
 versuch(async () => { await ladeIch(); await ladeStatus(); })();
 startLog();

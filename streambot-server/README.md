@@ -113,7 +113,9 @@ Die Zuschauzeit nutzt die Chatterliste von Twitch. Dafür braucht der Kanal die 
 
 ### 8. Spenden (StreamElements, Streamlabs, Ko-fi)
 
-Unter *Übersicht → Spenden → Einrichten*:
+Alle Dienste mit Status, Schalter und Einstellungen stehen im Tab **Dienste**. Fremde Dienste ohne Schnittstelle (Tangia, Sound Alerts …) trägst du dort mit ihrem Overlay-Link ein.
+
+Unter *Dienste → Spenden → Einrichten*:
 
 - **StreamElements:** JWT-Token aus dem Dashboard (Profilbild → Channel → *Show secrets*) einfügen.
 - **Streamlabs:** *Socket API Token* aus *Einstellungen → API-Einstellungen → API Tokens* einfügen.

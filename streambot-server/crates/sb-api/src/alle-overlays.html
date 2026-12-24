@@ -81,7 +81,11 @@
     const ueb = Number(f.dataset.uebergang) || 0;
     f.style.opacity = '0';
     clearTimeout(f._aus);
-    f._aus = setTimeout(() => { f.style.display = 'none'; }, ueb * 1000);
+    f._aus = setTimeout(() => {
+      f.style.display = 'none';
+      // Overlays fremder Dienste ganz entladen, sonst spielen sie unsichtbar weiter Töne ab
+      if (f.title.startsWith('dienste/')) { f.remove(); ebenen.delete(f.title); }
+    }, ueb * 1000);
   }
 
   async function aktualisiere() {
