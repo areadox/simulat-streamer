@@ -46,6 +46,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view streamdeck-plugin > /dev/null 2>&1; then
-            gh release create streamdeck-plugin --target "$GITHUB_SHA" --title "Streambot (Stream-Deck-Plugin)" --notes "Stream-Deck-Plugin für den Streambot-Server. Installation: de.areadox.streambot.streamDeckPlugin herunterladen und doppelklicken."
+            gh release create streamdeck-plugin --target "$GITHUB_SHA" --title "Simulat-Streamer (Stream-Deck-Plugin)" --notes "Stream-Deck-Plugin für den Simulat-Streamer. Installation: de.areadox.streambot.streamDeckPlugin herunterladen und doppelklicken."
           fi
           gh release upload streamdeck-plugin de.areadox.streambot.streamDeckPlugin --clobber

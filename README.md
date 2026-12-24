@@ -1,6 +1,25 @@
-# Streamer-Hilfen
+# Simulat-Streamer
 
-Kleine Helfer für Twitch-Streams mit OBS und dem Streambot-Server von [Areadox Gaming](https://areadox.de). Alles ist kostenlos und quelloffen.
+Dein eigener Streaming-Server von [Areadox Gaming](https://areadox.de): Er reagiert auf Ereignisse aus Twitch, YouTube und Kick, steuert OBS, liefert Overlays und Alerts aus und verteilt deinen Stream an mehrere Plattformen. Er läuft ohne Windows, z. B. in einer Linux-VM zu Hause oder bei einem Hoster, und wird im Browser bedient. Alles ist kostenlos und quelloffen.
+
+Nicht verbunden mit dem offiziellen Streamer.bot-Projekt. Actions aus Streamer.bot lassen sich importieren.
+
+## Installieren
+
+Auf einem Linux-System mit [Docker](https://docs.docker.com/engine/install/):
+
+```bash
+git clone https://github.com/areadox/simulat-streamer.git
+cd simulat-streamer/streambot-server
+sudo ./install.sh
+```
+
+Die ausführliche Anleitung steht bei [`streambot-server`](streambot-server). Für den Streaming-PC gibt es dazu:
+
+- [OBS-Plugin für den Multistream](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe) (Windows, [Anleitung](obs-plugin))
+- [Stream-Deck-Plugin](https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) ([Anleitung](streamdeck-plugin))
+
+## Was wo liegt
 
 | Ordner | Was es macht |
 |---|---|
@@ -9,20 +28,19 @@ Kleine Helfer für Twitch-Streams mit OBS und dem Streambot-Server von [Areadox 
 | [`vip-overlay`](vip-overlay) | Begrüßt VIPs bei ihrer ersten Chatnachricht im Stream mit Profilbild, Krone und eigenem Sound |
 | [`abspann-overlay`](abspann-overlay) | Durchsichtiger Abspann mit allen Followern, Abos, Bits, Raids, Spenden und Chattern seit Streamstart |
 | [`werbe-overlay`](werbe-overlay) | Werbe-Einblendungen für GitHub, Discord, Website & Co. – automatisch im Wechsel oder per Chatbefehl, mit Einstellseite und Live-Vorschau |
-| [`chat-collection`](chat-collection) | Sammelspiel für den Twitch-Chat (z. B. `!eumel`) mit Truhen-Animation in OBS, als eigenes Programm oder OBS-Plugin, ohne Streamer.bot |
-| [`sound-overlay`](sound-overlay) | Spielt Sounds aus Actions des Streambot-Servers als Browserquelle in OBS ab |
+| [`sound-overlay`](sound-overlay) | Spielt Sounds aus Actions des Simulat-Streamers als Browserquelle in OBS ab |
 | [`roulette-overlay`](roulette-overlay) | Roulette-Rad mit eigenen Feldern: dreht sich nach einem Countdown und zeigt das gezogene Feld groß an |
 | [`zaehler-overlay`](zaehler-overlay) | Zähler für Zuschauer, Follower, Subs, Bits, Spenden und mehr, zusammengezählt über Twitch, YouTube und Kick |
 | [`chat-overlay`](chat-overlay) | Chat von Twitch, YouTube und Kick in einem gemeinsamen Fenster, mit Emotes und Super Chats |
-| [`soundboard-overlay`](soundboard-overlay) | Soundboard für den Streambot-Server: Sounds mit Bild, GIF oder Video per Knopf, Chatbefehl oder Kanalpunkte |
-| [`subathon-overlay`](subathon-overlay) | Der Subathon-Timer aus dem [Subathon-Tool](https://github.com/areadox/Subathon-Tool) als Overlay für den Streambot-Server, mit Steuer-Dock |
+| [`soundboard-overlay`](soundboard-overlay) | Soundboard für den Simulat-Streamer: Sounds mit Bild, GIF oder Video per Knopf, Chatbefehl oder Kanalpunkte |
+| [`subathon-overlay`](subathon-overlay) | Der Subathon-Timer aus dem [Subathon-Tool](https://github.com/areadox/Subathon-Tool) als Overlay für den Simulat-Streamer, mit Steuer-Dock |
 | [`streambot-server`](streambot-server) | Eigener Nachbau von Streamer.bot in Rust, der ohne Windows als Server läuft (z. B. in einer Linux-VM), mit Weboberfläche und Streamer.bot-kompatiblem WebSocket für die Overlays |
-| [`obs-plugin`](obs-plugin) | OBS-Plugin „Streambot Multistream“: schickt Bild und mehrere Tonspuren über eine Verbindung an den Streambot-Server, der an Twitch, YouTube und Kick verteilt |
-| [`streamdeck-plugin`](streamdeck-plugin) | Stream-Deck-Plugin „Streambot“: Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen |
+| [`obs-plugin`](obs-plugin) | OBS-Plugin „Simulat-Streamer Multistream“: schickt Bild und mehrere Tonspuren über eine Verbindung an den Simulat-Streamer, der an Twitch, YouTube und Kick verteilt |
+| [`streamdeck-plugin`](streamdeck-plugin) | Stream-Deck-Plugin „Simulat-Streamer“: Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen |
 
-> **Umgezogen:** Der Server, die Overlays, das OBS-Plugin und das Stream-Deck-Plugin werden seit dem 24.12.2026 unter dem Namen **Simulat-Streamer** in [areadox/simulat-streamer](https://github.com/areadox/simulat-streamer) weiterentwickelt. Die Ordner hier bleiben auf dem Stand vom Umzug. Vorhandene Installationen wechseln mit dem nächsten `update` von selbst. `chat-collection` bleibt in diesem Repo.
+Die Overlays installierst du im Server mit einem Klick im Tab *Overlays*. Jeder Ordner hat eine eigene Anleitung.
 
-Die Overlays laufen mit dem Streambot-Server: Dort installierst du sie mit einem Klick im Tab *Overlays*. Jeder Ordner hat eine eigene Anleitung.
+Ordner, Einstellungen und Dateien heißen intern noch `streambot`, damit vorhandene Installationen und Plugins ohne Neueinrichtung weiterlaufen.
 
 ## Weitere Streaming-Tools von areadox
 
@@ -34,9 +52,14 @@ Diese Tools haben jeweils ein eigenes Repo mit fertigen Downloads:
 - [Jellyfin Stream Music](https://github.com/areadox/jellyfin_overlay): Musik vom eigenen Jellyfin-Server mit Now-Playing-Overlay
 - [Kanalwache](https://github.com/areadox/Kanalwache): schaut automatisch zu, sobald deine Lieblingskanäle live gehen
 - [areadox-blur](https://github.com/areadox/areadox-blur): Weichzeichner-Plugin für OBS
+- [Chat Collection](https://github.com/areadox/streamer-hilfen/tree/main/chat-collection): Sammelspiel für den Twitch-Chat
 
 ## Lizenz
 
 Copyright (C) 2026 areadox
 
-Die Streamer-Hilfen sind freie Software: Sie dürfen sie unter den Bedingungen der **GNU General Public License, Version 3** oder (nach Ihrer Wahl) jeder späteren Version weitergeben und verändern – auch gewerblich. Wer eine veränderte Version weitergibt, muss deren Quellcode ebenfalls unter der GPL offenlegen. Sie werden ohne jede Gewährleistung bereitgestellt. Den vollständigen Text finden Sie in [LICENSE](LICENSE).
+Simulat-Streamer ist freie Software unter der **GNU Affero General Public License, Version 3** oder (nach deiner Wahl) jeder späteren Version, siehe [LICENSE](LICENSE). Du darfst ihn kostenlos nutzen, verändern und weitergeben, auch gewerblich. Wer eine veränderte Version weitergibt oder anderen über das Netz anbietet, muss deren Quellcode ebenfalls unter der AGPL offenlegen. Es gibt keine Gewährleistung.
+
+Ausnahme: Das OBS-Plugin in [`obs-plugin`](obs-plugin) steht unter der GNU General Public License, Version 2 oder später, siehe [obs-plugin/LICENSE](obs-plugin/LICENSE).
+
+Bis zum 24.12.2026 lag das Projekt in [streamer-hilfen](https://github.com/areadox/streamer-hilfen), der Verlauf ist mit umgezogen. Ältere Stände dort und im Verlauf stehen unter GPL-3.0-or-later.

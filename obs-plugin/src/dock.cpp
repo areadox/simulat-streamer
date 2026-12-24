@@ -1,6 +1,6 @@
 /*
-Streambot Multistream – Dock in OBS: Live-Zeit, Bitrate, Tonspuren, Zustand der Ziele
-(meldet der Streambot-Server) und ein Start/Stopp-Knopf.
+Simulat-Streamer Multistream – Dock in OBS: Live-Zeit, Bitrate, Tonspuren, Zustand der Ziele
+(meldet der Simulat-Streamer) und ein Start/Stopp-Knopf.
 
 Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 */
@@ -124,7 +124,7 @@ obs_data_t *server_meldung()
 QString ziele_html(obs_data_t *d)
 {
 	if (!d)
-		return "<span style='color:#8d93a5'>Keine Meldung vom Streambot-Server. Ist OBS dort verbunden "
+		return "<span style='color:#8d93a5'>Keine Meldung vom Simulat-Streamer. Ist OBS dort verbunden "
 		       "(Übersicht → OBS) und Multistream eingeschaltet?</span>";
 	QString html;
 	obs_data_array_t *liste = obs_data_get_array(d, "ziele");
@@ -239,7 +239,7 @@ void verteilung_aktualisieren(Dock *d, obs_data_t *meldung)
 			if (!geht_raus)
 				kopf->setStyleSheet("color:#8d93a5");
 			QString tip = tn && *tn ? QString::fromUtf8(tn) : QString("Spur %1").arg(s + 1);
-			tip += geht_raus ? " – geht an den Streambot-Server" : " – wird nicht an den Server gesendet";
+			tip += geht_raus ? " – geht an den Simulat-Streamer" : " – wird nicht an den Server gesendet";
 			kopf->setToolTip(tip);
 			d->raster->addWidget(kopf, 0, s + 1);
 			auto *ziel = new QLabel(d->verteilung);
@@ -493,7 +493,7 @@ void aktualisieren(Dock *d)
 	else if (sb_ms_mit_aufnahme())
 		info += " · nimmt beim Start auf";
 	if (!sb_ms_eingestellt())
-		info += " · noch nicht eingestellt (im Streambot-Tab Multistream speichern)";
+		info += " · noch nicht eingestellt (im Simulat-Streamer-Tab Multistream speichern)";
 	d->info->setText(info);
 
 	obs_data_t *meldung = server_meldung();
@@ -555,7 +555,7 @@ extern "C" void sb_dock_anlegen(void)
 	form->addRow("Spiel", d->spiel);
 	form->addRow("Tags", d->tags);
 	d->infoKnopf = new QPushButton("Für alle Plattformen übernehmen", d->w);
-	d->infoKnopf->setToolTip("Setzt Titel, Spiel und Tags auf Twitch und – wenn im Streambot-Server "
+	d->infoKnopf->setToolTip("Setzt Titel, Spiel und Tags auf Twitch und – wenn im Simulat-Streamer "
 				 "verbunden – auf YouTube und Kick.");
 	d->infoErgebnis = new QLabel(d->w);
 	d->infoErgebnis->setTextFormat(Qt::RichText);
@@ -575,7 +575,7 @@ extern "C" void sb_dock_anlegen(void)
 	d->knopf->setMinimumHeight(40);
 	d->testKnopf = new QPushButton("Test: nur bis zum Server senden", d->w);
 	d->testKnopf->setToolTip(
-		"Schickt Bild und Ton an den Streambot-Server, aber nicht an Twitch, YouTube oder Kick. "
+		"Schickt Bild und Ton an den Simulat-Streamer, aber nicht an Twitch, YouTube oder Kick. "
 		"Der Server zeigt, was ankommt, und den Pegel jeder Tonspur.");
 	d->test = new QLabel(d->w);
 	d->test->setTextFormat(Qt::RichText);
@@ -620,7 +620,7 @@ extern "C" void sb_dock_anlegen(void)
 
 	QObject::connect(d->knopf, &QPushButton::clicked, d->w, [d]() {
 		if (sb_ms_aktiv()) {
-			if (!sb_ms_test() && QMessageBox::question(d->w, "Streambot Multistream",
+			if (!sb_ms_test() && QMessageBox::question(d->w, "Simulat-Streamer Multistream",
 								   "Multistream wirklich stoppen?") != QMessageBox::Yes)
 				return;
 			sb_ms_stoppen();
@@ -647,7 +647,7 @@ extern "C" void sb_dock_anlegen(void)
 	d->verbindung = new QLabel(einst);
 	d->verbindung->setTextFormat(Qt::RichText);
 	d->verbindung->setWordWrap(true);
-	auto *vbInfo = new QLabel("Diese Werte kommen vom Streambot-Server. Ändern kannst du sie in der Weboberfläche "
+	auto *vbInfo = new QLabel("Diese Werte kommen vom Simulat-Streamer. Ändern kannst du sie in der Weboberfläche "
 				  "im Tab „Multistream“ (dort speichern, während OBS verbunden ist).",
 				  einst);
 	vbInfo->setWordWrap(true);
@@ -693,7 +693,7 @@ extern "C" void sb_dock_anlegen(void)
 	reiter->addTab(rollbar(d->w), "Info");
 	reiter->addTab(rollbar(einst), "Einstellungen");
 	aktualisieren(d);
-	if (!obs_frontend_add_dock_by_id("streambot_multistream", "Streambot Multistream", reiter))
+	if (!obs_frontend_add_dock_by_id("streambot_multistream", "Simulat-Streamer Multistream", reiter))
 		blog(LOG_WARNING, "[streambot-multistream] Dock konnte nicht angelegt werden");
 }
 
@@ -709,7 +709,7 @@ extern "C" void sb_raid_fenster_zeigen(const char *json)
 	auto *dlg = new QDialog(haupt);
 	offen = dlg;
 	dlg->setAttribute(Qt::WA_DeleteOnClose);
-	dlg->setWindowTitle("Streambot – Raid");
+	dlg->setWindowTitle("Simulat-Streamer – Raid");
 	dlg->setMinimumWidth(420);
 	auto *lay = new QVBoxLayout(dlg);
 	auto *titel = new QLabel("<b style='font-size:16px'>Wen möchtest du raiden?</b>", dlg);

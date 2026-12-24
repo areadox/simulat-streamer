@@ -1,13 +1,13 @@
 # Alert-Overlay
 
-Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits, Raids und Spenden** (StreamElements, Streamlabs, Ko-fi) – im Cyberpunk-Stil mit „entschlüsseltem“ Namen, Glitch-Effekten und Sound. Die Events kommen über den [Streambot-Server](../streambot-server). Texte, Farben, Dauer und Sounds stellst du bequem über eine Einstellseite mit Live-Vorschau ein.
+Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits, Raids und Spenden** (StreamElements, Streamlabs, Ko-fi) – im Cyberpunk-Stil mit „entschlüsseltem“ Namen, Glitch-Effekten und Sound. Die Events kommen über den [Simulat-Streamer](../streambot-server). Texte, Farben, Dauer und Sounds stellst du bequem über eine Einstellseite mit Live-Vorschau ein.
 
 ![Vorschau](vorschau.png)
 
 | Datei | Zweck |
 |---|---|
 | `follow-alert.html` | das Overlay (OBS-Browserquelle) |
-| `alerts-einstellungen.html` | Einstellseite mit Vorschau, speichert über den Streambot-Server |
+| `alerts-einstellungen.html` | Einstellseite mit Vorschau, speichert über den Simulat-Streamer |
 | `baukasten.js` | zeichnet selbst gestaltete Alerts aus Ebenen (Overlay und Einstellseite) |
 | `standard.js` | eingebaute Standardwerte, gelten für alles, was nicht in `alerts.json` steht |
 | `alerts.json` | Texte, Farben, Dauer und Sounds aller Alert-Arten |
@@ -27,7 +27,7 @@ Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits, R
 
 ## 1. Einrichten
 
-Im Streambot-Server im Tab **Overlays** bei *Alerts* auf **Installieren** klicken. Dabei werden die Actions mit angelegt:
+Im Simulat-Streamer im Tab **Overlays** bei *Alerts* auf **Installieren** klicken. Dabei werden die Actions mit angelegt:
 
 - **`Alerts speichern`**: über sie speichert die Einstellseite Texte, Bilder und Sounds
 - **`Alerts Chat`**: schreibt zu jedem Alert eine Dankesnachricht in den Chat
@@ -58,7 +58,7 @@ Mögliche Werte für `type`: `follow`, `sub`, `resub`, `giftsub`, `giftbomb`, `c
 5. **Speichern** (oder `Strg + S`). OBS übernimmt die Änderungen beim nächsten Alert.
 6. **📺 In OBS testen** zeigt die gewählte Alert-Art mit deinen Testdaten sofort im echten Overlay. Das geht auch, wenn sie ausgeschaltet ist, und ungespeicherte Änderungen werden vorher gespeichert.
 
-Position und Größe des ganzen Alert-Overlays stellst du im Streambot-Server im Tab **Overlays → Alle Overlays zusammen** ein. Dort gibt es auch einen einzigen OBS-Link für alle Overlays.
+Position und Größe des ganzen Alert-Overlays stellst du im Simulat-Streamer im Tab **Overlays → Alle Overlays zusammen** ein. Dort gibt es auch einen einzigen OBS-Link für alle Overlays.
 
 Ohne Verbindung lädt „Speichern“ die `alerts.json` herunter. Du kannst die Datei auch direkt bearbeiten (Aufbau siehe unten).
 
@@ -84,7 +84,7 @@ Am einfachsten über die gemeinsame Adresse aus **Overlays → Alle Overlays zus
 
 | Parameter | Standard | Bedeutung |
 |---|---|---|
-| `host`, `port`, `endpoint`, `passwort` | – | Verbindung zum Server; hängt der Streambot-Server selbst an die Adresse |
+| `host`, `port`, `endpoint`, `passwort` | – | Verbindung zum Server; hängt der Simulat-Streamer selbst an die Adresse |
 | `sound` | – | `0` schaltet alle Sounds ab |
 | `off` | – | Alert-Arten abschalten, z. B. `off=follow,cheer` |
 | `einstellungen` | `alerts.json` | andere Einstellungsdatei, z. B. für eine zweite Szene |

@@ -7,7 +7,7 @@
 //          StreamElements.Tip, Streamlabs.Donation, Kofi.Donation/Subscription/Resubscription/ShopOrder
 // Texte kommen von der Einstellseite (globale Variablen alertChat_<art>).
 // Platzhalter: {name} {anzahl} {empfaenger} {stufe}
-// Copyright (C) 2026 areadox – GPL-3.0-or-later
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later
 
 const ALS_BOT = true;   // über das Bot-Konto schreiben (falls verbunden)
 

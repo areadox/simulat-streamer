@@ -1,11 +1,11 @@
-# Streambot – Stream-Deck-Plugin
+# Simulat-Streamer – Stream-Deck-Plugin
 
-Plugin für das Elgato Stream Deck, das den Streambot-Server steuert.
+Plugin für das Elgato Stream Deck, das den Simulat-Streamer steuert.
 
 ## Installieren
 
-1. [de.areadox.streambot.streamDeckPlugin](https://github.com/areadox/streamer-hilfen/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) herunterladen und doppelklicken. Die Stream-Deck-App installiert es.
-2. In der Stream-Deck-App eine Streambot-Taste auf das Deck ziehen, anklicken und unten unter „Streambot-Server“ eintragen:
+1. [de.areadox.streambot.streamDeckPlugin](https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) herunterladen und doppelklicken. Die Stream-Deck-App installiert es.
+2. In der Stream-Deck-App eine Simulat-Streamer-Taste auf das Deck ziehen, anklicken und unten unter „Simulat-Streamer“ eintragen:
    - Adresse: `http://<IP der VM>:8091` (wie die Weboberfläche)
    - Benutzer und Passwort: wie in der Weboberfläche
    - „Speichern und prüfen“ zeigt „Verbunden als …“. Das gilt dann für alle Tasten.

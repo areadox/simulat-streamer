@@ -5,7 +5,7 @@
 <title>Shoutout-Overlay (Streamer.bot)</title>
 <!--
   Shoutout-Overlay für OBS (Browserquelle) + Streamer.bot
-  Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+  Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe LICENSE
   Anleitung und URL-Parameter: README.md
 -->
 <style>
@@ -83,7 +83,7 @@
 /* =====================================================================
    EINSTELLUNGEN
    Per URL überschreibbar, z. B.: shoutout.html?dauer=10&szene=Game
-   Beim Streambot-Server auch über Overlays → Shoutout → Einstellungen (einstellungen.json)
+   Beim Simulat-Streamer auch über Overlays → Shoutout → Einstellungen (einstellungen.json)
    ===================================================================== */
 const CONFIG = {
   streamerbot: "ws://127.0.0.1:8080/",   // WebSocket-Server von Streamer.bot
@@ -304,7 +304,7 @@ document.getElementById("buehne").style.padding = "60px 0";
 
 /* ======================= Szenen-Erkennung in OBS ====================== */
 // Szene kommt aus ?szene=… oder aus einstellungen.json neben dieser Datei
-// (die schreibt der Streambot-Server über Overlays → Shoutout → Einstellungen).
+// (die schreibt der Simulat-Streamer über Overlays → Shoutout → Einstellungen).
 let aktuelleSzene = null, quelleAktiv = false;
 function pruefeSzene() {
   if (!window.obsstudio) return;

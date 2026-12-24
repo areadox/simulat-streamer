@@ -1,7 +1,7 @@
 /* Alle Zähler, die es gibt – gemeinsam für das Overlay (zaehler.html) und seine Einstellungen.
    id = Name in der Antwort des Servers, name = Beschriftung, info = Erklärung in den Einstellungen,
    bild = Symbol, demo = Beispielwert für die Vorschau.
-   Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE */
+   Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe LICENSE */
 window.ZAEHLER_ARTEN = [
   { id: 'zuschauer', name: 'Zuschauer', info: 'gerade live, alle Plattformen zusammen', bild: 'auge', demo: 128, an: true },
   { id: 'zuschauerTwitch', name: 'Twitch', info: 'Zuschauer nur auf Twitch', bild: 'auge', farbe: '#a970ff', demo: 91 },

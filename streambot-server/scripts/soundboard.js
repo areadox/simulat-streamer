@@ -1,9 +1,9 @@
 // Action „Soundboard“ für das Soundboard-Overlay.
 // Läuft bei jeder Chatnachricht und jeder Kanalpunkte-Einlösung. Passt ein Eintrag aus
 // soundboard.json (Chatbefehl oder Belohnung), bekommt das Overlay Sound und Bild/GIF/Video.
-// Einträge legst du im Streambot-Server im Tab „Soundboard“ an.
+// Einträge legst du im Simulat-Streamer im Tab „Soundboard“ an.
 // ORDNER ist relativ zum Dateiordner des Servers.
-// Copyright (C) 2026 areadox – GPL-3.0-or-later
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later
 
 const ORDNER = 'soundboard-overlay';
 const ALS_BOT = true;   // Chatnachricht über das Bot-Konto (falls verbunden)

@@ -23,7 +23,7 @@ function felderVerbinden() {
 function serverBlock() {
   const d = document.createElement('details');
   d.id = 'server-block';
-  d.innerHTML = `<summary>Streambot-Server (für alle Tasten)</summary>
+  d.innerHTML = `<summary>Simulat-Streamer (für alle Tasten)</summary>
     <div class="zeile"><label>Adresse</label><input id="g-server" placeholder="http://192.168.0.65:8091"></div>
     <div class="zeile"><label>Benutzer</label><input id="g-benutzer" placeholder="admin"></div>
     <div class="zeile"><label>Passwort</label><input id="g-passwort" type="password" placeholder="wie in der Weboberfläche"></div>

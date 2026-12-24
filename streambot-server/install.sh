@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Streambot-Server installieren oder den Standort ändern (Heimnetz ↔ Internet).
+# Simulat-Streamer installieren oder den Standort ändern (Heimnetz ↔ Internet).
 #
 #   sudo ./install.sh
 #
@@ -41,7 +41,7 @@ command -v docker >/dev/null || ende "Docker fehlt. Anleitung: https://docs.dock
 docker compose version >/dev/null 2>&1 || ende "Docker Compose fehlt. Anleitung: https://docs.docker.com/compose/install/linux/"
 docker info >/dev/null 2>&1 || ende "Docker antwortet nicht. Läuft der Dienst, und hast du das Skript mit sudo gestartet?"
 
-titel "Streambot-Server einrichten"
+titel "Simulat-Streamer einrichten"
 NEU=1
 if [ -f .env ]; then
   NEU=""

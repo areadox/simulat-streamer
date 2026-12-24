@@ -2,11 +2,11 @@
 
 Subathon-Timer mit Steuer-Dock. Subs, Gift Subs, Bits und optional Follows oder Raids verlängern den Timer automatisch.
 
-Das ist das [Subathon-Tool](https://github.com/areadox/Subathon-Tool) als Overlay für den Streambot-Server. Das Windows-Programm brauchst du dafür nicht.
+Das ist das [Subathon-Tool](https://github.com/areadox/Subathon-Tool) als Overlay für den Simulat-Streamer. Das Windows-Programm brauchst du dafür nicht.
 
 ## Einrichten
 
-1. Im Streambot-Server im Tab **Overlays** bei *Subathon* auf **Installieren** klicken. Dabei entsteht die Action **Subathon Bus**, über die Overlay und Dock miteinander reden.
+1. Im Simulat-Streamer im Tab **Overlays** bei *Subathon* auf **Installieren** klicken. Dabei entsteht die Action **Subathon Bus**, über die Overlay und Dock miteinander reden.
 2. Den Timer in OBS anzeigen: entweder über den gemeinsamen Link unter *Alle Overlays zusammen* (dort auch verschieben und Größe einstellen) oder einzeln über *Adresse kopieren* bei `subathon` (Browserquelle 800 × 400).
 3. **Steuerung:** Auf der Karte auf **⚙ Steuerung** klicken. Die Seite öffnet sich im Browser. Du kannst sie in OBS auch als Dock einbinden: *Docks → Benutzerdefinierte Browser-Docks…*, Name `Subathon`, als URL die Adresse der Steuerung.
 
@@ -29,4 +29,4 @@ Optik per Parameter an der Overlay-Adresse: `scale`, `accent`, `accent2`, `title
 - Der Timerstand liegt im Browserspeicher der OBS-Browserquelle. Er übersteht OBS- und PC-Neustarts. Ein Stand aus dem Windows-Programm wird nicht übernommen; stell die Zeit einmal im Dock mit *Setzen* ein.
 - In der Vorschau im Overlays-Tab läuft nur eine Beispielzeit. Sie zählt nichts und stört den echten Timer nicht.
 
-Copyright (C) 2026 areadox – GPL-3.0-or-later
+Copyright (C) 2026 areadox – AGPL-3.0-or-later

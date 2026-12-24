@@ -2,11 +2,11 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>VIP-Begrüßung (Streambot-Server / Streamer.bot)</title>
+<title>VIP-Begrüßung (Simulat-Streamer / Streamer.bot)</title>
 <!--
   VIP-Begrüßung für OBS (Browserquelle): begrüßt VIPs bei ihrer ersten Nachricht im Stream
   mit Profilbild, Name und eigenem Sound.
-  Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+  Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe LICENSE
   Anleitung und URL-Parameter: README.md
 -->
 <style>
@@ -80,7 +80,7 @@
 
 <script>
 /* =====================================================================
-   EINSTELLUNGEN – beim Streambot-Server unter Overlays → VIP → Einstellungen
+   EINSTELLUNGEN – beim Simulat-Streamer unter Overlays → VIP → Einstellungen
    (einstellungen.json neben dieser Datei). URL-Parameter haben Vorrang.
    ===================================================================== */
 const CONFIG = {
@@ -185,7 +185,7 @@ async function naechste() {
   setTimeout(() => { karte.remove(); setTimeout(naechste, 300); }, 500);
 }
 
-/* ===================== Verbindung (Streambot-Server / Streamer.bot) ===================== */
+/* ===================== Verbindung (Simulat-Streamer / Streamer.bot) ===================== */
 const statusEl = document.createElement("div");
 statusEl.style.cssText = "position:absolute;top:10px;left:10px;padding:6px 12px;background:#000c;color:#fff;font:16px monospace;border-radius:6px;white-space:pre";
 if (debug) document.body.appendChild(statusEl);

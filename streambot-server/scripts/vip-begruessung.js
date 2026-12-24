@@ -1,12 +1,12 @@
 // Action „VIP Begrüßung“ für das VIP-Overlay (vip-overlay/vip.html).
 // Begrüßt VIPs bei ihrer ersten Chatnachricht im Stream: Karte mit Profilbild im Overlay
 // und auf Wunsch eine Chatnachricht. Einstellungen kommen aus vip-overlay/einstellungen.json
-// (im Streambot-Server unter Overlays → VIP → Einstellungen).
+// (im Simulat-Streamer unter Overlays → VIP → Einstellungen).
 //
 // Trigger: Twitch.FirstWord
 // Zum Testen per Hand: Action mit dem Argument vipLogin=<loginname> ausführen.
 // ORDNER ist relativ zum Dateiordner des Servers.
-// Copyright (C) 2026 areadox – GPL-3.0-or-later
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later
 
 const ORDNER = 'vip-overlay';
 const SHOUTOUT_LISTE = 'shoutout-overlay/bekannte.json';   // wer dort steht, bekommt schon den Shoutout

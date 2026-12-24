@@ -1,4 +1,4 @@
-//! Kern des Streambot-Servers: Datenmodell, Speicher, Event-Bus, Action-Engine,
+//! Kern des Simulat-Streamers: Datenmodell, Speicher, Event-Bus, Action-Engine,
 //! Befehle und Timer.
 
 pub mod commands;

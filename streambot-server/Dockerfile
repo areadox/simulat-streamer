@@ -1,4 +1,4 @@
-# Streambot-Server – Build in zwei Stufen, am Ende ein kleines Debian-Image.
+# Simulat-Streamer – Build in zwei Stufen, am Ende ein kleines Debian-Image.
 # Build-Kontext ist das ganze Repo (siehe docker-compose.yml), damit die
 # mitgelieferten Overlays (alert-, shoutout-, werbe-, sound-, subathon-, soundboard-, roulette-, zaehler- und chat-overlay) ins Image kommen.
 FROM rust:1-bookworm AS build

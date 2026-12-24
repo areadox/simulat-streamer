@@ -9,9 +9,9 @@ Durchsichtiger Abspann für OBS: lässt alle Follower, Abos, Bits, Raids, Spende
 
 ## So funktioniert es
 
-Der Streambot-Server sammelt ab Streamstart mit, wer gefolgt, abonniert, verschenkt, gecheert, gespendet, geraidet oder im Chat geschrieben hat. Bei jedem neuen Stream fängt die Liste von vorn an. Das Overlay holt sie sich mit der WebSocket-Anfrage `GetCredits`, genau wie bei Streamer.bot.
+Der Simulat-Streamer sammelt ab Streamstart mit, wer gefolgt, abonniert, verschenkt, gecheert, gespendet, geraidet oder im Chat geschrieben hat. Bei jedem neuen Stream fängt die Liste von vorn an. Das Overlay holt sie sich mit der WebSocket-Anfrage `GetCredits`, genau wie bei Streamer.bot.
 
-**Wann es startet** (Einstellungen im Streambot-Server unter Overlays → Abspann):
+**Wann es startet** (Einstellungen im Simulat-Streamer unter Overlays → Abspann):
 
 - **Szene**: sobald in OBS die eingestellte Szene (Standard „Abspann“) aktiv wird. Beim Verlassen der Szene blendet es aus.
 - **Beim Laden**: sofort, wenn die Browserquelle geladen wird (in OBS „Browser aktualisieren, wenn Szene aktiv wird“ anhaken).
@@ -21,7 +21,7 @@ Der Streambot-Server sammelt ab Streamstart mit, wer gefolgt, abonniert, versche
 
 In den Einstellungen unter „Stream-Ende“ (gilt beim Wechsel in die eingestellte Szene):
 
-- **Raid-Fenster in OBS öffnen**: Das OBS-Plugin „Streambot Multistream“ zeigt ein Fenster mit deinen bekannten Streamern aus der Shoutout-Liste, die gerade live sind, oder du gibst einen Kanal ein. Der Server startet den Raid bei Twitch.
+- **Raid-Fenster in OBS öffnen**: Das OBS-Plugin „Simulat-Streamer Multistream“ zeigt ein Fenster mit deinen bekannten Streamern aus der Shoutout-Liste, die gerade live sind, oder du gibst einen Kanal ein. Der Server startet den Raid bei Twitch.
 - **Stream beenden**: nach dem Raid (sobald Twitch ihn ausführt, ohne Raid nach dem Abspann) oder nach dem Abspann, jeweils nach dem eingestellten Nachlauf. Beendet werden der Multistream und „Stream starten“ in OBS. Wer vorher die Szene wechselt, bricht das Beenden ab.
 - Am Ende des Rolltexts schickt das Overlay die WebSocket-Anfrage `CreditsFertig`.
 

@@ -1,4 +1,4 @@
-# Plan: Streambot-Server
+# Plan: Simulat-Streamer
 
 Stand: 18.12.2026 · Etappe 1 abgeschlossen, Etappe 2 (erste Version) umgesetzt
 
@@ -14,7 +14,7 @@ Dieses Dokument legt fest, **was** nachgebaut wird, **in welcher Reihenfolge** u
 | Sprache | Rust |
 | Betrieb | Linux-VM unter Proxmox, als Docker-Container oder systemd-Dienst |
 | Bedienung | Weboberfläche statt Windows-Programm |
-| Lizenz | GPL-3.0-or-later wie der Rest des Repos |
+| Lizenz | AGPL-3.0-or-later (OBS-Plugin: GPL-2.0-or-later) |
 | Wichtigste Randbedingung | Die Overlays in diesem Repo (Alert, Shoutout, Werbung) laufen ohne Änderung weiter |
 
 ## 2. Was Streamer.bot heute kann
@@ -98,7 +98,7 @@ Ein Teil der Funktionen hängt am Windows-PC und kann in einer VM nicht direkt l
 ### 4.1 Überblick
 
 ```
-                 ┌──────────────────────── Streambot-Server (Linux-VM) ────────────────────────┐
+                 ┌──────────────────────── Simulat-Streamer (Linux-VM) ────────────────────────┐
  Twitch/YouTube ─┤ Plattform-Module ─┐                                                           │
  Kick/Discord ───┤                   ├─► Event-Bus ─► Trigger-Abgleich ─► Action-Engine ──┐      │
  OBS ────────────┤ Integrations-     │      ▲                              (Queues, Logik, │      │
@@ -213,10 +213,10 @@ Mehrere Streamer teilen sich einen Server (Crate `sb-host`): eigener Login, eige
 
 ## 6. Offene Fragen
 
-1. **Name:** „Streambot-Server“ ist ein Arbeitsname. Einen eigenen Namen zu wählen ist sinnvoll, damit keine Verwechslung mit Streamer.bot entsteht.
+1. ~~Name~~: Simulat-Streamer (24.12.2026). Interne Namen wie `streambot-server/`, `STREAMBOT_…` und die Container heißen weiter so, damit vorhandene Installationen laufen.
 2. ~~Skriptsprache~~: entschieden für JavaScript (QuickJS).
 3. ~~Weboberfläche~~: grafischer Action-Editor gebaut (19.12.2026), weiter ohne Framework.
 4. **Erste Plattform neben Twitch:** YouTube oder Kick zuerst?
 5. **Öffentliche Erreichbarkeit:** Soll der Server von außen erreichbar sein (für Webhooks), oder bleibt er nur im Heimnetz?
 6. **PC-Agent:** Wird er überhaupt gebraucht, oder reichen Sounds über OBS?
-7. **Eigenes Repo:** Bleibt das Projekt in `streamer-hilfen`, oder bekommt es später ein eigenes Repo wie die anderen größeren Tools?
+7. ~~Eigenes Repo~~: seit 24.12.2026 `areadox/simulat-streamer`, vorher `areadox/streamer-hilfen`.

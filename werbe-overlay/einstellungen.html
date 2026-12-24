@@ -248,7 +248,7 @@ let backend = null;      // Speicherweg: Server oder Ordnerzugriff
 const params = new URLSearchParams(location.search);
 const SB_HOST = params.get('host') || '127.0.0.1';
 const SB_PORT = params.get('port') || '8080';
-const SB_ENDPOINT = params.get('endpoint') || '/';   // z. B. /u/<name> beim Streambot-Server
+const SB_ENDPOINT = params.get('endpoint') || '/';   // z. B. /u/<name> beim Simulat-Streamer
 const SB_PASSWORT = params.get('passwort') || params.get('password') || '';
 const SB_AKTION = params.get('aktion') || 'Werbung speichern';
 let dirty = false;
@@ -269,7 +269,7 @@ function setDirty(v) {
 window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ==========================================================================
-   Speicherweg 1: Streambot-Server (funktioniert in jedem Browser)
+   Speicherweg 1: Simulat-Streamer (funktioniert in jedem Browser)
    Die Action „Werbung speichern“ schreibt die Dateien.
    ========================================================================== */
 function sha256(bytes) {
@@ -925,7 +925,7 @@ function meldung(html, fehler) {
 
   meldung(
     '<b>Noch keine Verbindung zum Speichern.</b> ' + esc(sb.message) + '<br><br>' +
-    'Im Streambot-Server unter <b>Overlays</b> das Werbe-Overlay installieren (legt die Action <code>' + esc(SB_AKTION) + '</code> an) und die Einstellseite von dort öffnen.' +
+    'Im Simulat-Streamer unter <b>Overlays</b> das Werbe-Overlay installieren (legt die Action <code>' + esc(SB_AKTION) + '</code> an) und die Einstellseite von dort öffnen.' +
     (KANN_ORDNER ? '<br><br>Oder ohne Verbindung: <b>„Overlay-Ordner wählen“</b> und den Ordner mit <code>werbung.html</code> auswählen.' : ''),
     true);
 

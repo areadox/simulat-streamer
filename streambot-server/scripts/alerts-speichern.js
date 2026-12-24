@@ -5,7 +5,7 @@
 // alertChat_<art> – die liest die Action „Alerts Chat“.
 //
 // ORDNER ist relativ zum Dateiordner des Servers (STREAMBOT_FILES_DIR), z. B. „meinkanal/alert-overlay“.
-// Copyright (C) 2026 areadox – GPL-3.0-or-later
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later
 
 const ORDNER = 'alert-overlay';
 const SOUNDORDNER = ORDNER + '/sounds';

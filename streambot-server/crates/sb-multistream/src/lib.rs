@@ -1,5 +1,5 @@
 //! Multistream: OBS schickt einen Stream (SRT, MPEG-TS) mit mehreren Tonspuren an den Server
-//! (eigenes OBS-Plugin „Streambot Multistream“ im Repo-Ordner obs-plugin/),
+//! (eigenes OBS-Plugin „Simulat-Streamer Multistream“ im Repo-Ordner obs-plugin/),
 //! der ihn ohne neu zu kodieren an Twitch, YouTube, Kick usw. weiterleitet. Pro Ziel wird
 //! eine Tonspur gewählt (z. B. YouTube ohne Musik).
 //!
@@ -876,7 +876,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let me = m.clone();
     core.register_op(
         "multistream.plugin",
-        "Zustand des OBS-Plugins „Streambot Multistream“.",
+        "Zustand des OBS-Plugins „Simulat-Streamer Multistream“.",
         move |_, _| {
             let me = me.clone();
             async move { Ok(me.plugin_status().await) }
@@ -885,7 +885,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let me = m.clone();
     core.register_op(
         "multistream.start",
-        "Multistream starten: das OBS-Plugin „Streambot Multistream“ verbindet sich mit dem Server. {test?: true = nur bis zum Server}",
+        "Multistream starten: das OBS-Plugin „Simulat-Streamer Multistream“ verbindet sich mit dem Server. {test?: true = nur bis zum Server}",
         move |_, v| {
             let me = me.clone();
             async move { me.obs_start(v["test"].as_bool() == Some(true)).await }
@@ -935,7 +935,7 @@ impl Multistream {
                 let t = e.to_string();
                 if t.to_lowercase().contains("vendor") {
                     bail!(
-                        "Das OBS-Plugin „Streambot Multistream“ ist nicht installiert (Anleitung im Tab Multistream)"
+                        "Das OBS-Plugin „Simulat-Streamer Multistream“ ist nicht installiert (Anleitung im Tab Multistream)"
                     )
                 }
                 Err(e)

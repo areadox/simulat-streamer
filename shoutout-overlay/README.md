@@ -1,6 +1,6 @@
 # Shoutout-Overlay
 
-Zeigt in OBS eine Karte mit Profilbild, Name, eigener Notiz, zuletzt gespieltem Spiel und Kanal-Link, sobald du einen Shoutout gibst. Gesteuert wird alles über den [Streambot-Server](../streambot-server). Mehrere Shoutouts kurz hintereinander werden nacheinander angezeigt.
+Zeigt in OBS eine Karte mit Profilbild, Name, eigener Notiz, zuletzt gespieltem Spiel und Kanal-Link, sobald du einen Shoutout gibst. Gesteuert wird alles über den [Simulat-Streamer](../streambot-server). Mehrere Shoutouts kurz hintereinander werden nacheinander angezeigt.
 
 ![Vorschau](vorschau.png)
 
@@ -8,7 +8,7 @@ Zeigt in OBS eine Karte mit Profilbild, Name, eigener Notiz, zuletzt gespieltem 
 |---|---|
 | `shoutout.html` | das Overlay (OBS-Browserquelle) |
 | `sounds/` | optionale Sounds pro Streamer (`sounds/<loginname>.mp3`) |
-| `einstellungen.json` | nur beim Streambot-Server: Szene, Überschrift, Dauer, Lautstärke aus *Overlays → Shoutout → Einstellungen* (URL-Parameter haben Vorrang) |
+| `einstellungen.json` | nur beim Simulat-Streamer: Szene, Überschrift, Dauer, Lautstärke aus *Overlays → Shoutout → Einstellungen* (URL-Parameter haben Vorrang) |
 
 ## Funktionen
 
@@ -21,7 +21,7 @@ Zeigt in OBS eine Karte mit Profilbild, Name, eigener Notiz, zuletzt gespieltem 
 
 ## 1. Einrichten
 
-Im Streambot-Server im Tab **Overlays** bei *Shoutout* auf **Installieren** klicken. Dabei werden die Action **`Shoutout`** (Auslöser: Befehl `!so` / `!shoutout` für Mods und dich, Raid, erste Nachricht) und der Befehl mit angelegt.
+Im Simulat-Streamer im Tab **Overlays** bei *Shoutout* auf **Installieren** klicken. Dabei werden die Action **`Shoutout`** (Auslöser: Befehl `!so` / `!shoutout` für Mods und dich, Raid, erste Nachricht) und der Befehl mit angelegt.
 
 Unter **⚙ Einstellungen** trägst du deine befreundeten Streamer ein (mit Text für die Karte und eigenem Sound), wählst die Szene und stellst Überschrift, Dauer und Lautstärke ein. Ob Chatnachricht und offizieller Twitch-Shoutout kommen, steht oben im Skript der Action (`CHAT_NACHRICHT`, `TWITCH_SHOUTOUT`).
 
@@ -45,7 +45,7 @@ Alles optional, mehrere Werte mit `&` verbinden, z. B. `shoutout.html?szene=Spie
 
 | Parameter | Standard | Bedeutung |
 |---|---|---|
-| `host`, `port`, `endpoint`, `passwort` | – | Verbindung zum Server; hängt der Streambot-Server selbst an die Adresse |
+| `host`, `port`, `endpoint`, `passwort` | – | Verbindung zum Server; hängt der Simulat-Streamer selbst an die Adresse |
 | `szene` | `Game` | Name der Szene, in der Shoutouts erscheinen dürfen. Leer (`szene=`) = immer, wenn die Browserquelle auf Sendung ist |
 | `dauer` | `12` | Anzeigedauer in Sekunden, wenn es keinen Sound gibt |
 | `lautstaerke` | `0.8` | Lautstärke der Sounds (0 bis 1) |

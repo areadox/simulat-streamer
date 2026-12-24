@@ -8,7 +8,7 @@
 //
 // Trigger: Twitch.ChatMessage, YouTube.Message, Kick.ChatMessage (nur Nachrichten mit !), Twitch.RewardRedemption, Twitch.FirstWord
 // ORDNER ist relativ zum Dateiordner des Servers.
-// Copyright (C) 2026 areadox – GPL-3.0-or-later
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later
 
 const ORDNER = 'alert-overlay';
 const ALS_BOT = true;   // Chatnachricht über das Bot-Konto (falls verbunden)

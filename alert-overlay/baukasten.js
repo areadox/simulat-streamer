@@ -2,7 +2,7 @@
 // Wird vom Overlay (follow-alert.html) und vom Editor (alerts-einstellungen.html) benutzt.
 // Gespeichert pro Alert-Art in alerts.json: { stil: 'baukasten', baukasten: { ein, aus, ebenen: [...] } }
 // Koordinaten in Pixeln auf der 1920×1080-Fläche.
-// Copyright (C) 2026 areadox – GPL-3.0-or-later
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later
 (function () {
   const SCHRIFTEN = [
     ['Segoe UI, Arial, sans-serif', 'Standard'],

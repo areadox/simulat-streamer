@@ -109,7 +109,7 @@ const DEFAULT_CONFIG = {
 const S = window.Subathon;
 const params = S.urlParams();
 const P = params.raw;
-// Vorschau im Streambot-Server (?test=1): eigener Speicher, keine Verbindung, Beispielzeit
+// Vorschau im Simulat-Streamer (?test=1): eigener Speicher, keine Verbindung, Beispielzeit
 const VORSCHAU = P.get("test") === "1";
 const STORE_KEY = "areadox-subathon-v1" + (P.get("id") ? "-" + P.get("id") : "") + (VORSCHAU ? "-vorschau" : "");
 

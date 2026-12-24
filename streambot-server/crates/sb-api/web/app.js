@@ -1,4 +1,4 @@
-// Weboberfläche des Streambot-Servers – ohne Framework, ohne Build-Schritt.
+// Weboberfläche des Simulat-Streamers – ohne Framework, ohne Build-Schritt.
 'use strict';
 
 const $ = s => document.querySelector(s);
@@ -1008,7 +1008,7 @@ function msZieleZeigen() {
   $('#ms-ziele').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { msCfg.ziele.splice(Number(b.dataset.del), 1); msZieleZeigen(); });
 }
 
-const MS_PLUGIN_URL = 'https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-setup.exe';
+const MS_PLUGIN_URL = 'https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe';
 
 function msObs() {
   const host = $('#ms-host').value.trim() || location.hostname;
@@ -1024,12 +1024,12 @@ function msObs() {
       <li>OBS muss mit dem Server verbunden sein (Übersicht → OBS). Dann hier oben <b>Speichern</b>: der Server schickt dem Plugin Adresse, Passwort und die Anzahl der Tonspuren. In OBS musst du am Plugin nichts einstellen.</li>
       <li><b>Tonspuren:</b> im Dock unter Einstellungen (oder in OBS unter Bearbeiten → Erweiterte Audioeigenschaften) bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
       <li>Mit welchen Werten das Bild gesendet wird, stellst du oben unter <b>Übertragung</b> ein: wie „Stream“ in OBS, automatisch nach Plattform oder eigene Werte.</li>
-      <li>Starten und stoppen: oben mit <b>Multistream starten</b>, in OBS im Menü <b>Werkzeuge → Streambot Multistream starten/stoppen</b>, per Hotkey (OBS-Einstellungen → Hotkeys) oder per Stream Deck (Action mit <i>Funktion aufrufen → Multistream starten</i>). Mit dem Haken oben startet es auch zusammen mit „Stream starten“.</li>
+      <li>Starten und stoppen: oben mit <b>Multistream starten</b>, in OBS im Menü <b>Werkzeuge → Simulat-Streamer Multistream starten/stoppen</b>, per Hotkey (OBS-Einstellungen → Hotkeys) oder per Stream Deck (Action mit <i>Funktion aufrufen → Multistream starten</i>). Mit dem Haken oben startet es auch zusammen mit „Stream starten“.</li>
     </ol>
     <h3>Stream Deck</h3>
-    <p><a class="knopf" href="https://github.com/areadox/streamer-hilfen/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin" target="_blank" rel="noopener">Stream-Deck-Plugin herunterladen</a> Doppelklicken installiert es. Tasten: Multistream starten/stoppen (mit LIVE-Zeit), Test, Action ausführen, Titel/Spiel/Tags. In einer Taste unten Adresse <code>${esc(location.origin)}</code>, Benutzer und Passwort der Weboberfläche eintragen.</p>
+    <p><a class="knopf" href="https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin" target="_blank" rel="noopener">Stream-Deck-Plugin herunterladen</a> Doppelklicken installiert es. Tasten: Multistream starten/stoppen (mit LIVE-Zeit), Test, Action ausführen, Titel/Spiel/Tags. In einer Taste unten Adresse <code>${esc(location.origin)}</code>, Benutzer und Passwort der Weboberfläche eintragen.</p>
     <h3>Dock in OBS</h3>
-    <p>Das Plugin bringt ein eigenes Dock mit: in OBS <b>Docks → Streambot Multistream</b> anhaken. Reiter <b>Info</b>: Live-Zeit, Bitrate, jedes Ziel mit Zustand, Start/Stopp- und Test-Knopf. Reiter <b>Einstellungen</b>: Verbindung, Bildwerte, „auch aufnehmen“ und die Häkchen-Tabelle, welche Quelle auf welcher Tonspur liegt.</p>
+    <p>Das Plugin bringt ein eigenes Dock mit: in OBS <b>Docks → Simulat-Streamer Multistream</b> anhaken. Reiter <b>Info</b>: Live-Zeit, Bitrate, jedes Ziel mit Zustand, Start/Stopp- und Test-Knopf. Reiter <b>Einstellungen</b>: Verbindung, Bildwerte, „auch aufnehmen“ und die Häkchen-Tabelle, welche Quelle auf welcher Tonspur liegt.</p>
     <details><summary>Dasselbe als Browser-Dock (z. B. für einen zweiten Rechner)</summary>
       <p>In OBS: <b>Docks → Benutzerdefinierte Browser-Docks</b> und diese Adresse eintragen: <code class="ms-url">${esc(dockUrl)}</code> <button class="klein" id="ms-dock-kopie">kopieren</button></p>
     </details>
@@ -2324,9 +2324,9 @@ async function rouletteEinstellungen() {
 // (also keine Chat-Nachricht, keine Punkte, kein Subathon-Timer).
 const OV_TEST = {
   'alert-overlay': async () => ({ areadox: 'alert', type: 'follow', user: (ich && ich.name) || 'Testzuschauer', test: true }),
-  'shoutout-overlay': async () => ({ typ: 'areadox-so', login: 'beispielkanal', name: 'Beispielkanal', avatar: '', spiel: 'Just Chatting', notiz: 'Test vom Streambot-Server', test: true }),
+  'shoutout-overlay': async () => ({ typ: 'areadox-so', login: 'beispielkanal', name: 'Beispielkanal', avatar: '', spiel: 'Just Chatting', notiz: 'Test vom Simulat-Streamer', test: true }),
   'werbe-overlay': async () => ({ areadox: 'werbung', test: true }),
-  'vip-overlay': async () => ({ areadox: 'vip', login: 'glitch_queen', name: 'Glitch_Queen', avatar: '', nachricht: 'Test vom Streambot-Server', test: true }),
+  'vip-overlay': async () => ({ areadox: 'vip', login: 'glitch_queen', name: 'Glitch_Queen', avatar: '', nachricht: 'Test vom Simulat-Streamer', test: true }),
   'abspann-overlay': async () => ({ areadox: 'abspann', aktion: 'start', test: true }),
   'roulette-overlay': async () => ({ areadox: 'roulette', test: true }),
   'soundboard-overlay': async () => {
@@ -3124,7 +3124,7 @@ function ladeDiscord() {
       <td class="knoepfe" style="margin:0;flex-wrap:nowrap"><button data-htest="${i}">Test</button><button data-hed="${i}">Ändern</button><button data-hdel="${i}" class="gefahr">✕</button></td></tr>`).join('')
     : '<tr><td colspan="3" class="hinweis">Noch kein Webhook eingetragen.</td></tr>';
   $('#hook-liste').querySelectorAll('[data-htest]').forEach(b => b.onclick = versuch(async () => {
-    await op('discord.send', { webhook: d.webhooks[b.dataset.htest].name, content: 'Test vom Streambot-Server ✔' }); toast('Testnachricht gesendet');
+    await op('discord.send', { webhook: d.webhooks[b.dataset.htest].name, content: 'Test vom Simulat-Streamer ✔' }); toast('Testnachricht gesendet');
   }));
   $('#hook-liste').querySelectorAll('[data-hed]').forEach(b => b.onclick = versuch(() => webhookBearbeiten(Number(b.dataset.hed))));
   $('#hook-liste').querySelectorAll('[data-hdel]').forEach(b => b.onclick = versuch(async () => {

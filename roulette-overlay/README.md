@@ -8,7 +8,7 @@ Ein Rad mit eigenen Feldern für den Stream: Es erscheint, zählt herunter, dreh
 | `bilder/` | hochgeladene Bilder der Felder |
 | `einstellungen.json` | Räder mit Feldern, Zeiten, Chatnachricht, Belohnung, Lautstärke, Farbe |
 
-## Streambot-Server
+## Simulat-Streamer
 
 1. Im Tab **Overlays** bei *Roulette* auf **Installieren** klicken. Die Action **`Roulette`** und der Befehl **`!roulette`** (anfangs nur für Mods) werden mit angelegt.
 2. Unter **Einstellungen** trägst du die Felder ein. Größere Felder sind breiter und kommen entsprechend öfter, mit **Anzahl** steht ein Feld mehrfach auf dem Rad. Bilder (PNG, JPG, WebP, GIF, SVG) erscheinen im Feld und groß in der Mitte, wenn es gezogen wird. Jedes Feld kann eine Action oder ein anderes Rad starten. Mit **+ Rad** legst du weitere Räder an.

@@ -1,5 +1,5 @@
 /*
-Streambot Multistream – die SRT-Ausgabe an den Streambot-Server:
+Simulat-Streamer Multistream – die SRT-Ausgabe an den Simulat-Streamer:
 ein Video-Encoder, eine AAC-Spur pro OBS-Mixer, optional die OBS-Aufnahme mit.
 Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 */
@@ -207,7 +207,7 @@ static void bei_stopp(void *data, calldata_t *cd)
 	if (code != OBS_OUTPUT_SUCCESS) {
 		const char *err = ausgabe ? obs_output_get_last_error(ausgabe) : NULL;
 		struct dstr t = {0};
-		dstr_printf(&t, "Verbindung zum Streambot-Server beendet (Code %lld)%s%s", code, err ? ": " : "",
+		dstr_printf(&t, "Verbindung zum Simulat-Streamer beendet (Code %lld)%s%s", code, err ? ": " : "",
 			    err ? err : "");
 		fehler_setzen(t.array);
 		dstr_free(&t);
@@ -230,7 +230,7 @@ bool ausgabe_starten(bool test)
 	test_modus = test;
 	if (!sb_ms_eingestellt()) {
 		fehler_setzen(
-			"Noch keine Server-Adresse. Im Streambot-Tab „Multistream“ speichern, während OBS verbunden ist.");
+			"Noch keine Server-Adresse. Im Simulat-Streamer-Tab „Multistream“ speichern, während OBS verbunden ist.");
 		return false;
 	}
 	ausgabe_freigeben();

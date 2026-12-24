@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multistream</title>
-<!-- OBS-Dock für den Multistream des Streambot-Servers.
+<!-- OBS-Dock für den Multistream des Simulat-Streamers.
      In OBS: Docks → Benutzerdefinierte Browser-Docks, Adresse aus dem Tab Multistream. -->
 <style>
   :root { --bg:#14161c; --panel:#1d2029; --rand:#2c303c; --text:#e8eaf0; --leise:#8d93a5; --gruen:#2ecc71; --gelb:#f1c40f; --rot:#ff5c5c; --blau:#00e5ff; }
@@ -86,7 +86,7 @@ let ws = null, bereit = false, letzte = null, sicherBis = 0, beschaeftigt = fals
 const offen = new Map();
 function anfrage(request) {
   return new Promise((ok, fehler) => {
-    if (!bereit) return fehler(new Error("Nicht mit dem Streambot-Server verbunden"));
+    if (!bereit) return fehler(new Error("Nicht mit dem Simulat-Streamer verbunden"));
     const id = "msdock-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
     const t = setTimeout(() => { offen.delete(id); fehler(new Error("Keine Antwort vom Server")); }, 15000);
     offen.set(id, d => { clearTimeout(t); d.status === "ok" ? ok(d) : fehler(new Error(d.error || "Fehler")); });
@@ -112,7 +112,7 @@ function verbinden() {
     if (d.id === "msdock-auth") { if (d.status === "ok") { fertig = false; angemeldet(); } else $("getrennt").textContent = "Passwort falsch – Adresse im Tab Multistream neu kopieren"; return; }
     if (d.id && offen.has(d.id)) { offen.get(d.id)(d); offen.delete(d.id); }
   };
-  ws.onclose = () => { bereit = false; $("getrennt").textContent = "Keine Verbindung zum Streambot-Server, versuche es erneut …"; setTimeout(verbinden, 3000); };
+  ws.onclose = () => { bereit = false; $("getrennt").textContent = "Keine Verbindung zum Simulat-Streamer, versuche es erneut …"; setTimeout(verbinden, 3000); };
   ws.onerror = () => ws.close();
 }
 
@@ -144,7 +144,7 @@ function zeigen() {
   text($("titel"), titel);
   text($("zeit"), live ? dauer(st.seit) : "");
   text($("info"), live ? [st.video, st.tonspuren + " Tonspur" + (st.tonspuren === 1 ? "" : "en")].filter(Boolean).join(" · ")
-    : st.eingang === "aus" ? "Im Streambot-Tab Multistream einschalten und Ziele anlegen." : "");
+    : st.eingang === "aus" ? "Im Simulat-Streamer-Tab Multistream einschalten und Ziele anlegen." : "");
   text($("fehler"), st.eingang === "fehler" ? st.fehler || "" : (pl.fehler && pl.installiert ? "Plugin: " + pl.fehler : ""));
 
   const k = $("knopf");
@@ -185,7 +185,7 @@ function zeigen() {
     const z2 = neu("div", "zeile"); z2.append(neu("span", "", "Tonspuren"), neu("b", "", String(pl.spuren) + (pl.spurenNoetig > pl.spuren ? " (braucht " + pl.spurenNoetig + ", im Tab speichern)" : "")));
     const z3 = neu("div", "zeile"); z3.append(neu("span", "", "Mit „Stream starten“"), neu("b", "", pl.mitStream ? "ja" : "nein"));
     p.append(z1, z2, z3);
-    if (!pl.urlGesetzt) p.append(neu("div", "fehlertext", "Noch nicht eingestellt: im Streambot-Tab Multistream speichern, während OBS verbunden ist."));
+    if (!pl.urlGesetzt) p.append(neu("div", "fehlertext", "Noch nicht eingestellt: im Simulat-Streamer-Tab Multistream speichern, während OBS verbunden ist."));
   }
 }
 

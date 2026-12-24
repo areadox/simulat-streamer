@@ -2,11 +2,11 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>Roulette (Streambot-Server)</title>
+<title>Roulette (Simulat-Streamer)</title>
 <!--
   Roulette-Rad für OBS (Browserquelle): dreht sich nach einem Countdown und zeigt groß an,
   welches Feld gezogen wurde. Das Feld zieht die Action „Roulette“ auf dem Server.
-  Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+  Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe LICENSE
   Anleitung und URL-Parameter: README.md
 -->
 <style>
@@ -293,7 +293,7 @@ async function naechste() {
   naechste();
 }
 
-/* ===================== Verbindung zum Streambot-Server ===================== */
+/* ===================== Verbindung zum Simulat-Streamer ===================== */
 const statusEl = document.createElement("div");
 statusEl.style.cssText = "position:absolute;top:10px;left:10px;padding:6px 12px;background:#000c;color:#fff;font:16px monospace;border-radius:6px;white-space:pre";
 if (debug) document.body.appendChild(statusEl);

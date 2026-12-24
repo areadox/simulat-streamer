@@ -8,7 +8,7 @@ Begrüßt VIPs bei ihrer ersten Chatnachricht im Stream mit einer goldenen Karte
 | `einstellungen.json` | Texte, Gruppe, Chatnachricht, Dauer, Lautstärke, Farbe |
 | `sounds/` | `standard.mp3` und `<loginname>.mp3` |
 
-## Streambot-Server
+## Simulat-Streamer
 
 1. Im Tab **Overlays** bei *VIP-Begrüßung* auf **Installieren** klicken. Die Action **`VIP Begrüßung`** (Trigger *Twitch → First Word*) wird mit angelegt.
 2. Unter **Einstellungen** stellst du ein, wer begrüßt wird (VIPs, auch Mods, auch Abonnenten, plus einzelne Namen), die Texte, die Chatnachricht und die Farbe. Dort lädst du auch Sounds hoch und testest mit einem echten Twitch-Namen.

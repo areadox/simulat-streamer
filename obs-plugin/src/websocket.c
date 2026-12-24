@@ -1,5 +1,5 @@
 /*
-Streambot Multistream – obs-websocket-Vendor „streambot“. Darüber stellt der Server
+Simulat-Streamer Multistream – obs-websocket-Vendor „streambot“. Darüber stellt der Server
 das Plugin ein, startet/stoppt es und meldet den Zustand der Ziele fürs Dock.
 Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 */

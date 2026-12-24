@@ -178,7 +178,7 @@ if (location.protocol === 'https:') window.WebSocket = class extends WebSocket {
 // In der gemeinsamen Seite (alle-overlays.html) laufen die Overlays in iframes: OBS-Funktionen vom Elternfenster nehmen
 if (!window.obsstudio && window.parent !== window) { try { if (window.parent.obsstudio) window.obsstudio = window.parent.obsstudio; } catch (e) {} }
 (function () {
-  const ersetze = t => t.replace(/Streamer\.bot-WebSocket/g, 'Streambot-Server').replace(/Streamer\.bot/g, 'Streambot-Server').replace(/STREAMER\.BOT/g, 'STREAMBOT-SERVER');
+  const ersetze = t => t.replace(/Streamer\.bot-WebSocket/g, 'Simulat-Streamer').replace(/Streamer\.bot/g, 'Simulat-Streamer').replace(/STREAMER\.BOT/g, 'SIMULAT-STREAMER');
   const knoten = root => {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) {

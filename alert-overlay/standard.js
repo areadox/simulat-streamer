@@ -1,7 +1,7 @@
 // Standardwerte und Beispieldaten des Alert-Overlays – an einer Stelle für
 // follow-alert.html (Overlay) und alerts-einstellungen.html (Einstellseite).
 // alerts.json enthält nur deine Änderungen darüber; fehlende Werte kommen von hier.
-// Copyright (C) 2026 areadox – GPL-3.0-or-later
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later
 //   text: Platzhalter {anzahl}, {empfaenger}, {name}, {nachricht} · textOhne: wenn ein Platzhalter-Wert fehlt
 //   sound: 'aus', 'synth:follow|sub|cheer|big' oder ein Dateiname aus dem Sound-Ordner
 //   chat: Dankesnachricht der Action „Alerts Chat“ (leer = keine)

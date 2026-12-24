@@ -20,7 +20,7 @@ const data = {
       id: '11111111-0000-4000-8000-000000000002', name: 'Alerts Chat', group: 'areadox', enabled: true,
       triggers: [
         ...['Follow', 'Sub', 'ReSub', 'GiftSub', 'GiftBomb', 'Cheer', 'Raid'].map((t, i) => ({ id: `22222222-0000-4000-8000-00000000000${i}`, type: 'Twitch.' + t })),
-        // Spenden-Trigger des Streambot-Servers
+        // Spenden-Trigger des Simulat-Streamers
         ...['StreamElements.Tip', 'Streamlabs.Donation', 'Kofi.Donation', 'Kofi.Subscription', 'Kofi.Resubscription', 'Kofi.ShopOrder']
           .map((t, i) => ({ id: `22222222-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`, type: t })),
         ...['Kick.Follow', 'Kick.Subscription', 'Kick.Resubscription', 'Kick.GiftSubscription', 'Kick.MassGiftSubscription',

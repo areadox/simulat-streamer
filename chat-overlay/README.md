@@ -7,7 +7,7 @@ Zeigt den Chat von Twitch, YouTube und Kick in einem gemeinsamen Fenster, mit Em
 | `chat.html` | das Overlay (OBS-Browserquelle 1920 × 1080) |
 | `einstellungen.json` | Position, Größe, Aussehen, was gezeigt wird |
 
-## Streambot-Server
+## Simulat-Streamer
 
 1. Im Tab **Overlays** bei *Chat* auf **Installieren** klicken.
 2. Unter **Einstellungen** Position, Größe und Aussehen wählen.

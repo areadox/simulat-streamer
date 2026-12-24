@@ -1,6 +1,6 @@
-# Streambot Multistream – OBS-Plugin
+# Simulat-Streamer Multistream – OBS-Plugin
 
-Schickt Bild und bis zu 6 Tonspuren über **eine** SRT-Verbindung an den Streambot-Server.
+Schickt Bild und bis zu 6 Tonspuren über **eine** SRT-Verbindung an den Simulat-Streamer.
 Der Server verteilt den Stream an Twitch, YouTube, Kick usw. und gibt jedem Ziel die
 gewünschte Tonspur (z. B. YouTube ohne Musik, Twitch-VOD-Spur).
 
@@ -9,18 +9,18 @@ Tonspuren schickt der Server über obs-websocket, sobald du im Tab **Multistream
 
 ## Installation (Windows)
 
-1. [streambot-multistream-setup.exe](https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-setup.exe) herunterladen.
+1. [streambot-multistream-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe) herunterladen.
 2. OBS schließen und die Datei ausführen. Der Installer ist nicht signiert, Windows fragt deshalb
    evtl. nach: „Weitere Informationen → Trotzdem ausführen“.
-3. OBS starten. Im Menü **Werkzeuge** steht jetzt „Streambot Multistream starten/stoppen“.
+3. OBS starten. Im Menü **Werkzeuge** steht jetzt „Simulat-Streamer Multistream starten/stoppen“.
 
 Deinstallieren geht über Windows → Einstellungen → Apps.
 
-Von Hand geht es auch: [ZIP](https://github.com/areadox/streamer-hilfen/releases/download/obs-plugin/streambot-multistream-windows.zip)
+Von Hand geht es auch: [ZIP](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-windows.zip)
 nach `C:\ProgramData\obs-studio\plugins\` entpacken.
 
 Voraussetzung: OBS 31 oder neuer, obs-websocket eingeschaltet und mit dem Server verbunden
-(Streambot → Übersicht → OBS).
+(Simulat-Streamer → Übersicht → OBS).
 
 ## Benutzung
 
@@ -29,13 +29,13 @@ Voraussetzung: OBS 31 oder neuer, obs-websocket eingeschaltet und mit dem Server
 - **Bild:** Das Plugin benutzt den Video-Encoder aus OBS → Einstellungen → Ausgabe → Streaming
   (Encoder, Bitrate, Keyframe-Intervall). Läuft der normale OBS-Stream gleichzeitig, wird nur
   einmal kodiert.
-- **Dock:** OBS → Docks → „Streambot Multistream“. Zeigt Live-Zeit, Bitrate, Tonspuren und den
+- **Dock:** OBS → Docks → „Simulat-Streamer Multistream“. Zeigt Live-Zeit, Bitrate, Tonspuren und den
   Zustand jedes Ziels (meldet der Server alle 2 Sekunden) und hat einen Start/Stopp-Knopf.
 - **Test:** „Test: nur bis zum Server senden“ im Dock. Der Server leitet dann nichts weiter und
   meldet Bild und Pegel jeder Tonspur zurück. Im Dock steht außerdem pro Tonspur, welche Quellen
   darauf liegen und an welche Ziele sie geht.
-- **Starten/Stoppen:** im Dock, im Streambot-Tab Multistream, im Menü Werkzeuge, per Hotkey
-  (Einstellungen → Hotkeys → „Streambot Multistream starten/stoppen“) oder automatisch mit
+- **Starten/Stoppen:** im Dock, im Simulat-Streamer-Tab Multistream, im Menü Werkzeuge, per Hotkey
+  (Einstellungen → Hotkeys → „Simulat-Streamer Multistream starten/stoppen“) oder automatisch mit
   „Stream starten“, wenn das im Tab angehakt ist.
 - Bricht die Verbindung ab, verbindet das Plugin bis zu 20 Mal neu.
 

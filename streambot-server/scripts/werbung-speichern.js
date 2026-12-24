@@ -3,7 +3,7 @@
 // Liest und schreibt werbung.json sowie bild.png / rahmen.png / sound.mp3 in werbung/<id>/
 // und schreibt die Chatnachricht einer Werbung in den Chat, wenn das Overlay sie einblendet.
 // ORDNER ist relativ zum Dateiordner des Servers (STREAMBOT_FILES_DIR).
-// Copyright (C) 2026 areadox – GPL-3.0-or-later
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later
 
 const ORDNER = 'werbe-overlay';
 

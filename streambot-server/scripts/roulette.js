@@ -1,7 +1,7 @@
 // Action „Roulette“ für das Roulette-Overlay (roulette-overlay/roulette.html).
 // Zieht ein Feld, lässt das Rad im Overlay drehen und schreibt das Ergebnis in den Chat.
 // Einstellungen und Felder kommen aus roulette-overlay/einstellungen.json
-// (im Streambot-Server unter Overlays → Roulette → Einstellungen).
+// (im Simulat-Streamer unter Overlays → Roulette → Einstellungen).
 //
 // Es kann mehrere Räder geben. Welches dreht, bestimmt (in dieser Reihenfolge):
 //   Argument rad (Name oder ID des Rads, z. B. aus einer anderen Action), die Kanalpunkte-
@@ -10,7 +10,7 @@
 // Trigger: Befehl „Roulette“, Timer „Roulette…“, Kanalpunkte (nur eingestellte Belohnungen).
 // Danach stehen rad, feld und feldNummer als Argumente bereit, auch in der Action des Feldes.
 // ORDNER ist relativ zum Dateiordner des Servers.
-// Copyright (C) 2026 areadox – GPL-3.0-or-later
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later
 
 const ORDNER = 'roulette-overlay';
 const DIESE_ACTION = '11111111-0000-4000-8000-000000000009';

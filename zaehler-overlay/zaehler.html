@@ -2,11 +2,11 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>Zähler (Streambot-Server)</title>
+<title>Zähler (Simulat-Streamer)</title>
 <!--
   Zähler für OBS (Browserquelle): Zuschauer, Follower, Subs, Bits und mehr.
-  Die Zahlen sammelt der Streambot-Server (WebSocket „GetZaehler“), hier werden sie nur gezeigt.
-  Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+  Die Zahlen sammelt der Simulat-Streamer (WebSocket „GetZaehler“), hier werden sie nur gezeigt.
+  Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe LICENSE
   Anleitung und URL-Parameter: README.md
 -->
 <style>
@@ -196,7 +196,7 @@ function weiter() {
   wechselTimer = setTimeout(weiter, Math.min(120, Math.max(2, Number(einst.wechsel) || 6)) * 1000);
 }
 
-/* ===================== Verbindung zum Streambot-Server ===================== */
+/* ===================== Verbindung zum Simulat-Streamer ===================== */
 const statusEl = document.createElement("div");
 statusEl.style.cssText = "position:absolute;top:10px;left:10px;padding:6px 12px;background:#000c;color:#fff;font:16px monospace;border-radius:6px;white-space:pre";
 if (debug) document.body.appendChild(statusEl);

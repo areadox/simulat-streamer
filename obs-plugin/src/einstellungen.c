@@ -1,5 +1,5 @@
 /*
-Streambot Multistream – Einstellungen laden/speichern und vom Server übernehmen.
+Simulat-Streamer Multistream – Einstellungen laden/speichern und vom Server übernehmen.
 Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 */
 

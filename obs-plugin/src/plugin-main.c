@@ -1,6 +1,6 @@
 /*
-Streambot Multistream – OBS-Plugin
-Schickt Bild und mehrere Tonspuren über EINE SRT-Verbindung an den Streambot-Server,
+Simulat-Streamer Multistream – OBS-Plugin
+Schickt Bild und mehrere Tonspuren über EINE SRT-Verbindung an den Simulat-Streamer,
 der den Stream an Twitch, YouTube, Kick usw. verteilt (pro Ziel eine eigene Tonspur).
 
 Aufbau:
@@ -146,14 +146,14 @@ bool obs_module_load(void)
 	pthread_mutex_init(&sb_sperre, NULL);
 	einstellungen_laden();
 	obs_frontend_add_event_callback(bei_ereignis, NULL);
-	obs_frontend_add_tools_menu_item("Streambot Multistream starten/stoppen", menue_umschalten, NULL);
-	sb_hotkeys = obs_hotkey_pair_register_frontend("streambot_ms_start", "Streambot Multistream starten",
-						       "streambot_ms_stop", "Streambot Multistream stoppen",
+	obs_frontend_add_tools_menu_item("Simulat-Streamer Multistream starten/stoppen", menue_umschalten, NULL);
+	sb_hotkeys = obs_hotkey_pair_register_frontend("streambot_ms_start", "Simulat-Streamer Multistream starten",
+						       "streambot_ms_stop", "Simulat-Streamer Multistream stoppen",
 						       hotkey_start, hotkey_stop, NULL, NULL);
 	if (cfg.hotkey_start || cfg.hotkey_stop)
 		obs_hotkey_pair_load(sb_hotkeys, cfg.hotkey_start, cfg.hotkey_stop);
 	sb_dock_anlegen();
-	obs_log(LOG_INFO, "Streambot Multistream geladen (Version %s)", PLUGIN_VERSION);
+	obs_log(LOG_INFO, "Simulat-Streamer Multistream geladen (Version %s)", PLUGIN_VERSION);
 	return true;
 }
 
@@ -175,10 +175,10 @@ void obs_module_unload(void)
 
 const char *obs_module_name(void)
 {
-	return "Streambot Multistream";
+	return "Simulat-Streamer Multistream";
 }
 
 const char *obs_module_description(void)
 {
-	return "Schickt Bild und mehrere Tonspuren per SRT an den Streambot-Server.";
+	return "Schickt Bild und mehrere Tonspuren per SRT an den Simulat-Streamer.";
 }

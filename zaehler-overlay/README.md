@@ -8,7 +8,7 @@ Zeigt Zahlen zum Stream an: Zuschauer, Follower, Subs, Bits, Spenden und mehr, z
 | `arten.js` | Liste aller Zähler |
 | `einstellungen.json` | Auswahl, Reihenfolge, Beschriftung, Aussehen |
 
-## Streambot-Server
+## Simulat-Streamer
 
 1. Im Tab **Overlays** bei *Zähler* auf **Installieren** klicken.
 2. Unter **Einstellungen** hakst du an, was zu sehen sein soll, sortierst die Zähler und wählst Leiste, Liste oder „einer nach dem anderen“.

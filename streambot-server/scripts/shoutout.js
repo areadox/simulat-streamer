@@ -2,7 +2,7 @@
 //
 // Trigger: Command.Triggered (Befehl „Shoutout“ mit !so / !shoutout), Twitch.FirstWord, Twitch.Raid
 // Das Overlay ruft die Action selbst noch einmal auf (soModus), sobald die Karte erscheint.
-// Copyright (C) 2026 areadox – GPL-3.0-or-later
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later
 
 // ===== Bekannte Streamer: Login-Name -> eigener Text ("" = kein Text) =====
 // Bequemer: in der Weboberfläche unter Overlays → shoutout-overlay → Einstellungen pflegen.

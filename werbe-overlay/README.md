@@ -1,13 +1,13 @@
 # Werbe-Overlay
 
-Blendet in OBS Werbung für deine Kanäle und Projekte ein, z. B. GitHub, Discord oder deine Website. Die Einblendungen erscheinen automatisch alle paar Minuten (der Reihe nach oder zufällig) und zusätzlich, wenn jemand im Chat den passenden Befehl schreibt. Eingestellt wird alles bequem über eine eigene Einstellseite mit Live-Vorschau, die über den [Streambot-Server](../streambot-server) speichert.
+Blendet in OBS Werbung für deine Kanäle und Projekte ein, z. B. GitHub, Discord oder deine Website. Die Einblendungen erscheinen automatisch alle paar Minuten (der Reihe nach oder zufällig) und zusätzlich, wenn jemand im Chat den passenden Befehl schreibt. Eingestellt wird alles bequem über eine eigene Einstellseite mit Live-Vorschau, die über den [Simulat-Streamer](../streambot-server) speichert.
 
 ![Vorschau](vorschau.png)
 
 | Datei | Zweck |
 |---|---|
 | `werbung.html` | das Overlay (OBS-Browserquelle) |
-| `einstellungen.html` | Einstellseite mit Vorschau, speichert über den Streambot-Server |
+| `einstellungen.html` | Einstellseite mit Vorschau, speichert über den Simulat-Streamer |
 | `werbung.json` | die Liste deiner Werbungen und die allgemeinen Einstellungen |
 | `werbung/<id>/` | optionale eigene Dateien pro Werbung: `bild.png`, `rahmen.png`, `sound.mp3` |
 
@@ -23,7 +23,7 @@ Blendet in OBS Werbung für deine Kanäle und Projekte ein, z. B. GitHub, Discor
 
 ## 1. Einrichten
 
-Im Streambot-Server im Tab **Overlays** bei *Werbung* auf **Installieren** klicken. Dabei wird die Action **`Werbung speichern`** mit angelegt: über sie speichert die Einstellseite und schreibt die Chatnachrichten.
+Im Simulat-Streamer im Tab **Overlays** bei *Werbung* auf **Installieren** klicken. Dabei wird die Action **`Werbung speichern`** mit angelegt: über sie speichert die Einstellseite und schreibt die Chatnachrichten.
 
 Damit der Link im Chat erscheint, trag auf der Einstellseite bei der Werbung eine **Chatnachricht** ein. Das Overlay lässt sie beim Einblenden in den Chat schreiben (über deinen Bot-Account, falls eingerichtet). Die Chatnachricht kommt nur, wenn die Browserquelle in OBS geladen ist, und nicht bei der Vorschau oder beim Test aus der Einstellseite.
 
@@ -57,7 +57,7 @@ Am einfachsten über die gemeinsame Adresse aus **Overlays → Alle Overlays zus
 
 | Parameter | Standard | Bedeutung |
 |---|---|---|
-| `host`, `port`, `endpoint`, `passwort` | – | Verbindung zum Server; hängt der Streambot-Server selbst an die Adresse |
+| `host`, `port`, `endpoint`, `passwort` | – | Verbindung zum Server; hängt der Simulat-Streamer selbst an die Adresse |
 | `modus` | `liste` | `liste` (der Reihe nach) oder `zufall` |
 | `intervall` | `20` | Minuten zwischen automatischen Einblendungen, `0` = aus |
 | `start` | wie `intervall` | Minuten bis zur ersten automatischen Einblendung |

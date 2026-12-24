@@ -1,4 +1,4 @@
-# Baut das OBS-Plugin „Streambot Multistream“ für Windows und stellt es als
+# Baut das OBS-Plugin „Simulat-Streamer Multistream“ für Windows und stellt es als
 # Release „obs-plugin“ bereit (fester Download-Link, siehe obs-plugin/README.md).
 name: OBS-Plugin bauen
 
@@ -54,6 +54,6 @@ jobs:
         run: |
           gh release view obs-plugin *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create obs-plugin --target $env:GITHUB_SHA --title "Streambot Multistream (OBS-Plugin)" --notes "Windows-Plugin für den Multistream über den Streambot-Server. Installation: streambot-multistream-setup.exe ausführen (oder ZIP von Hand entpacken, siehe obs-plugin/README.md)"
+            gh release create obs-plugin --target $env:GITHUB_SHA --title "Simulat-Streamer Multistream (OBS-Plugin)" --notes "Windows-Plugin für den Multistream über den Simulat-Streamer. Installation: streambot-multistream-setup.exe ausführen (oder ZIP von Hand entpacken, siehe obs-plugin/README.md)"
           }
           gh release upload obs-plugin streambot-multistream-setup.exe streambot-multistream-windows.zip --clobber

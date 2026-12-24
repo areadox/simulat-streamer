@@ -181,7 +181,7 @@
     info: null,
     async detect() {
       if (!/^https?:$/.test(location.protocol)) return null;
-      // Vom Streambot-Server ausgeliefert (/o/…): dort ist /api die Weboberfläche mit Login.
+      // Vom Simulat-Streamer ausgeliefert (/o/…): dort ist /api die Weboberfläche mit Login.
       // Nicht anfragen, sonst zeigt OBS bei jedem Start ein Anmeldefenster.
       if (location.pathname.startsWith("/o/")) return null;
       try {

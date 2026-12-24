@@ -273,7 +273,7 @@ const TESTFELDER = {
 
 const ALLGEMEIN_FELDER = [
   { k: 'lautstaerke', l: 'Lautstärke Sounddateien', t: 'range', min: 0, max: 1, step: 0.05 },
-  { k: 'abstand', l: 'Abstand von oben (px)', t: 'number', min: 0, step: 10, tip: 'Standard 130 · Position und Größe des ganzen Overlays stellst du im Streambot-Server unter Overlays → Alle Overlays zusammen ein' },
+  { k: 'abstand', l: 'Abstand von oben (px)', t: 'number', min: 0, step: 10, tip: 'Standard 130 · Position und Größe des ganzen Overlays stellst du im Simulat-Streamer unter Overlays → Alle Overlays zusammen ein' },
   { k: 'soundordner', l: 'Sound-Ordner', t: 'text', tip: 'relativ zur follow-alert.html, z. B. sounds/ · muss zu SOUNDORDNER in der Action passen' },
 ];
 
@@ -355,7 +355,7 @@ let backend = null;
 const params = new URLSearchParams(location.search);
 const SB_HOST = params.get('host') || '127.0.0.1';
 const SB_PORT = params.get('port') || '8080';
-const SB_ENDPOINT = params.get('endpoint') || '/';   // z. B. /u/<name> beim Streambot-Server
+const SB_ENDPOINT = params.get('endpoint') || '/';   // z. B. /u/<name> beim Simulat-Streamer
 const SB_PASSWORT = params.get('passwort') || params.get('password') || '';
 const SB_AKTION = params.get('aktion') || 'Alerts speichern';
 const DATEI = params.get('einstellungen') || 'alerts.json';
@@ -1281,7 +1281,7 @@ function meldung(html, fehler) {
 
   meldung(
     '<b>Noch keine Verbindung zum Speichern.</b> ' + esc(sb.message) + '<br><br>' +
-    'Im Streambot-Server unter <b>Overlays</b> das Overlay installieren (legt die Action <code>' + esc(SB_AKTION) + '</code> an) und die Einstellseite von dort öffnen.<br><br>' +
+    'Im Simulat-Streamer unter <b>Overlays</b> das Overlay installieren (legt die Action <code>' + esc(SB_AKTION) + '</code> an) und die Einstellseite von dort öffnen.<br><br>' +
     'Ohne Verbindung kannst du trotzdem alles einstellen: „Speichern“ lädt dann die <code>alerts.json</code> herunter.',
     true);
 

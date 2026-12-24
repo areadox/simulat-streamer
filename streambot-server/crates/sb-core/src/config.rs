@@ -64,7 +64,7 @@ impl Config {
             admin_password: env("STREAMBOT_ADMIN_PASSWORD", ""),
             twitch_client_id: env("TWITCH_CLIENT_ID", ""),
             twitch_client_secret: env("TWITCH_CLIENT_SECRET", ""),
-            instance_name: env("STREAMBOT_NAME", "Streambot-Server"),
+            instance_name: env("STREAMBOT_NAME", "Simulat-Streamer"),
             bundled_dir: PathBuf::from(env("STREAMBOT_BUNDLED_DIR", "..")),
             internet: env("STREAMBOT_STANDORT", "heimnetz")
                 .trim()

@@ -1,6 +1,6 @@
 # Soundboard
 
-Sounds mit Bild, GIF oder Video: per Chatbefehl, Kanalpunkte-Belohnung oder Knopfdruck im Streambot-Server.
+Sounds mit Bild, GIF oder Video: per Chatbefehl, Kanalpunkte-Belohnung oder Knopfdruck im Simulat-Streamer.
 
 ## Einrichten
 
@@ -18,4 +18,4 @@ Sounds mit Bild, GIF oder Video: per Chatbefehl, Kanalpunkte-Belohnung oder Knop
 - Für den Chatbefehl: wer ihn nutzen darf (alle, Abonnenten und VIPs, VIPs, Moderatoren), Abklingzeit insgesamt und pro Zuschauer, dazu eine Chatnachricht beim Auslösen.
 - Alles liegt im Dateiordner unter `soundboard-overlay/` (`soundboard.json` und `medien/`).
 
-Copyright (C) 2026 areadox – GPL-3.0-or-later
+Copyright (C) 2026 areadox – AGPL-3.0-or-later

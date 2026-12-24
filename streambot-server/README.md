@@ -1,4 +1,4 @@
-# Streambot-Server (Arbeitsname)
+# Simulat-Streamer: der Server
 
 Ein eigener Nachbau von Streamer.bot in **Rust**, der ohne Windows als Serverdienst läuft, z. B. in einer Linux-VM unter Proxmox. Bedient wird er über eine Weboberfläche im Browser. **Mehrere Streamer** können sich einen Server teilen: Jeder hat einen eigenen Login, eigene Twitch- und OBS-Verbindungen, eigene Actions und einen eigenen Dateiordner. Overlays verbinden sich wie gewohnt per WebSocket, nur mit der Adresse des Servers statt `127.0.0.1`.
 
@@ -41,8 +41,8 @@ Getestet: Alert-, Shoutout- und Werbe-Overlay aus diesem Repo laufen unveränder
 In der Linux-VM mit Docker und Docker Compose:
 
 ```bash
-git clone https://github.com/areadox/streamer-hilfen.git
-cd streamer-hilfen/streambot-server
+git clone https://github.com/areadox/simulat-streamer.git
+cd simulat-streamer/streambot-server
 sudo ./install.sh
 ```
 
@@ -187,4 +187,4 @@ Im Heimnetz die Ports `8080` und `8091` nicht ins Internet freigeben. Soll der S
 
 Skripte und Datei-Sub-Actions können nur im Dateiordner lesen und schreiben.
 
-Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe [LICENSE](../LICENSE)
+Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe [LICENSE](../LICENSE)

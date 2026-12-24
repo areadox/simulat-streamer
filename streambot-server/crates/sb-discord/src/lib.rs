@@ -463,7 +463,7 @@ impl Discord {
                 let mut c = json!({
                     "name": befehl_name(&b.name),
                     "type": 1,
-                    "description": if b.beschreibung.trim().is_empty() { "Streambot".to_string() } else { b.beschreibung.chars().take(100).collect() },
+                    "description": if b.beschreibung.trim().is_empty() { "Simulat-Streamer".to_string() } else { b.beschreibung.chars().take(100).collect() },
                 });
                 if b.eingabe {
                     c["options"] = json!([{ "type": 3, "name": "eingabe", "description": "Text", "required": false }]);

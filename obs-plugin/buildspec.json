@@ -37,9 +37,9 @@
         }
     },
     "name": "streambot-multistream",
-    "displayName": "Streambot Multistream",
-    "version": "1.8.1",
+    "displayName": "Simulat-Streamer Multistream",
+    "version": "1.8.2",
     "author": "areadox",
-    "website": "https://github.com/areadox/streamer-hilfen",
+    "website": "https://github.com/areadox/simulat-streamer",
     "email": "noreply@github.com"
 }

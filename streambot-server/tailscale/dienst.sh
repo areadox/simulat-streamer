@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tailscale-Container: verbindet den Server auf Wunsch mit Tailscale.
 #
-# Der Streambot-Server legt nur leere Dateien in den gemeinsamen Ordner, dieses Skript achtet
+# Der Simulat-Streamer legt nur leere Dateien in den gemeinsamen Ordner, dieses Skript achtet
 # allein darauf, ob sie da sind:
 #   an         Tailscale soll laufen
 #   funnel     den Webhook-Port (und nur den) über Tailscale Funnel ins Internet stellen

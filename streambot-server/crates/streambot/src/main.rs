@@ -1,4 +1,4 @@
-//! Streambot-Server: Streamer.bot-Nachbau als Serverdienst.
+//! Simulat-Streamer: Streamer.bot-Nachbau als Serverdienst.
 //!
 //! Einstellungen kommen aus Umgebungsvariablen (siehe `.env.example`).
 
@@ -16,7 +16,7 @@ async fn main() -> anyhow::Result<()> {
 
     let config = Config::from_env();
     tracing::info!(
-        "Streambot-Server {} startet, Daten in {:?}, Dateien in {:?}",
+        "Simulat-Streamer {} startet, Daten in {:?}, Dateien in {:?}",
         env!("CARGO_PKG_VERSION"),
         config.data_dir,
         config.files_dir

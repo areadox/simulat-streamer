@@ -1,5 +1,5 @@
-// Streambot – Stream-Deck-Plugin
-// Spricht über HTTP mit dem Streambot-Server (gleiche Anmeldung wie die Weboberfläche)
+// Simulat-Streamer – Stream-Deck-Plugin
+// Spricht über HTTP mit dem Simulat-Streamer (gleiche Anmeldung wie die Weboberfläche)
 // und über WebSocket mit der Stream-Deck-App.
 'use strict';
 
@@ -68,7 +68,7 @@ const ok = context => senden('showOk', { context });
 const alarm = context => senden('showAlert', { context });
 const log = text => { senden('logMessage', { payload: { message: String(text) } }); };
 
-// ---------- Streambot-Server ----------
+// ---------- Simulat-Streamer ----------
 function basis() {
   let s = String(global.server || '').trim().replace(/\/+$/, '');
   if (s && !/^https?:\/\//i.test(s)) s = 'http://' + s;

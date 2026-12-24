@@ -1,4 +1,4 @@
-﻿; Windows-Installer für das OBS-Plugin „Streambot Multistream“ (Inno Setup 6).
+﻿; Windows-Installer für das OBS-Plugin „Simulat-Streamer Multistream“ (Inno Setup 6).
 ; Wird von .github/workflows/obs-plugin.yaml gebaut:
 ;   ISCC /DVersion=1.0.0 /DQuelle=<release\RelWithDebInfo> streambot-multistream.iss
 
@@ -11,11 +11,11 @@
 
 [Setup]
 AppId={{6C1F3A52-8E1B-4C0E-9B7D-5A2F0C3E9D41}
-AppName=Streambot Multistream (OBS-Plugin)
+AppName=Simulat-Streamer Multistream (OBS-Plugin)
 AppVersion={#Version}
 AppPublisher=areadox
-AppPublisherURL=https://github.com/areadox/streamer-hilfen
-AppSupportURL=https://github.com/areadox/streamer-hilfen/tree/main/obs-plugin
+AppPublisherURL=https://github.com/areadox/simulat-streamer
+AppSupportURL=https://github.com/areadox/simulat-streamer/tree/main/obs-plugin
 DefaultDirName={commonappdata}\obs-studio\plugins\streambot-multistream
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -28,7 +28,7 @@ OutputBaseFilename=streambot-multistream-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayName=Streambot Multistream (OBS-Plugin)
+UninstallDisplayName=Simulat-Streamer Multistream (OBS-Plugin)
 
 [Languages]
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
@@ -38,7 +38,7 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Source: "{#Quelle}\streambot-multistream\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Messages]
-de.FinishedLabel=Das Plugin ist installiert. Starte OBS und speichere danach im Streambot-Tab „Multistream“ einmal, damit das Plugin seine Einstellungen bekommt.
+de.FinishedLabel=Das Plugin ist installiert. Starte OBS und speichere danach im Simulat-Streamer-Tab „Multistream“ einmal, damit das Plugin seine Einstellungen bekommt.
 
 [Code]
 function ObsLaeuft(): Boolean;

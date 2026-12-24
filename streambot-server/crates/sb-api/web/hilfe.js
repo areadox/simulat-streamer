@@ -16,7 +16,7 @@ const Wiki = (() => {
   const SEITEN = [
     // Los geht's
     { id: 'start', gruppe: 'Los geht’s', titel: 'Willkommen', text: () => `
-      <p>Der <b>Streambot-Server</b> ist ein Nachbau von Streamer.bot, der ohne Windows im Hintergrund auf einem Server läuft. Er reagiert auf Ereignisse aus Twitch, OBS und dem Chat und führt dann <b>Actions</b> aus: Chatnachrichten schicken, Overlays ansteuern, Sounds abspielen, Szenen wechseln, Punkte verteilen und vieles mehr.</p>
+      <p>Der <b>Simulat-Streamer</b> ist ein Nachbau von Streamer.bot, der ohne Windows im Hintergrund auf einem Server läuft. Er reagiert auf Ereignisse aus Twitch, OBS und dem Chat und führt dann <b>Actions</b> aus: Chatnachrichten schicken, Overlays ansteuern, Sounds abspielen, Szenen wechseln, Punkte verteilen und vieles mehr.</p>
       <h3>So hängt alles zusammen</h3>
       <p><b>Ereignis</b> (z. B. jemand folgt) → <b>Trigger</b> einer Action passt → die <b>Schritte</b> der Action laufen nacheinander ab.</p>
       <div class="wiki-karten">
@@ -129,7 +129,7 @@ const Wiki = (() => {
         <li>Als Admin im Tab <i>Dienste</i> die Karte <b>Adresse für Kick und Ko-fi</b> einschalten.</li>
         <li>Nach ein paar Sekunden erscheint <i>Bei Tailscale anmelden</i>. Dort einloggen oder ein kostenloses Konto anlegen und auf <i>Connect</i> klicken.</li>
         <li>Danach erscheint <i>Funnel erlauben</i>. Einmal bestätigen.</li>
-        <li>Die Karte wird grün und zeigt deine Adresse. Zum Prüfen im Browser öffnen, es erscheint „Streambot-Server: Webhooks“. Beim ersten Mal kann das bis zu 10 Minuten dauern.</li>
+        <li>Die Karte wird grün und zeigt deine Adresse. Zum Prüfen im Browser öffnen, es erscheint „Simulat-Streamer: Webhooks“. Beim ersten Mal kann das bis zu 10 Minuten dauern.</li>
         <li>Bei Kick und Ko-fi steht jetzt unter <i>Einstellen</i> die komplette Adresse zum Kopieren.</li>
       </ol>
       ${tipp('Im Tailscale-Konto beim Gerät „streambot“ auf <i>Disable key expiry</i> klicken, sonst musst du dich nach etwa 6 Monaten neu anmelden.')}
@@ -365,10 +365,10 @@ const Wiki = (() => {
         <li>Tab <i>Multistream</i>: bei jedem Ziel den <b>Stream-Key</b> eintragen und die <b>Tonspur</b> wählen. Twitch, YouTube und Kick sind vorbereitet. Prüfe bei Kick die Server-Adresse im Kick-Dashboard.</li>
         <li><b>Multistream eingeschaltet</b> anhaken und speichern.</li>
         <li>Unten im Tab das <b>OBS-Plugin herunterladen</b> (Installer), bei geschlossenem OBS ausführen und OBS neu starten. Wenn OBS mit dem Server verbunden ist, im Tab noch einmal speichern: das Plugin bekommt Adresse und Tonspuren vom Server. In OBS unter <i>Bearbeiten → Erweiterte Audioeigenschaften</i> festlegen, welche Quelle auf welcher Spur liegt.</li>
-        <li>Oben im Tab <b>Multistream starten</b> (oder in OBS: <i>Werkzeuge → Streambot Multistream starten/stoppen</i>, Hotkey, oder zusammen mit „Stream starten“, wenn angehakt). Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
+        <li>Oben im Tab <b>Multistream starten</b> (oder in OBS: <i>Werkzeuge → Simulat-Streamer Multistream starten/stoppen</i>, Hotkey, oder zusammen mit „Stream starten“, wenn angehakt). Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
         <li><b>Testen:</b> im Dock in OBS „Test: nur bis zum Server senden“ (oder im Tab „Test“). Der Server zeigt dann, welches Bild ankommt und wie laut jede Tonspur ist, und sendet nichts an die Plattformen.</li>
         <li><b>Titel, Spiel und Tags</b> oben im Tab eintragen und „Für alle übernehmen“. Twitch geht über die normale Twitch-Anmeldung, YouTube und Kick verbindest du einmalig unter „YouTube und Kick verbinden“ (mit Schritt-für-Schritt-Anleitung).</li>
-        <li><b>Dock in OBS:</b> unter <i>Docks → Streambot Multistream</i> einschalten. Dort siehst du Live-Zeit, Bitrate, Tonspuren und die Ziele und hast einen Start/Stopp-Knopf.</li>
+        <li><b>Dock in OBS:</b> unter <i>Docks → Simulat-Streamer Multistream</i> einschalten. Dort siehst du Live-Zeit, Bitrate, Tonspuren und die Ziele und hast einen Start/Stopp-Knopf.</li>
         <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> (bzw. <i>Multistream beenden</i>) anlegen.</li>
       </ol>
       ${tabelle(['Wichtig', ''], [

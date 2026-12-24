@@ -1,4 +1,4 @@
-name: Streambot-Server auf bekannte Lücken prüfen
+name: Simulat-Streamer auf bekannte Lücken prüfen
 
 on:
   push:

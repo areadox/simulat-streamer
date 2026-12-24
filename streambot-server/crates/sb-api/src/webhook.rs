@@ -89,7 +89,7 @@ async fn kofi(
 
 pub fn router(host: Arc<Host>) -> Router {
     Router::new()
-        .route("/", get(|| async { "Streambot-Server: Webhooks" }))
+        .route("/", get(|| async { "Simulat-Streamer: Webhooks" }))
         .route("/kofi/{key}", post(kofi))
         .route("/kick/{key}", post(kick))
         .with_state(host)

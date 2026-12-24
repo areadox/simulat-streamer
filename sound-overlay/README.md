@@ -1,6 +1,6 @@
 # Sound-Overlay
 
-Spielt Sounds aus deinen Actions in OBS ab, z. B. bei Kanalpunkten, Befehlen oder Follows. Es ersetzt das Abspielen am PC, das Streamer.bot unter Windows macht, und ist für den [Streambot-Server](../streambot-server) gedacht.
+Spielt Sounds aus deinen Actions in OBS ab, z. B. bei Kanalpunkten, Befehlen oder Follows. Es ersetzt das Abspielen am PC, das Streamer.bot unter Windows macht, und ist für den [Simulat-Streamer](../streambot-server) gedacht.
 
 | Datei | Zweck |
 |---|---|
@@ -9,7 +9,7 @@ Spielt Sounds aus deinen Actions in OBS ab, z. B. bei Kanalpunkten, Befehlen ode
 
 ## Einrichten
 
-1. In der Weboberfläche des Streambot-Servers unter **Overlays** das `sound-overlay` installieren.
+1. In der Weboberfläche des Simulat-Streamers unter **Overlays** das `sound-overlay` installieren.
 2. Die Adresse von `sound-overlay/sound.html` kopieren und in OBS als **Browserquelle** einfügen. Größe ist egal.
 3. In den Eigenschaften der Browserquelle **„Audio über OBS steuern“** einschalten. Dann erscheint der Sound im Audio-Mixer und lässt sich dort regeln.
 4. Sounds hochladen: unter *Overlays → Eigenes Overlay hochladen* als Ordner `sound-overlay/sounds` angeben und die Dateien hineinziehen.

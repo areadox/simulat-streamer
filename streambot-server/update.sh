@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Streambot-Server aktualisieren: neuesten Stand holen, Container neu bauen und starten.
+# Simulat-Streamer aktualisieren: neuesten Stand holen, Container neu bauen und starten.
 # Einmalig einrichten (danach reicht der Befehl „update“):
 #   sudo ln -sf "$(pwd)/update.sh" /usr/local/bin/update
 #
@@ -96,36 +96,7 @@ stand_schreiben() {
   mv "$tmp" "$UPD/stand.json"
 }
 
-# Der Server ist von „streamer-hilfen“ ins eigene Repo „simulat-streamer“ umgezogen. Eine vorhandene
-# Installation holt ihre Updates ab jetzt von dort. Es ändert sich nur die Adresse: Ordner, .env,
-# data/, schluessel/ und die Overlay-Dateien bleiben unberührt.
-umziehen() {
-  local alt neu zweig
-  alt="$(git remote get-url origin 2>/dev/null)" || return 0
-  case "${alt%.git}" in */areadox/streamer-hilfen|*:areadox/streamer-hilfen) ;; *) return 0 ;; esac
-  neu="${alt/areadox\/streamer-hilfen/areadox/simulat-streamer}"
-  zweig="$(git rev-parse --abbrev-ref '@{u}' 2>/dev/null)" || return 0
-  # erst prüfen, ob dort wirklich der Server liegt; sonst bleibt alles beim Alten
-  git fetch -q "$neu" "refs/heads/${zweig#origin/}" 2>/dev/null || return 0
-  git cat-file -e FETCH_HEAD:streambot-server/update.sh 2>/dev/null || return 0
-  # Kam im alten Repo noch etwas dazu, das es im neuen nicht gibt, geht kein einfaches Vorspulen.
-  # Der jetzige Stand wird dafür gemerkt, siehe stand_holen.
-  git merge-base --is-ancestor HEAD FETCH_HEAD || git update-ref refs/umzug/alt HEAD
-  git remote set-url origin "$neu"
-  git fetch -q
-  echo "==> Updates kommen ab jetzt von $neu"
-}
-
-stand_holen() {
-  if [ "$(git rev-parse -q --verify refs/umzug/alt)" = "$(git rev-parse HEAD)" ]; then
-    git fetch -q && git reset -q --keep '@{u}'   # bricht ab, statt eigene Änderungen zu überschreiben
-  else
-    git pull -q --ff-only
-  fi
-}
-
 pruefen() {
-  umziehen > /dev/null || true
   git fetch -q 2>/dev/null || true
   stand_schreiben - ""
 }
@@ -166,10 +137,9 @@ ExecStart=$ORDNER/update.sh --dienst
 
 # eigentliches Update; $1 = --immer
 aktualisieren() {
-  [ -z "$SCHOEN" ] || printf '\n%sStreambot-Server aktualisieren%s\n\n' "$F_FETT" "$F_AUS"
+  [ -z "$SCHOEN" ] || printf '\n%sSimulat-Streamer aktualisieren%s\n\n' "$F_FETT" "$F_AUS"
   VORHER="$(git rev-parse --short HEAD)"
-  umziehen || true
-  schritt "Neuen Stand holen" stand_holen || return 1
+  schritt "Neuen Stand holen" git pull -q --ff-only || return 1
   NACHHER="$(git rev-parse --short HEAD)"
 
   if [ "$VORHER" = "$NACHHER" ] && [ "${1:-}" != "--immer" ]; then
