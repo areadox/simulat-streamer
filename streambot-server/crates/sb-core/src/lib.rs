@@ -9,6 +9,7 @@ pub mod event;
 pub mod files;
 pub mod model;
 pub mod module_ops;
+pub mod netz;
 pub mod overlay_ops;
 pub mod sb_codes;
 pub mod sbimport;
@@ -86,15 +87,19 @@ pub struct Core {
 
 impl Core {
     pub fn new(config: Config, store: Store) -> CoreRef {
+        let http = netz::schuetzen(
+            reqwest::Client::builder()
+                .user_agent(concat!("streambot-server/", env!("CARGO_PKG_VERSION")))
+                .timeout(std::time::Duration::from_secs(30)),
+            config.internet,
+        )
+        .build()
+        .expect("HTTP-Client");
         let core = Arc::new(Core {
             config,
             store,
             bus: Bus::default(),
-            http: reqwest::Client::builder()
-                .user_agent(concat!("streambot-server/", env!("CARGO_PKG_VERSION")))
-                .timeout(std::time::Duration::from_secs(30))
-                .build()
-                .expect("HTTP-Client"),
+            http,
             ops: RwLock::new(HashMap::new()),
             script: OnceLock::new(),
             queues: Mutex::new(HashMap::new()),

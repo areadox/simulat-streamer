@@ -151,7 +151,11 @@ aktualisieren() {
     return 0
   fi
 
-  schritt "Neu bauen und starten" docker compose up -d --build || return 1
+  # Grundimages auffrischen, damit Sicherheitsupdates von Debian, Tailscale und Caddy ankommen.
+  # Klappt das gerade nicht, geht es mit den vorhandenen weiter.
+  schritt "Grundimages auffrischen" docker compose pull -q --ignore-buildable || true
+  schritt "Neu bauen" docker compose build --pull || schritt "Neu bauen (ohne neue Grundimages)" docker compose build || return 1
+  schritt "Neu starten" docker compose up -d || return 1
   schritt "Alte Images aufräumen" docker image prune -f || true
 
   if [ -n "$SCHOEN" ]; then

@@ -633,7 +633,7 @@ pub fn kick_ereignisse(typ: &str, v: &Value) -> Vec<Event> {
 /// Prüft die Signatur eines Kick-Webhooks (RSA PKCS#1 v1.5 mit SHA-256).
 fn signatur_ok(pem: &str, id: &str, zeit: &str, body: &[u8], signatur: &str) -> bool {
     use rsa::pkcs8::DecodePublicKey;
-    let Ok(key) = rsa::RsaPublicKey::from_public_key_pem(pem.trim()) else {
+    let Ok(key) = rsa::PublicKey::from_public_key_pem(pem.trim()) else {
         return false;
     };
     let Ok(sig) = base64::engine::general_purpose::STANDARD.decode(signatur.trim()) else {
@@ -1430,21 +1430,21 @@ mod tests {
 
     #[test]
     fn signatur() {
-        use rsa::pkcs8::{EncodePublicKey, LineEnding};
-        let key = rsa::RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 1024).unwrap();
-        let pem = key
-            .to_public_key()
-            .to_public_key_pem(LineEnding::LF)
-            .unwrap();
-        let hash = Sha256::digest(b"id1.2026-01-01T00:00:00Z.{\"a\":1}");
-        let sig = key
-            .sign(rsa::Pkcs1v15Sign::new::<rsa::sha2::Sha256>(), &hash)
-            .unwrap();
-        let sig = base64::engine::general_purpose::STANDARD.encode(sig);
+        // mit openssl erzeugt: Schlüssel und Signatur für `id1.2026-01-01T00:00:00Z.{"a":1}`
+        let pem = "-----BEGIN PUBLIC KEY-----\n\
+            MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAowhq4OiBUhm79J8n657x\n\
+            dzGBCxrROi798HyrbPDL8XVeuVvFXVDyZCfTtONQmXsm/JokScCjbZoPZelPWaU6\n\
+            NOTqlnkPK1rv0aFOLMaAxezHF0XPRdUxozEhkJuqLjS5WS91jN8+yYRMNjuugnQ2\n\
+            vDB/ndh/Osnc5ympbiB5GJ5rnUNwD/tKUJmGzoETSHUUdke9ucJy30pjRPMMkPrS\n\
+            L8pGPZSVRADmEA6bTrlrTL4VC0t7qZBt/RiTdFQxmSs2GDaBiuiLsYD6mBkyw0tv\n\
+            lnAcvvfGdkj9UjYENfwpr5oH3t+n+7e7aeun9H5ZLhKK+X5NLuduS/Qv2yCt/+s9\n\
+            vwIDAQAB\n\
+            -----END PUBLIC KEY-----";
+        let sig = "XTFR8pI5XsZt/NdAcwE5kqvtE3JV/WkYyirmC9nDCRHyyxqWnn5Dq4PsBhjOuM+bLsTn8/3654F4tfeF0CeohwBl9LUGfRVTuF7ppKsN9+MEIfRjix5pRx8V07MYT8uDphOxcmkVKBODGFQBAyffZKLC+sWLEfudwWcKWX4ruxxfHKnxR3mD/+/XPUQJO46xMGT0e5Qhjs6CYp/xhg1lAzX9zcM+o/K6uxYvsoSytexRy+IyBR3qCZp4wsNCYeUH39Z22Kbu01RMT/c4sKlvHNJ2Zavn6GlW7P9Wjc/a/9URs3e3M+NVmFAGJAumz4kO6BLhyGSuU/eaRjs484WwHg==";
         let t = "2026-01-01T00:00:00Z";
-        assert!(signatur_ok(&pem, "id1", t, b"{\"a\":1}", &sig));
-        assert!(!signatur_ok(&pem, "id1", t, b"{\"a\":2}", &sig));
-        assert!(!signatur_ok(&pem, "id2", t, b"{\"a\":1}", &sig));
-        assert!(!signatur_ok("quatsch", "id1", t, b"{\"a\":1}", &sig));
+        assert!(signatur_ok(pem, "id1", t, b"{\"a\":1}", sig));
+        assert!(!signatur_ok(pem, "id1", t, b"{\"a\":2}", sig));
+        assert!(!signatur_ok(pem, "id2", t, b"{\"a\":1}", sig));
+        assert!(!signatur_ok("quatsch", "id1", t, b"{\"a\":1}", sig));
     }
 }

@@ -7,18 +7,24 @@
 //! - `<data>/users/<name>/streambot.db` – Daten eines Benutzers
 //! - `<files>/<name>/` – Dateiordner eines Benutzers (änderbar)
 
+mod passwort;
+mod sperre;
+
 use anyhow::{Context, Result, anyhow, bail};
 use parking_lot::{Mutex, RwLock};
+use passwort::{hash_neu, passt};
 use rusqlite::{Connection, OptionalExtension, params};
 use sb_core::util::{random_b64, sha256_b64};
 use sb_core::{Config, Core, CoreRef, Store};
 use serde::Serialize;
+pub use sperre::Sperre;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-const HASH_ROUNDS: usize = 20_000;
+/// Passwort aus `.env.example`; im Internetbetrieb nie erlaubt.
+const BEISPIEL_PASSWORT: &str = "bitte-aendern";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,6 +56,8 @@ pub struct Instance {
     pub core: CoreRef,
     /// verbundene WebSocket-Clients
     pub clients: AtomicUsize,
+    /// Beim letzten Login war das Passwort kürzer, als es der Internetbetrieb verlangt.
+    pub passwort_schwach: AtomicBool,
 }
 
 impl Instance {
@@ -80,14 +88,11 @@ pub struct Host {
     pub config: Config,
     db: Mutex<Connection>,
     instances: RwLock<BTreeMap<String, Arc<Instance>>>,
-}
-
-fn hash_password(salt: &str, pw: &str) -> String {
-    let mut h = sha256_b64(&format!("{salt}:{pw}"));
-    for _ in 0..HASH_ROUNDS {
-        h = sha256_b64(&format!("{salt}{h}"));
-    }
-    h
+    /// Bremse gegen das Durchprobieren von Passwörtern
+    pub sperre: Sperre,
+    /// schon geprüfte Anmeldungen, damit nicht jede Anfrage den langsamen Hash rechnet
+    geprueft: Mutex<std::collections::HashSet<String>>,
+    geheim: String,
 }
 
 /// Erlaubte Benutzernamen: a–z, 0–9, - und _, 2 bis 32 Zeichen.
@@ -125,9 +130,16 @@ impl Host {
             config,
             db: Mutex::new(conn),
             instances: RwLock::new(BTreeMap::new()),
+            sperre: Sperre::default(),
+            geprueft: Mutex::default(),
+            geheim: random_b64(32),
         });
         if host.load_users()?.is_empty() {
             host.first_start()?;
+        }
+        host.dateirechte();
+        if host.config.internet {
+            host.internet_absichern()?;
         }
         for user in host.load_users()? {
             host.start_instance(user)?;
@@ -148,6 +160,9 @@ impl Host {
         // Wer schon Daten hat, behält seinen Dateiordner wie bisher (der globale Ordner selbst).
         let files_dir = if migrate { String::new() } else { name.clone() };
         let pw = self.config.admin_password.clone();
+        if !pw.is_empty() || self.config.internet {
+            self.passwort_erlaubt(&pw)?;
+        }
         self.insert_user(
             &name,
             &name,
@@ -206,7 +221,7 @@ impl Host {
         let hash = if pw.is_empty() {
             String::new()
         } else {
-            hash_password(&salt, pw)
+            hash_neu(&salt, pw)
         };
         self.db.lock().execute(
             "INSERT INTO users (name, display, pw_salt, pw_hash, ws_password, admin, files_dir, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
@@ -246,6 +261,7 @@ impl Host {
             user: RwLock::new(user),
             core,
             clients: AtomicUsize::new(0),
+            passwort_schwach: AtomicBool::new(false),
         });
         if let Some(old) = self.instances.write().insert(name, inst.clone()) {
             old.core.stop();
@@ -271,12 +287,125 @@ impl Host {
     }
 
     pub fn verify_login(&self, name: &str, pw: &str) -> Option<Arc<Instance>> {
-        let inst = self.get(name)?;
-        let ok = {
-            let u = inst.user.read();
-            u.has_password() && hash_password(&u.pw_salt, pw) == u.pw_hash
+        let Some(inst) = self.get(name) else {
+            // gleich lange rechnen, damit die Antwortzeit nicht verrät, welche Namen es gibt
+            let _ = hash_neu("unbekannt", pw);
+            return None;
         };
-        ok.then_some(inst)
+        let (salt, hash) = {
+            let u = inst.user.read();
+            (u.pw_salt.clone(), u.pw_hash.clone())
+        };
+        if hash.is_empty() {
+            return None;
+        }
+        // enthält den gespeicherten Hash: nach einer Passwortänderung gilt der Eintrag nicht mehr
+        let merker = sha256_b64(&format!("{}\0{hash}\0{pw}", self.geheim));
+        if self.geprueft.lock().contains(&merker) {
+            return Some(inst);
+        }
+        if !passt(&salt, pw, &hash) {
+            return None;
+        }
+        inst.passwort_schwach
+            .store(pw.chars().count() < self.min_passwort(), Ordering::Relaxed);
+        if passwort::veraltet(&hash) {
+            if let Err(e) = self.passwort_setzen(&inst, pw) {
+                tracing::warn!("Passwort-Hash nicht erneuert: {e:#}");
+            }
+        } else {
+            let mut g = self.geprueft.lock();
+            if g.len() >= 200 {
+                g.clear();
+            }
+            g.insert(merker);
+        }
+        Some(inst)
+    }
+
+    /// Mindestlänge für Passwörter; im Internet strenger.
+    pub fn min_passwort(&self) -> usize {
+        if self.config.internet { 12 } else { 6 }
+    }
+
+    fn passwort_erlaubt(&self, pw: &str) -> Result<()> {
+        // beim ersten Start im Heimnetz darf in der .env stehen, was will (wie bisher)
+        if self.config.internet && pw == BEISPIEL_PASSWORT {
+            bail!("Das Beispiel-Passwort ist im Internet nicht erlaubt, bitte ein eigenes setzen");
+        }
+        if self.config.internet && pw.chars().count() < self.min_passwort() {
+            bail!(
+                "Passwort zu kurz (im Internet mindestens {} Zeichen)",
+                self.min_passwort()
+            );
+        }
+        Ok(())
+    }
+
+    fn passwort_setzen(&self, inst: &Instance, pw: &str) -> Result<()> {
+        let salt = random_b64(16);
+        let hash = hash_neu(&salt, pw);
+        self.db.lock().execute(
+            "UPDATE users SET pw_salt = ?2, pw_hash = ?3 WHERE name = ?1",
+            params![inst.name(), salt, hash],
+        )?;
+        let mut u = inst.user.write();
+        u.pw_salt = salt;
+        u.pw_hash = hash;
+        Ok(())
+    }
+
+    /// In den Datenbanken stehen Zugänge (Twitch, OBS, Stream-Keys): nur für den Dienst lesbar.
+    fn dateirechte(&self) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::create_dir_all(self.config.data_dir.join("users"));
+            for (name, modus) in [("users", 0o700), ("users.db", 0o600)] {
+                let p = self.config.data_dir.join(name);
+                if let Err(e) = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(modus))
+                {
+                    tracing::warn!("Rechte von {p:?} nicht gesetzt: {e}");
+                }
+            }
+        }
+    }
+
+    /// Vor dem Start im Internet: kein Benutzer ohne oder mit bekanntem Passwort, und jeder
+    /// braucht ein WebSocket-Passwort (sonst könnte jeder Overlays steuern und Actions starten).
+    fn internet_absichern(&self) -> Result<()> {
+        if self.config.domain.is_empty() {
+            bail!("STREAMBOT_DOMAIN fehlt: Im Internet braucht der Server eine Domain für HTTPS");
+        }
+        for u in self.load_users()? {
+            if !u.has_password() || passt(&u.pw_salt, BEISPIEL_PASSWORT, &u.pw_hash) {
+                let pw = &self.config.admin_password;
+                if !u.admin || pw.is_empty() || self.passwort_erlaubt(pw).is_err() {
+                    bail!(
+                        "Benutzer „{}“ hat kein sicheres Passwort. Für den Internetbetrieb STREAMBOT_ADMIN_PASSWORD (mindestens 12 Zeichen) in der .env setzen",
+                        u.name
+                    );
+                }
+                let salt = random_b64(16);
+                let hash = hash_neu(&salt, pw);
+                self.db.lock().execute(
+                    "UPDATE users SET pw_salt = ?2, pw_hash = ?3 WHERE name = ?1",
+                    params![u.name, salt, hash],
+                )?;
+                tracing::info!("Benutzer „{}“ hat jetzt das Passwort aus der .env", u.name);
+            }
+            if u.ws_password.chars().count() < self.min_passwort() {
+                self.db.lock().execute(
+                    "UPDATE users SET ws_password = ?2 WHERE name = ?1",
+                    params![u.name, ws_passwort_neu()],
+                )?;
+                tracing::info!(
+                    "Benutzer „{}“ hat ein neues WebSocket-Passwort bekommen, Overlay-Adressen in OBS neu eintragen",
+                    u.name
+                );
+            }
+        }
+        Ok(())
     }
 
     /// Sucht die Instanz zu einem Overlay-Schlüssel (siehe [`Instance::overlay_key`]).
@@ -313,15 +442,24 @@ impl Host {
         if self.load_user(&name)?.is_some() {
             bail!("Benutzer „{name}“ gibt es schon");
         }
-        if pw.len() < 6 {
-            bail!("Passwort zu kurz (mindestens 6 Zeichen)");
+        if pw.chars().count() < self.min_passwort() {
+            bail!(
+                "Passwort zu kurz (mindestens {} Zeichen)",
+                self.min_passwort()
+            );
         }
+        self.passwort_erlaubt(pw)?;
         let display = if display.trim().is_empty() {
             name.clone()
         } else {
             display.trim().to_string()
         };
-        self.insert_user(&name, &display, pw, "", admin, &name)?;
+        let ws = if self.config.internet {
+            ws_passwort_neu()
+        } else {
+            String::new()
+        };
+        self.insert_user(&name, &display, pw, &ws, admin, &name)?;
         let user = self
             .load_user(&name)?
             .ok_or_else(|| anyhow!("Benutzer fehlt"))?;
@@ -337,14 +475,27 @@ impl Host {
             user.display = d.trim().to_string();
         }
         if let Some(pw) = upd.password {
-            if pw.len() < 6 {
-                bail!("Passwort zu kurz (mindestens 6 Zeichen)");
+            if pw.chars().count() < self.min_passwort() {
+                bail!(
+                    "Passwort zu kurz (mindestens {} Zeichen)",
+                    self.min_passwort()
+                );
             }
+            self.passwort_erlaubt(&pw)?;
             user.pw_salt = random_b64(16);
-            user.pw_hash = hash_password(&user.pw_salt, &pw);
+            user.pw_hash = hash_neu(&user.pw_salt, &pw);
+            if let Some(i) = self.get(&user.name) {
+                i.passwort_schwach.store(false, Ordering::Relaxed);
+            }
         }
         if let Some(ws) = upd.ws_password {
             let ws = ws.trim().to_string();
+            if self.config.internet && ws.chars().count() < self.min_passwort() {
+                bail!(
+                    "Das WebSocket-Passwort braucht im Internet mindestens {} Zeichen",
+                    self.min_passwort()
+                );
+            }
             if !ws.is_empty()
                 && self
                     .instances()
@@ -404,6 +555,15 @@ impl Host {
     }
 }
 
+fn ws_passwort_neu() -> String {
+    // nur Buchstaben und Ziffern, weil es in Overlay-Adressen steht
+    random_b64(48)
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(32)
+        .collect()
+}
+
 fn row_to_user(r: &rusqlite::Row) -> rusqlite::Result<User> {
     Ok(User {
         name: r.get(0)?,
@@ -429,6 +589,69 @@ mod tests {
         c.admin_password = "start123".into();
         c.ws_password = "wsadmin".into();
         c
+    }
+
+    #[tokio::test]
+    async fn internet_verlangt_passwoerter() {
+        let mut c = cfg();
+        c.admin_password = BEISPIEL_PASSWORT.into();
+        c.ws_password = String::new();
+        // im Heimnetz läuft es damit
+        let host = Host::open(c.clone()).unwrap();
+        assert!(host.verify_login("admin", BEISPIEL_PASSWORT).is_some());
+        host.create_user("anna", "", "kurz12", false).unwrap();
+        drop(host);
+
+        c.internet = true;
+        assert!(Host::open(c.clone()).is_err(), "Domain fehlt");
+        c.domain = "bot.example.de".into();
+        assert!(Host::open(c.clone()).is_err(), "Beispiel-Passwort");
+        c.admin_password = "ein-langes-passwort".into();
+        let host = Host::open(c).unwrap();
+        assert!(host.verify_login("admin", BEISPIEL_PASSWORT).is_none());
+        assert!(host.verify_login("admin", "ein-langes-passwort").is_some());
+        for i in host.instances() {
+            assert_eq!(i.user.read().ws_password.len(), 32);
+        }
+        // altes kurzes Passwort geht noch, wird aber gemeldet
+        let anna = host.verify_login("anna", "kurz12").unwrap();
+        assert!(anna.passwort_schwach.load(Ordering::Relaxed));
+        assert!(host.create_user("berta", "", "kurz12", false).is_err());
+        let leer = UserUpdate {
+            ws_password: Some(String::new()),
+            ..Default::default()
+        };
+        assert!(host.update_user("anna", leer).is_err());
+    }
+
+    #[tokio::test]
+    async fn alter_hash_wird_erneuert() {
+        let host = Host::open(cfg()).unwrap();
+        let alt = passwort::hash_alt("salz", "start123");
+        host.db
+            .lock()
+            .execute("UPDATE users SET pw_salt = 'salz', pw_hash = ?1", [&alt])
+            .unwrap();
+        {
+            let i = host.get("admin").unwrap();
+            let mut u = i.user.write();
+            u.pw_salt = "salz".into();
+            u.pw_hash = alt;
+        }
+        assert!(host.verify_login("admin", "falsch").is_none());
+        assert!(host.verify_login("admin", "start123").is_some());
+        assert!(!passwort::veraltet(
+            &host.load_user("admin").unwrap().unwrap().pw_hash
+        ));
+        assert!(host.verify_login("admin", "start123").is_some());
+        // Passwortänderung macht gemerkte Anmeldungen ungültig
+        let neu = UserUpdate {
+            password: Some("anderes1".into()),
+            ..Default::default()
+        };
+        host.update_user("admin", neu).unwrap();
+        assert!(host.verify_login("admin", "start123").is_none());
+        assert!(host.verify_login("admin", "anderes1").is_some());
     }
 
     #[tokio::test]

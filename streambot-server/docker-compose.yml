@@ -5,10 +5,16 @@ services:
       dockerfile: streambot-server/Dockerfile
     container_name: streambot-server
     restart: unless-stopped
+    # keine Sonderrechte im Container; DAC_OVERRIDE, weil die Dateiordner dem Benutzer auf dem Host gehören
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
     ports:
-      - "${STREAMBOT_WS_PORT:-8080}:8080"     # WebSocket für Overlays (wie Streamer.bot)
-      - "${STREAMBOT_HTTP_PORT:-8091}:8091"   # Weboberfläche
-      - "${STREAMBOT_WEBHOOK_PORT:-8092}:8092" # nur Webhooks von Ko-fi und Kick (darf ins Internet)
+      # Im Internetbetrieb setzt install.sh STREAMBOT_BIND=127.0.0.1: , dann sind diese drei Ports nur
+      # über Caddy (HTTPS) erreichbar. Achtung: Docker umgeht Firewalls wie ufw.
+      - "${STREAMBOT_BIND:-}${STREAMBOT_WS_PORT:-8080}:8080"     # WebSocket für Overlays (wie Streamer.bot)
+      - "${STREAMBOT_BIND:-}${STREAMBOT_HTTP_PORT:-8091}:8091"   # Weboberfläche
+      - "${STREAMBOT_BIND:-}${STREAMBOT_WEBHOOK_PORT:-8092}:8092" # nur Webhooks von Ko-fi und Kick (darf ins Internet)
       - "9000-9009:9000-9009/udp"              # Multistream: SRT-Eingang von OBS (ein Port pro Benutzer)
     environment:
       STREAMBOT_ADMIN_USER: ${STREAMBOT_ADMIN_USER:-admin}
@@ -19,9 +25,56 @@ services:
       STREAMBOT_NAME: ${STREAMBOT_NAME:-Streambot-Server}
       STREAMBOT_LOG: ${STREAMBOT_LOG:-info}
       TZ: ${TZ:-Europe/Berlin}
+      STREAMBOT_STANDORT: ${STREAMBOT_STANDORT:-heimnetz}
+      STREAMBOT_DOMAIN: ${STREAMBOT_DOMAIN:-}
+      STREAMBOT_TAILSCALE_PROXY: ${STREAMBOT_TAILSCALE_PROXY:-}
     volumes:
       - ./data:/data
       # Dateiordner der Streamer (Overlays, Sounds, Einstellungen), liegt aus historischen Gründen unter overlay-server/.
       # Jeder Benutzer bekommt darin einen Unterordner mit seinem Namen (z. B. overlays/anna),
       # so landen alerts.json und hochgeladene Sounds direkt bei seinen Overlays.
       - ../overlay-server/overlays:/data/files
+
+  # Tailscale, einzuschalten in der Weboberfläche unter „Dienste“. Ausgeschaltet wartet hier nur ein
+  # kleines Skript. Eigener Container ohne Sonderrechte: Er erreicht den Server nur über das Docker-Netz.
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: streambot-tailscale
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/dienst/dienst.sh"]
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      STREAMBOT_STANDORT: ${STREAMBOT_STANDORT:-heimnetz}
+      STREAMBOT_TAILSCALE_NAME: ${STREAMBOT_TAILSCALE_NAME:-streambot}
+      STREAMBOT_TAILSCALE_EXTRA: ${STREAMBOT_TAILSCALE_EXTRA:-}
+    volumes:
+      - ./tailscale:/dienst:ro
+      - ./data/tailscale:/austausch
+      - tailscale:/var/lib/tailscale        # Anmeldung bleibt nach Updates erhalten
+
+  # Nur im Internetbetrieb (install.sh setzt COMPOSE_PROFILES=internet)
+  caddy:
+    profiles: [internet]
+    image: caddy:2-alpine
+    container_name: streambot-caddy
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE, DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    # direkt im Netz des Hosts: nur so sieht Caddy bei IPv6 die echten Besucheradressen (für die
+    # Login-Sperre). Belegt die Ports 80 und 443.
+    network_mode: host
+    environment:
+      STREAMBOT_DOMAIN: ${STREAMBOT_DOMAIN:-localhost}
+      STREAMBOT_WS_PORT: ${STREAMBOT_WS_PORT:-8080}
+      STREAMBOT_HTTP_PORT: ${STREAMBOT_HTTP_PORT:-8091}
+      STREAMBOT_WEBHOOK_PORT: ${STREAMBOT_WEBHOOK_PORT:-8092}
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy:/data                         # Zertifikate
+
+volumes:
+  tailscale:
+  caddy:

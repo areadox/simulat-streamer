@@ -121,6 +121,31 @@ const Wiki = (() => {
       <h3>Mehrere Benutzer</h3>
       <p>Damit ein Overlay zum richtigen Streamer gehört, verbindet es sich mit ${c('ws://<server>:8080/u/<name>')} oder meldet sich mit dem eigenen WebSocket-Passwort an. Die Adressen im Tab <i>Overlays</i> enthalten das schon (${c('endpoint=/u/<name>')}).</p>` },
 
+    { id: 'internet', gruppe: 'Verbindungen', titel: 'Aus dem Internet erreichbar', text: `
+      <p>Es gibt zwei Wege. Welcher passt, hängt davon ab, wo der Server steht.</p>
+      <h3>Server im Heimnetz: nur Kick und Ko-fi</h3>
+      <p>Kick und Ko-fi schicken Ereignisse an eine öffentliche https-Adresse. Die bekommst du kostenlos mit Tailscale Funnel. Von außen erreichbar ist dann nur der Webhook-Port 8092, der nichts anderes kann. Weboberfläche und Overlays bleiben im Heimnetz, am Router musst du nichts öffnen.</p>
+      <ol class="wiki-schritte">
+        <li>Als Admin im Tab <i>Dienste</i> die Karte <b>Adresse für Kick und Ko-fi</b> einschalten.</li>
+        <li>Nach ein paar Sekunden erscheint <i>Bei Tailscale anmelden</i>. Dort einloggen oder ein kostenloses Konto anlegen und auf <i>Connect</i> klicken.</li>
+        <li>Danach erscheint <i>Funnel erlauben</i>. Einmal bestätigen.</li>
+        <li>Die Karte wird grün und zeigt deine Adresse. Zum Prüfen im Browser öffnen, es erscheint „Streambot-Server: Webhooks“. Beim ersten Mal kann das bis zu 10 Minuten dauern.</li>
+        <li>Bei Kick und Ko-fi steht jetzt unter <i>Einstellen</i> die komplette Adresse zum Kopieren.</li>
+      </ol>
+      ${tipp('Im Tailscale-Konto beim Gerät „streambot“ auf <i>Disable key expiry</i> klicken, sonst musst du dich nach etwa 6 Monaten neu anmelden.')}
+      <h3>Server im Internet, z. B. bei einem Hoster</h3>
+      <p>Das wählst du bei der Installation mit ${c('./install.sh')}. Du brauchst eine Domain, die auf den Server zeigt. Der Server ist dann nur über https erreichbar, das Zertifikat holt er sich selbst. Dazu gelten strengere Regeln:</p>
+      <ul>
+        <li>Passwörter brauchen mindestens 12 Zeichen, und jeder Benutzer hat immer ein WebSocket-Passwort.</li>
+        <li>Der Multistream nimmt nur Streams mit SRT-Passwort an.</li>
+        <li>Skripte und Actions dürfen keine internen Adressen abrufen.</li>
+      </ul>
+      <p>Offen sein müssen die Ports <b>80</b> und <b>443</b> (TCP) und für den Multistream <b>9000 bis 9009</b> (UDP).</p>
+      <p><b>OBS zu Hause steuern:</b> Dafür die Karte <i>OBS zu Hause (Tailscale)</i> einschalten und anmelden, Tailscale auch auf dem Streaming-PC installieren und bei OBS dessen Tailscale-Adresse eintragen (beginnt mit ${c('100.')}).</p>
+      <p>Den Standort änderst du später, indem du ${c('./install.sh')} noch einmal startest. Danach die Overlay-Adressen in OBS neu eintragen.</p>
+      <h3>Login-Sperre</h3>
+      <p>Nach 10 verschiedenen falschen Passwörtern ist eine Adresse 15 Minuten gesperrt. Das gilt überall, auch im Heimnetz. Ein Stream Deck mit altem Passwort löst die Sperre nicht aus.</p>` },
+
     // Actions bauen
     { id: 'actions', gruppe: 'Actions bauen', titel: 'Actions: Grundlagen', text: `
       <p>Eine <b>Action</b> besteht aus:</p>
@@ -366,12 +391,10 @@ const Wiki = (() => {
       </ol>
       <p>YouTube erlaubt nur eine begrenzte Zahl Abfragen am Tag. Der Server fragt in langen Streams deshalb seltener nach: Anfangs kommen Nachrichten sofort, nach etwa 2,5 Stunden mit bis zu 10 Sekunden Verzögerung, nach 4,5 Stunden auch später. Nach ungefähr 8 Stunden ist Schluss, bis sich das Kontingent morgens gegen 9 Uhr wieder füllt.</p>
       <h3>Kick</h3>
-      <p>Kick schickt den Chat nur an eine Adresse, die aus dem Internet erreichbar ist. Freigegeben wird dafür nur der Webhook-Port 8092, der nichts anderes kann als Ereignisse von Ko-fi und Kick annehmen. Jede Nachricht von Kick ist signiert, der Server prüft das. Kostenlos und ohne eigene Domain geht es mit Tailscale Funnel:</p>
+      <p>Kick schickt den Chat nur an eine Adresse, die aus dem Internet erreichbar ist. Freigegeben wird dafür nur der Webhook-Port 8092, der nichts anderes kann als Ereignisse von Ko-fi und Kick annehmen. Jede Nachricht von Kick ist signiert, der Server prüft das.</p>
       <ol>
-        <li>Auf der VM <a href="https://tailscale.com/download/linux" target="_blank" rel="noopener">Tailscale installieren</a> und mit ${c('tailscale up')} anmelden (kostenloses Konto).</li>
-        <li>Auf der VM ${c('tailscale funnel --bg 8092')} ausführen und die Freigabe im angezeigten Link bestätigen. Danach steht da deine Adresse, z. B. ${c('https://streamerbot.dein-netz.ts.net')}.</li>
-        <li>Prüfen: Diese Adresse im Browser öffnen, es erscheint „Streambot-Server: Webhooks“.</li>
-        <li>Auf kick.com unter <i>Einstellungen → Developer</i> deine App bearbeiten: <b>Webhooks einschalten</b>, als Adresse deine Tailscale-Adresse plus den Pfad aus dem Tab <i>Multistream</i> (beginnt mit ${c('/kick/')}). Dazu die Rechte zum Schreiben im Chat und zum Abonnieren von Ereignissen anhaken.</li>
+        <li>Im Tab <i>Dienste</i> die <b>Adresse für Kick und Ko-fi</b> einschalten, siehe ${link('internet', 'Aus dem Internet erreichbar')}. Steht der Server selbst im Internet, entfällt das.</li>
+        <li>Auf kick.com unter <i>Einstellungen → Developer</i> deine App bearbeiten: <b>Webhooks einschalten</b>, als Adresse die eintragen, die im Tab <i>Multistream</i> bei Kick steht (mit ${c('/kick/')} in der Mitte). Dazu die Rechte zum Schreiben im Chat und zum Abonnieren von Ereignissen anhaken.</li>
         <li>Im Tab <i>Multistream</i> Kick <b>neu verbinden</b> und etwas in deinen Kick-Chat schreiben. Dort steht dann „Chat kommt an“.</li>
       </ol>
       <p>In den Kick-Chat <i>schreiben</i> geht auch ohne Webhook. Die Nachrichten kommen vom Bot deiner Kick-App.</p>
@@ -459,12 +482,8 @@ const Wiki = (() => {
       <ol class="wiki-schritte">
         <li>Auf Ko-fi: <i>Settings → More → API</i> → <i>Advanced</i> öffnen und den <b>Verification Token</b> kopieren.</li>
         <li>Bei Ko-fi auf <i>Einrichten</i>, Token einfügen, speichern. Dort steht auch der geheime Pfad, z. B. ${c('/kofi/abc123…')}.</li>
-        <li>Den Port 8092 von außen erreichbar machen, eine der beiden Möglichkeiten:
-          <ul>
-            <li><b>Cloudflare Tunnel</b> (empfohlen, kostenlos, mit https, ohne Portfreigabe): in Cloudflare Zero Trust einen Tunnel anlegen und als Ziel ${c('http://<server-ip>:8092')} eintragen. Du bekommst eine Adresse wie ${c('https://spenden.deine-domain.de')}.</li>
-            <li><b>Portfreigabe im Router</b>: TCP 8092 auf die VM weiterleiten. Adresse dann ${c('http://<deine-öffentliche-ip>:8092')} (am besten mit DynDNS).</li>
-          </ul></li>
-        <li>In Ko-fi bei <i>Webhook URL</i> deine Adresse plus den Pfad eintragen, z. B. ${c('https://spenden.deine-domain.de/kofi/abc123…')}, und <i>Send Single Donation Test</i> klicken. Im Live-Log erscheint ${c('Kofi.Donation')}.</li>
+        <li>Im Tab <i>Dienste</i> die <b>Adresse für Kick und Ko-fi</b> einschalten, siehe ${link('internet', 'Aus dem Internet erreichbar')}. Ein Cloudflare-Tunnel oder eine Portfreigabe auf Port 8092 geht auch.</li>
+        <li>Bei Ko-fi wieder auf <i>Einstellen</i>: Dort steht jetzt die ganze Adresse. In Ko-fi bei <i>Webhook URL</i> eintragen und <i>Send Single Donation Test</i> klicken. Im Live-Log erscheint ${c('Kofi.Donation')}.</li>
       </ol>
       ${tipp('Wird der Pfad bekannt, erzeugst du unter „Einrichten“ einfach einen neuen. Ohne den richtigen Verification Token nimmt der Server ohnehin nichts an.')}
       <h3>Trigger und Argumente</h3>

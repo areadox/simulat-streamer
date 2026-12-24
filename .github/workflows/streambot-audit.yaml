@@ -1,0 +1,26 @@
+name: Streambot-Server auf bekannte Lücken prüfen
+
+on:
+  push:
+    paths:
+      - 'streambot-server/Cargo.lock'
+      - '.github/workflows/streambot-audit.yaml'
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: cargo-audit installieren
+        run: cargo install cargo-audit --locked
+
+      - name: Abhängigkeiten mit der RustSec-Datenbank vergleichen
+        working-directory: streambot-server
+        run: cargo audit

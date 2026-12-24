@@ -573,7 +573,9 @@ impl crate::Core {
                 into,
                 parse_json,
             } => {
-                let text = self.http.get(s(url, ctx)).send().await?.text().await?;
+                let url = s(url, ctx);
+                self.url_erlaubt(&url)?;
+                let text = self.http.get(url).send().await?.text().await?;
                 let v = if *parse_json {
                     serde_json::from_str(&text).unwrap_or(Value::String(text))
                 } else {
@@ -994,6 +996,7 @@ pub(crate) fn register_core_ops(core: &CoreRef) {
         "URL abrufen. {url, method?, body?, headers?}",
         |c, p| async move {
             let url = str_param(&p, "url")?;
+            c.url_erlaubt(&url)?;
             let method = p
                 .get("method")
                 .map(value_to_text)

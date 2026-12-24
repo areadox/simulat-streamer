@@ -82,18 +82,13 @@ pub async fn serve(
         };
     }
     if is_html && !q.split('&').any(|kv| kv.starts_with("host=")) {
-        let req_host = headers
-            .get(header::HOST)
-            .and_then(|h| h.to_str().ok())
-            .map(|h| {
-                h.rsplit_once(':')
-                    .map(|(a, _)| a)
-                    .unwrap_or(h)
-                    .trim_matches(['[', ']'])
-                    .to_string()
-            })
-            .unwrap_or_else(|| "127.0.0.1".into());
-        let mut extra = format!("host={}&port={}", enc(&req_host), host.config.ws_port);
+        // Im Internet ist nur HTTPS auf Port 443 offen; Caddy leitet WebSockets weiter
+        let (req_host, ws_port) = if host.config.internet {
+            (host.config.domain.clone(), 443)
+        } else {
+            (host_aus(&headers), host.config.ws_port)
+        };
+        let mut extra = format!("host={}&port={ws_port}", enc(&req_host));
         let pw = inst.user.read().ws_password.clone();
         // Der Pfad /u/<name> ordnet die Verbindung dem Benutzer zu, auch ohne Passwort
         extra.push_str(&format!("&endpoint=/u/{}", enc(&inst.name())));
@@ -134,6 +129,20 @@ pub async fn serve(
     }
 }
 
+fn host_aus(headers: &HeaderMap) -> String {
+    headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .map(|h| {
+            h.rsplit_once(':')
+                .map(|(a, _)| a)
+                .unwrap_or(h)
+                .trim_matches(['[', ']'])
+                .to_string()
+        })
+        .unwrap_or_else(|| "127.0.0.1".into())
+}
+
 async fn seite_lesen(file: &FsPath, path: &str) -> std::io::Result<Vec<u8>> {
     match tokio::fs::read(file).await {
         // die gemeinsame OBS-Seite liefert der Server selbst, solange es keine eigene gibt
@@ -164,6 +173,8 @@ const MULTISTREAM_DOCK_HTML: &str = include_str!("multistream-dock.html");
 
 const INJECT: &str = r#"<script>
 window.STREAMBOT_SERVER = true;
+// Über https verbietet der Browser ws://. Overlays bauen ihre Adresse selbst zusammen, darum hier auf wss:// umstellen.
+if (location.protocol === 'https:') window.WebSocket = class extends WebSocket { constructor(u, p) { super(String(u).replace(/^ws:/i, 'wss:'), p); } };
 // In der gemeinsamen Seite (alle-overlays.html) laufen die Overlays in iframes: OBS-Funktionen vom Elternfenster nehmen
 if (!window.obsstudio && window.parent !== window) { try { if (window.parent.obsstudio) window.obsstudio = window.parent.obsstudio; } catch (e) {} }
 (function () {

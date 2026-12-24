@@ -269,6 +269,18 @@ impl Multistream {
         self.core.store.setting(SETTINGS_KEY).unwrap_or_default()
     }
 
+    /// Im Internet könnte sonst jeder auf den offenen Port senden und so auf allen Kanälen live
+    /// gehen. Das OBS-Plugin bekommt das Passwort vom Server mit der Adresse.
+    fn srt_passwort_sicherstellen(&self) {
+        let mut e = self.einstellungen();
+        if e.passphrase.is_empty() {
+            e.passphrase = uuid::Uuid::new_v4().simple().to_string();
+            if let Err(e) = self.core.store.set_setting(SETTINGS_KEY, &e) {
+                tracing::error!("SRT-Passwort nicht gespeichert: {e:#}");
+            }
+        }
+    }
+
     fn status_json(&self) -> Value {
         json!(*self.zustand.lock())
     }
@@ -701,6 +713,9 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         vorschau: Mutex::new(None),
         ende: ende::Ende::neu(),
     });
+    if core.config.internet {
+        m.srt_passwort_sicherstellen();
+    }
     m.veroeffentlichen();
     core.spawn_task(m.clone().laufen());
     core.spawn_task(m.clone().melden());
@@ -738,6 +753,9 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                 let mut neu: Einstellungen = serde_json::from_value(v.clone())?;
                 if neu.passphrase.is_empty() && v["passphraseLoeschen"].as_bool() != Some(true) {
                     neu.passphrase = alt.passphrase.clone();
+                }
+                if neu.passphrase.is_empty() && me.core.config.internet {
+                    bail!("Steht der Server im Internet, braucht der Multistream ein SRT-Passwort");
                 }
                 let pl = neu.passphrase.chars().count();
                 if pl > 0 && !(10..=79).contains(&pl) {

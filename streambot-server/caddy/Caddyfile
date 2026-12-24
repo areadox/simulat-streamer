@@ -1,0 +1,31 @@
+# Nur im Internetbetrieb (COMPOSE_PROFILES=internet): HTTPS mit automatischem Zertifikat.
+# Nach außen sind allein die Ports 80 (leitet auf https um) und 443 offen.
+{
+	admin off
+}
+
+{$STREAMBOT_DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	header -Server
+
+	# Overlays und Tools: WebSocket wie bei Streamer.bot
+	@ws {
+		header Connection *Upgrade*
+		header Upgrade websocket
+	}
+	handle @ws {
+		reverse_proxy 127.0.0.1:{$STREAMBOT_WS_PORT}
+	}
+
+	# Webhooks von Ko-fi und Kick
+	@webhooks path /kofi/* /kick/*
+	handle @webhooks {
+		reverse_proxy 127.0.0.1:{$STREAMBOT_WEBHOOK_PORT}
+	}
+
+	# Weboberfläche und Overlay-Dateien
+	handle {
+		encode
+		reverse_proxy 127.0.0.1:{$STREAMBOT_HTTP_PORT}
+	}
+}

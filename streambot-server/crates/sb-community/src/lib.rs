@@ -529,6 +529,7 @@ impl Community {
             || n.starts_with("http://127.0.0.1")
             || n.starts_with("http://localhost")
         {
+            self.core.url_erlaubt(n)?;
             return Ok(n.to_string());
         }
         cfg.webhooks

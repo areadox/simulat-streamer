@@ -21,6 +21,7 @@ sb-medien = { path = "crates/sb-medien" }
 sb-multistream = { path = "crates/sb-multistream" }
 sb-host = { path = "crates/sb-host" }
 anyhow = "1"
+argon2 = "0.6"
 async-trait = "0.1"
 axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
@@ -33,7 +34,7 @@ parking_lot = "0.12"
 rand = "0.9"
 reqwest = { version = "0.13", default-features = false, features = ["json", "form", "query", "multipart", "rustls", "http2"] }
 rquickjs = "0.15"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

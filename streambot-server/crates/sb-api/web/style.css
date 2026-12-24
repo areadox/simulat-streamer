@@ -568,6 +568,7 @@ textarea.meld-text { font-family: inherit; font-size: 14px; min-height: 0; }
 .dn-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 14px; }
 .dn-karte { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
 .dn-karte p { margin: 0; }
+.dn-karte p a:not(.knopf) { color: var(--accent); }
 .dn-kopf { display: flex; align-items: center; }
 .dn-kopf h3 { margin: 0; font-size: 16px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dn-stand { color: var(--muted); overflow-wrap: anywhere; }

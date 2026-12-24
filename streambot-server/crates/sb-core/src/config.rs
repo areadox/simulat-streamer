@@ -26,6 +26,13 @@ pub struct Config {
     pub instance_name: String,
     /// Ordner mit mitgelieferten Overlays (Unterordner `*-overlay`).
     pub bundled_dir: PathBuf,
+    /// Server steht im Internet (z. B. bei einem Hoster) statt im Heimnetz: strengere Regeln
+    /// für Passwörter und Adressen, erreichbar nur über HTTPS (Caddy).
+    pub internet: bool,
+    /// Eigene Domain im Internetbetrieb, z. B. `bot.example.de`.
+    pub domain: String,
+    /// SOCKS5-Proxy des Tailscale-Containers (`tailscale:1055`), damit der Server ein OBS zu Hause erreicht.
+    pub tailscale_proxy: String,
 }
 
 fn env(name: &str, default: &str) -> String {
@@ -52,6 +59,11 @@ impl Config {
             twitch_client_secret: env("TWITCH_CLIENT_SECRET", ""),
             instance_name: env("STREAMBOT_NAME", "Streambot-Server"),
             bundled_dir: PathBuf::from(env("STREAMBOT_BUNDLED_DIR", "..")),
+            internet: env("STREAMBOT_STANDORT", "heimnetz")
+                .trim()
+                .eq_ignore_ascii_case("internet"),
+            domain: env("STREAMBOT_DOMAIN", "").trim().to_lowercase(),
+            tailscale_proxy: env("STREAMBOT_TAILSCALE_PROXY", ""),
         }
     }
 }
