@@ -140,10 +140,13 @@ async function ladeDienste() {
   const spenden = [['streamelements', 'StreamElements'], ['streamlabs', 'Streamlabs'], ['kofi', 'Ko-fi']].map(([id, name]) => {
     const x = d[id] || {}, ok = id === 'kofi' ? x.hasToken : x.connected;
     const einst = () => spendeEinrichten(id, d);
+    // Ko-fi meldet sich von selbst: zeigen, ob und was zuletzt ankam
+    const kz = id === 'kofi' && x.enabled && x.hasToken ? x.zuletzt : null;
+    const kofiStand = kz ? `${new Date(kz.zeit).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr ${kz.ok ? 'angekommen' : 'abgelehnt'}: ${kz.info}` : 'bereit, seit dem Serverstart kam noch nichts an';
     return karte(id, {
       name, web: DN_WEB[id], schalter: !!x.enabled, knopf: x.hasToken ? 'Einstellen' : 'Einrichten',
-      zustand: !x.enabled ? 'aus' : ok ? 'an' : 'fehler',
-      stand: !x.enabled ? 'ausgeschaltet' : !x.hasToken ? 'Token fehlt' : id === 'kofi' ? 'bereit' : x.connected ? 'verbunden' : x.info || 'getrennt',
+      zustand: !x.enabled ? 'aus' : ok && !(kz && !kz.ok) ? 'an' : 'fehler',
+      stand: !x.enabled ? 'ausgeschaltet' : !x.hasToken ? 'Token fehlt' : id === 'kofi' ? kofiStand : x.connected ? 'verbunden' : x.info || 'getrennt',
     }, { einst, an: an => an && !x.hasToken ? einst() : op('donations.configure', { [id]: { enabled: an } }) });
   });
 
