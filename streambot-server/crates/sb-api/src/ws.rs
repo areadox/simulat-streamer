@@ -87,7 +87,8 @@ pub fn update_status(inst: &Instance) {
     inst.core.set_status(
         "websocket",
         json!({
-            "port": inst.core.config.ws_port,
+            // im Internet laufen WebSockets über HTTPS (Caddy)
+            "port": if inst.core.config.internet { 443 } else { inst.core.config.ws_port },
             "clients": inst.clients.load(Ordering::Relaxed),
             "password": !u.ws_password.is_empty(),
             "path": format!("/u/{}", u.name),
@@ -160,6 +161,7 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
     let salt = random_b64(32);
     let challenge = random_b64(32);
     let mut bound: Option<Arc<Instance>> = None;
+    let mut fehlversuche = 0;
     let mut forward: Option<tokio::task::JoinHandle<()>> = None;
 
     let bind = |inst: &Arc<Instance>| -> tokio::task::JoinHandle<()> {
@@ -253,6 +255,12 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
                 }
                 None => {
                     tracing::warn!("WebSocket-Anmeldung mit falschem Passwort");
+                    // Durchprobieren ausbremsen
+                    fehlversuche += 1;
+                    if fehlversuche >= 5 {
+                        break;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
                     err(&id, "Authentication failed")
                 }
             };

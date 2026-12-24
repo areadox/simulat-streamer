@@ -21,6 +21,7 @@ sb-medien = { path = "crates/sb-medien" }
 sb-multistream = { path = "crates/sb-multistream" }
 sb-host = { path = "crates/sb-host" }
 anyhow = "1"
+argon2 = "0.6"
 async-trait = "0.1"
 axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"

@@ -2,6 +2,7 @@
 //! Weboberfläche und HTTP-API.
 
 pub mod http;
+mod internet;
 mod overlays;
 pub mod webhook;
 pub mod ws;

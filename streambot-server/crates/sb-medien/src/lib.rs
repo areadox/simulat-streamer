@@ -130,6 +130,7 @@ impl Medien {
         if !url.starts_with("https://") {
             return Ok(json!({ "einbettbar": null }));
         }
+        self.core.url_erlaubt(url)?;
         let anfrage = self.core.http.get(url).timeout(Duration::from_secs(10));
         let r = match anfrage.send().await {
             Ok(r) => r,

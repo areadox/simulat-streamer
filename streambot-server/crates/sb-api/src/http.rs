@@ -1,7 +1,7 @@
 //! Weboberfläche und HTTP-API (`/api/...`), geschützt mit dem Admin-Passwort.
 
 use crate::overlays;
-use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
@@ -16,6 +16,7 @@ use sb_host::{Host, Instance, UserUpdate};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::convert::Infallible;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::BroadcastStream;
@@ -136,6 +137,10 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/api/backups/{name}", get(download_backup))
         .route("/api/me", get(me).put(update_me))
         .route("/api/users", get(list_users).post(create_user))
+        .route(
+            "/api/internet",
+            get(crate::internet::status).post(crate::internet::schalten),
+        )
         .route("/api/update", get(update_status).post(update_anfordern))
         .route(
             "/api/users/{name}",
@@ -154,6 +159,7 @@ pub fn router(host: Arc<Host>) -> Router {
         )
         .layer(DefaultBodyLimit::max(overlays::MAX_UPLOAD + 1024))
         .layer(middleware::from_fn_with_state(host.clone(), auth))
+        .layer(middleware::from_fn(schutz))
         // ohne Anmeldung: Overlays für OBS
         .route("/o/{key}/{*path}", get(overlays::serve))
         .with_state(host)
@@ -168,29 +174,103 @@ pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
     tracing::info!("Weboberfläche auf http://{addr}/");
     let app = router(host);
     tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, app).await {
+        if let Err(e) = axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        {
             tracing::error!("HTTP-Server beendet: {e}");
         }
     });
     Ok(())
 }
 
+/// Schutz der Weboberfläche im Browser: Eine fremde Webseite darf mit der gespeicherten
+/// Anmeldung keine Änderungen auslösen (CSRF) und die Oberfläche nicht in einen Rahmen setzen.
+async fn schutz(req: Request, next: Next) -> Response {
+    let fremd = {
+        let kopf = |k| req.headers().get(k).and_then(|v| v.to_str().ok());
+        !req.method().is_safe()
+            && kopf(header::ORIGIN)
+                .is_some_and(|o| o.split_once("://").map(|(_, h)| h) != kopf(header::HOST))
+    };
+    if fremd {
+        return (StatusCode::FORBIDDEN, "Anfrage von einer fremden Seite").into_response();
+    }
+    let mut r = next.run(req).await;
+    let h = r.headers_mut();
+    for (k, v) in [
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (header::X_FRAME_OPTIONS, "SAMEORIGIN"),
+        (header::REFERRER_POLICY, "same-origin"),
+    ] {
+        h.insert(k, header::HeaderValue::from_static(v));
+    }
+    r
+}
+
+/// Adresse des Besuchers. Im Internetbetrieb ist der Port nur für Caddy offen, das die echte
+/// Adresse als letzten Eintrag anhängt; sonst wird die Kopfzeile nicht geglaubt.
+fn besucher(host: &Host, headers: &HeaderMap, verbindung: SocketAddr) -> IpAddr {
+    host.config
+        .internet
+        .then(|| {
+            let v = headers.get("x-forwarded-for")?.to_str().ok()?;
+            v.rsplit(',').next()?.trim().parse().ok()
+        })
+        .flatten()
+        .unwrap_or(verbindung.ip())
+}
+
 async fn auth(
     State(host): State<Arc<Host>>,
+    ConnectInfo(verbindung): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     mut req: Request,
     next: Next,
 ) -> Response {
-    let inst = host.open_mode().or_else(|| {
-        let creds = headers
-            .get(header::AUTHORIZATION)
-            .and_then(|h| h.to_str().ok())
-            .and_then(|h| h.strip_prefix("Basic "))
-            .and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok())
-            .and_then(|b| String::from_utf8(b).ok())?;
-        let (name, pw) = creds.split_once(':')?;
-        host.verify_login(name.trim(), pw)
-    });
+    let creds = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|h| h.strip_prefix("Basic "))
+        .and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok())
+        .and_then(|b| String::from_utf8(b).ok());
+    let mut inst = host.open_mode();
+    if inst.is_none()
+        && let Some(creds) = creds
+        && let Some((name, pw)) = creds.split_once(':')
+    {
+        let ip = besucher(&host, &headers, verbindung);
+        if let Some(rest) = host.sperre.gesperrt(ip) {
+            let min = rest.as_secs().div_ceil(60);
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                [(header::RETRY_AFTER, rest.as_secs().to_string())],
+                format!(
+                    "Zu viele falsche Passwörter. Bitte in {min} Minuten noch einmal versuchen."
+                ),
+            )
+                .into_response();
+        }
+        // der Passwort-Hash rechnet absichtlich lange: nicht im Server-Thread, höchstens zwei zugleich
+        static PLAETZE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+        let platz = PLAETZE.acquire().await;
+        let (h, n, p) = (host.clone(), name.trim().to_string(), pw.to_string());
+        inst = tokio::task::spawn_blocking(move || h.verify_login(&n, &p))
+            .await
+            .ok()
+            .flatten();
+        drop(platz);
+        if inst.is_some() {
+            host.sperre.richtig(ip);
+        } else {
+            tracing::warn!("Falsche Anmeldung an der Weboberfläche von {ip}");
+            if host.sperre.falsch(ip, &creds) {
+                tracing::warn!("{ip} ist nach zu vielen Versuchen für 15 Minuten gesperrt");
+            }
+        }
+    }
     match inst {
         Some(inst) => {
             req.extensions_mut().insert(inst.core.clone());
@@ -692,7 +772,7 @@ fn user_json(inst: &Instance, with_secret: bool) -> Value {
     v
 }
 
-fn require_admin(inst: &Instance) -> ApiResult<()> {
+pub(crate) fn require_admin(inst: &Instance) -> ApiResult<()> {
     if inst.user.read().admin {
         Ok(())
     } else {
@@ -776,6 +856,10 @@ async fn me(
 ) -> Json<Value> {
     let mut v = user_json(&inst, true);
     v["openMode"] = json!(host.open_mode().is_some());
+    v["passwortSchwach"] = json!(
+        inst.passwort_schwach
+            .load(std::sync::atomic::Ordering::Relaxed)
+    );
     v["userCount"] = json!(host.instances().len());
     Json(v)
 }

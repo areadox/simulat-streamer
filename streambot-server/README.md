@@ -17,7 +17,7 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 | Timer | Abstand in Sekunden oder Cron-Ausdruck |
 | Twitch | Anmeldung per Code (ohne Browser auf dem Server), Kanal- und Bot-Konto, Chat lesen und schreiben, Follow, Sub, Resub, Gift-Sub, Gift-Bomb, Bits, Raid, Kanalpunkte, Stream online/offline, First Words, Kanal-Update, Umfragen, Vorhersagen, Hype Train (mit Stufenaufstieg), Werbepausen, Ziele, Bann/Timeout, Mods und VIPs, Shoutouts (gegeben/bekommen), gelöschte Nachrichten. Aktionen: Chat, Shoutout, Ankündigung, Titel/Spiel, Umfrage und Vorhersage starten/beenden, Bann/Timeout/Entbannen, Nachricht löschen, Chat leeren, Chat-Modi, VIP/Mod vergeben, Werbung, Clip, Marker, Raid, beliebige Helix-Aufrufe |
 | Community | Zuschauerpunkte (Chat, Zuschauzeit, Boni für Follow/Sub/Bits/Raid) mit Bestenliste und `!punkte`/`!top`, Zitate mit `!zitat` (Suche, `add`, `del`), Nutzergruppen, Discord-Webhooks und automatische Live-Meldung |
-| YouTube und Kick | Chat lesen und schreiben, Befehle, Punkte, Super Chats, Mitgliedschaften, Follows, Subs, Gift-Subs, Kicks und Belohnungen als Trigger. YouTube fragt der Server selbst ab, Kick schickt Webhooks und braucht dafür eine öffentliche https-Adresse für Port `8092` (z. B. Tailscale Funnel). Gemeinsames [Chat-Overlay](../chat-overlay) |
+| YouTube und Kick | Chat lesen und schreiben, Befehle, Punkte, Super Chats, Mitgliedschaften, Follows, Subs, Gift-Subs, Kicks und Belohnungen als Trigger. YouTube fragt der Server selbst ab, Kick schickt Webhooks und braucht dafür eine öffentliche https-Adresse (Schalter im Tab *Dienste*). Gemeinsames [Chat-Overlay](../chat-overlay) |
 | Spenden | StreamElements (Tips), Streamlabs (Spenden) und Ko-fi (Spenden, Mitgliedschaften, Shop) als Trigger mit Streamer.bot-Argumenten, Alert „Spende“ im Alert-Overlay |
 | Sounds | Über das [Sound-Overlay](../sound-overlay) als Browserquelle in OBS, auch „warten bis fertig“ |
 | OBS | OBS WebSocket 5: Szene, Quellen, Filter, Ton, Stream/Aufnahme und jede andere Anfrage; Ereignisse wie Szenenwechsel |
@@ -43,10 +43,19 @@ In der Linux-VM mit Docker und Docker Compose:
 ```bash
 git clone https://github.com/areadox/streamer-hilfen.git
 cd streamer-hilfen/streambot-server
-cp .env.example .env
-nano .env                    # erster Benutzer mit Passwort, WebSocket-Passwort, TWITCH_CLIENT_ID
-docker compose up -d --build
+sudo ./install.sh
 ```
+
+Das Skript fragt, **wo der Server steht**, und richtet alles passend ein:
+
+| | Heimnetz | Internet (z. B. beim Hoster) |
+|---|---|---|
+| Adresse | `http://<server-ip>:8091/` | `https://<deine-domain>/`, Zertifikat automatisch |
+| Voraussetzung | keine | Domain, die auf den Server zeigt |
+| Offene Ports | 8080, 8091, 8092 im Heimnetz | nur 80 und 443 (TCP), dazu 9000–9009 (UDP) für Multistream |
+| Passwörter | mindestens 8 Zeichen beim Einrichten | mindestens 12 Zeichen, WebSocket- und SRT-Passwort Pflicht |
+
+Den Standort änderst du später mit einem erneuten Aufruf, Daten und Einstellungen bleiben. Ohne Skript geht es auch: `.env.example` nach `.env` kopieren, ausfüllen und `docker compose up -d --build` (Heimnetz).
 
 Der erste Build dauert einige Minuten. Danach läuft der Server mit dem System mit (`restart: unless-stopped`). Die Datenbank liegt in `streambot-server/data/`.
 
@@ -120,9 +129,17 @@ Unter *Dienste → Spenden → Einrichten*:
 
 - **StreamElements:** JWT-Token aus dem Dashboard (Profilbild → Channel → *Show secrets*) einfügen.
 - **Streamlabs:** *Socket API Token* aus *Einstellungen → API-Einstellungen → API Tokens* einfügen.
-- **Ko-fi:** *Verification Token* aus Ko-fi (*Settings → More → API*) einfügen. Ko-fi schickt Webhooks, dafür muss **nur** der Port `8092` aus dem Internet erreichbar sein (Cloudflare Tunnel oder Portfreigabe). Dort gibt es ausschließlich die Adresse `/kofi/<geheimer-pfad>`, die Weboberfläche bleibt im Heimnetz. Die vollständige Adresse für Ko-fi ist `https://<deine-adresse>/kofi/<geheimer-pfad>`; den Pfad zeigt der Dialog.
+- **Ko-fi:** *Verification Token* aus Ko-fi (*Settings → More → API*) einfügen. Ko-fi schickt Webhooks, dafür braucht der Server eine Adresse aus dem Internet, siehe nächster Abschnitt. Die vollständige Adresse für Ko-fi zeigt danach der Dialog.
 
 StreamElements und Streamlabs verbindet der Server selbst nach draußen, dafür muss nichts freigegeben werden. Spenden erscheinen im Alert-Overlay als Alert „Spende“ (nach *Overlays → alert-overlay → Aktualisieren*). Details stehen im Hilfe-Wiki unter *Spenden*.
+
+### Adresse für Kick und Ko-fi (Tailscale Funnel)
+
+Im Heimnetz schaltet der Admin unter *Dienste* die Karte **Adresse für Kick und Ko-fi** ein, meldet sich über den angezeigten Link bei Tailscale an (kostenloses Konto) und erlaubt Funnel. Mehr ist nicht nötig, auch keine Portfreigabe. Öffentlich wird nur der Webhook-Port `8092`, die Weboberfläche bleibt im Heimnetz.
+
+Tailscale läuft in einem eigenen Container (`tailscale/dienst.sh`), der ausgeschaltet nur wartet. Server und Container tauschen sich über Dateien in `data/tailscale/` aus, der Server bekommt keinen Zugriff auf Docker. Ein Cloudflare-Tunnel oder eine Portfreigabe auf `8092` geht weiterhin.
+
+Steht der Server im Internet, hat er schon eine Adresse. Dann verbindet dieselbe Karte ihn mit OBS zu Hause: Tailscale auch auf dem Streaming-PC installieren und bei OBS dessen Tailscale-Adresse (`100.…`) eintragen.
 
 ### Twitch-Berechtigungen nach einem Update
 
@@ -164,6 +181,8 @@ Wer von einer früheren Version mit nur einem Benutzer kommt: Beim ersten Start 
 
 ## Sicherheit
 
-Nur im Heimnetz betreiben und die Ports `8080` und `8091` nicht ins Internet freigeben. Setze ein Admin-Passwort und am besten auch ein WebSocket-Passwort. Skripte und Datei-Sub-Actions können nur im Dateiordner lesen und schreiben.
+Im Heimnetz die Ports `8080` und `8091` nicht ins Internet freigeben. Soll der Server im Internet stehen, bei `./install.sh` *Internet* wählen: Dann läuft alles über HTTPS, mit strengeren Regeln. Was geprüft wurde und was noch offen ist, steht in der [Sicherheitsprüfung](docs/SICHERHEIT.md).
+
+Skripte und Datei-Sub-Actions können nur im Dateiordner lesen und schreiben.
 
 Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe [LICENSE](../LICENSE)

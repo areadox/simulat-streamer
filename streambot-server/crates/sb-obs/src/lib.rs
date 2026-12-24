@@ -149,7 +149,7 @@ impl Obs {
         let url = format!("ws://{}:{}", cfg.host, cfg.port);
         let (ws, _) = tokio::time::timeout(
             Duration::from_secs(10),
-            tokio_tungstenite::connect_async(&url),
+            verbinden(&self.core.config, cfg, &url),
         )
         .await
         .map_err(|_| anyhow!("Zeitüberschreitung bei {url}"))??;
@@ -258,6 +258,82 @@ impl Obs {
         }
         bus.publish(Event::new("Obs", "Event", a));
     }
+}
+
+/// Verbindung zu OBS. Adressen im Tailscale-Netz erreicht nur der Tailscale-Container, deshalb
+/// laufen sie über dessen SOCKS5-Proxy (nur gesetzt, wenn der Server im Internet steht).
+async fn verbinden(
+    conf: &sb_core::Config,
+    cfg: &ObsConfig,
+    url: &str,
+) -> Result<(
+    tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>,
+    tokio_tungstenite::tungstenite::handshake::client::Response,
+)> {
+    let tcp = if !conf.tailscale_proxy.is_empty() && im_tailnet(&cfg.host) {
+        socks5(&conf.tailscale_proxy, &cfg.host, cfg.port).await?
+    } else {
+        tokio::net::TcpStream::connect((cfg.host.trim_matches(['[', ']']), cfg.port)).await?
+    };
+    tcp.set_nodelay(true)?;
+    Ok(tokio_tungstenite::client_async(url, tcp).await?)
+}
+
+/// Tailscale-Adresse: 100.64.0.0/10, fd7a:115c:a1e0::/48 oder ein Name auf `.ts.net`.
+fn im_tailnet(host: &str) -> bool {
+    use std::net::IpAddr;
+    match host.trim_matches(['[', ']']).parse::<IpAddr>() {
+        Ok(IpAddr::V4(a)) => a.octets()[0] == 100 && a.octets()[1] & 0xc0 == 64,
+        Ok(IpAddr::V6(a)) => a.segments()[..3] == [0xfd7a, 0x115c, 0xa1e0],
+        Err(_) => host
+            .trim_end_matches('.')
+            .to_lowercase()
+            .ends_with(".ts.net"),
+    }
+}
+
+/// SOCKS5 ohne Anmeldung (RFC 1928); den Namen löst der Proxy auf.
+async fn socks5(proxy: &str, host: &str, port: u16) -> Result<tokio::net::TcpStream> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut s = tokio::net::TcpStream::connect(proxy)
+        .await
+        .map_err(|_| anyhow!("Tailscale läuft nicht (Tab Dienste)"))?;
+    let host = host.trim_matches(['[', ']']);
+    s.write_all(&[5, 1, 0]).await?;
+    let mut r = [0u8; 2];
+    s.read_exact(&mut r).await?;
+    if r != [5, 0] {
+        bail!("Tailscale-Proxy lehnt ab");
+    }
+    let mut anfrage = vec![5, 1, 0];
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(a)) => {
+            anfrage.push(1);
+            anfrage.extend(a.octets());
+        }
+        Ok(std::net::IpAddr::V6(a)) => {
+            anfrage.push(4);
+            anfrage.extend(a.octets());
+        }
+        Err(_) => {
+            anfrage.extend([3, u8::try_from(host.len())?]);
+            anfrage.extend(host.as_bytes());
+        }
+    }
+    anfrage.extend(port.to_be_bytes());
+    s.write_all(&anfrage).await?;
+    let mut kopf = [0u8; 4];
+    s.read_exact(&mut kopf).await?;
+    if kopf[1] != 0 {
+        bail!("OBS ist über Tailscale nicht erreichbar ({host}:{port})");
+    }
+    let rest = match kopf[3] {
+        1 => 4,
+        4 => 16,
+        _ => s.read_u8().await? as usize,
+    };
+    s.read_exact(&mut vec![0; rest + 2]).await?;
+    Ok(s)
 }
 
 async fn next_json<S>(stream: &mut S) -> Result<Value>

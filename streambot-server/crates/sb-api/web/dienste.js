@@ -50,7 +50,7 @@ async function ladeDienste() {
   const leise = (name, p) => op(name, p).catch(() => null);
   const [si, bot, com, ms, msSt, eigene, ebenen] = await Promise.all([
     leise('streaminfo.get'), leise('discordBot.status'), leise('community.config'),
-    leise('multistream.config'), leise('multistream.status'), dnListe(), leise('overlays.ebenen')]);
+    leise('multistream.config'), leise('multistream.status'), dnListe(), leise('overlays.ebenen'), ladeNetz()]);
   const m = status.modules, akt = {};
   const karte = (id, x, aktionen) => { akt[id] = aktionen || {}; return dnKarte(Object.assign({ id, zustand: 'aus', schalter: null }, x)); };
 
@@ -104,6 +104,19 @@ async function ladeDienste() {
       },
     }),
   ];
+
+  // Zugang aus dem Internet
+  const zugang = [];
+  if (netz.standort === 'internet') zugang.push(karte('adresse', { name: 'Adresse im Internet', zustand: 'an', stand: netz.adresse,
+    inhalt: '<p class="hinweis">Gilt für Weboberfläche, Overlays, Kick und Ko-fi. Verschlüsselt über HTTPS.</p>' }));
+  if (netz.tailscale) {
+    const t = netz.tailscale, s = dnTailscale(t);
+    zugang.push(karte('tailscale', { name: netz.standort === 'internet' ? 'OBS zu Hause (Tailscale)' : 'Adresse für Kick und Ko-fi (Tailscale)', schalter: t.an, ...s,
+      extra: t.an && t.angemeldet ? '<button class="gefahr" id="dn-ts-ab">Abmelden</button>' : '', web: 'https://login.tailscale.com/admin/machines' },
+    { an: an => api('POST', 'internet', { an }) }));
+  } else if (netz.standort !== 'internet') {
+    zugang.push(karte('adresse', { name: 'Adresse für Kick und Ko-fi', zustand: netz.adresse ? 'an' : 'aus', stand: netz.adresse || 'noch keine, das schaltet der Admin ein' }));
+  }
 
   // Community
   const hooks = com ? com.discord.webhooks : [], liveAn = !!(com && com.discord.live.enabled);
@@ -161,7 +174,7 @@ async function ladeDienste() {
   }));
 
   const gruppe = (titel, karten) => `<h2 class="dn-titel">${titel}</h2><div class="dn-raster">${karten.join('')}</div>`;
-  const html = gruppe('Plattformen', plattformen) + gruppe('OBS und Übertragung', stream) + gruppe('Discord', community) + gruppe('Spenden', spenden)
+  const html = gruppe('Plattformen', plattformen) + gruppe('OBS und Übertragung', stream) + gruppe('Zugang aus dem Internet', zugang) + gruppe('Discord', community) + gruppe('Spenden', spenden)
     + `<div class="dn-fremdkopf"><h2 class="dn-titel">Weitere Dienste</h2><button class="primaer" id="dn-neu">+ Dienst hinzufügen</button></div>
       <p class="hinweis">Dienste mit eigenem Overlay, z. B. Tangia oder Sound Alerts. Hier blendest du sie ein und aus. Preise, Sounds und Ähnliches stellst du auf ihrer Webseite ein.</p>`
     + (fremd.length ? `<div class="dn-raster">${fremd.join('')}</div>` : '<p class="dn-leer">Noch kein weiterer Dienst eingetragen.</p>')
@@ -184,12 +197,37 @@ async function ladeDienste() {
     if (confirm('Konto wirklich trennen?')) await op('twitch.logout', { role: b.dataset.dnLogout });
   }));
   box.querySelectorAll('[data-dn-weg]').forEach(b => b.onclick = danach(() => dnEntfernen(eigene.find(x => x.id === b.dataset.dnWeg))));
+  if ($('#dn-ts-ab')) $('#dn-ts-ab').onclick = danach(async () => {
+    if (confirm('Server aus deinem Tailscale-Konto abmelden? Beim nächsten Einschalten musst du dich neu anmelden, und die Adresse kann sich ändern.')) await api('POST', 'internet', { abmelden: true });
+  });
+  box.querySelectorAll('[data-dn-kopie]').forEach(b => b.onclick = versuch(async () => { await kopieren(b.dataset.dnKopie); toast('Adresse kopiert'); }));
   $('#dn-neu').onclick = danach(() => dnBearbeiten(null));
 }
 // offene Ansicht auffrischen, aber nicht hinter einem offenen Dialog
 setInterval(() => {
   if (document.querySelector('#dienste.aktiv') && !document.querySelector('dialog[open]')) ladeDienste().catch(() => {});
 }, 5000);
+
+// Karte „Tailscale“: was gerade zu tun ist, Schritt für Schritt
+function dnTailscale(t) {
+  const daheim = netz.standort !== 'internet';
+  const link = (u, text) => `<p><a class="knopf primaer" href="${esc(u)}" target="_blank" rel="noopener">${text} ↗</a></p>`;
+  const hilfe = '<p class="hinweis"><a href="#hilfe/internet">So geht’s</a></p>';
+  const wozu = daheim ? 'Gibt dem Server eine kostenlose https-Adresse. Von außen erreichbar sind nur die Webhooks von Kick und Ko-fi, die Weboberfläche bleibt im Heimnetz.'
+    : 'Damit der Server dein OBS zu Hause steuern kann, ohne Portfreigabe am Router.';
+  switch (t.zustand) {
+    case 'aus': return { zustand: 'aus', stand: 'ausgeschaltet', inhalt: `<p class="hinweis">${wozu}</p>${hilfe}` };
+    case 'keinContainer': return { zustand: 'fehler', stand: 'Der Tailscale-Container läuft nicht', inhalt: '<p class="hinweis">Auf dem Server <code>update --immer</code> ausführen.</p>' };
+    case 'anmelden': return { zustand: 'fehler', stand: 'Schritt 1: mit Tailscale verbinden', inhalt: `<p class="hinweis">Anmelden oder kostenloses Konto anlegen und auf „Connect“ klicken. Diese Seite merkt es von selbst.</p>${link(t.anmelden, 'Bei Tailscale anmelden')}` };
+    case 'bestaetigen': return { zustand: 'fehler', stand: 'Bitte das Gerät im Tailscale-Konto bestätigen', inhalt: '' };
+    case 'freigeben': return { zustand: 'fehler', stand: 'Schritt 2: Funnel erlauben', inhalt: `<p class="hinweis">Tailscale fragt einmalig, ob dieser Server aus dem Internet erreichbar sein darf.</p>${link(t.freigeben, 'Funnel erlauben')}` };
+    case 'fehler': return { zustand: 'fehler', stand: 'Tailscale meldet einen Fehler', inhalt: `<p class="hinweis">${esc(t.fehler)}</p>${hilfe}` };
+    case 'getrennt': return { zustand: 'fehler', stand: 'keine Verbindung zu Tailscale', inhalt: '' };
+    case 'startet': return { zustand: 'aus', stand: 'wird eingerichtet …', inhalt: '' };
+  }
+  return daheim ? { zustand: 'an', stand: netz.adresse || 'verbunden', inhalt: `<p class="hinweis">Die fertigen Adressen stehen bei <b>Kick</b> und <b>Ko-fi</b> unter „Einstellen“. Eine ganz neue Adresse braucht bis zu 10 Minuten, bis sie überall funktioniert.</p>${netz.adresse ? `<p><button class="klein" data-dn-kopie="${esc(netz.adresse)}">Adresse kopieren</button></p>` : ''}` }
+    : { zustand: 'an', stand: 'verbunden als ' + t.name, inhalt: `<p class="hinweis">Installiere Tailscale auch auf dem Streaming-PC und trage bei OBS dessen Tailscale-Adresse ein (beginnt mit 100.).</p>${hilfe}` };
+}
 
 // ---------- Vorhandene Einstellungen im Dialog zeigen ----------
 // Leiht sich den Bereich aus seinem Tab und gibt ihn beim Schließen zurück (gleiche Felder, eine Stelle im Code).

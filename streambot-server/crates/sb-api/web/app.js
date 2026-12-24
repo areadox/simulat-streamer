@@ -75,9 +75,13 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
 
 let status = { modules: {}, ops: [], events: {} };
 let ich = null;
+// Standort des Servers und öffentliche Adresse für Kick und Ko-fi: {standort, adresse, tailscale?}
+let netz = { standort: 'heimnetz', adresse: null };
+const ladeNetz = async () => { netz = await api('GET', 'internet').catch(() => netz); return netz; };
+const WS_ART = location.protocol === 'https:' ? 'wss' : 'ws';
 
 async function ladeIch() {
-  ich = await api('GET', 'me');
+  [ich] = await Promise.all([api('GET', 'me'), ladeNetz()]);
   $('#ich').textContent = ich.openMode ? '' : `angemeldet als ${ich.display} (${ich.name})`;
   $('#tab-benutzer').hidden = !ich.admin;
   $('#tab-benutzer').textContent = ich.admin ? 'Benutzer & Update' : 'Benutzer';
@@ -94,7 +98,6 @@ $('#konto-knopf').onclick = versuch(async () => {
   if (!r) return;
   const body = { display: r.display, wsPassword: r.wsPassword };
   if (r.password) {
-    if (r.password.length < 6) throw new Error('Passwort zu kurz (mindestens 6 Zeichen)');
     body.password = r.password;
   }
   await api('PUT', 'me', body);
@@ -140,6 +143,8 @@ async function ladeStatus() {
         <div class="code-box">${esc(p.userCode)}</div><div class="hinweis">Die Seite merkt von selbst, wenn es geklappt hat.</div></div>`);
     }
   }
+
+  if (ich && ich.passwortSchwach) hinweise.push('<div class="ue-hinweis">Der Server steht im Internet, dein Passwort ist dafür zu kurz. Bitte unter <b>Mein Konto</b> ein neues mit mindestens 12 Zeichen setzen.</div>');
 
   // OBS
   const o = m.obs || {};
@@ -210,7 +215,7 @@ function verbindungsdaten(w) {
   const d = $('#dialog'), f = $('#dialog-form');
   f.innerHTML = `<h2>Verbindungsdaten für Overlays</h2>
     <p><b>Am einfachsten:</b> im Tab <i>Overlays</i> gibt es fertige Adressen für OBS, da muss nichts angehängt werden.</p>
-    <p>Overlays verbinden sich mit <code>ws://${esc(host)}:${esc(port)}${esc(w.path || '')}</code>, wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
+    <p>Overlays verbinden sich mit <code>${WS_ART}://${esc(host)}:${esc(port)}${esc(w.path || '')}</code>, wie mit Streamer.bot, nur mit der Adresse dieses Servers statt 127.0.0.1.</p>
     <p>Für Overlays von woanders an die URL anhängen:<br><code>?host=${esc(host)}&amp;port=${esc(port)}&amp;endpoint=${esc(w.path || '/u/' + (ich ? ich.name : ''))}${esc(pw)}</code></p>
     ${ich && ich.userCount > 1 ? '<p class="hinweis">Auf diesem Server gibt es mehrere Benutzer. Dein Overlay findet über <code>endpoint=/u/dein-name</code> oder dein WebSocket-Passwort zu dir.</p>' : ''}
     <div class="knoepfe" style="margin-top:12px"><button value="" class="primaer">Schließen</button></div>`;
@@ -292,13 +297,14 @@ async function spendeEinrichten(key, d) {
     return;
   }
   // Ko-fi
-  const lokal = `http://${location.hostname}:${x.webhookPort || 8092}${x.hookPath || ''}`;
+  const { adresse } = await ladeNetz();
   const r = await formDialog('Ko-fi verbinden', [
     { name: 'enabled', type: 'checkbox', label: 'Ko-fi-Spenden empfangen' },
     { name: 'verificationToken', type: 'password', label: 'Verification Token: ko-fi.com → Einstellungen → More → API → „Advanced“ → Verification Token', placeholder: x.hasToken ? 'gesetzt – leer lassen für unverändert' : 'Token einfügen' },
-    { name: 'pfad', label: 'Webhook-Adresse für Ko-fi: deine öffentliche Adresse plus dieser Pfad (siehe Hilfe). Im Heimnetz zum Testen: ' + lokal },
+    { name: 'pfad', label: adresse ? 'Webhook-Adresse, bei Ko-fi unter „Webhook URL“ eintragen'
+      : 'Webhook-Adresse: Ko-fi braucht eine Adresse aus dem Internet. Schalte dafür unter Dienste „Adresse für Kick und Ko-fi“ ein, dann steht sie hier komplett. Bisher nur der hintere Teil' },
     { name: 'newKey', type: 'checkbox', label: 'Neuen geheimen Pfad erzeugen (alte Adresse geht dann nicht mehr)' },
-  ], { enabled: x.enabled || !x.hasToken, pfad: x.hookPath || '' });
+  ], { enabled: x.enabled || !x.hasToken, pfad: (adresse || '') + (x.hookPath || '') });
   if (!r) return;
   const body = { enabled: r.enabled, newKey: r.newKey };
   if (r.verificationToken.trim()) body.verificationToken = r.verificationToken.trim();
@@ -1189,6 +1195,7 @@ $('#ms-neustart').onclick = versuch(async () => { await op('multistream.restart'
 let siChat = null, siDaten = null, siSuche = null, siYtTimer = null;
 const KICK_REDIRECT = 'https://localhost/streambot-kick';
 async function siLaden() {
+  await ladeNetz();
   [siDaten, siChat] = await Promise.all([op('streaminfo.get'), op('chat.status').catch(() => null)]);
   let { titel, spiel, tags } = siDaten;
   if (!titel && !spiel) {
@@ -1221,9 +1228,9 @@ function siChatZeile(pl) {
   return `<p>${marke} <span class="hinweis">${text}</span></p>
     <label class="check"><input type="checkbox" data-si-chat="${pl}" ${c.an ? 'checked' : ''}> Chat mitlesen (Befehle, Punkte, Alerts, Chat-Overlay)</label>
     ${pl === 'kick' ? `<details ${c.zuletzt || !c.an ? '' : 'open'}><summary>Webhook einrichten, damit der Kick-Chat ankommt</summary>
-      <p>Kick schickt den Chat nur an eine Adresse, die aus dem Internet erreichbar ist. Es reicht der Webhook-Port 8092, die Weboberfläche bleibt im Heimnetz. Kostenlos und ohne eigene Domain geht das mit Tailscale Funnel: <a href="#hilfe/plattformchat">Anleitung</a>.</p>
-      <p>Danach in der Kick-App <b>Webhooks einschalten</b> und diese Adresse eintragen (vorne deine eigene einsetzen):</p>
-      <p><code>https://&lt;deine-adresse&gt;${esc(c.pfad)}</code> <button class="klein" data-si-pfad="${esc(c.pfad)}">Pfad kopieren</button></p></details>` : ''}`;
+      ${netz.adresse ? '' : '<p>Kick schickt den Chat nur an eine Adresse, die aus dem Internet erreichbar ist. Schalte dafür im Tab <a href="#dienste">Dienste</a> „Adresse für Kick und Ko-fi“ ein (kostenlos, ohne eigene Domain), dann steht sie hier komplett.</p>'}
+      <p>In der Kick-App <b>Webhooks einschalten</b> und diese Adresse eintragen${netz.adresse ? '' : ' (vorne deine eigene einsetzen)'}:</p>
+      <p><code>${esc(netz.adresse || 'https://<deine-adresse>')}${esc(c.pfad)}</code> <button class="klein" data-si-pfad="${esc((netz.adresse || '') + c.pfad)}">${netz.adresse ? 'Adresse' : 'Pfad'} kopieren</button></p></details>` : ''}`;
 }
 function siKontenZeigen() {
   const yt = siDaten.youtube, k = siDaten.kick;
@@ -1273,7 +1280,7 @@ function siKontenZeigen() {
   document.querySelectorAll('[data-si-chat]').forEach(c => c.onchange = versuch(async () => {
     siChat = await op('chat.einstellen', { [c.dataset.siChat]: c.checked }); toast('Gespeichert'); siKontenZeigen();
   }));
-  document.querySelectorAll('[data-si-pfad]').forEach(b => b.onclick = versuch(async () => { await kopieren(b.dataset.siPfad); toast('Pfad kopiert'); }));
+  document.querySelectorAll('[data-si-pfad]').forEach(b => b.onclick = versuch(async () => { await kopieren(b.dataset.siPfad); toast('Kopiert'); }));
   $('#si-kick-speichern').onclick = zugang('kick');
   $('#si-kick-redirect').onclick = versuch(async () => { await kopieren(redirect); toast('Adresse kopiert'); });
   document.querySelectorAll('[data-si-ab]').forEach(b => b.onclick = versuch(async () => { siDaten = await op('streaminfo.abmelden', { plattform: b.dataset.siAb }); siZieleZeigen(); siKontenZeigen(); }));
@@ -2961,7 +2968,7 @@ async function ladeBenutzer() {
 const benutzerBearbeiten = versuch(async u => {
   const neu = !u;
   const felder = neu
-    ? [{ name: 'name', label: 'Benutzername (a–z, 0–9, - und _)' }, { name: 'display', label: 'Anzeigename' }, { name: 'password', label: 'Passwort (mindestens 6 Zeichen)', type: 'password' }, { name: 'admin', label: 'Admin (darf Benutzer verwalten)', type: 'checkbox' }]
+    ? [{ name: 'name', label: 'Benutzername (a–z, 0–9, - und _)' }, { name: 'display', label: 'Anzeigename' }, { name: 'password', label: `Passwort (mindestens ${netz.standort === 'internet' ? 12 : 6} Zeichen)`, type: 'password' }, { name: 'admin', label: 'Admin (darf Benutzer verwalten)', type: 'checkbox' }]
     : [{ name: 'display', label: 'Anzeigename' }, { name: 'password', label: 'Neues Passwort (leer = unverändert)', type: 'password' }, { name: 'filesDir', label: 'Dateiordner (relativ zum Hauptordner)' }, { name: 'admin', label: 'Admin', type: 'checkbox' }];
   const r = await formDialog(neu ? 'Neuer Benutzer' : `Benutzer ${u.name}`, felder, neu ? { admin: false } : { display: u.display, filesDir: u.filesDir, admin: u.admin, password: '' });
   if (!r) return;
