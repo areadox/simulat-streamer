@@ -17,12 +17,14 @@ pub mod sound;
 pub mod store;
 pub mod timers;
 pub mod tools;
+pub mod tresor;
 pub mod util;
 pub mod vars;
 
 pub use config::Config;
 pub use event::{Args, Bus, Event};
 pub use store::Store;
+pub use tresor::Tresor;
 
 use anyhow::{Result, anyhow};
 use async_trait::async_trait;

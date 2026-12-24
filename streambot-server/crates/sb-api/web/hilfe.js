@@ -528,7 +528,10 @@ const Wiki = (() => {
         <li><b>Import:</b> <i>Übersicht → Einspielen (Import)</i>. Auch fertige Pakete wie ${c('scripts/areadox-overlays.json')}.</li>
         <li><b>Tägliche Sicherung:</b> Der Server sichert deine komplette Datenbank einmal am Tag (kurz nach dem Start, dann alle 24 Stunden) nach ${c('data/users/&lt;name&gt;/backups/')} und hebt 7 Tage auf. Unter <i>Übersicht → Tägliche Sicherungen</i> lädst du sie herunter oder legst sofort eine an.</li>
         <li><b>Sicherung zurückspielen:</b> Server stoppen (${c('docker compose stop')}), in ${c('data/users/&lt;name&gt;/')} die Dateien ${c('streambot.db-wal')} und ${c('streambot.db-shm')} löschen, die Sicherung als ${c('streambot.db')} dorthin kopieren, Server starten.</li>
-        <li><b>Alles sichern:</b> den Ordner ${c('streambot-server/data/')} auf der VM kopieren. Darin liegen Datenbanken, Overlays und Sounds aller Benutzer.</li>
+        <li><b>Alles sichern:</b> den Ordner ${c('streambot-server/data/')} auf der VM kopieren. Darin liegen die Datenbanken aller Benutzer, die Overlays und Sounds liegen in ${c('overlay-server/overlays/')}.</li>
+        <li><b>Schlüssel sichern:</b> Stream-Keys, Tokens und Passwörter stehen nur verschlüsselt in Datenbank und Sicherungen. Der Schlüssel dazu ist die Datei ${c('streambot-server/schluessel/streambot.key')}. Kopiere sie einmal an einen anderen Ort als die Sicherungen, z. B. in deinen Passwort-Manager. Ohne sie lassen sich die Zugänge aus einer Sicherung nicht mehr lesen.</li>
+        <li><b>Auf einen anderen Server umziehen:</b> ${c('data/')}, ${c('schluessel/')}, ${c('overlay-server/overlays/')} und ${c('.env')} mitnehmen.</li>
+        <li><b>Schlüssel verloren?</b> Der Server startet dann nicht und nennt den Grund im Log (${c('docker compose logs streambot')}). Lege die Kopie der Datei zurück. Gibt es keine, lege im Ordner ${c('schluessel/')} eine leere Datei ${c('neu-anfangen')} an und starte neu: Actions, Punkte und Overlays bleiben, nur Twitch, OBS, Stream-Keys usw. musst du neu eintragen.</li>
       </ul>
       <h3>Update</h3>
       <p>Als Admin im Tab <i>Benutzer & Update</i> auf <b>Jetzt updaten</b> klicken. Du siehst dort die einzelnen Schritte und danach, was neu dabei ist. Auf der VM geht dasselbe mit dem Befehl ${c('update')}.</p>

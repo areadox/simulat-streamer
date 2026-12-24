@@ -2,6 +2,7 @@
 .git
 **/target
 streambot-server/data
+streambot-server/schluessel
 streambot-server/.env
 overlay-server/overlays
 chat-collection

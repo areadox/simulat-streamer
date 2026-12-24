@@ -28,8 +28,12 @@ services:
       STREAMBOT_STANDORT: ${STREAMBOT_STANDORT:-heimnetz}
       STREAMBOT_DOMAIN: ${STREAMBOT_DOMAIN:-}
       STREAMBOT_TAILSCALE_PROXY: ${STREAMBOT_TAILSCALE_PROXY:-}
+      STREAMBOT_SCHLUESSEL_DIR: /schluessel
     volumes:
       - ./data:/data
+      # Schlüssel für die gespeicherten Zugänge. Absichtlich nicht in data/, damit eine Kopie davon
+      # allein nichts verrät. Getrennt sichern!
+      - ./schluessel:/schluessel
       # Dateiordner der Streamer (Overlays, Sounds, Einstellungen), liegt aus historischen Gründen unter overlay-server/.
       # Jeder Benutzer bekommt darin einen Unterordner mit seinem Namen (z. B. overlays/anna),
       # so landen alerts.json und hochgeladene Sounds direkt bei seinen Overlays.

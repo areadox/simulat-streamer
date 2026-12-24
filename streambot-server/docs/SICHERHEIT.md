@@ -24,14 +24,17 @@ Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und We
 | Sicherheitsupdates des Grundsystems im Container kamen nicht sicher an | mittel | `update` holt die Grundimages mit | immer |
 | Datenbanken mit Zugängen für alle Konten auf dem Host lesbar | niedrig | Nur noch für den Dienst (root) lesbar | immer |
 | Zwei Bibliotheken mit bekannten Lücken (SQLite, RSA) | niedrig bis mittel | aktualisiert; ein GitHub-Workflow (`streambot-audit.yaml`) prüft jetzt jede Woche und bei jeder Änderung der Abhängigkeiten | immer |
+| Stream-Keys, Tokens und Passwörter unverschlüsselt in Datenbank und Sicherungen | mittel | Verschlüsselt (XChaCha20-Poly1305), Schlüssel getrennt in `schluessel/`; vorhandene Daten und Sicherungen werden beim Start umgestellt | immer |
 | Schutz-Kopfzeilen fehlten (Einbetten in fremde Seiten) | niedrig | ergänzt | immer |
 
 ## Noch offen
 
 1. **Benutzer sind nicht streng getrennt.** Overlays aller Benutzer laufen unter derselben Adresse wie die Weboberfläche. Ein böswilliger Benutzer könnte ein Overlay hochladen, das beim Öffnen durch den Admin mit dessen Rechten arbeitet. Lösung wäre eine zweite Domain nur für Overlays.
 2. **Keine Zwei-Faktor-Anmeldung.** Es schützt allein das Passwort.
-3. **Zugänge liegen unverschlüsselt in der Datenbank** (Twitch-Tokens, OBS-Passwort, Stream-Keys). Wer root auf dem Server hat oder an die Festplatte kommt, kann sie lesen. Beim Hoster möglichst Festplattenverschlüsselung nutzen.
-4. **Sicherungen liegen nur auf demselben Server.** Den Ordner `data/` regelmäßig woanders hin kopieren.
+3. **Die Verschlüsselung der Zugänge hat Grenzen.** Sie schützt, wenn nur `data/`, eine Datenbank oder eine Sicherung in falsche Hände gerät. Wer root auf dem Server hat oder die ganze Festplatte (auch ein VM-Abbild), findet dort auch den Schlüssel. Dagegen hilft beim Hoster eine Festplattenverschlüsselung.
+   - Nicht verschlüsselt sind Actions, Skripte, Variablen, Punkte und Zitate. Tokens deshalb nicht direkt in Skripte oder Variablen schreiben. Auch die Werte in der `.env` stehen im Klartext.
+   - Kopien und VM-Abbilder von vor der Umstellung enthalten die Zugänge weiter im Klartext.
+4. **Sicherungen liegen nur auf demselben Server.** Den Ordner `data/` regelmäßig woanders hin kopieren, `schluessel/` einmal an einen dritten Ort.
 5. **Container laufen als root**, wenn auch mit stark beschnittenen Rechten.
 6. **Programme ohne `wss`** können sich im Internetbetrieb nicht verbinden, z. B. das Giveaway-Tool. OBS-Overlays, das Stream-Deck-Plugin und das Dock funktionieren über https.
 7. **Die Zeit-Bibliothek `chrono` wird nicht mehr gepflegt.** Eine Lücke ist nicht bekannt, sie sollte aber irgendwann ersetzt werden.

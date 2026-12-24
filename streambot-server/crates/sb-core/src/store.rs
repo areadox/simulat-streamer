@@ -1,6 +1,7 @@
 //! Speicher: SQLite für alles Dauerhafte, dazu ein Zwischenspeicher im RAM.
 
 use crate::model::{Action, Command, Timer};
+use crate::tresor::{EINSTELLUNGEN, Tresor};
 use anyhow::{Context, Result};
 use parking_lot::{Mutex, RwLock};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -27,15 +28,16 @@ struct Cache {
 
 pub struct Store {
     pub(crate) db: Mutex<Connection>,
+    tresor: Arc<Tresor>,
     cache: RwLock<Cache>,
     /// Zählt bei jeder Änderung an Actions, Befehlen oder Timern hoch.
     changed: watch::Sender<u64>,
 }
 
 impl Store {
-    pub fn open(path: &Path) -> Result<Self> {
+    pub fn open(path: &Path, tresor: Arc<Tresor>) -> Result<Self> {
         let conn = Connection::open(path).with_context(|| format!("Datenbank {path:?}"))?;
-        Self::init(conn)
+        Self::init(conn, tresor)
     }
 
     /// Konsistente Kopie der Datenbank (auch während des Betriebs).
@@ -49,10 +51,10 @@ impl Store {
     }
 
     pub fn in_memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?)
+        Self::init(Connection::open_in_memory()?, Arc::new(Tresor::neu()))
     }
 
-    fn init(conn: Connection) -> Result<Self> {
+    fn init(conn: Connection, tresor: Arc<Tresor>) -> Result<Self> {
         conn.execute_batch(
             "PRAGMA journal_mode=WAL;
              CREATE TABLE IF NOT EXISTS documents (
@@ -72,6 +74,7 @@ impl Store {
         )?;
         let store = Store {
             db: Mutex::new(conn),
+            tresor,
             cache: RwLock::new(Cache::default()),
             changed: watch::channel(0).0,
         };
@@ -244,7 +247,7 @@ impl Store {
         }
     }
 
-    // ---------- Einstellungen (Tokens, OBS-Verbindung …) ----------
+    // ---------- Einstellungen (Tokens, OBS-Verbindung …), verschlüsselt ----------
     pub fn setting<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
         let conn = self.db.lock();
         let raw: Option<String> = conn
@@ -254,14 +257,22 @@ impl Store {
             .optional()
             .ok()
             .flatten();
-        raw.and_then(|s| serde_json::from_str(&s).ok())
+        let klar = self
+            .tresor
+            .auf(&EINSTELLUNGEN.zweck(key), &raw?)
+            .inspect_err(|e| tracing::warn!("Einstellung {key} nicht lesbar: {e:#}"))
+            .ok()?;
+        serde_json::from_str(&klar).ok()
     }
 
     pub fn set_setting<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {
+        let geheim = self
+            .tresor
+            .zu(&EINSTELLUNGEN.zweck(key), &serde_json::to_string(value)?)?;
         self.db.lock().execute(
             "INSERT INTO settings (key, value) VALUES (?1, ?2)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            params![key, serde_json::to_string(value)?],
+            params![key, geheim],
         )?;
         Ok(())
     }

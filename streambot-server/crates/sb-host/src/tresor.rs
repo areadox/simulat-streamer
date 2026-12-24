@@ -1,0 +1,138 @@
+//! Schlüssel für die gespeicherten Zugänge beim Start laden oder anlegen und alles umstellen, was
+//! noch unverschlüsselt ist: Benutzerliste, Datenbanken aller (auch gelöschter) Benutzer, Sicherungen.
+
+use anyhow::{Context, Result, bail};
+use rusqlite::{Connection, params};
+use sb_core::tresor::{BENUTZER, EINSTELLUNGEN};
+use sb_core::{Config, Tresor};
+use std::path::{Path, PathBuf};
+
+/// Legt der Admin diese (leere) Datei in den Schlüsselordner, verwirft der nächste Start alle
+/// Zugänge, zu denen der Schlüssel fehlt, statt abzubrechen.
+const NEU_ANFANGEN: &str = "neu-anfangen";
+
+pub fn oeffnen(config: &Config, users: &mut Connection) -> Result<Tresor> {
+    let dir = config.schluessel_dir.clone().unwrap_or_else(|| {
+        tracing::warn!(
+            "STREAMBOT_SCHLUESSEL_DIR fehlt: Der Schlüssel für die Zugänge liegt im Datenordner und damit neben den Datenbanken"
+        );
+        config.data_dir.join("schluessel")
+    });
+    let vorhanden = Tresor::laden(&dir)?;
+    let neuer = vorhanden.is_none();
+    let tresor = vorhanden.unwrap_or_else(Tresor::neu);
+    let mut datenbanken = datenbanken(&config.data_dir);
+
+    // Erst prüfen, dann schreiben: Mit falschem oder fehlendem Schlüssel bleibt alles unverändert,
+    // damit die Zugänge nach dem Zurückspielen des richtigen wieder da sind.
+    let mut unlesbar = BENUTZER.unlesbar(users, &tresor)?.len();
+    // Defekte Dateien überspringen: Gehören sie zu einem gelöschten Benutzer, stören sie nicht,
+    // sonst meldet sie gleich der Start seiner Instanz.
+    datenbanken.retain(|pfad| {
+        let r = Connection::open(pfad)
+            .map_err(anyhow::Error::from)
+            .and_then(|c| EINSTELLUNGEN.unlesbar(&c, &tresor));
+        match r {
+            Ok(l) => {
+                unlesbar += l.len();
+                true
+            }
+            Err(e) => {
+                tracing::warn!("Datenbank {pfad:?} nicht lesbar: {e:#}");
+                false
+            }
+        }
+    });
+    let neu_anfangen = dir.join(NEU_ANFANGEN);
+    if unlesbar > 0 && !neu_anfangen.exists() {
+        bail!(
+            "Der Schlüssel in {dir:?} {}. Bitte die Datei streambot.key aus deiner Kopie dorthin zurücklegen. \
+             Gibt es keine Kopie mehr: im selben Ordner eine leere Datei „{NEU_ANFANGEN}“ anlegen und neu starten, \
+             dann musst du Twitch, OBS, Stream-Keys usw. neu eintragen (Actions, Punkte und Overlays bleiben)",
+            if neuer {
+                "fehlt, die gespeicherten Zugänge sind aber verschlüsselt"
+            } else {
+                "passt nicht zu den gespeicherten Zugängen"
+            }
+        );
+    }
+    if neuer {
+        tresor.speichern(&dir)?;
+        tracing::info!(
+            "Neuer Schlüssel für die Zugänge in {dir:?} angelegt, bitte getrennt von den Daten sichern"
+        );
+    }
+
+    if unlesbar > 0 {
+        for name in BENUTZER.unlesbar(users, &tresor)? {
+            // nicht leeren: Ohne Passwort könnte jeder im Netz die Overlays steuern
+            let ws = tresor.zu(&BENUTZER.zweck(&name), &crate::ws_passwort_neu())?;
+            users.execute(
+                "UPDATE users SET ws_password = ?2 WHERE name = ?1",
+                params![name, ws],
+            )?;
+        }
+        for pfad in &datenbanken {
+            let conn = Connection::open(pfad)?;
+            for key in EINSTELLUNGEN.unlesbar(&conn, &tresor)? {
+                conn.execute("DELETE FROM settings WHERE key = ?1", [&key])?;
+            }
+        }
+        tracing::warn!("{unlesbar} Zugänge ohne passenden Schlüssel verworfen");
+    }
+    if neu_anfangen.exists() {
+        std::fs::remove_file(&neu_anfangen)?;
+    }
+
+    let mut n = BENUTZER.verschluesseln(users, &tresor)?;
+    for pfad in &datenbanken {
+        n += EINSTELLUNGEN
+            .verschluesseln(&mut Connection::open(pfad)?, &tresor)
+            .with_context(|| format!("Datenbank {pfad:?}"))?;
+    }
+    if n > 0 {
+        tracing::info!("{n} gespeicherte Einstellungen und Zugänge verschlüsselt");
+    }
+    // Eine beschädigte Sicherung darf den Start nicht verhindern.
+    for pfad in sicherungen(&config.data_dir) {
+        let r = Connection::open(&pfad)
+            .map_err(anyhow::Error::from)
+            .and_then(|mut c| EINSTELLUNGEN.verschluesseln(&mut c, &tresor));
+        match r {
+            Ok(0) => {}
+            Ok(_) => tracing::info!("Sicherung {pfad:?} nachträglich verschlüsselt"),
+            Err(e) => tracing::warn!("Sicherung {pfad:?} nicht verschlüsselt: {e:#}"),
+        }
+    }
+    Ok(tresor)
+}
+
+fn benutzerordner(data: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(data.join("users"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .collect()
+}
+
+/// Datenbanken aller Benutzer, dazu die einer alten Einzelbenutzer-Installation.
+fn datenbanken(data: &Path) -> Vec<PathBuf> {
+    benutzerordner(data)
+        .into_iter()
+        .chain([data.to_path_buf()])
+        .map(|d| d.join("streambot.db"))
+        .filter(|p| p.is_file())
+        .collect()
+}
+
+fn sicherungen(data: &Path) -> Vec<PathBuf> {
+    benutzerordner(data)
+        .into_iter()
+        .filter_map(|d| std::fs::read_dir(d.join("backups")).ok())
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "db"))
+        .collect()
+}
