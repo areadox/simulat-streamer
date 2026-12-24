@@ -20,6 +20,8 @@ Kleine Helfer für Twitch-Streams mit OBS und dem Streambot-Server von [Areadox 
 | [`obs-plugin`](obs-plugin) | OBS-Plugin „Streambot Multistream“: schickt Bild und mehrere Tonspuren über eine Verbindung an den Streambot-Server, der an Twitch, YouTube und Kick verteilt |
 | [`streamdeck-plugin`](streamdeck-plugin) | Stream-Deck-Plugin „Streambot“: Actions ausführen, Multistream starten/stoppen und testen, Titel/Spiel/Tags setzen |
 
+> **Umgezogen:** Der Server, die Overlays, das OBS-Plugin und das Stream-Deck-Plugin werden seit dem 24.12.2026 unter dem Namen **Simulat-Streamer** in [areadox/simulat-streamer](https://github.com/areadox/simulat-streamer) weiterentwickelt. Die Ordner hier bleiben auf dem Stand vom Umzug. Vorhandene Installationen wechseln mit dem nächsten `update` von selbst. `chat-collection` bleibt in diesem Repo.
+
 Die Overlays laufen mit dem Streambot-Server: Dort installierst du sie mit einem Klick im Tab *Overlays*. Jeder Ordner hat eine eigene Anleitung.
 
 ## Weitere Streaming-Tools von areadox
