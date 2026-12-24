@@ -6,6 +6,7 @@
   <div class="zeile"><label>Beschriftung</label><input data-feld="titel" placeholder="leer = Name des Eintrags"></div>
   <div class="hinweis">Spielt den Eintrag wie im Tab Soundboard ab. Die Overlay-Aktion „Soundboard stoppen“ hält ihn an.</div>
   <div class="hinweis" id="fehler"></div>
+  <script src="../sprache.js"></script>
   <script src="pi.js"></script>
   <script>
     document.getElementById('neu-laden').onclick = auswahl('soundboard.liste', 'liste', 'eintrag', 'id', 'name', '– Eintrag wählen –');
@@ -13,7 +14,7 @@
     beiNachricht(p => {
       if (p.art !== 'liste' || p.op !== 'soundboard.liste') return;
       const s = document.getElementById('liste');
-      const o = Object.assign(document.createElement('option'), { value: '__zufall', textContent: '🎲 Zufälliger Eintrag' });
+      const o = Object.assign(document.createElement('option'), { value: '__zufall', textContent: T('🎲 Zufälliger Eintrag') });
       o.dataset.name = 'Zufall';
       s.insertBefore(o, s.options[1] || null);
       if (einstellungen.eintrag === '__zufall') s.value = '__zufall';

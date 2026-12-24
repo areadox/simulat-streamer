@@ -5,6 +5,7 @@
   <div class="zeile"><label></label><button id="neu-laden">Liste neu laden</button></div>
   <div class="zeile"><label>Beschriftung</label><input data-feld="titel" placeholder="leer = Name der Action"></div>
   <div class="hinweis" id="fehler"></div>
+  <script src="../sprache.js"></script>
   <script src="pi.js"></script>
   <script>
     window.beimStart = () => anPlugin({ art: 'actions' });
@@ -13,7 +14,8 @@
       if (p.art !== 'actions') return;
       const s = document.getElementById('liste');
       const gewaehlt = einstellungen.actionId || '';
-      s.innerHTML = '<option value="">– Action wählen –</option>';
+      s.innerHTML = '';
+      s.appendChild(Object.assign(document.createElement('option'), { value: '', textContent: T('– Action wählen –') }));
       let gruppe = null, ziel = s;
       for (const a of p.actions) {
         if (a.gruppe !== gruppe) {
@@ -22,7 +24,7 @@
           if (gruppe) s.appendChild(ziel);
         }
         const o = document.createElement('option');
-        o.value = a.id; o.textContent = a.name + (a.an ? '' : ' (aus)'); o.dataset.name = a.name;
+        o.value = a.id; o.textContent = a.name + (a.an ? '' : T(' (aus)')); o.dataset.name = a.name;
         ziel.appendChild(o);
       }
       s.value = gewaehlt;

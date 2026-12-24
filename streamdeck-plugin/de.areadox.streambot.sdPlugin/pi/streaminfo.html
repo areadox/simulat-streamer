@@ -7,6 +7,7 @@
   <div class="zeile"><label>Beschriftung</label><input data-feld="beschriftung" placeholder="leer = Spiel"></div>
   <div class="zeile"><label></label><button id="aktuell">Aktuelle Werte übernehmen</button></div>
   <div class="hinweis">Ein Druck setzt die Werte auf Twitch und – wenn im Server verbunden – auf YouTube und Kick. Praktisch: eine Taste pro Spiel.</div>
+  <script src="../sprache.js"></script>
   <script src="pi.js"></script>
   <script>
     document.getElementById('aktuell').onclick = () => anPlugin({ art: 'streaminfo' });

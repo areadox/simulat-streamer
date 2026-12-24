@@ -7,11 +7,12 @@
   <div class="zeile"><label>Beschriftung</label><input data-feld="titel" placeholder="leer = Name der Aktion"></div>
   <div class="hinweis">Subathon-Tasten mit Start/Pause zeigen die Restzeit. „Zurücksetzen“ braucht zwei Drücke innerhalb von 3 Sekunden. Das Overlay muss in OBS laufen.</div>
   <div class="hinweis" id="fehler"></div>
+  <script src="../sprache.js"></script>
   <script src="pi.js"></script>
   <script>
     let module = [];
     const mSel = document.getElementById('modul'), aSel = document.getElementById('aktion'), wert = document.getElementById('wert');
-    const opt = (v, t) => Object.assign(document.createElement('option'), { value: v, textContent: t });
+    const opt = (v, t) => Object.assign(document.createElement('option'), { value: v, textContent: T(t) });
     function aktionenZeigen() {
       const m = module.find(x => x.id === mSel.value);
       aSel.innerHTML = '';
@@ -23,7 +24,7 @@
       const m = module.find(x => x.id === mSel.value);
       const a = m && m.aktionen.find(x => x.id === aSel.value);
       document.getElementById('wert-zeile').hidden = !(a && a.wert);
-      wert.placeholder = (a && a.wert) || '';
+      wert.placeholder = T((a && a.wert) || '');
     }
     function merken() {
       const m = module.find(x => x.id === mSel.value);

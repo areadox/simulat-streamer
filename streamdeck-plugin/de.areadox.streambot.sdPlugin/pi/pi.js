@@ -3,6 +3,37 @@
 let sd = null, uuid = '', aktion = null, einstellungen = {};
 const $ = s => document.querySelector(s);
 
+// Sprache: Einstellung aus dem Block „Simulat-Streamer“, sonst die der Stream-Deck-App.
+// Die Wahl liegt beim Plugin und zusätzlich hier, damit die Seite sofort richtig erscheint.
+let appInfo = '', sprache = '';
+try { sprache = localStorage.getItem('sprache') || ''; } catch { /* ohne Speicher: automatisch */ }
+const T = text => (istEnglisch(appInfo, sprache) && Object.hasOwn(EN, text) ? EN[text] : text);
+
+function seiteUebersetzen() {
+  document.documentElement.lang = istEnglisch(appInfo, sprache) ? 'en' : 'de';
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) {
+    const n = w.currentNode;
+    if (['SCRIPT', 'STYLE'].includes(n.parentNode.tagName)) continue;
+    // deutsche Fassung merken, damit sich die Sprache wieder zurückstellen lässt
+    if (n.deutsch === undefined) n.deutsch = n.data;
+    const t = n.deutsch.trim();
+    if (t) n.data = n.deutsch.replace(t, () => T(t));
+  }
+  document.querySelectorAll('[placeholder]').forEach(e => {
+    if (e.deutsch === undefined) e.deutsch = e.placeholder;
+    e.placeholder = T(e.deutsch);
+  });
+}
+function spracheSetzen(s) {
+  sprache = s;
+  try { localStorage.setItem('sprache', s); } catch { /* ohne Speicher */ }
+  $('#g-sprache').value = s;
+  seiteUebersetzen();
+  // Listen und Hinweise vom Server in der neuen Sprache holen
+  if (window.beimStart) window.beimStart();
+}
+
 function senden(event, extra) { if (sd && sd.readyState === 1) sd.send(JSON.stringify(Object.assign({ event }, extra))); }
 function anPlugin(payload) { senden('sendToPlugin', { action: aktion.action, context: uuid, payload }); }
 function speichern() { senden('setSettings', { context: uuid, payload: einstellungen }); }
@@ -27,14 +58,23 @@ function serverBlock() {
     <div class="zeile"><label>Adresse</label><input id="g-server" placeholder="http://192.168.0.65:8091"></div>
     <div class="zeile"><label>Benutzer</label><input id="g-benutzer" placeholder="admin"></div>
     <div class="zeile"><label>Passwort</label><input id="g-passwort" type="password" placeholder="wie in der Weboberfläche"></div>
+    <div class="zeile"><label>Sprache / Language</label><select id="g-sprache"><option value="">Automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select></div>
     <div class="zeile"><label></label><button id="g-speichern">Speichern und prüfen</button></div>
     <div class="hinweis" id="g-status"></div>`;
   document.body.appendChild(d);
-  $('#g-speichern').onclick = () => {
+  const absenden = () => {
     const pw = $('#g-passwort').value;
-    anPlugin({ art: 'global', server: $('#g-server').value.trim(), benutzer: $('#g-benutzer').value.trim(), passwort: pw === '' && $('#g-passwort').dataset.gesetzt ? null : pw });
-    $('#g-status').textContent = 'Prüfe …';
+    anPlugin({ art: 'global', server: $('#g-server').value.trim(), benutzer: $('#g-benutzer').value.trim(), passwort: pw === '' && $('#g-passwort').dataset.gesetzt ? null : pw, sprache });
+    $('#g-status').textContent = T('Prüfe …');
     $('#g-status').className = 'hinweis';
+  };
+  $('#g-speichern').onclick = absenden;
+  $('#g-sprache').value = sprache;
+  $('#g-sprache').onchange = () => {
+    sprache = $('#g-sprache').value;
+    absenden();
+    spracheSetzen(sprache);
+    anPlugin({ art: 'globalHolen' });
   };
 }
 
@@ -46,7 +86,9 @@ function connectElgatoStreamDeckSocket(port, piUuid, registerEvent, info, action
   uuid = piUuid;
   aktion = JSON.parse(actionInfo);
   einstellungen = (aktion.payload && aktion.payload.settings) || {};
+  appInfo = info;
   serverBlock();
+  seiteUebersetzen();
   felderVerbinden();
   sd = new WebSocket('ws://127.0.0.1:' + port);
   sd.onopen = () => {
@@ -60,10 +102,11 @@ function connectElgatoStreamDeckSocket(port, piUuid, registerEvent, info, action
     if (m.event !== 'sendToPropertyInspector') return;
     const p = m.payload || {};
     if (p.art === 'global') {
+      if ((p.sprache || '') !== sprache) spracheSetzen(p.sprache || '');
       $('#g-server').value = p.server || '';
       $('#g-benutzer').value = p.benutzer || '';
       $('#g-passwort').value = '';
-      $('#g-passwort').placeholder = p.passwortGesetzt ? 'gespeichert (leer lassen = behalten)' : 'wie in der Weboberfläche';
+      $('#g-passwort').placeholder = T(p.passwortGesetzt ? 'gespeichert (leer lassen = behalten)' : 'wie in der Weboberfläche');
       if (p.passwortGesetzt) $('#g-passwort').dataset.gesetzt = '1';
       if (!p.server) $('#server-block').open = true;
     }
@@ -84,10 +127,10 @@ function auswahl(op, selectId, feld, wert, name, leer) {
     if (p.art !== 'liste' || p.op !== op) return;
     const s = document.getElementById(selectId);
     s.innerHTML = '';
-    s.appendChild(Object.assign(document.createElement('option'), { value: '', textContent: p.liste.length ? leer : '– nichts gefunden –' }));
+    s.appendChild(Object.assign(document.createElement('option'), { value: '', textContent: p.liste.length ? T(leer) : T('– nichts gefunden –') }));
     for (const x of p.liste) {
       const o = document.createElement('option');
-      o.value = x[wert]; o.textContent = x[name]; o.dataset.name = x[name];
+      o.value = x[wert]; o.textContent = T(x[name]); o.dataset.name = x[name];
       s.appendChild(o);
     }
     s.value = einstellungen[feld] || '';

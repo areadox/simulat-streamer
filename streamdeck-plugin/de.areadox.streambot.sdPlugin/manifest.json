@@ -3,7 +3,7 @@
   "Name": "Simulat-Streamer",
   "Version": "1.3.1.0",
   "Author": "areadox",
-  "Description": "Steuert den Simulat-Streamer: Actions, Multistream, Titel/Spiel/Tags, Soundboard, Overlays, Subathon und Roulette – mit Tasten und Drehreglern.",
+  "Description": "Controls Simulat-Streamer: actions, multistream, title/game/tags, soundboard, overlays, subathon and roulette – with keys and dials.",
   "Category": "Simulat-Streamer",
   "CategoryIcon": "imgs/kategorie",
   "Icon": "imgs/plugin",
@@ -31,8 +31,8 @@
   "Actions": [
     {
       "UUID": "de.areadox.streambot.action",
-      "Name": "Action ausführen",
-      "Tooltip": "Führt eine Action im Simulat-Streamer aus",
+      "Name": "Run action",
+      "Tooltip": "Runs an action in Simulat-Streamer",
       "Icon": "imgs/a-action",
       "PropertyInspectorPath": "pi/action.html",
       "States": [
@@ -45,8 +45,8 @@
     },
     {
       "UUID": "de.areadox.streambot.multistream",
-      "Name": "Multistream starten/stoppen",
-      "Tooltip": "Startet den Multistream; zum Stoppen zweimal drücken",
+      "Name": "Start/stop multistream",
+      "Tooltip": "Starts the multistream; press twice to stop",
       "Icon": "imgs/a-multistream",
       "PropertyInspectorPath": "pi/einfach.html",
       "States": [
@@ -64,8 +64,8 @@
     },
     {
       "UUID": "de.areadox.streambot.test",
-      "Name": "Multistream-Test",
-      "Tooltip": "Schickt Bild und Ton nur bis zum Server, nicht an die Plattformen",
+      "Name": "Multistream test",
+      "Tooltip": "Sends video and audio only as far as the server, not to the platforms",
       "Icon": "imgs/a-test",
       "PropertyInspectorPath": "pi/einfach.html",
       "States": [
@@ -83,8 +83,8 @@
     },
     {
       "UUID": "de.areadox.streambot.streaminfo",
-      "Name": "Titel, Spiel und Tags",
-      "Tooltip": "Setzt Titel, Spiel und Tags auf Twitch, YouTube und Kick",
+      "Name": "Title, game and tags",
+      "Tooltip": "Sets title, game and tags on Twitch, YouTube and Kick",
       "Icon": "imgs/a-streaminfo",
       "PropertyInspectorPath": "pi/streaminfo.html",
       "States": [
@@ -98,7 +98,7 @@
     {
       "UUID": "de.areadox.streambot.soundboard",
       "Name": "Soundboard",
-      "Tooltip": "Spielt einen Eintrag aus dem Soundboard ab",
+      "Tooltip": "Plays an entry from the soundboard",
       "Icon": "imgs/a-soundboard",
       "PropertyInspectorPath": "pi/soundboard.html",
       "States": [
@@ -111,8 +111,8 @@
     },
     {
       "UUID": "de.areadox.streambot.overlay",
-      "Name": "Overlay ein/aus",
-      "Tooltip": "Blendet ein Overlay in „Alle Overlays zusammen“ ein oder aus",
+      "Name": "Overlay on/off",
+      "Tooltip": "Shows or hides an overlay in 'All overlays together'",
       "Icon": "imgs/a-overlay",
       "PropertyInspectorPath": "pi/overlay.html",
       "States": [
@@ -130,8 +130,8 @@
     },
     {
       "UUID": "de.areadox.streambot.overlayaktion",
-      "Name": "Overlay-Aktion",
-      "Tooltip": "Werbung zeigen, Abspann starten/stoppen, Soundboard stoppen",
+      "Name": "Overlay action",
+      "Tooltip": "Show promotion, start/stop end credits, stop soundboard",
       "Icon": "imgs/a-overlayaktion",
       "PropertyInspectorPath": "pi/overlayaktion.html",
       "States": [
@@ -144,8 +144,8 @@
     },
     {
       "UUID": "de.areadox.streambot.roulette",
-      "Name": "Roulette drehen",
-      "Tooltip": "Dreht ein bestimmtes Roulette-Rad",
+      "Name": "Spin roulette",
+      "Tooltip": "Spins a particular roulette wheel",
       "Icon": "imgs/a-roulette",
       "PropertyInspectorPath": "pi/roulette.html",
       "States": [
@@ -158,8 +158,8 @@
     },
     {
       "UUID": "de.areadox.streambot.rouletterad",
-      "Name": "Roulette (Drehregler)",
-      "Tooltip": "Stream Deck +: Rad mit dem Regler auswählen, Drücken dreht es",
+      "Name": "Roulette (dial)",
+      "Tooltip": "Stream Deck +: select a wheel with the dial, press to spin it",
       "Icon": "imgs/a-roulette",
       "PropertyInspectorPath": "pi/rouletterad.html",
       "Controllers": [
@@ -169,9 +169,9 @@
         "layout": "$A1",
         "Icon": "imgs/d-roulette",
         "TriggerDescription": {
-          "Rotate": "Rad auswählen",
-          "Push": "Rad drehen",
-          "Touch": "Rad drehen"
+          "Rotate": "Select wheel",
+          "Push": "Spin wheel",
+          "Touch": "Spin wheel"
         }
       },
       "States": [
@@ -182,8 +182,8 @@
     },
     {
       "UUID": "de.areadox.streambot.modul",
-      "Name": "Overlay-Modul",
-      "Tooltip": "Subathon (Start, Pause, Zeit …), Alerts testen, Shoutout, Werbung, Abspann und mehr",
+      "Name": "Overlay module",
+      "Tooltip": "Subathon (start, pause, time …), test alerts, shoutout, promotion, end credits and more",
       "Icon": "imgs/a-modul",
       "PropertyInspectorPath": "pi/modul.html",
       "States": [
@@ -201,8 +201,8 @@
     },
     {
       "UUID": "de.areadox.streambot.subathondial",
-      "Name": "Subathon (Drehregler)",
-      "Tooltip": "Stream Deck +: Drehen = Zeit dazu/abziehen, Drücken = Start/Pause",
+      "Name": "Subathon (dial)",
+      "Tooltip": "Stream Deck +: turn = add/subtract time, press = start/pause",
       "Icon": "imgs/a-subathon",
       "PropertyInspectorPath": "pi/subathondial.html",
       "Controllers": [
@@ -212,9 +212,9 @@
         "layout": "$A1",
         "Icon": "imgs/d-subathon",
         "TriggerDescription": {
-          "Rotate": "Zeit dazu / abziehen",
-          "Push": "Start / Pause",
-          "Touch": "Start / Pause"
+          "Rotate": "Add / subtract time",
+          "Push": "Start / pause",
+          "Touch": "Start / pause"
         }
       },
       "States": [
@@ -225,8 +225,8 @@
     },
     {
       "UUID": "de.areadox.streambot.soundboarddial",
-      "Name": "Soundboard (Drehregler)",
-      "Tooltip": "Stream Deck +: Drehen = Eintrag wählen, Drücken = abspielen, Antippen = alles stoppen",
+      "Name": "Soundboard (dial)",
+      "Tooltip": "Stream Deck +: turn = select entry, press = play, tap = stop everything",
       "Icon": "imgs/a-soundboard",
       "PropertyInspectorPath": "pi/dial.html",
       "Controllers": [
@@ -236,9 +236,9 @@
         "layout": "$A1",
         "Icon": "imgs/d-soundboard",
         "TriggerDescription": {
-          "Rotate": "Eintrag wählen",
-          "Push": "Abspielen",
-          "Touch": "Alles stoppen"
+          "Rotate": "Select entry",
+          "Push": "Play",
+          "Touch": "Stop everything"
         }
       },
       "States": [
@@ -249,8 +249,8 @@
     },
     {
       "UUID": "de.areadox.streambot.overlaydial",
-      "Name": "Overlays (Drehregler)",
-      "Tooltip": "Stream Deck +: Drehen = Overlay wählen, Drücken = ein/aus",
+      "Name": "Overlays (dial)",
+      "Tooltip": "Stream Deck +: turn = select overlay, press = on/off",
       "Icon": "imgs/a-overlay",
       "PropertyInspectorPath": "pi/dial.html",
       "Controllers": [
@@ -260,9 +260,9 @@
         "layout": "$A1",
         "Icon": "imgs/d-overlay",
         "TriggerDescription": {
-          "Rotate": "Overlay wählen",
-          "Push": "Ein / Aus",
-          "Touch": "Ein / Aus"
+          "Rotate": "Select overlay",
+          "Push": "On / off",
+          "Touch": "On / off"
         }
       },
       "States": [

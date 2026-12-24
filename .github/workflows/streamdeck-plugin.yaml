@@ -28,8 +28,10 @@ jobs:
         working-directory: streamdeck-plugin/de.areadox.streambot.sdPlugin
         run: |
           node --check plugin.js
+          node --check sprache.js
           node --check pi/pi.js
           node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('de.json','utf8'))"
 
       - name: Paket bauen
         working-directory: streamdeck-plugin

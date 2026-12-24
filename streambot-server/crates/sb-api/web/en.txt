@@ -2208,7 +2208,7 @@ Nachrichten-ID => Message ID
 !${inhalt === 1 ? 'Datei' : 'Dateien'} => ${inhalt === 1 ? 'file' : 'files'}
 !/nicht verbunden/.test => /nicht verbunden|not connected/i.test
 !/Schlüssel/.test => /Schlüssel|key/i.test
-!/beim Start/.test => /beim Start|at the start/.test
+!/beim Start/.test => /beim Start|stream starts/.test
 !'de-DE' => 'en-GB'
 !!x.enabled ? 'aus' : ok ? 'verbunden' => !x.enabled ? 'off' : ok ? 'connected'
 !['oben', 'oben'], ['unten', 'unten'], ['links', 'links'], ['rechts', 'rechts'] => ['oben', 'top'], ['unten', 'bottom'], ['links', 'left'], ['rechts', 'right']

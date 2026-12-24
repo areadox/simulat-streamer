@@ -12,6 +12,8 @@ Plugin für das Elgato Stream Deck, das den Simulat-Streamer steuert.
    - Benutzer und Passwort: wie in der Weboberfläche
    - „Speichern und prüfen“ zeigt „Verbunden als …“. Das gilt dann für alle Tasten.
 
+Die Namen der Tasten richten sich nach der Sprache der Stream-Deck-App: Deutsch auf Deutsch, sonst Englisch. Die Texte auf den Tasten und in den Einstellungen ebenso; „Sprache / Language“ unter „Simulat-Streamer“ stellt sie fest auf Deutsch oder Englisch.
+
 ## Tasten
 
 | Taste | Was sie macht |
@@ -34,4 +36,5 @@ Plugin für das Elgato Stream Deck, das den Simulat-Streamer steuert.
 
 - `plugin.js` läuft mit dem Node.js der Stream-Deck-App (SDK 2) und spricht mit dem Server über dessen HTTP-API (`/api/actions`, `/api/ops/...`) mit Basic-Auth.
 - Einstellungsseiten in `pi/`, Symbole in `imgs/`.
+- Sprachen: Im Quelltext stehen die Texte auf Deutsch, die englische Fassung in `sprache.js`. Die Namen der Tasten stehen in `manifest.json` (Englisch) und `de.json` (Deutsch).
 - Gebaut wird das Paket von `.github/workflows/streamdeck-plugin.yaml` (Release `streamdeck-plugin`).

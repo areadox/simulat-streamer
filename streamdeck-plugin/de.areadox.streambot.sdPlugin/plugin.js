@@ -4,6 +4,7 @@
 'use strict';
 
 const WebSocket = require('ws');
+const { EN, istEnglisch } = require('./sprache.js');
 
 // ---------- Start-Parameter der Stream-Deck-App ----------
 const arg = name => {
@@ -13,6 +14,7 @@ const arg = name => {
 const PORT = arg('port');
 const PLUGIN_UUID = arg('pluginUUID');
 const REGISTER = arg('registerEvent');
+const INFO = arg('info');
 
 const A = {
   action: 'de.areadox.streambot.action',
@@ -31,7 +33,10 @@ const A = {
 };
 
 let sd = null;
-let global = { server: '', benutzer: '', passwort: '' };
+let global = { server: '', benutzer: '', passwort: '', sprache: '' };
+const englisch = () => istEnglisch(INFO, global.sprache);
+/** deutscher Text → Text in der eingestellten Sprache (unbekannte Texte bleiben, wie sie sind) */
+const T = text => (englisch() && Object.hasOwn(EN, text) ? EN[text] : text);
 /** sichtbare Tasten: context → { action, settings } */
 const tasten = new Map();
 /** Multistream-Stopp braucht einen zweiten Druck: context → Zeitpunkt des ersten */
@@ -77,8 +82,8 @@ function basis() {
 
 async function server(pfad, body, methode) {
   const b = basis();
-  if (!b) throw new Error('Server-Adresse fehlt (Taste anklicken → Einstellungen)');
-  const headers = { 'Content-Type': 'application/json' };
+  if (!b) throw new Error(T('Server-Adresse fehlt (Taste anklicken → Einstellungen)'));
+  const headers = { 'Content-Type': 'application/json', 'Accept-Language': englisch() ? 'en' : 'de' };
   if (global.benutzer || global.passwort)
     headers.Authorization = 'Basic ' + Buffer.from(`${global.benutzer}:${global.passwort}`).toString('base64');
   const steuerung = new AbortController();
@@ -93,7 +98,7 @@ async function server(pfad, body, methode) {
     const text = await r.text();
     let daten = null;
     try { daten = text ? JSON.parse(text) : null; } catch { daten = text; }
-    if (r.status === 401) throw new Error('Benutzer oder Passwort falsch');
+    if (r.status === 401) throw new Error(T('Benutzer oder Passwort falsch'));
     if (!r.ok) throw new Error((daten && (daten.error || daten.message)) || `HTTP ${r.status}`);
     return daten;
   } finally {
@@ -123,22 +128,22 @@ function tasteZeigen(context) {
   if (t.action === A.action) {
     titel(context, t.settings.titel || kurz(t.settings.actionName, 18) || '');
   } else if (t.action === A.multistream) {
-    if (stoppBestaetigen.has(context)) return titel(context, 'nochmal\ndrücken');
+    if (stoppBestaetigen.has(context)) return titel(context, T('nochmal\ndrücken'));
     if (!st) return titel(context, 'Multistream');
-    if (st.fehlerText) { zustand(context, 0); return titel(context, 'kein Server'); }
+    if (st.fehlerText) { zustand(context, 0); return titel(context, T('kein Server')); }
     const live = st.eingang === 'live';
     zustand(context, live ? 1 : 0);
-    titel(context, live ? 'LIVE\n' + dauer(st.seit) : st.eingang === 'test' ? 'Test läuft' : 'Start');
+    titel(context, live ? 'LIVE\n' + dauer(st.seit) : st.eingang === 'test' ? T('Test läuft') : 'Start');
   } else if (t.action === A.test) {
     const an = st && st.eingang === 'test';
     zustand(context, an ? 1 : 0);
-    titel(context, an ? 'Test\nbeenden' : 'Test');
+    titel(context, an ? T('Test\nbeenden') : 'Test');
   } else if (t.action === A.streaminfo) {
-    titel(context, t.settings.beschriftung || kurz(t.settings.spiel || t.settings.titel, 20) || 'Titel');
+    titel(context, t.settings.beschriftung || kurz(t.settings.spiel || t.settings.titel, 20) || T('Titel'));
   } else if (t.action === A.soundboard) {
-    titel(context, t.settings.titel || kurz(t.settings.eintragName, 18) || 'Sound');
+    titel(context, t.settings.titel || kurz(T(t.settings.eintragName), 18) || 'Sound');
   } else if (t.action === A.overlayaktion) {
-    titel(context, t.settings.titel || kurz(t.settings.aktionName, 18) || 'Overlay');
+    titel(context, t.settings.titel || kurz(T(t.settings.aktionName), 18) || 'Overlay');
   } else if (t.action === A.roulette) {
     titel(context, t.settings.titel || kurz(t.settings.radName, 18) || 'Roulette');
   } else if (DIALS[t.action]) {
@@ -146,8 +151,8 @@ function tasteZeigen(context) {
   } else if (t.action === A.subathondial) {
     subathonDialZeigen(context, t);
   } else if (t.action === A.modul) {
-    if (stoppBestaetigen.has(context)) return titel(context, 'nochmal\ndrücken');
-    const name = t.settings.titel || kurz(t.settings.aktionName, 18) || 'Modul';
+    if (stoppBestaetigen.has(context)) return titel(context, T('nochmal\ndrücken'));
+    const name = t.settings.titel || kurz(T(t.settings.aktionName), 18) || T('Modul');
     if (t.settings.modul === 'subathon' && ['umschalten', 'start', 'pause'].includes(t.settings.aktion)) {
       const z = subathonText();
       zustand(context, subathon && subathon.status === 'running' ? 1 : 0);
@@ -155,11 +160,16 @@ function tasteZeigen(context) {
     }
     titel(context, name);
   } else if (t.action === A.overlay) {
-    const name = t.settings.titel || kurz(t.settings.pfadName, 14) || 'Overlay';
+    const name = t.settings.titel || kurz(T(t.settings.pfadName), 14) || 'Overlay';
     const e = ebenen && ebenen.find(x => x.pfad === t.settings.pfad);
     zustand(context, e && e.an ? 1 : 0);
-    titel(context, !t.settings.pfad ? name : !ebenen ? name : !e ? name + '\nfehlt' : name + '\n' + (e.an ? 'AN' : 'AUS'));
+    titel(context, !t.settings.pfad ? name : !ebenen ? name : !e ? name + '\n' + T('fehlt') : name + '\n' + T(e.an ? 'AN' : 'AUS'));
   }
+}
+
+/** alle sichtbaren Tasten neu beschriften (z. B. nach dem Wechsel der Sprache) */
+function allesZeigen() {
+  for (const c of tasten.keys()) tasteZeigen(c);
 }
 
 async function statusHolen() {
@@ -187,20 +197,20 @@ setInterval(ebenenHolen, 2000);
 const DIALS = {
   [A.rouletterad]: {
     titel: 'Roulette', op: 'roulette.raeder', id: 'id', idFeld: 'radId', nameFeld: 'radName', alle: 15000, leer: 'kein Rad',
-    druecken: async r => { const e = await op('roulette.drehen', { rad: r.id }); return 'dreht: ' + kurz((e && e.name) || r.name, 10); },
+    druecken: async r => { const e = await op('roulette.drehen', { rad: r.id }); return T('dreht: ') + kurz((e && e.name) || r.name, 10); },
   },
   [A.soundboarddial]: {
     titel: 'Soundboard', op: 'soundboard.liste', id: 'id', idFeld: 'eintrag', nameFeld: 'eintragName', alle: 15000, leer: 'kein Eintrag',
     druecken: async r => { await op('soundboard.abspielen', { eintrag: r.id }); return '▶ ' + kurz(r.name, 12); },
-    tippen: async () => { await op('module.aktion', { modul: 'soundboard', aktion: 'stop' }); return '■ gestoppt'; },
+    tippen: async () => { await op('module.aktion', { modul: 'soundboard', aktion: 'stop' }); return T('■ gestoppt'); },
   },
   [A.overlaydial]: {
     titel: 'Overlay', op: 'overlays.ebenen', id: 'pfad', idFeld: 'pfad', nameFeld: 'pfadName', alle: 2000, leer: 'keine Overlays',
-    wert: r => kurz(r.name, 11) + (r.an ? ' · AN' : ' · AUS'),
+    wert: r => kurz(T(r.name), 11) + ' · ' + T(r.an ? 'AN' : 'AUS'),
     druecken: async r => {
       const e = await op('overlays.schalten', { pfad: r.pfad });
       r.an = !!(e && e.an);
-      return kurz(r.name, 10) + (r.an ? ' AN' : ' AUS');
+      return kurz(T(r.name), 10) + ' ' + T(r.an ? 'AN' : 'AUS');
     },
   },
 };
@@ -216,8 +226,8 @@ function listeZeigen(context, t) {
   const d = DIALS[t.action], l = listen[t.action];
   const m = meldung.get(context);
   if (m && m.bis > Date.now()) return anzeige(context, { title: d.titel, value: m.text });
-  if (!l) return anzeige(context, { title: d.titel, value: kurz(t.settings[d.nameFeld], 16) || '…' });
-  if (!l.length) return anzeige(context, { title: d.titel, value: d.leer });
+  if (!l) return anzeige(context, { title: d.titel, value: kurz(T(t.settings[d.nameFeld]), 16) || '…' });
+  if (!l.length) return anzeige(context, { title: d.titel, value: T(d.leer) });
   const i = listenIndex(t.action, t.settings), r = l[i];
   anzeige(context, { title: `${d.titel} ${i + 1}/${l.length}`, value: d.wert ? d.wert(r) : kurz(r.name, 16) });
 }
@@ -251,7 +261,7 @@ async function listeAusloesen(context, getippt) {
     if (!listen[t.action]) await listeHolen(t.action);
     const l = listen[t.action];
     const r = l && l[listenIndex(t.action, t.settings)];
-    if (!r && !(getippt && d.tippen)) throw new Error(d.leer);
+    if (!r && !(getippt && d.tippen)) throw new Error(T(d.leer));
     const text = await (getippt && d.tippen ? d.tippen(r) : d.druecken(r));
     meldung.set(context, { bis: Date.now() + 2500, text });
     tasteZeigen(context);
@@ -284,7 +294,7 @@ function zeitText(ms) {
 }
 function subathonText() {
   if (!subathon) return '';
-  if (!subathon.bekannt) return 'kein Timer';
+  if (!subathon.bekannt) return T('kein Timer');
   const rest = subathon.status === 'running' ? subathon.restMs - (Date.now() - subathon.geholt) : subathon.restMs;
   const zeichen = { running: '▶ ', paused: '❚❚ ', ended: '✓ ', idle: '' }[subathon.status] || '';
   return zeichen + zeitText(rest);
@@ -346,7 +356,7 @@ async function subathonUmschalten(context) {
 async function gedrueckt(context, action, settings) {
   try {
     if (action === A.action) {
-      if (!settings.actionId) throw new Error('Keine Action gewählt');
+      if (!settings.actionId) throw new Error(T('Keine Action gewählt'));
       await server('/api/actions/' + encodeURIComponent(settings.actionId) + '/run', { args: { __source: 'StreamDeck' }, wait: false });
       ok(context);
     } else if (action === A.multistream) {
@@ -368,7 +378,7 @@ async function gedrueckt(context, action, settings) {
     } else if (action === A.test) {
       const st = await op('multistream.status');
       if (st.eingang === 'test') await op('multistream.stop');
-      else if (st.eingang === 'live') throw new Error('Multistream läuft schon richtig');
+      else if (st.eingang === 'live') throw new Error(T('Multistream läuft schon richtig'));
       else await op('multistream.start', { test: true });
       ok(context);
     } else if (action === A.streaminfo) {
@@ -383,19 +393,19 @@ async function gedrueckt(context, action, settings) {
         plattformen,
       };
       const r = await op('streaminfo.setzen', neu);
-      const fehler = Object.entries(r || {}).filter(([, v]) => !String(v).startsWith('ok') && !/beim Start/.test(String(v)));
+      const fehler = Object.entries(r || {}).filter(([, v]) => !String(v).startsWith('ok') && !/beim Start|stream starts/.test(String(v)));
       if (fehler.length) { log('Streaminfo: ' + JSON.stringify(r)); alarm(context); } else ok(context);
     } else if (action === A.soundboard) {
-      if (!settings.eintrag) throw new Error('Kein Soundboard-Eintrag gewählt');
+      if (!settings.eintrag) throw new Error(T('Kein Soundboard-Eintrag gewählt'));
       if (settings.eintrag === '__zufall') await op('module.aktion', { modul: 'soundboard', aktion: 'zufall' });
       else await op('soundboard.abspielen', { eintrag: settings.eintrag });
       ok(context);
     } else if (action === A.overlayaktion) {
-      if (!settings.aktion) throw new Error('Keine Overlay-Aktion gewählt');
+      if (!settings.aktion) throw new Error(T('Keine Overlay-Aktion gewählt'));
       await op('overlays.aktion', { aktion: settings.aktion });
       ok(context);
     } else if (action === A.modul) {
-      if (!settings.modul || !settings.aktion) throw new Error('Kein Modul oder keine Aktion gewählt');
+      if (!settings.modul || !settings.aktion) throw new Error(T('Kein Modul oder keine Aktion gewählt'));
       // Zurücksetzen braucht einen zweiten Druck innerhalb von 3 Sekunden
       if (settings.aktion === 'reset' && !stoppBestaetigen.has(context)) {
         stoppBestaetigen.set(context, Date.now());
@@ -411,7 +421,7 @@ async function gedrueckt(context, action, settings) {
       await op('roulette.drehen', { rad: settings.rad || '' });
       ok(context);
     } else if (action === A.overlay) {
-      if (!settings.pfad) throw new Error('Kein Overlay gewählt');
+      if (!settings.pfad) throw new Error(T('Kein Overlay gewählt'));
       const modus = settings.modus || 'umschalten';
       await op('overlays.schalten', { pfad: settings.pfad, an: modus === 'an' ? true : modus === 'aus' ? false : undefined });
       await ebenenHolen();
@@ -431,15 +441,16 @@ async function anPi(action, context, payload) {
 async function vonPi(action, context, p) {
   if (p.art === 'global') {
     // passwort null = unverändert lassen (die Seite kennt das gespeicherte Passwort nicht)
-    global = { server: p.server || '', benutzer: p.benutzer || '', passwort: p.passwort == null ? global.passwort : p.passwort };
+    global = { server: p.server || '', benutzer: p.benutzer || '', passwort: p.passwort == null ? global.passwort : p.passwort, sprache: p.sprache || '' };
     senden('setGlobalSettings', { context: PLUGIN_UUID, payload: global });
     letzterStatus = null;
     statusHolen();
+    allesZeigen();
   }
   if (p.art === 'global' || p.art === 'pruefen') {
     try {
       const me = await server('/api/me');
-      anPi(action, context, { art: 'verbindung', ok: true, text: 'Verbunden' + (me && me.name ? ' als ' + me.name : '') });
+      anPi(action, context, { art: 'verbindung', ok: true, text: T('Verbunden') + (me && me.name ? T(' als ') + me.name : '') });
     } catch (e) {
       anPi(action, context, { art: 'verbindung', ok: false, text: e.message });
     }
@@ -473,7 +484,7 @@ async function vonPi(action, context, p) {
     }
   }
   if (p.art === 'globalHolen') {
-    anPi(action, context, { art: 'global', server: global.server, benutzer: global.benutzer, passwortGesetzt: !!global.passwort });
+    anPi(action, context, { art: 'global', server: global.server, benutzer: global.benutzer, passwortGesetzt: !!global.passwort, sprache: global.sprache || '' });
   }
 }
 
@@ -491,8 +502,9 @@ function verbinden() {
     const settings = (payload && payload.settings) || {};
     switch (event) {
       case 'didReceiveGlobalSettings':
-        global = Object.assign({ server: '', benutzer: '', passwort: '' }, payload && payload.settings);
+        global = Object.assign({ server: '', benutzer: '', passwort: '', sprache: '' }, payload && payload.settings);
         statusHolen();
+        allesZeigen();
         break;
       case 'willAppear':
         vergessen(context);
@@ -542,4 +554,4 @@ function verbinden() {
 }
 
 if (require.main === module) verbinden();
-module.exports = { basis, dauer, dauerMs, zeitText, kurz, setGlobal: g => { global = g; }, server, op };
+module.exports = { basis, dauer, dauerMs, zeitText, kurz, T, setGlobal: g => { global = g; }, server, op };

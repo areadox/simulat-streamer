@@ -1,0 +1,84 @@
+{
+  "Name": "Simulat-Streamer",
+  "Description": "Steuert den Simulat-Streamer: Actions, Multistream, Titel/Spiel/Tags, Soundboard, Overlays, Subathon und Roulette – mit Tasten und Drehreglern.",
+  "de.areadox.streambot.action": {
+    "Name": "Action ausführen",
+    "Tooltip": "Führt eine Action im Simulat-Streamer aus"
+  },
+  "de.areadox.streambot.multistream": {
+    "Name": "Multistream starten/stoppen",
+    "Tooltip": "Startet den Multistream; zum Stoppen zweimal drücken"
+  },
+  "de.areadox.streambot.test": {
+    "Name": "Multistream-Test",
+    "Tooltip": "Schickt Bild und Ton nur bis zum Server, nicht an die Plattformen"
+  },
+  "de.areadox.streambot.streaminfo": {
+    "Name": "Titel, Spiel und Tags",
+    "Tooltip": "Setzt Titel, Spiel und Tags auf Twitch, YouTube und Kick"
+  },
+  "de.areadox.streambot.soundboard": {
+    "Name": "Soundboard",
+    "Tooltip": "Spielt einen Eintrag aus dem Soundboard ab"
+  },
+  "de.areadox.streambot.overlay": {
+    "Name": "Overlay ein/aus",
+    "Tooltip": "Blendet ein Overlay in „Alle Overlays zusammen“ ein oder aus"
+  },
+  "de.areadox.streambot.overlayaktion": {
+    "Name": "Overlay-Aktion",
+    "Tooltip": "Werbung zeigen, Abspann starten/stoppen, Soundboard stoppen"
+  },
+  "de.areadox.streambot.roulette": {
+    "Name": "Roulette drehen",
+    "Tooltip": "Dreht ein bestimmtes Roulette-Rad"
+  },
+  "de.areadox.streambot.rouletterad": {
+    "Name": "Roulette (Drehregler)",
+    "Tooltip": "Stream Deck +: Rad mit dem Regler auswählen, Drücken dreht es",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Rad auswählen",
+        "Push": "Rad drehen",
+        "Touch": "Rad drehen"
+      }
+    }
+  },
+  "de.areadox.streambot.modul": {
+    "Name": "Overlay-Modul",
+    "Tooltip": "Subathon (Start, Pause, Zeit …), Alerts testen, Shoutout, Werbung, Abspann und mehr"
+  },
+  "de.areadox.streambot.subathondial": {
+    "Name": "Subathon (Drehregler)",
+    "Tooltip": "Stream Deck +: Drehen = Zeit dazu/abziehen, Drücken = Start/Pause",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Zeit dazu / abziehen",
+        "Push": "Start / Pause",
+        "Touch": "Start / Pause"
+      }
+    }
+  },
+  "de.areadox.streambot.soundboarddial": {
+    "Name": "Soundboard (Drehregler)",
+    "Tooltip": "Stream Deck +: Drehen = Eintrag wählen, Drücken = abspielen, Antippen = alles stoppen",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Eintrag wählen",
+        "Push": "Abspielen",
+        "Touch": "Alles stoppen"
+      }
+    }
+  },
+  "de.areadox.streambot.overlaydial": {
+    "Name": "Overlays (Drehregler)",
+    "Tooltip": "Stream Deck +: Drehen = Overlay wählen, Drücken = ein/aus",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Overlay wählen",
+        "Push": "Ein / Aus",
+        "Touch": "Ein / Aus"
+      }
+    }
+  }
+}
