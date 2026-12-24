@@ -338,6 +338,19 @@ const Wiki = (() => {
       <p>Einzelne Zähler als eigene Browserquelle: an die Adresse ${c('&nur=subs')} anhängen (mehrere mit Komma, z. B. ${c('&nur=zuschauer,follower')}).</p>
       ${tipp('Test-Ereignisse zählen mit. Danach in den Einstellungen auf <b>Zähler seit Streamstart auf 0</b> klicken.')}` },
 
+    { id: 'eve', gruppe: 'Overlays & Sounds', titel: 'EVE Online', text: `
+      <p>Porträts, Logos, Schiffe und Gegenstände aus EVE Online für deine Overlays. Ein Schlüssel oder eine Anmeldung ist nicht nötig.</p>
+      <h3>Bilder übernehmen</h3>
+      <ul>
+        <li><b>Soundboard</b>: im Eintrag auf <b>🚀 EVE-Bilder suchen</b>.</li>
+        <li><b>Roulette</b>: in den Einstellungen beim Feld auf <b>🚀</b>.</li>
+        <li><b>Alerts</b>: im Baukasten bei einer Bild-Ebene auf <b>EVE-Bilder suchen</b>.</li>
+      </ul>
+      <p>Spieler, Corporations und Allianzen brauchen den genauen, vollständigen Namen. Bei Schiffen und Gegenständen reicht ein Teil des englischen Namens. Die Namensliste dafür lädt der Server bei der ersten Suche einmalig herunter.</p>
+      <h3>Charakter-Anzeige</h3>
+      <p>Im Tab <i>Overlays</i> bei <i>EVE-Charakter</i> auf <b>Installieren</b>, dann unter <b>Einstellungen</b> einen oder mehrere Charaktere eintragen. Corporation, Allianz und Sicherheitsstatus bleiben von selbst aktuell. Das Schiff wählst du von Hand.</p>
+      ${tipp('EVE Online und alle Bilder daraus gehören CCP hf. CCP erlaubt die Nutzung nicht-kommerziell, freiwillige Spenden sind in Ordnung.')}` },
+
     { id: 'maskottchen', gruppe: 'Overlays & Sounds', titel: 'Maskottchen', text: `
       <p>Brummbyte, ein schwebender Roboterbär, fliegt bei Follows, Abos, Bits, Spenden und Raids durchs Bild, reagiert darauf und sagt den Namen in einer Sprechblase.</p>
       <ol>

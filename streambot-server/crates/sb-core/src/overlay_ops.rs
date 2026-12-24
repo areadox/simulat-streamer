@@ -58,6 +58,7 @@ pub fn ebenen_name(pfad: &str) -> String {
         ("zaehler-overlay", _) => "Zähler".into(),
         ("chat-overlay", _) => "Chat".into(),
         ("maskottchen-overlay", _) => "Maskottchen".into(),
+        ("eve-overlay", _) => "EVE-Charakter".into(),
         _ => pfad.to_string(),
     }
 }

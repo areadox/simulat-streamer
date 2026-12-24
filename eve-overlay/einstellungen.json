@@ -1,0 +1,12 @@
+{
+  "charaktere": [],
+  "darstellung": "untereinander",
+  "position": "unten-links",
+  "groesse": 100,
+  "farbe": "#00e5ff",
+  "wechsel": 10,
+  "corp": true,
+  "allianz": true,
+  "sicherheit": true,
+  "schiff": true
+}

@@ -946,6 +946,7 @@ function bindeBaukasten(a) {
       case 'effekt': return `<label class="f">${l}<select id="${id}">${opt(Baukasten.EFFEKTE, v)}</select></label>`;
       case 'datei': return `<div class="f breit">${l}<span class="reihe"><span class="s" id="${id}_n">${v ? esc(v) : 'keine'}</span>
         <button class="klein" id="${id}_w" ${backend ? '' : 'disabled title="Zuerst mit dem Server verbinden"'}>Datei wählen</button>
+        <button class="klein" id="${id}_eve" ${backend ? '' : 'disabled title="Zuerst mit dem Server verbinden"'}>EVE-Bilder suchen</button>
         ${v ? `<button class="klein pink" id="${id}_x">Entfernen</button>` : ''}<input type="file" id="${id}" accept="image/png,image/gif,image/webp,image/jpeg" hidden></span></div>`;
       default: return `<label class="f">${l}<input type="${t}" id="${id}" value="${esc(v ?? '')}"></label>`;
     }
@@ -962,6 +963,7 @@ function bindeBaukasten(a) {
       if (t === 'datei') {
         $('bk_' + k + '_w').onclick = () => el.click();
         el.onchange = () => el.files[0] && hochladen(e, el.files[0]);
+        $('bk_' + k + '_eve').onclick = () => eveBild(e);
         if ($('bk_' + k + '_x')) $('bk_' + k + '_x').onclick = () => entfernen(e);
         continue;
       }
@@ -978,6 +980,20 @@ function bindeBaukasten(a) {
     }
     $('bkKopie').onclick = () => { const n = Object.assign(structuredClone(e), { id: Baukasten.neueId(), x: e.x + 30, y: e.y + 30 }); if (n.datei) delete n.datei; d.ebenen.push(n); bkSel = n.id; geaendert(); eigenschaften(); };
     $('bkWeg').onclick = () => loeschen(e);
+  }
+  // Die Suche gehört zur Weboberfläche des Servers und wird erst beim ersten Klick geladen
+  async function eveBild(e) {
+    try {
+      if (!window.eveSuche) await new Promise((ok, err) => {
+        const s = document.createElement('script');
+        s.src = '/eve.js';
+        s.onload = () => window.eveSuche ? ok() : err();
+        s.onerror = err;
+        document.head.appendChild(s);
+      });
+    } catch { return toast('Die EVE-Suche geht nur, wenn du diese Seite aus der Weboberfläche öffnest', true); }
+    const r = await window.eveSuche('');
+    if (r) hochladen(e, r.datei);
   }
   async function hochladen(e, file) {
     if (!backend) return toast('Zuerst mit dem Server verbinden', true);

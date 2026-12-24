@@ -847,7 +847,7 @@ function sbdBearbeiten(alt) {
       <label>Name <input data-f="name" value="${esc(e.name)}" placeholder="z. B. Airhorn"></label>
       <div class="sbd-dateien">
         <div class="sbd-drop" data-art="sound"><b>Sound</b><span data-anzeige="sound"></span><small>MP3, WAV oder OGG hierher ziehen oder klicken</small><button class="klein" data-suche="sound">🔍 Freie Sounds suchen</button><input type="file" accept="audio/*" hidden></div>
-        <div class="sbd-drop" data-art="bild"><b>Bild / GIF / Video</b><span data-anzeige="bild"></span><small>PNG, GIF, WEBP, MP4 oder WEBM</small><button class="klein" data-suche="bild">🔍 GIFs suchen</button><input type="file" accept="image/*,video/mp4,video/webm" hidden></div>
+        <div class="sbd-drop" data-art="bild"><b>Bild / GIF / Video</b><span data-anzeige="bild"></span><small>PNG, GIF, WEBP, MP4 oder WEBM</small><button class="klein" data-suche="bild">🔍 GIFs suchen</button><button class="klein" data-eve>🚀 EVE-Bilder suchen</button><input type="file" accept="image/*,video/mp4,video/webm" hidden></div>
       </div>
       <label>Text unter dem Bild (optional, %user% = wer es ausgelöst hat) <input data-f="text" value="${esc(e.text)}" placeholder="%user% drückt auf die Hupe!"></label>
       <div class="sbd-zeile">
@@ -913,6 +913,14 @@ function sbdBearbeiten(alt) {
       e[art] = r.pfad;
       if (!f('name').value.trim() && r.name) f('name').value = String(r.name).replace(/\.[^.]+$/, '');
       zeigeDatei(art);
+    });
+    const eve = z.querySelector('[data-eve]');
+    if (eve) eve.onclick = versuch(async ev => {
+      ev.stopPropagation();
+      const r = await eveSuche(f('name').value.trim());
+      if (!r) return;
+      await hoch(r.datei);
+      if (!f('name').value.trim()) f('name').value = r.name;
     });
     inp.onchange = () => hoch(inp.files[0]);
     z.ondragover = ev => { ev.preventDefault(); z.classList.add('drueber'); };
@@ -1670,6 +1678,7 @@ const EINSTELLUNGEN = {
   'zaehler-overlay': zaehlerEinstellungen,
   'chat-overlay': chatEinstellungen,
   'maskottchen-overlay': maskottchenEinstellungen,
+  'eve-overlay': eveEinstellungen,
 };
 const EINST_TEXT = { 'subathon-overlay': '⏱ Steuerung', 'soundboard-overlay': '🔊 Einträge' };
 
@@ -2185,6 +2194,79 @@ async function maskottchenEinstellungen() {
   dlg.showModal();
 }
 
+// EVE-Charakter: welche Charaktere mit welchem Schiff gezeigt werden (eve-overlay/einstellungen.json).
+// Gespeichert werden Name, Corporation und Allianz gleich mit, damit das Overlay sofort etwas zeigt.
+async function eveEinstellungen() {
+  const ORDNER = 'eve-overlay/', EINST = ORDNER + 'einstellungen.json';
+  let einst = { charaktere: [], darstellung: 'untereinander', position: 'unten-links', groesse: 100, farbe: '#00e5ff', wechsel: 10, corp: true, allianz: true, sicherheit: true, schiff: true };
+  try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
+  const liste = Array.isArray(einst.charaktere) ? einst.charaktere : [];
+  const HAKEN = { corp: 'Corporation', allianz: 'Allianz', sicherheit: 'Sicherheitsstatus', schiff: 'Schiff' };
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  dlg.innerHTML = `<h2>EVE-Charakter</h2>
+    <p class="hinweis">Zeigt deinen Charakter mit Porträt, Corporation und Allianz. Mehrere gehen auch, z. B. alle, die gerade mitfliegen. Das Schiff wählst du selbst, es wechselt nicht automatisch mit dem Spiel.</p>
+    <form id="ev-form" class="vip-form">
+      <div class="so-tabelle vip-voll"><table class="tabelle"><thead><tr><th>Charakter</th><th>Schiff</th><th>Eigene Zeile (optional)</th><th></th></tr></thead><tbody id="ev-liste"></tbody></table></div>
+      <div class="vip-voll"><button type="button" id="ev-neu">+ Charakter</button></div>
+      <label>Darstellung<select name="darstellung"><option value="untereinander">Untereinander</option><option value="nebeneinander">Nebeneinander</option><option value="wechsel">Einer nach dem anderen</option></select></label>
+      <label data-nur-wechsel>Wechsel alle (Sek.)<input name="wechsel" type="number" min="2" max="600"></label>
+      <label>Position<select name="position">${[['oben', 'Oben'], ['mitte', 'Mitte'], ['unten', 'Unten']].map(([v, n]) => [['links', 'links'], ['mitte', 'mittig'], ['rechts', 'rechts']].map(([w, m]) => `<option value="${v}-${w}">${n} ${m}</option>`).join('')).join('')}</select></label>
+      <label>Größe %<input name="groesse" type="number" min="40" max="300" step="5"></label>
+      <label>Farbe<input name="farbe" type="color"></label>
+      <h3 class="vip-voll">Was wird gezeigt?</h3>
+      ${Object.entries(HAKEN).map(([k, n]) => `<label class="check"><input name="${k}" type="checkbox"> ${n}</label>`).join('')}
+      <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button><button type="button" id="ev-vorschau">Speichern und Vorschau</button></div>
+    </form>
+    <div class="knoepfe"><button type="button" id="ev-zu">Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  const q = sel => dlg.querySelector(sel), f = q('#ev-form').elements;
+  for (const k of ['darstellung', 'wechsel', 'position', 'groesse', 'farbe']) f[k].value = einst[k];
+  for (const k in HAKEN) f[k].checked = einst[k] !== false;
+  const form = () => { q('[data-nur-wechsel]').hidden = f.darstellung.value !== 'wechsel'; };
+  f.darstellung.onchange = form; form();
+
+  const zeichnen = () => {
+    q('#ev-liste').innerHTML = liste.map((c, i) => `<tr>
+      <td><b>${esc(c.name)}</b><br><span class="hinweis">${esc([c.corp, c.allianz].filter(Boolean).map(x => x.name).join(' · '))}</span></td>
+      <td><button type="button" class="klein" data-schiff="${i}">${c.schiff ? esc(c.schiff.name) : 'Schiff wählen'}</button>${c.schiff ? ` <button type="button" class="klein gefahr" data-schiff-weg="${i}" title="Schiff entfernen" aria-label="Schiff entfernen">✕</button>` : ''}</td>
+      <td><input data-text="${i}" value="${esc(c.text || '')}" maxlength="60" placeholder="z. B. Pilot im Wurmloch" aria-label="Eigene Zeile (optional)"></td>
+      <td class="so-aktionen"><button type="button" class="klein" data-hoch="${i}" ${i ? '' : 'disabled'} aria-label="nach oben" title="nach oben">↑</button> <button type="button" class="klein gefahr" data-weg="${i}">Entfernen</button></td></tr>`).join('')
+      || '<tr><td colspan="4" class="hinweis">Noch kein Charakter eingetragen.</td></tr>';
+    const je = (attr, fn) => q('#ev-liste').querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = versuch(() => fn(Number(b.getAttribute('data-' + attr)))));
+    je('schiff', async i => {
+      const r = await eveSuche('', { nur: 'types', ohneDatei: true });
+      if (r) { liste[i].schiff = { id: r.id, name: r.name, bild: r.bild }; zeichnen(); }
+    });
+    je('schiff-weg', i => { delete liste[i].schiff; zeichnen(); });
+    je('hoch', i => { liste.splice(i - 1, 0, liste.splice(i, 1)[0]); zeichnen(); });
+    je('weg', i => { liste.splice(i, 1); zeichnen(); });
+    q('#ev-liste').querySelectorAll('[data-text]').forEach(t => t.oninput = () => { liste[t.dataset.text].text = t.value; });
+  };
+  q('#ev-neu').onclick = versuch(async () => {
+    const r = await eveSuche('', { nur: 'characters', ohneDatei: true });
+    if (!r) return;
+    if (liste.some(c => c.id === r.id)) throw new Error(`${r.name} steht schon in der Liste`);
+    liste.push(await op('eve.charakter', { id: r.id }));
+    zeichnen();
+  });
+  const speichern = async () => {
+    const grenze = (n, min, max, std) => Math.min(max, Math.max(min, Number(n) || std));
+    const neu = { charaktere: liste.map(c => Object.assign({}, c, { text: (c.text || '').trim() })), darstellung: f.darstellung.value, position: f.position.value,
+      groesse: grenze(f.groesse.value, 40, 300, 100), farbe: f.farbe.value, wechsel: grenze(f.wechsel.value, 2, 600, 10) };
+    for (const k in HAKEN) neu[k] = f[k].checked;
+    await jsonSchreiben(EINST, neu);
+    toast('EVE-Charakter gespeichert, OBS übernimmt es nach ein paar Sekunden');
+  };
+  q('#ev-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); });
+  q('#ev-vorschau').onclick = versuch(async () => { await speichern(); overlayVorschau(ORDNER + 'eve.html', 'EVE-Charakter'); });
+  q('#ev-zu').onclick = () => dlg.close();
+  zeichnen();
+  dlg.showModal();
+}
+
 // Roulette: Räder mit Feldern, Zeiten, Auslösern (roulette-overlay/einstellungen.json).
 // Dazu gehören der Befehl „Roulette“ (ein Auslöser pro Rad) und je Rad ein Timer „Roulette: <Name>“.
 async function rouletteEinstellungen() {
@@ -2300,7 +2382,7 @@ async function rouletteEinstellungen() {
     const wahl = (wert, text, x) => `<option value="${esc(wert)}" ${wert === x.action ? 'selected' : ''}>${esc(text)}</option>`;
     q('#rl-felder').innerHTML = rad.felder.map((x, i) => `<tr data-i="${i}">
       <td><input data-k="text" value="${esc(x.text)}" placeholder="z. B. 10 Liegestütze" maxlength="60" aria-label="Text"></td>
-      <td><div class="rl-bild"><button type="button" data-bild="${i}" title="${bildUrl(x) ? 'Bild ändern' : 'Bild wählen'}" aria-label="${bildUrl(x) ? 'Bild ändern' : 'Bild wählen'}">${bildUrl(x) ? `<img src="${esc(bildUrl(x))}" alt="">` : '+'}</button>${bildUrl(x) ? `<button type="button" class="gefahr klein" data-bild-weg="${i}" title="Bild entfernen" aria-label="Bild entfernen">✕</button>` : ''}</div></td>
+      <td><div class="rl-bild"><button type="button" data-bild="${i}" title="${bildUrl(x) ? 'Bild ändern' : 'Bild wählen'}" aria-label="${bildUrl(x) ? 'Bild ändern' : 'Bild wählen'}">${bildUrl(x) ? `<img src="${esc(bildUrl(x))}" alt="">` : '+'}</button>${bildUrl(x) ? `<button type="button" class="gefahr klein" data-bild-weg="${i}" title="Bild entfernen" aria-label="Bild entfernen">✕</button>` : ''}<button type="button" class="klein" data-bild-eve="${i}" title="EVE-Bilder suchen" aria-label="EVE-Bilder suchen">🚀</button></div></td>
       <td><input data-k="farbe" type="color" value="${esc(x.farbe || FARBEN[i % FARBEN.length])}" aria-label="Farbe"></td>
       <td><input data-k="gewicht" type="number" min="0.1" max="100" step="any" value="${esc(x.gewicht)}" aria-label="Größe"></td>
       <td><input data-k="anzahl" type="number" min="1" max="20" step="1" value="${esc(x.anzahl)}" aria-label="Anzahl"></td>
@@ -2316,6 +2398,14 @@ async function rouletteEinstellungen() {
       chancen();
     });
     q('#rl-felder').querySelectorAll('[data-bild]').forEach(b => b.onclick = () => { bildFeld = rad.felder[b.dataset.bild]; q('#rl-datei').value = ''; q('#rl-datei').click(); });
+    q('#rl-felder').querySelectorAll('[data-bild-eve]').forEach(b => b.onclick = versuch(async () => {
+      const x = rad.felder[b.dataset.bildEve];
+      const r = await eveSuche(x.text.trim());
+      if (!r) return;
+      x.datei = r.datei;
+      if (!x.text.trim()) x.text = r.name.slice(0, 60);
+      zeichneFelder();
+    }));
     q('#rl-felder').querySelectorAll('[data-bild-weg]').forEach(b => b.onclick = () => { const x = rad.felder[b.dataset.bildWeg]; x.bild = ''; delete x.datei; zeichneFelder(); });
     q('#rl-felder').querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { rad.felder.splice(Number(b.dataset.weg), 1); zeichneFelder(); });
     chancen();
@@ -2492,6 +2582,7 @@ const OV_INFO = {
   'shoutout-overlay': { symbol: '📣', name: 'Shoutout', kurz: 'Karte mit Profilbild und Spiel bei einem Shoutout' },
   'vip-overlay': { symbol: '👑', name: 'VIP-Begrüßung', kurz: 'Goldene Karte bei der ersten Nachricht eines VIPs' },
   'maskottchen-overlay': { symbol: '🐻', name: 'Maskottchen', kurz: 'Brummbyte fliegt durchs Bild und reagiert auf Ereignisse' },
+  'eve-overlay': { symbol: '🚀', name: 'EVE-Charakter', kurz: 'Porträt, Corporation, Allianz und Schiff aus EVE Online' },
   'soundboard-overlay': { symbol: '🎛️', name: 'Soundboard', kurz: 'Sounds mit Bild, GIF oder Video auf Knopfdruck' },
   'sound-overlay': { symbol: '🔊', name: 'Sounds', kurz: 'Spielt Sounds aus deinen Actions ab, ohne Bild' },
   'roulette-overlay': { symbol: '🎡', name: 'Roulette', kurz: 'Glücksrad mit eigenen Feldern' },
