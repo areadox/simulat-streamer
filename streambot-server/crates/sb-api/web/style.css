@@ -231,20 +231,31 @@ dialog.so-einst { width: min(900px, 96vw); }
 .ov-schritte li { counter-increment: ov; flex: 1 1 220px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px 10px 46px; position: relative; font-size: 14px; line-height: 1.45; }
 .ov-schritte li::before { content: counter(ov); position: absolute; left: 12px; top: 10px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #000; font-weight: 700; display: grid; place-items: center; font-size: 13px; }
 .ov-titel { margin: 22px 0 10px; }
-.ov-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
-.ov-karte { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
-.ov-karte.installiert { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-.ov-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.ov-kopf h3 { margin: 0; font-size: 19px; }
-.ov-marke { font-size: 12px; padding: 2px 10px; border-radius: 10px; background: var(--border); color: var(--muted); white-space: nowrap; }
-.ov-karte.installiert .ov-marke { background: #1e6b45; color: #d7ffe9; }
-.ov-text { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; flex: 1; }
-.ov-obs { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
-.ov-label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 4px; }
-.ov-link { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
-.ov-link span { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
-.ov-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.ov-knoepfe .leise { margin-left: auto; }
+.ov-titel:first-child { margin-top: 0; }
+#ov-anleitung { margin-bottom: 12px; }
+#ov-anleitung summary { margin: 0; }
+#ov-anleitung .ov-schritte { margin: 10px 0 0; }
+.ov-unter { margin: 20px 0 10px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.ov-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 12px; }
+.ov-karte { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: auto 1fr auto; column-gap: 12px; row-gap: 10px; align-items: center; align-content: space-between; }
+.ov-karte button, .ov-karte .knopf { font-family: inherit; line-height: 1.4; }
+.ov-karte.fehlt { align-content: center; background: transparent; border-style: dashed; }
+.ov-symbol { font-size: 24px; line-height: 1; }
+.ov-kopf { min-width: 0; }
+.ov-kopf h3 { margin: 0; font-size: 16px; }
+.ov-text { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.ov-knoepfe { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ov-karte .ov-knoepfe .klein { padding: 4px 8px; }
+.ov-karte .ov-knoepfe .ov-menue > div .klein { padding: 7px 10px; }
+.ov-menue { position: relative; }
+.ov-menue summary { list-style: none; margin: 0; color: var(--text); }
+.ov-menue summary::-webkit-details-marker { display: none; }
+.ov-menue summary.leise { background: transparent; color: var(--muted); font-weight: 700; }
+.ov-menue[open] summary { border-color: var(--accent); }
+.ov-menue > div { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; display: grid; gap: 4px; min-width: 100%; width: max-content; padding: 6px; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px #0008; }
+.ov-menue.rechts > div { left: auto; right: 0; }
+.ov-menue > div button { text-align: left; background: transparent; border-color: transparent; padding: 7px 10px; }
+.ov-menue > div button:hover { background: var(--panel); border-color: var(--accent); }
 button.klein, .knopf.klein { padding: 4px 10px; font-size: 13px; }
 button.leise { background: transparent; color: var(--muted); }
 .ov-eigene td { vertical-align: middle; }

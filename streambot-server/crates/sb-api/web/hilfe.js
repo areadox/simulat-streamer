@@ -284,9 +284,10 @@ const Wiki = (() => {
       <p>Der Server liefert Overlays selbst aus, ein eigener Webserver ist nicht nötig.</p>
       <ol class="wiki-schritte">
         <li>Tab <i>Overlays</i> → bei <i>Fertige Overlays</i> auf <b>Installieren</b> (Alert, Shoutout, Werbung, Sound). Die passenden Actions werden mit angelegt.</li>
-        <li>Auf der Karte des Overlays unter <i>Für OBS</i> auf <b>Adresse kopieren</b> und sie in OBS als <b>Browserquelle</b> einfügen. Server, Port und dein Benutzer stehen schon drin.</li>
+        <li>Auf der Karte des Overlays auf <b>Adresse kopieren</b> und sie in OBS als <b>Browserquelle</b> einfügen. Server, Port und dein Benutzer stehen schon drin.</li>
         <li>Mit <b>Vorschau</b> daneben siehst du das Overlay mit Testdaten direkt im Browser, in OBS erscheint davon nichts.</li>
         <li>Mit <b>Einstellungen</b> öffnest du die Einstellseite des Overlays. Sie speichert direkt auf dem Server. Beim Shoutout trägst du dort deine bekannten Streamer mit Text und eigenem Sound (MP3) ein.</li>
+        <li>Im Menü <b>⋯</b> der Karte liegen <b>▶ In OBS testen</b> und <b>Aktualisieren</b>.</li>
         <li>Testen: <i>Übersicht → Test-Ereignis → Follow</i>.</li>
       </ol>
       <h3>Ein Link für alle Overlays</h3>
@@ -301,7 +302,7 @@ const Wiki = (() => {
       <h3>Eigene Overlays</h3>
       <p>Dateien oder ganze Ordner auf das Upload-Feld ziehen. HTML-Seiten bekommen automatisch eine Adresse mit Verbindungsdaten. Dein Overlay verbindet sich mit ${c('ws://host:port' + '/u/<name>')} (Parameter ${c('host')}, ${c('port')}, ${c('endpoint')}, ${c('passwort')} in der Adresse) und abonniert Ereignisse wie bei Streamer.bot. Siehe ${link('websocket', 'WebSocket für Overlays')}.</p>
       <h3>Aktualisieren</h3>
-      <p><b>Aktualisieren</b> holt neue Versionen der HTML-Dateien. Deine Einstellungen und eigene Sounds bleiben erhalten.</p>
+      <p><b>Aktualisieren</b> im Menü ⋯ holt neue Versionen der HTML-Dateien. Deine Einstellungen und eigene Sounds bleiben erhalten.</p>
       ${tipp('Ändert sich dein WebSocket-Passwort, musst du die Adressen in OBS neu eintragen.')}` },
 
     { id: 'sounds', gruppe: 'Overlays & Sounds', titel: 'Sounds', text: `
@@ -364,7 +365,7 @@ const Wiki = (() => {
       <ol>
         <li>Tab <i>Overlays</i> → <i>Subathon</i> → <b>Installieren</b>. Dabei entsteht die Action <i>Subathon Bus</i>.</li>
         <li>Den Timer zeigt der gemeinsame OBS-Link unter „Alle Overlays zusammen“ (dort auch anordnen). Er muss in OBS laufen, weil er die Zeit zählt.</li>
-        <li><b>⏱ Steuerung</b> öffnet das Dock im Browser. Mit <b>Dock-Adresse für OBS</b> holst du es als Dock in OBS (<i>Docks → Benutzerdefinierte Browser-Docks</i>).</li>
+        <li><b>⏱ Steuerung</b> öffnet das Dock im Browser. Mit <b>Dock-Adresse für OBS</b> im Menü ⋯ holst du es als Dock in OBS (<i>Docks → Benutzerdefinierte Browser-Docks</i>).</li>
       </ol>
       <p>Subs, Gift Subs, Bits und auf Wunsch Follows und Raids verlängern den Timer. Im Chat steuern Mods mit ${c('!sa start')}, ${c('!sa pause')}, ${c('!sa add 10m')}, ${c('!sa set 2h')}, ${c('!sa happy 2 30m')} usw.</p>
       ${tipp('Den Timer nur einmal in OBS verwenden. Die Vorschau im Overlays-Tab zeigt nur eine Beispielzeit und zählt nicht mit.')}` },

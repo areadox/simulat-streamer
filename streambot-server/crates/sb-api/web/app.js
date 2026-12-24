@@ -1983,7 +1983,7 @@ async function zaehlerEinstellungen() {
     const s = document.createElement('script');
     s.src = overlayBasis() + ORDNER + 'arten.js?v=' + Date.now();
     s.onload = ok;
-    s.onerror = () => f(new Error('Liste der Zähler nicht gefunden, bitte bei Zähler auf „Aktualisieren“ klicken'));
+    s.onerror = () => f(new Error('Liste der Zähler nicht gefunden, bitte bei Zähler im Menü ⋯ auf „Aktualisieren“ klicken'));
     document.head.appendChild(s);
   });
   const englisch = document.documentElement.lang === 'en';
@@ -2124,7 +2124,7 @@ async function maskottchenEinstellungen() {
     const s = document.createElement('script');
     s.src = overlayBasis() + ORDNER + 'reaktionen.js?v=' + Date.now();
     s.onload = ok;
-    s.onerror = () => f(new Error('Liste der Reaktionen nicht gefunden, bitte bei Maskottchen auf „Aktualisieren“ klicken'));
+    s.onerror = () => f(new Error('Liste der Reaktionen nicht gefunden, bitte bei Maskottchen im Menü ⋯ auf „Aktualisieren“ klicken'));
     document.head.appendChild(s);
   });
   const { befehle, reaktionen } = window.MASKOTTCHEN;
@@ -2193,7 +2193,7 @@ async function rouletteEinstellungen() {
   const FARBEN = ['#b026ff', '#00b8d4', '#ff2d78', '#1fa35c', '#ff9f1c', '#2f6bff', '#d62828', '#3a3350'];
   const STD = { titel: '', felder: [], vorlauf: 5, drehdauer: 8, anzeigedauer: 8, chat: '', rewardId: '', rewardTitle: '', lautstaerke: 0.5, farbe: '#ffd34d', befehl: '', timerId: '' };
   const r0 = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' });
-  if (!r0.ok) throw new Error('Einstellungen nicht gefunden, bitte bei Roulette auf „Aktualisieren“ klicken');
+  if (!r0.ok) throw new Error('Einstellungen nicht gefunden, bitte bei Roulette im Menü ⋯ auf „Aktualisieren“ klicken');
   const daten = await r0.json();
   const [acts, timers, befehle] = await Promise.all([api('GET', 'actions'), api('GET', 'timers'), api('GET', 'commands')]);
   // ältere Einstellungen kennen nur ein Rad, dessen Werte direkt in der Datei stehen
@@ -2485,35 +2485,78 @@ function overlayVorschau(pfad, name) {
   starten();
 }
 
+// Mitgelieferte Overlays in der Reihenfolge der Karten
+const OV_INFO = {
+  'alert-overlay': { symbol: '🔔', name: 'Alerts', kurz: 'Follows, Subs, Bits, Raids und Spenden' },
+  'chat-overlay': { symbol: '💬', name: 'Chat', kurz: 'Chat von Twitch, YouTube und Kick in einem Fenster' },
+  'shoutout-overlay': { symbol: '📣', name: 'Shoutout', kurz: 'Karte mit Profilbild und Spiel bei einem Shoutout' },
+  'vip-overlay': { symbol: '👑', name: 'VIP-Begrüßung', kurz: 'Goldene Karte bei der ersten Nachricht eines VIPs' },
+  'maskottchen-overlay': { symbol: '🐻', name: 'Maskottchen', kurz: 'Brummbyte fliegt durchs Bild und reagiert auf Ereignisse' },
+  'soundboard-overlay': { symbol: '🎛️', name: 'Soundboard', kurz: 'Sounds mit Bild, GIF oder Video auf Knopfdruck' },
+  'sound-overlay': { symbol: '🔊', name: 'Sounds', kurz: 'Spielt Sounds aus deinen Actions ab, ohne Bild' },
+  'roulette-overlay': { symbol: '🎡', name: 'Roulette', kurz: 'Glücksrad mit eigenen Feldern' },
+  'zaehler-overlay': { symbol: '📊', name: 'Zähler', kurz: 'Zuschauer, Follower, Subs und mehr als Zahlen' },
+  'subathon-overlay': { symbol: '⏱️', name: 'Subathon', kurz: 'Timer mit Feuerwerk, Legende und Steuer-Dock' },
+  'werbe-overlay': { symbol: '📢', name: 'Werbung', kurz: 'Blendet deine Kanäle und Projekte ein' },
+  'abspann-overlay': { symbol: '🎬', name: 'Abspann', kurz: 'Rolltext am Ende mit allen, die dabei waren' },
+};
+
+// Aufklappmenüs der Karten: Klick daneben, auf einen Eintrag oder Esc schließt sie
+document.addEventListener('click', ev => document.querySelectorAll('.ov-menue[open]').forEach(d => {
+  if (!d.contains(ev.target) || ev.target.closest('.ov-menue > div button')) d.open = false;
+}));
+document.addEventListener('keydown', ev => {
+  const d = ev.key === 'Escape' && document.querySelector('.ov-menue[open]');
+  if (d) { d.open = false; d.querySelector('summary').focus(); }
+});
+
 async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
-  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'abspann-overlay': 'Abspann', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard', 'roulette-overlay': 'Roulette', 'zaehler-overlay': 'Zähler', 'chat-overlay': 'Chat', 'maskottchen-overlay': 'Maskottchen' };
+  const NAMEN = Object.fromEntries(Object.entries(OV_INFO).map(([k, v]) => [k, v.name]));
   const istEinst = pfad => /einstellungen|-dock\.html$/i.test(pfad);
   const seitenName = pfad => pfad.split('/').pop().replace(/\.html?$/i, '');
-  $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => {
-    const obs = (p.pages || []).filter(x => !istEinst(x));
+  const reihe = Object.keys(OV_INFO);
+  const rang = p => { const i = reihe.indexOf(p.name); return i < 0 ? reihe.length : i; };
+  const sortiert = [...pakete].sort((a, b) => rang(a) - rang(b));
+  const da = sortiert.filter(p => p.installed), fehlt = sortiert.filter(p => !p.installed);
+  const kopf = p => {
+    const info = OV_INFO[p.name] || { symbol: '🧩', name: p.title || p.name, kurz: p.description };
+    return `<span class="ov-symbol" aria-hidden="true">${info.symbol}</span>
+      <div class="ov-kopf"><h3>${esc(info.name)}</h3><p class="ov-text">${esc(info.kurz)}</p></div>`;
+  };
+  const ebenenName = pfad => (SEITEN_NAMEN[pfad] || seitenName(pfad)).replace(/^Subathon-/, '');
+  // Ein Knopf je Aktion; hat das Overlay mehrere Ebenen, klappt er die Auswahl auf
+  const jeSeite = (text, seiten, knopf) => seiten.length === 1 ? knopf(seiten[0], text)
+    : `<details class="ov-menue"><summary class="knopf klein">${text} ▾</summary><div>${seiten.map(x => knopf(x, esc(ebenenName(x)))).join('')}</div></details>`;
+  const karte = p => {
+    const seiten = (p.pages || []).filter(x => !istEinst(x)).map(x => p.name + '/' + x)
+      .sort((a, b) => a.length - b.length); // Hauptseite zuerst (subathon.html vor subathon-legende.html)
     const einstSeite = (p.pages || []).find(istEinst);
-    const hatEinst = EINSTELLUNGEN[p.name] || einstSeite;
-    const links = p.installed ? `<div class="ov-obs"><div class="ov-label">Für OBS</div>${obs.map(x => {
-        const url = overlayUrl(p.name + '/' + x);
-        return `<div class="ov-link"><span>${esc(seitenName(x))}</span><button class="primaer klein" data-kopie="${esc(url)}">Adresse kopieren</button>${p.name === 'sound-overlay'
-          ? `<a class="knopf klein" href="${esc(url)}" target="_blank" rel="noopener" title="Nur Ton, darum gibt es kein Bild: zeigt den Verbindungsstatus">Öffnen</a>`
-          : `<button class="klein" data-vorschau="${esc(p.name + '/' + x)}">Vorschau</button>`}</div>`;
-      }).join('')}</div>` : '';
-    return `<div class="ov-karte ${p.installed ? 'installiert' : ''}">
-      <div class="ov-kopf"><h3>${esc(NAMEN[p.name] || p.title || p.name)}</h3><span class="ov-marke">${p.installed ? '✔ installiert' : 'nicht installiert'}</span></div>
-      <p class="ov-text">${esc(p.description)}</p>
-      ${links}
+    const titel = esc(NAMEN[p.name] || p.title || p.name);
+    return `<div class="ov-karte">
+      ${kopf(p)}
+      <details class="ov-menue rechts"><summary class="knopf klein leise" title="Mehr" aria-label="Mehr zu ${titel}">⋯</summary><div>
+        ${OV_TEST[p.name] ? `<button class="klein" data-ovtest="${esc(p.name)}" title="Zeigt in OBS ein Beispiel, ohne Chat-Nachricht oder andere Actions">▶ In OBS testen</button>` : ''}
+        ${p.name === 'subathon-overlay' ? `<button class="klein" data-kopie="${esc(overlayUrl('subathon-overlay/subathon-dock.html'))}" title="In OBS: Docks → Benutzerdefinierte Browser-Docks">Dock-Adresse für OBS</button>` : ''}
+        <button class="klein" data-install="${esc(p.name)}" title="Holt die neueste Version, deine Einstellungen bleiben">Aktualisieren</button>
+      </div></details>
       <div class="ov-knoepfe">
-        ${p.installed && hatEinst ? `<button data-einst="${esc(p.name)}" data-seite="${esc(einstSeite || '')}">${EINST_TEXT[p.name] || '⚙ Einstellungen'}</button>` : ''}
-        ${p.installed && OV_TEST[p.name] ? `<button class="klein" data-ovtest="${esc(p.name)}" title="Zeigt in OBS ein Beispiel, ohne Chat-Nachricht oder andere Actions">▶ In OBS testen</button>` : ''}
-        ${p.installed && p.name === 'subathon-overlay' ? `<button class="klein" data-kopie="${esc(overlayUrl('subathon-overlay/subathon-dock.html'))}" title="In OBS: Docks → Benutzerdefinierte Browser-Docks">Dock-Adresse für OBS</button>` : ''}
-        <button data-install="${esc(p.name)}" class="${p.installed ? 'klein leise' : 'primaer'}">${p.installed ? 'Aktualisieren' : 'Installieren'}</button>
+        ${EINSTELLUNGEN[p.name] || einstSeite ? `<button class="klein" data-einst="${esc(p.name)}" data-seite="${esc(einstSeite || '')}">${EINST_TEXT[p.name] || '⚙ Einstellungen'}</button>` : ''}
+        ${p.name === 'sound-overlay'
+          ? `<a class="knopf klein" href="${esc(overlayUrl(seiten[0]))}" target="_blank" rel="noopener" title="Nur Ton, darum gibt es kein Bild: zeigt den Verbindungsstatus">Öffnen</a>`
+          : jeSeite('Vorschau', seiten, (x, t) => `<button class="klein" data-vorschau="${esc(x)}">${t}</button>`)}
+        ${jeSeite('Adresse kopieren', seiten, (x, t) => `<button class="klein" data-kopie="${esc(overlayUrl(x))}">${t}</button>`)}
       </div>
     </div>`;
-  }).join('') : '<p class="hinweis">Keine mitgelieferten Overlays gefunden.</p>';
+  };
+  $('#overlay-paket-liste').innerHTML = !pakete.length ? '<p class="hinweis">Keine mitgelieferten Overlays gefunden.</p>'
+    : (da.length ? `<div class="ov-karten">${da.map(karte).join('')}</div>` : '')
+    + (fehlt.length ? `<h3 class="ov-unter">Noch nicht installiert</h3>
+      <div class="ov-karten">${fehlt.map(p => `<div class="ov-karte fehlt">${kopf(p)}<button class="primaer klein" data-install="${esc(p.name)}">Installieren</button></div>`).join('')}</div>` : '');
+  // Die Anleitung ist nur offen, solange noch nichts installiert ist
+  if (!da.length) $('#ov-anleitung').open = true;
   $('#overlay-paket-liste').querySelectorAll('[data-vorschau]').forEach(b => b.onclick = () => {
     const pfad = b.dataset.vorschau;
     overlayVorschau(pfad, SEITEN_NAMEN[pfad] || NAMEN[pfad.split('/')[0]] || seitenName(pfad));
