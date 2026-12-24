@@ -59,11 +59,24 @@ async fn esi(
     pfad: &str,
     inhalt: Option<&Value>,
 ) -> Result<(Value, u64), EsiFehler> {
+    esi_mit(core, pfad, inhalt, None).await
+}
+
+/// Wie `esi`, auf Wunsch mit dem Token eines angemeldeten Charakters.
+pub(crate) async fn esi_mit(
+    core: &CoreRef,
+    pfad: &str,
+    inhalt: Option<&Value>,
+    token: Option<&str>,
+) -> Result<(Value, u64), EsiFehler> {
     let url = format!("{}{pfad}", esi_base());
-    let anfrage = match inhalt {
+    let mut anfrage = match inhalt {
         Some(v) => core.http.post(url).json(v),
         None => core.http.get(url),
     };
+    if let Some(t) = token {
+        anfrage = anfrage.bearer_auth(t);
+    }
     let r = anfrage
         .header("X-Compatibility-Date", ESI_STAND)
         .send()
@@ -96,10 +109,10 @@ async fn esi(
     Ok((v, seiten))
 }
 
-struct EsiFehler {
+pub(crate) struct EsiFehler {
     /// Sekunden, nach denen ein neuer Versuch sinnvoll ist
     warten: Option<u64>,
-    text: String,
+    pub(crate) text: String,
 }
 
 impl From<EsiFehler> for anyhow::Error {

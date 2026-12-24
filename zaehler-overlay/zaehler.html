@@ -69,6 +69,7 @@ const BILDER = {
   geschenk: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13"/><path d="M12 7S11 3 8.5 3a2 2 0 0 0 0 4zM12 7s1-4 3.5-4a2 2 0 0 1 0 4z"/>',
   bits: '<path d="M12 2.5l6.5 11L12 21.5l-6.5-8z"/><path d="M5.5 13.5L12 11l6.5 2.5"/>',
   geld: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7M7 11h6M7 13.5h5"/>',
+  muenzen: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
   raid: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/>',
   chat: '<path d="M4 4h16v12H10l-5 4v-4H4z"/><path d="M8 8.5h8M8 12h5"/>',
   uhr: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
@@ -93,6 +94,7 @@ async function ladeEinstellungen() {
 let kacheln = [];   // { art, el, wert, zeigt }
 let daten = null;   // letzte Antwort des Servers
 const zahl = new Intl.NumberFormat("de-DE");
+const iskZahl = new Intl.NumberFormat("de-DE", { notation: "compact", maximumFractionDigits: 2 });   // 187,5 Mio.
 function schreibe(art, n) {
   if (art.id === "laufzeit") {
     const s = Math.floor(n), zz = x => String(x).padStart(2, "0");
@@ -101,6 +103,7 @@ function schreibe(art, n) {
   if (art.id === "spenden") {
     try { return new Intl.NumberFormat("de-DE", { style: "currency", currency: (daten && daten.waehrung) || "EUR" }).format(n); } catch { return n.toFixed(2); }
   }
+  if (art.id.startsWith("isk")) return iskZahl.format(Math.round(n));
   return zahl.format(Math.round(n));
 }
 
@@ -166,7 +169,7 @@ function zeigen(d) {
     else zaehleHin(k, w);
     k.wert = w;
     // Zuschauer schwanken ständig: nur bei echten Zugängen feiern
-    if (mehr > 0 && !/^(zuschauer|spitze|nachrichten|chatter)/.test(k.art.id)) {
+    if (mehr > 0 && !/^(zuschauer|spitze|nachrichten|chatter|iskStunde)/.test(k.art.id)) {
       k.el.classList.remove("hoch"); void k.el.offsetWidth; k.el.classList.add("hoch");
       const plus = document.createElement("div");
       plus.className = "plus";
@@ -288,6 +291,7 @@ function testlauf() {
     else if (w < 0.6) { werte.subs++; werte.subsTwitch++; werte.subPunkte++; werte.neueSubs++; }
     else if (w < 0.85) werte.bits += 100;
     else werte.spenden += 5;
+    if (w < 0.5) { werte.isk += 7500000; werte.iskGewinn += 7500000; }
     los();
   }, 3000);
 }

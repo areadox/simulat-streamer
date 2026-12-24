@@ -18,6 +18,8 @@ Shows figures about the stream: viewers, followers, subs, bits, donations and mo
 
 YouTube and Kick are counted too if they are connected in the **Multistream** tab. A counter for which there is no figure (e.g. Twitch subs without affiliate status) is hidden. The counters "since the start of the stream" begin at 0 with every stream.
 
+**EVE Online:** the counters *ISK earned*, *ISK profit* and *ISK per hour* need a one-time sign-in under *EVE Online* on the **Services** tab. The wallet balance itself is never shown. EVE Online only provides a new value every two minutes.
+
 ## URL parameters
 
 `?nur=subs,follower` shows only these counters (IDs from `arten.js`), e.g. for a second browser source · `?position=oben-links` (top left) · `?test=1` shows sample figures · `?debug=1` shows the connection status.

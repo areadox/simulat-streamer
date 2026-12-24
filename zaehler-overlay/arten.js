@@ -24,5 +24,8 @@ window.ZAEHLER_ARTEN = [
   { id: 'raids', name: 'Raids', info: 'seit Streamstart', en: 'Raids', infoEn: 'since the start of the stream', bild: 'raid', demo: 2 },
   { id: 'nachrichten', name: 'Nachrichten', info: 'im Twitch-Chat seit Streamstart', en: 'Messages', infoEn: 'in the Twitch chat since the start of the stream', bild: 'chat', demo: 934 },
   { id: 'chatter', name: 'Chatter', info: 'verschiedene Leute im Twitch-Chat seit Streamstart', en: 'Chatters', infoEn: 'different people in the Twitch chat since the start of the stream', bild: 'chat', demo: 48 },
+  { id: 'isk', name: 'ISK verdient', info: 'EVE Online: alle Einnahmen seit Streamstart, Ausgaben zählen nicht dagegen. Anmeldung im Tab Dienste', en: 'ISK earned', infoEn: 'EVE Online: all income since the start of the stream, expenses are not deducted. Sign in on the Services tab', bild: 'muenzen', farbe: '#ffc857', demo: 187500000 },
+  { id: 'iskGewinn', name: 'ISK Gewinn', info: 'EVE Online: Einnahmen minus Ausgaben seit Streamstart', en: 'ISK profit', infoEn: 'EVE Online: income minus expenses since the start of the stream', bild: 'muenzen', farbe: '#ffc857', demo: 142300000 },
+  { id: 'iskStunde', name: 'ISK pro Stunde', info: 'EVE Online: Einnahmen im Schnitt, ab fünf Minuten nach Streamstart', en: 'ISK per hour', infoEn: 'EVE Online: average income, from five minutes after the start of the stream', bild: 'muenzen', farbe: '#ffc857', demo: 91400000 },
   { id: 'laufzeit', name: 'Live seit', info: 'Laufzeit des Streams', en: 'Live for', infoEn: 'running time of the stream', bild: 'uhr', demo: 7384 },
 ];

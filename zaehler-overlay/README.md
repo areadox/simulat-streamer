@@ -18,6 +18,8 @@ Zeigt Zahlen zum Stream an: Zuschauer, Follower, Subs, Bits, Spenden und mehr, z
 
 YouTube und Kick zählen mit, wenn sie im Tab **Multistream** verbunden sind. Ein Zähler, für den es keine Zahl gibt (z. B. Twitch-Subs ohne Affiliate), wird ausgeblendet. Die Zähler „seit Streamstart“ beginnen bei jedem Stream bei 0.
 
+**EVE Online:** Die Zähler *ISK verdient*, *ISK Gewinn* und *ISK pro Stunde* brauchen eine einmalige Anmeldung im Tab **Dienste** bei *EVE Online*. Der Kontostand selbst wird nie gezeigt. EVE Online liefert ihn nur alle zwei Minuten neu.
+
 ## URL-Parameter
 
 `?nur=subs,follower` zeigt nur diese Zähler (IDs aus `arten.js`), z. B. für eine zweite Browserquelle · `?position=oben-links` · `?test=1` zeigt Beispielzahlen · `?debug=1` zeigt den Verbindungsstatus.
