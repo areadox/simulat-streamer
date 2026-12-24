@@ -1,7 +1,7 @@
 //! Eigener Port nur für eingehende Webhooks (Ko-fi und Kick).
 //!
 //! Dieser Port darf ins Internet freigegeben werden (z. B. über eine Portweiterleitung oder einen
-//! Cloudflare-Tunnel): Er kennt nur `POST /kofi/<schlüssel>` und
+//! Cloudflare-Tunnel): Er kennt nur `/kofi/<schlüssel>` und
 //! `POST /kick/<schlüssel>`, die Weboberfläche ist hier nicht
 //! erreichbar. Der Schlüssel ist pro Benutzer zufällig; zusätzlich wird bei
 //! Ko-fi der „Verification Token“ und bei Kick die Signatur geprüft.
@@ -69,6 +69,7 @@ async fn kofi(
     Form(form): Form<HashMap<String, String>>,
 ) -> impl IntoResponse {
     let Some(inst) = find(&host, "donations", "/kofi/hookKey", &key) else {
+        tracing::warn!("Ko-fi-Webhook mit unbekannter Adresse (falsch kopiert oder veraltet)");
         return (StatusCode::NOT_FOUND, "unbekannt").into_response();
     };
     let Some(data) = form.get("data") else {
@@ -87,10 +88,24 @@ async fn kofi(
     }
 }
 
+/// Im Browser geöffnet: zeigt, ob die Adresse von außen erreichbar ist und stimmt.
+async fn kofi_pruefen(State(host): State<Arc<Host>>, Path(key): Path<String>) -> impl IntoResponse {
+    match find(&host, "donations", "/kofi/hookKey", &key) {
+        Some(_) => (
+            StatusCode::OK,
+            "Simulat-Streamer: Diese Ko-fi-Adresse stimmt und ist erreichbar.",
+        ),
+        None => (
+            StatusCode::NOT_FOUND,
+            "Simulat-Streamer ist erreichbar, aber diese Ko-fi-Adresse gibt es nicht. Bitte neu kopieren.",
+        ),
+    }
+}
+
 pub fn router(host: Arc<Host>) -> Router {
     Router::new()
         .route("/", get(|| async { "Simulat-Streamer: Webhooks" }))
-        .route("/kofi/{key}", post(kofi))
+        .route("/kofi/{key}", post(kofi).get(kofi_pruefen))
         .route("/kick/{key}", post(kick))
         .with_state(host)
 }
