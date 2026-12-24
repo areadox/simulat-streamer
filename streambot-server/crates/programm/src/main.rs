@@ -27,7 +27,7 @@ const VORLAGE: &str = "\
 # Einstellungen des Simulat-Streamers. Nach einer Änderung das Programm beenden und neu starten.\r
 # Zeilen mit # am Anfang gelten nicht.\r
 \r
-# Eigene Twitch-Anwendung (geht auch in der Weboberfläche)\r
+# Eigene Twitch-Anwendung statt der eingebauten (danach neu bei Twitch anmelden)\r
 #TWITCH_CLIENT_ID=\r
 \r
 # Ports. 8080 benutzt auch Streamer.bot: Sollen beide zugleich laufen, hier einen anderen eintragen.\r

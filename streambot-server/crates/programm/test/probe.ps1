@@ -53,6 +53,16 @@ try {
   Pruefe 'Programm steht als solches in der API' ((Api internet).programm)
   Pruefe 'Laufwerk mitten im Pfad wird abgelehnt' ((Code 'X: 1' "$url/o/$($ich.overlayPath.Split('/')[2])/a/C:x") -eq '400')
 
+  # ---------- eingebaute Twitch-Anwendung ----------
+  Pruefe 'Twitch-Client-ID ist eingebaut' (Api status).modules.twitch.configured
+  # Nur anzeigen: Ist Twitch gerade nicht erreichbar, soll das den Bau nicht aufhalten.
+  $id = $env:SIMULAT_TWITCH_CLIENT_ID
+  $code = curl.exe -s -o NUL -w '%{http_code}' https://id.twitch.tv/oauth2/device -d "client_id=$id" -d 'scopes=user:read:chat'
+  Write-Host "Twitch: Anmeldecode anfordern -> $code (200 = Client-ID gültig)"
+  # mit falschem Token: „Invalid refresh token“ heißt öffentlich, eine Klage übers Secret heißt vertraulich
+  $antwort = curl.exe -s https://id.twitch.tv/oauth2/token -d "client_id=$id" -d 'grant_type=refresh_token' -d 'refresh_token=falsch'
+  Write-Host "Twitch: Erneuern ohne Secret -> $antwort"
+
   # zweiter Start: beendet sich gleich wieder
   $p = Start-Process $exe '--leise' -PassThru
   Pruefe 'läuft nur einmal' ($p.WaitForExit(10000) -and @(Get-Process simulat-streamer).Count -eq 1)

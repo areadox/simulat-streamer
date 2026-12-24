@@ -7,7 +7,7 @@ Der Simulat-Streamer als Programm für Windows 10 und 11, für alle ohne eigenen
 1. [simulat-streamer-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-setup.exe) herunterladen und ausführen. Adminrechte sind nicht nötig.
 2. Windows warnt beim ersten Mal, weil der Installer nicht signiert ist: *Weitere Informationen → Trotzdem ausführen*.
 3. Danach öffnet sich die Weboberfläche im Browser, und neben der Uhr erscheint ein Symbol.
-4. In der *Übersicht* Twitch verbinden. Fragt das Programm nach einer Client-ID, einmalig unter [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) eine Anwendung anlegen (Redirect-URL `http://localhost`, Client-Typ *Öffentlich*) und deren Client-ID eintragen.
+4. In der *Übersicht* bei Twitch auf *anmelden* klicken und den Code unter [twitch.tv/activate](https://www.twitch.tv/activate) eingeben.
 5. OBS verbinden: Adresse `127.0.0.1`, Port `4455`, Passwort aus *OBS → Werkzeuge → WebSocket-Servereinstellungen*.
 
 FFmpeg für den Multistream ist dabei.
@@ -27,4 +27,4 @@ Alles liegt in `%LOCALAPPDATA%\Simulat-Streamer`: `data` (Datenbank und Sicherun
 
 ## Entwickeln
 
-[`windows-programm.yaml`](../../../.github/workflows/windows-programm.yaml) baut den Installer, probiert ihn mit [`probe.ps1`](test/probe.ps1) aus und veröffentlicht ihn von `main`. Mit der Repo-Variable `TWITCH_CLIENT_ID` bekommt das Programm eine Client-ID eingebaut, dann entfällt Schritt 4 zum Teil. Unter Linux startet `STREAMBOT_ORDNER=/tmp/test cargo run -p simulat-streamer` dasselbe ohne Symbol.
+[`windows-programm.yaml`](../../../.github/workflows/windows-programm.yaml) baut den Installer, probiert ihn mit [`probe.ps1`](test/probe.ps1) aus und veröffentlicht ihn von `main`. Die eingebaute Twitch-Client-ID steht im Workflow. Wer eine eigene Ausgabe baut, setzt dafür die Repo-Variable `TWITCH_CLIENT_ID`; wer nur eine eigene Twitch-Anwendung benutzen will, trägt sie in `einstellungen.env` ein. Unter Linux startet `STREAMBOT_ORDNER=/tmp/test cargo run -p simulat-streamer` dasselbe ohne Symbol.
