@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Steam (Simulat-Streamer)</title>
+<!--
+  Steam für OBS (Browserquelle): aktuelles Spiel mit Spielzeit und Erfolgen, neue Erfolge werden
+  eingeblendet. Die Daten holt der Server (Tab Dienste → Steam), hier steht nur die Anzeige.
+  Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe LICENSE
+  Inoffiziell, nicht von Valve. Anleitung und URL-Parameter: README.md
+-->
+<style>
+  :root { --farbe: #66c0f4; --g: 1; }
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", "Inter", Arial, sans-serif; color: #fff; }
+  .buehne { position: absolute; inset: 0; padding: 30px; box-sizing: border-box; display: flex; }
+  .k {
+    display: flex; align-items: stretch; overflow: hidden; box-sizing: border-box;
+    background: rgba(14, 18, 26, .92); border-radius: calc(6px * var(--g));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--farbe) 40%, transparent);
+    opacity: 0; transform: translateY(var(--weg)); transition: opacity .45s, transform .45s cubic-bezier(.2, .8, .3, 1);
+  }
+  .k.an { opacity: 1; transform: none; }
+  .text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(6px * var(--g)); padding: calc(12px * var(--g)) calc(18px * var(--g)); }
+  .gross { font-size: calc(26px * var(--g)); font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .klein { font-size: calc(18px * var(--g)); line-height: 1.3; color: #d5dbe8; font-variant-numeric: tabular-nums; }
+  .oben { color: var(--farbe); font-weight: 600; }
+  #spiel { width: calc(560px * var(--g)); min-height: calc(108px * var(--g)); }
+  #spiel img { width: calc(231px * var(--g)); object-fit: cover; flex: none; display: block; }
+  .balken { height: calc(6px * var(--g)); border-radius: 99px; background: #ffffff26; overflow: hidden; }
+  .balken i { display: block; height: 100%; border-radius: inherit; background: var(--farbe); transition: width .8s; }
+  #erfolg { width: calc(620px * var(--g)); min-height: calc(120px * var(--g)); }
+  #erfolg img { width: calc(96px * var(--g)); height: calc(96px * var(--g)); margin: calc(12px * var(--g)) 0 calc(12px * var(--g)) calc(12px * var(--g)); border-radius: calc(4px * var(--g)); flex: none; align-self: center; }
+  #e-text { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="buehne" id="b-spiel"><div class="k" id="spiel"><img id="s-bild" alt="">
+  <div class="text"><div class="gross" id="s-name"></div><div class="klein" id="s-zeit"></div><div class="klein" id="s-erfolge"></div><div class="balken" id="s-balken"><i></i></div></div></div></div>
+<div class="buehne" id="b-erfolg"><div class="k" id="erfolg"><img id="e-bild" alt="">
+  <div class="text"><div class="klein oben" id="e-oben"></div><div class="gross" id="e-name"></div><div class="klein" id="e-text"></div><div class="klein" id="e-prozent"></div></div></div></div>
+
+<script>
+const p = new URLSearchParams(location.search);
+const TEST = p.get("test") === "1", NUR = p.get("nur");
+const $ = id => document.getElementById(id);
+const ADRESSE = p.get("sb") || "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + (p.get("endpoint") || "/");
+const PASSWORT = p.get("passwort") || p.get("password") || "";
+const TEXTE = {
+  de: { neu: "Erfolg freigeschaltet", stunden: "Std. gespielt", minuten: "Min. gespielt", erfolge: "Erfolge", haben: "der Spieler haben ihn" },
+  en: { neu: "Achievement unlocked", stunden: "h played", minuten: "min played", erfolge: "achievements", haben: "of players have it" },
+};
+// Beispielsymbole statt fremder Bilder
+const symbol = z => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 231 108"><rect width="231" height="108" fill="#24415c"/><text x="115" y="72" font-size="52" text-anchor="middle">${z}</text></svg>`);
+const BEISPIEL = { spiel: { appid: 1, get name() { return einst.sprache === "en" ? "Sample game" : "Beispielspiel"; }, bild: symbol("🎮"), minuten: 2538, erreicht: 27, alle: 51 } };
+const beispielErfolg = () => ({ achievement: einst.sprache === "en" ? "First steps" : "Erste Schritte", achievementText: einst.sprache === "en" ? "Finish the first chapter" : "Schließe das erste Kapitel ab",
+  achievementImage: symbol("🏆").replace("0%200%20231%20108", "61%200%20108%20108"), achievementPercent: 12.4, achievementsUnlocked: 28, achievementsTotal: 51 });
+
+let einst = {}, letzteEinst = null, stand = null, gezeigt = null, spielTimer;
+const sprache = () => TEXTE[einst.sprache] || TEXTE.de;
+const zahl = (n, stellen = 0) => Number(n).toLocaleString(einst.sprache === "en" ? "en" : "de", { maximumFractionDigits: stellen });
+const grenze = (n, min, max, std) => Math.min(max, Math.max(min, Number.isFinite(Number(n)) && n !== null && n !== "" ? Number(n) : std));
+
+/* ===================== Einstellungen ===================== */
+function uebernehmen() {
+  const w = document.documentElement.style;
+  w.setProperty("--farbe", /^#[0-9a-f]{6}$/i.test(einst.farbe || "") ? einst.farbe : "#66c0f4");
+  w.setProperty("--g", String(grenze(p.get("groesse") || einst.groesse, 40, 300, 100) / 100));
+  const LAGE = { oben: "flex-start", mitte: "center", unten: "flex-end", links: "flex-start", rechts: "flex-end" };
+  const setze = (id, wert, std) => {
+    const [hoch, quer] = String(wert || std).split("-"), b = $(id);
+    b.style.alignItems = LAGE[hoch] || "center";
+    b.style.justifyContent = LAGE[quer] || "center";
+    b.style.setProperty("--weg", hoch === "oben" ? "-40px" : "40px");
+  };
+  setze("b-spiel", einst.position, "unten-links");
+  setze("b-erfolg", einst.meldungPosition, "oben-mitte");
+}
+async function ladeEinstellungen() {
+  try {
+    const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const text = await r.text();
+    if (text === letzteEinst) return;
+    einst = JSON.parse(text);
+    letzteEinst = text;
+  } catch { return; /* Server kurz weg: Anzeige behalten */ }
+  uebernehmen();
+  zeigeSpiel();
+}
+
+/* ===================== Aktuelles Spiel ===================== */
+function bild(el, url) {
+  if (el.dataset.url === url) return;
+  el.dataset.url = url;
+  el.hidden = !url;
+  el.onerror = () => { el.hidden = true; };
+  if (url) el.src = url; else el.removeAttribute("src");
+}
+function zeigeSpiel() {
+  const s = stand && stand.spiel, art = NUR === "erfolg" ? "aus" : einst.spiel || "immer";
+  const neu = s ? `${s.appid}|${s.name}` : null;
+  if (neu !== gezeigt) {
+    gezeigt = neu;
+    clearTimeout(spielTimer);
+    spielTimer = null;
+    if (neu) spielTimer = setTimeout(() => { spielTimer = null; zeigeSpiel(); }, grenze(einst.dauer, 3, 600, 20) * 1000);
+  }
+  if (s) {
+    const t = sprache();
+    bild($("s-bild"), s.bild || "");
+    $("s-name").textContent = s.name;
+    const zeit = einst.spielzeit !== false && s.minuten > 0;
+    $("s-zeit").hidden = !zeit;
+    if (zeit) $("s-zeit").textContent = s.minuten < 60 ? `${s.minuten} ${t.minuten}` : `${zahl(s.minuten / 60, s.minuten < 6000 ? 1 : 0)} ${t.stunden}`;
+    const erfolge = einst.erfolge !== false && s.alle > 0 && s.erreicht != null;
+    $("s-erfolge").hidden = $("s-balken").hidden = !erfolge;
+    if (erfolge) {
+      $("s-erfolge").textContent = `${s.erreicht} / ${s.alle} ${t.erfolge}`;
+      $("s-balken").firstChild.style.width = s.erreicht / s.alle * 100 + "%";
+    }
+  }
+  $("spiel").classList.toggle("an", !!s && (art === "immer" || (art === "wechsel" && !!spielTimer)));
+}
+
+/* ===================== Neuer Erfolg ===================== */
+const schlange = [];
+let laeuft = false;
+const warten = ms => new Promise(ok => setTimeout(ok, ms));
+function erfolg(a) {
+  if (einst.meldung === false || NUR === "spiel") return;
+  schlange.push(a);
+  if (!laeuft) abspielen();
+}
+async function abspielen() {
+  laeuft = true;
+  for (let a; (a = schlange.shift());) {
+    const t = sprache();
+    bild($("e-bild"), /^(https:|data:image)/.test(a.achievementImage || "") ? a.achievementImage : "");
+    $("e-oben").textContent = t.neu + (a.achievementsTotal ? ` (${a.achievementsUnlocked}/${a.achievementsTotal})` : "");
+    $("e-name").textContent = a.achievement || "";
+    $("e-text").textContent = a.achievementText || "";
+    $("e-text").hidden = !a.achievementText;
+    const pz = Number(a.achievementPercent);
+    $("e-prozent").hidden = !(pz > 0);
+    $("e-prozent").textContent = `${zahl(pz, 1)} % ${t.haben}`;
+    $("erfolg").classList.add("an");
+    ton();
+    await warten(grenze(einst.meldungDauer, 3, 60, 8) * 1000);
+    $("erfolg").classList.remove("an");
+    await warten(600);
+  }
+  laeuft = false;
+}
+// Kurzer Dreiklang, ohne Datei
+let audio;
+function ton() {
+  const laut = grenze(einst.lautstaerke, 0, 100, 40) / 100;
+  if (!laut || p.get("sound") === "0") return;
+  try {
+    audio = audio || new AudioContext();
+    audio.resume().catch(() => {});
+    [523.25, 659.25, 1046.5].forEach((hz, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), an = audio.currentTime + i * 0.11;
+      o.type = "triangle";
+      o.frequency.value = hz;
+      g.gain.setValueAtTime(0, an);
+      g.gain.linearRampToValueAtTime(laut * 0.35, an + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, an + 0.7);
+      o.connect(g).connect(audio.destination);
+      o.start(an);
+      o.stop(an + 0.75);
+    });
+  } catch { /* ohne Ton weiter */ }
+}
+
+/* ===================== Verbindung ===================== */
+// SHA-256 für die Passwort-Anmeldung (crypto.subtle fehlt in OBS über http://)
+function sha256(bytes) {
+  const prim = [], K = [], H = [], bruch = x => ((x - Math.floor(x)) * 4294967296) >>> 0;
+  for (let n = 2; prim.length < 64; n++) if (prim.every(q => n % q)) { prim.push(n); K.push(bruch(Math.cbrt(n))); if (H.length < 8) H.push(bruch(Math.sqrt(n))); }
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(n), dv = new DataView(m.buffer);
+  m.set(bytes); m[l] = 128; dv.setUint32(n - 4, l * 8);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 64; i++) w[i] = i < 16 ? dv.getUint32(o + i * 4)
+      : w[i-16] + (r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3)) + w[i-7] + (r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10));
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const aus = new DataView(new ArrayBuffer(32)); H.forEach((v, i) => aus.setUint32(i * 4, v));
+  return new Uint8Array(aus.buffer);
+}
+const b64 = u => btoa(String.fromCharCode(...u)), hashB64 = s => b64(sha256(new TextEncoder().encode(s)));
+
+function eigenes(o, tiefe = 0) {
+  if (o == null || tiefe > 5) return null;
+  if (typeof o === "string") { if (!o.includes("steam")) return null; try { return eigenes(JSON.parse(o), tiefe + 1); } catch { return null; } }
+  if (typeof o !== "object") return null;
+  if (o.areadox === "steam") return o;
+  for (const k in o) { const t = eigenes(o[k], tiefe + 1); if (t) return t; }
+  return null;
+}
+let warte = 1000;
+function verbinden() {
+  const ws = new WebSocket(ADRESSE);
+  let an = false, takt;
+  const frage = () => ws.send(JSON.stringify({ request: "GetSteam", id: "areadox-steam-stand" }));
+  const abo = () => {
+    if (an || ws.readyState !== 1) return;
+    an = true;
+    ws.send(JSON.stringify({ request: "Subscribe", id: "areadox-steam", events: { Steam: ["Achievement"], General: ["Custom"] } }));
+    frage();
+    takt = setInterval(frage, 5000);
+  };
+  ws.onopen = () => { warte = 1000; setTimeout(() => { if (!ws.anmeldung) abo(); }, 1500); };
+  ws.onmessage = ev => {
+    let d; try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.request === "Hello") {
+      const a = d.authentication;
+      if (!a) return abo();
+      ws.anmeldung = true;
+      return ws.send(JSON.stringify({ request: "Authenticate", id: "areadox-steam-auth", authentication: hashB64(hashB64(PASSWORT + a.salt) + a.challenge) }));
+    }
+    if (d.id === "areadox-steam-auth") { if (d.status === "ok") abo(); else console.warn("[Steam] Passwort falsch"); return; }
+    if (d.id === "areadox-steam-stand") { if (d.status === "ok" && !testZeit) { stand = d; zeigeSpiel(); } return; }
+    if (d.event && d.event.source === "Steam") return erfolg(d.data || {});
+    if (eigenes(d)) testlauf();
+  };
+  ws.onclose = () => { clearInterval(takt); setTimeout(verbinden, warte); warte = Math.min(warte * 2, 15000); };
+}
+
+// „In OBS testen“: Beispiel zeigen, danach wieder das echte Spiel
+let testZeit;
+function testlauf() {
+  clearTimeout(testZeit);
+  gezeigt = null;
+  stand = BEISPIEL;
+  zeigeSpiel();
+  erfolg(beispielErfolg());
+  testZeit = setTimeout(() => { testZeit = null; stand = null; zeigeSpiel(); }, 15000);
+}
+
+uebernehmen();
+ladeEinstellungen().then(() => {
+  setInterval(ladeEinstellungen, 5000);
+  if (!TEST) return verbinden();
+  stand = BEISPIEL;
+  zeigeSpiel();
+  setTimeout(() => erfolg(beispielErfolg()), 800);
+});
+</script>
+</body>
+</html>
