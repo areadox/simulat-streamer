@@ -13,10 +13,11 @@
 <style>
   :root { --farbe: #00e5ff; --g: 1; }
   html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", "Inter", Arial, sans-serif; color: #fff; }
-  #buehne { position: absolute; inset: 0; padding: 30px; box-sizing: border-box; display: flex; }
-  #zaehler { display: flex; gap: calc(12px * var(--g)); max-width: 100%; }
-  .leiste #zaehler { flex-wrap: wrap; justify-content: inherit; }
-  .liste #zaehler { flex-flow: column wrap; align-items: stretch; max-height: 100%; }
+  /* je belegter Position eine Ecke, Gruppen an derselben Position stehen darin untereinander */
+  .ecke { position: absolute; inset: 0; padding: 30px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; }
+  .gruppe { display: flex; gap: calc(12px * var(--g)); max-width: 100%; }
+  .leiste { flex-wrap: wrap; }
+  .liste { flex-flow: column wrap; align-items: stretch; max-height: 100%; }
   .z {
     position: relative; display: flex; align-items: center; gap: calc(14px * var(--g)); box-sizing: border-box;
     padding: calc(10px * var(--g)) calc(20px * var(--g)) calc(10px * var(--g)) calc(16px * var(--g));
@@ -26,13 +27,13 @@
   .z svg { width: calc(34px * var(--g)); height: calc(34px * var(--g)); flex: none; fill: none; stroke: var(--f); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .z .name { font-size: calc(17px * var(--g)); font-weight: 600; line-height: 1.2; color: #c3cad9; white-space: nowrap; }
   .z .wert { font-size: calc(34px * var(--g)); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  body:not(.grund) .z { text-shadow: 0 0 4px #000, 0 2px 4px #000; }
-  body:not(.grund) .z svg { filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 2px #000); }
-  body:not(.grund) .z .name { color: #fff; }
+  .gruppe:not(.grund) .z { text-shadow: 0 0 4px #000, 0 2px 4px #000; }
+  .gruppe:not(.grund) .z svg { filter: drop-shadow(0 0 2px #000) drop-shadow(0 1px 2px #000); }
+  .gruppe:not(.grund) .z .name { color: #fff; }
   .liste .z .text { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: calc(28px * var(--g)); }
   .liste .z .name { font-size: calc(21px * var(--g)); }
   .liste .z .wert { font-size: calc(28px * var(--g)); }
-  .liste #zaehler { gap: calc(6px * var(--g)); }
+  .gruppe.liste { gap: calc(6px * var(--g)); }
   .wechsel .z { display: none; }
   .wechsel .z.dran { display: flex; animation: rein .45s ease-out; }
   @keyframes rein { from { opacity: 0; transform: translateY(14px); } }
@@ -47,8 +48,8 @@
 </style>
 <script src="arten.js"></script>
 </head>
-<body class="leiste grund">
-<div id="buehne"><div id="zaehler"></div></div>
+<body>
+<div id="buehne"></div>
 
 <script>
 const CONFIG = { streamerbot: "ws://127.0.0.1:8080/" };
@@ -91,7 +92,8 @@ async function ladeEinstellungen() {
 }
 
 /* ===================== Anzeige ===================== */
-let kacheln = [];   // { art, el, wert, zeigt }
+let gruppen = [];   // { einst, el, kacheln: [{ art, el, wert, zeigt }], timer }
+const alleKacheln = () => gruppen.flatMap(g => g.kacheln);
 let daten = null;   // letzte Antwort des Servers
 const zahl = new Intl.NumberFormat("de-DE");
 const iskZahl = new Intl.NumberFormat("de-DE", { notation: "compact", maximumFractionDigits: 2 });   // 187,5 Mio.
@@ -107,36 +109,55 @@ function schreibe(art, n) {
   return zahl.format(Math.round(n));
 }
 
-function aufbauen() {
-  const nur = (p.get("nur") || "").split(",").map(x => x.trim()).filter(Boolean);
-  let liste = Array.isArray(einst.zaehler) ? einst.zaehler.filter(z => z && z.an !== false) : ARTEN.filter(a => a.an).map(a => ({ id: a.id }));
-  if (nur.length) liste = nur.map(id => (einst.zaehler || []).find(z => z.id === id) || { id });
-  const form = ["leiste", "liste", "wechsel"].includes(einst.darstellung) ? einst.darstellung : "leiste";
-  document.body.className = form + (einst.hintergrund === false ? "" : " grund");
-  const wurzel = document.documentElement.style;
-  wurzel.setProperty("--farbe", /^#[0-9a-f]{6}$/i.test(einst.farbe || "") ? einst.farbe : "#00e5ff");
-  wurzel.setProperty("--g", String(Math.min(3, Math.max(0.4, (Number(einst.groesse) || 100) / 100))));
-  const [hoch, quer] = String(p.get("position") || einst.position || "unten-mitte").split("-");
-  const LAGE = { oben: "flex-start", mitte: "center", unten: "flex-end", links: "flex-start", rechts: "flex-end" };
-  $("buehne").style.alignItems = LAGE[hoch] || "flex-end";
-  $("buehne").style.justifyContent = LAGE[quer] || "center";
-
-  $("zaehler").textContent = "";
-  kacheln = [];
-  for (const z of liste) {
-    const art = ARTEN.find(a => a.id === z.id);
-    if (!art) continue;
-    const el = document.createElement("div");
-    el.className = "z";
-    if (art.farbe) el.style.setProperty("--f", art.farbe);
-    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${BILDER[art.bild] || ""}</svg><div class="text"><div class="name"></div><div class="wert"></div></div>`;
-    el.querySelector(".name").textContent = z.name || art.name;
-    el.hidden = true;
-    el.style.display = "none";
-    $("zaehler").appendChild(el);
-    kacheln.push({ art, el, wert: null, zeigt: 0 });
+// Ältere Einstellungen kennen nur eine Gruppe, deren Werte direkt in der Datei stehen
+function gewaehlteGruppen() {
+  const alle = Array.isArray(einst.gruppen) && einst.gruppen.length ? einst.gruppen : [einst];
+  const nur = (p.get("nur") || "").split(",").map(x => x.trim()).filter(Boolean), welche = p.get("gruppe");
+  if (nur.length) {
+    const da = alle.flatMap(g => g.zaehler || []);
+    return [{ ...alle[0], zaehler: nur.map(id => ({ id, name: (da.find(z => z.id === id && z.name) || {}).name })) }];
   }
+  return welche ? alle.filter(g => g.id === welche || g.name === welche) : alle;
+}
+
+function aufbauen() {
+  for (const g of gruppen) clearTimeout(g.timer);
+  $("buehne").textContent = "";
+  const LAGE = { oben: "flex-start", mitte: "center", unten: "flex-end", links: "flex-start", rechts: "flex-end" }, ecken = {};
+  gruppen = gewaehlteGruppen().map(e => {
+    const [hoch, quer] = String(p.get("position") || e.position || "unten-mitte").split("-");
+    const senkrecht = LAGE[hoch] || "flex-end", waagerecht = LAGE[quer] || "center", lage = senkrecht + waagerecht;
+    let ecke = ecken[lage];
+    if (!ecke) {
+      ecke = ecken[lage] = document.createElement("div");
+      ecke.className = "ecke";
+      ecke.style.justifyContent = senkrecht;
+      ecke.style.alignItems = waagerecht;
+      $("buehne").appendChild(ecke);
+    }
+    const el = document.createElement("div");
+    el.className = "gruppe " + (["leiste", "liste", "wechsel"].includes(e.darstellung) ? e.darstellung : "leiste") + (e.hintergrund === false ? "" : " grund");
+    el.style.setProperty("--farbe", /^#[0-9a-f]{6}$/i.test(e.farbe || "") ? e.farbe : "#00e5ff");
+    el.style.setProperty("--g", String(Math.min(3, Math.max(0.4, (Number(e.groesse) || 100) / 100))));
+    if (el.classList.contains("leiste")) el.style.justifyContent = waagerecht;
+    ecke.appendChild(el);
+    const liste = Array.isArray(e.zaehler) ? e.zaehler.filter(z => z && z.an !== false) : ARTEN.filter(a => a.an).map(a => ({ id: a.id }));
+    return { einst: e, el, kacheln: liste.map(z => kachel(z, el)).filter(Boolean) };
+  });
   if (daten) zeigen(daten);
+}
+function kachel(z, wohin) {
+  const art = ARTEN.find(a => a.id === z.id);
+  if (!art) return null;
+  const el = document.createElement("div");
+  el.className = "z";
+  if (art.farbe) el.style.setProperty("--f", art.farbe);
+  el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${BILDER[art.bild] || ""}</svg><div class="text"><div class="name"></div><div class="wert"></div></div>`;
+  el.querySelector(".name").textContent = z.name || art.name;
+  el.hidden = true;
+  el.style.display = "none";
+  wohin.appendChild(el);
+  return { art, el, wert: null, zeigt: 0 };
 }
 
 function zaehleHin(k, ziel) {
@@ -155,7 +176,7 @@ function zaehleHin(k, ziel) {
 
 function zeigen(d) {
   daten = d;
-  for (const k of kacheln) {
+  for (const k of alleKacheln()) {
     const w = d.werte[k.art.id];
     const da = typeof w === "number";
     k.el.hidden = !da;
@@ -178,26 +199,29 @@ function zeigen(d) {
       setTimeout(() => plus.remove(), 1700);
     }
   }
-  if (!kacheln.some(k => k.el.classList.contains("dran") && !k.el.hidden)) weiter();
+  for (const g of gruppen) {
+    g.el.hidden = g.kacheln.every(k => k.el.hidden);
+    g.el.style.display = g.el.hidden ? "none" : "";
+    if (!g.kacheln.some(k => k.el.classList.contains("dran") && !k.el.hidden)) weiter(g);
+  }
 }
 // Laufzeit läuft zwischen den Antworten selbst weiter
 function uhr() {
-  for (const k of kacheln) if (k.art.id === "laufzeit" && k.wert !== null)
+  for (const k of alleKacheln()) if (k.art.id === "laufzeit" && k.wert !== null)
     k.el.querySelector(".wert").textContent = schreibe(k.art, k.wert + (k.laeuft ? (performance.now() - k.seit) / 1000 : 0));
 }
 setInterval(uhr, 1000);
 
 // Darstellung „einer nach dem anderen“
-let wechselTimer;
-function weiter() {
-  clearTimeout(wechselTimer);
-  const da = kacheln.filter(k => !k.el.hidden);
+function weiter(g) {
+  clearTimeout(g.timer);
+  const da = g.kacheln.filter(k => !k.el.hidden);
   if (da.length) {
     const i = da.findIndex(k => k.el.classList.contains("dran"));
     const dran = da[(i + 1) % da.length];
-    if (da[i] !== dran) { kacheln.forEach(k => k.el.classList.remove("dran")); dran.el.classList.add("dran"); }
+    if (da[i] !== dran) { g.kacheln.forEach(k => k.el.classList.remove("dran")); dran.el.classList.add("dran"); }
   }
-  wechselTimer = setTimeout(weiter, Math.min(120, Math.max(2, Number(einst.wechsel) || 6)) * 1000);
+  g.timer = setTimeout(() => weiter(g), Math.min(120, Math.max(2, Number(g.einst.wechsel) || 6)) * 1000);
 }
 
 /* ===================== Verbindung zum Simulat-Streamer ===================== */

@@ -335,7 +335,8 @@ const Wiki = (() => {
         <li>YouTube und Kick zählen mit, wenn sie im Tab <i>Multistream</i> verbunden sind.</li>
       </ol>
       <p>Zähler <i>seit Streamstart</i> beginnen bei jedem Stream bei 0. Die Zuschauerzahl kommt etwa alle 20 Sekunden neu, bei YouTube jede Minute. Kicks Follower gibt Kick nicht heraus.</p>
-      <p>Einzelne Zähler als eigene Browserquelle: an die Adresse ${c('&nur=subs')} anhängen (mehrere mit Komma, z. B. ${c('&nur=zuschauer,follower')}).</p>
+      <p>Mehrere Zähler: in den Einstellungen oben auf <b>+ Zähler</b>. Jeder hat eine eigene Auswahl, Position und ein eigenes Aussehen. Alle erscheinen im selben Overlay, zwei an derselben Position stehen untereinander. Mit <b>Adresse nur für diesen Zähler</b> bekommst du eine eigene Browserquelle, die du in OBS frei verschiebst.</p>
+      <p>Einzelne Zahlen als eigene Browserquelle: an die Adresse ${c('&nur=subs')} anhängen (mehrere mit Komma, z. B. ${c('&nur=zuschauer,follower')}).</p>
       ${tipp('Test-Ereignisse zählen mit. Danach in den Einstellungen auf <b>Zähler seit Streamstart auf 0</b> klicken.')}` },
 
     { id: 'eve', gruppe: 'Overlays & Sounds', titel: 'EVE Online', text: `
