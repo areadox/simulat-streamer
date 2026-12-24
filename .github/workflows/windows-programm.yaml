@@ -1,0 +1,129 @@
+# Baut den Simulat-Streamer als Windows-Programm, probiert Installation, Update und Multistream auf
+# einem echten Windows aus und stellt den Installer als Release „windows-programm“ bereit.
+# Installierte Programme lesen dort stand.json und bieten das Update in der Weboberfläche an.
+name: Windows-Programm bauen
+
+on:
+  push:
+    paths:
+      - 'streambot-server/**'
+      - '*-overlay/**'
+      - '!**/*.md'
+      - '.github/workflows/windows-programm.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-programm-${{ github.ref }}
+
+env:
+  FFMPEG_VERSION: 9.0.1
+  FFMPEG_SHA256: 49A73BDF0850092A252AC4641D922F3048D63ED113E196CC65CE1E4F7FB33E85
+  # Twitch-Anwendung „Simulat-Streamer“ von areadox, damit nicht jeder eine eigene anlegen muss.
+  # Client-IDs sind öffentlich. Wer den Code übernimmt, setzt die Repo-Variable auf seine eigene.
+  SIMULAT_TWITCH_CLIENT_ID: ${{ vars.TWITCH_CLIENT_ID || '14ziccgjjbgwakna1sn5e4nj7kx23g' }}
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # Overlays und eingebaute Dateien unverändert lassen (sonst andere Zeilenenden als unter Linux)
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            streambot-server/target
+          key: windows-${{ hashFiles('streambot-server/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: windows-${{ hashFiles('streambot-server/Cargo.lock') }}-
+
+      - name: Tests
+        working-directory: streambot-server
+        run: cargo test --workspace --locked
+
+      - name: Bauen
+        working-directory: streambot-server
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          function Paket($nummer, $commit, $text, $ordner) {
+            $env:SIMULAT_NUMMER = $nummer
+            $env:SIMULAT_COMMIT = $commit
+            $env:SIMULAT_TEXT = $text
+            $env:SIMULAT_ZEIT = git log -1 --format=%cI
+            cargo build --release --locked -p simulat-streamer
+            if ($LASTEXITCODE) { throw 'Bauen fehlgeschlagen' }
+            Copy-Item target/release/simulat-streamer.exe paket/
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DVersion=0.1.$nummer" "/DQuelle=$PWD\paket" "/O$ordner" crates\programm\installer\simulat-streamer.iss
+            if ($LASTEXITCODE) { throw 'Inno Setup fehlgeschlagen' }
+          }
+
+          New-Item -ItemType Directory paket/overlays, fertig, alt | Out-Null
+          Copy-Item ../LICENSE paket/LIZENZ.txt
+          Get-ChildItem .. -Directory -Filter *-overlay | Copy-Item -Destination paket/overlays -Recurse
+
+          curl.exe -sSfL --retry 3 -o ffmpeg.7z "https://github.com/GyanD/codexffmpeg/releases/download/$env:FFMPEG_VERSION/ffmpeg-$env:FFMPEG_VERSION-essentials_build.7z"
+          $summe = (Get-FileHash ffmpeg.7z).Hash
+          if ($summe -ne $env:FFMPEG_SHA256) { throw "FFmpeg hat eine andere Prüfsumme: $summe" }
+          7z x ffmpeg.7z -offmpeg | Out-Null
+          Copy-Item ffmpeg/*/bin/ffmpeg.exe paket/
+          Copy-Item ffmpeg/*/LICENSE paket/FFMPEG-LIZENZ.txt
+          Set-Content paket/FFMPEG.txt "FFmpeg $env:FFMPEG_VERSION (GPLv3), unverändert von https://www.gyan.dev/ffmpeg/builds/`r`nQuellcode: https://github.com/FFmpeg/FFmpeg und https://github.com/GyanD/codexffmpeg/releases/tag/$env:FFMPEG_VERSION"
+
+          # eine ältere Ausgabe, von der aus der Test unten das Update ausprobiert
+          Paket 1 '0000001' 'Test' "$PWD\alt"
+          Paket (git rev-list --count HEAD) (git rev-parse --short=7 HEAD) (git log -1 --format=%s) "$PWD\fertig"
+
+          @{ nummer = [int]$env:SIMULAT_NUMMER; commit = $env:SIMULAT_COMMIT; text = $env:SIMULAT_TEXT; zeit = $env:SIMULAT_ZEIT
+             sha256 = (Get-FileHash fertig/simulat-streamer-setup.exe).Hash.ToLower() } | ConvertTo-Json | Set-Content fertig/stand.json
+          Get-Content fertig/stand.json
+          Get-ChildItem fertig, paket | Format-Table Name, Length
+
+      # vor dem Ausprobieren, damit auch ein Lauf mit Fehlern den nächsten beschleunigt
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            streambot-server/target
+          key: windows-${{ hashFiles('streambot-server/Cargo.lock') }}-${{ github.sha }}
+
+      - name: Ausprobieren
+        timeout-minutes: 15
+        working-directory: streambot-server
+        run: ./crates/programm/test/probe.ps1 -Alt alt/simulat-streamer-setup.exe -Neu fertig
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-programm
+          path: |
+            streambot-server/fertig
+            streambot-server/probe
+
+      - name: Als Release bereitstellen
+        if: github.ref == 'refs/heads/main'
+        working-directory: streambot-server/fertig
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view windows-programm *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create windows-programm --target $env:GITHUB_SHA --title "Simulat-Streamer für Windows" --notes "Der Simulat-Streamer als Programm für Windows 10 und 11, ohne eigenen Server. Installation: simulat-streamer-setup.exe ausführen. Anleitung: streambot-server/crates/programm/README.md"
+            if ($LASTEXITCODE) { throw 'Release nicht angelegt' }
+          }
+          # erst der Installer, dann stand.json: Programme prüfen damit die Prüfsumme
+          gh release upload windows-programm simulat-streamer-setup.exe --clobber
+          if ($LASTEXITCODE) { throw 'Installer nicht hochgeladen' }
+          gh release upload windows-programm stand.json --clobber
+          if ($LASTEXITCODE) { throw 'stand.json nicht hochgeladen' }

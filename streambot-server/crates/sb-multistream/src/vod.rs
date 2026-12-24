@@ -2,14 +2,17 @@
 //! wir senden selbst per RTMP und hängen die VOD-Spur so an, wie OBS es für Twitch tut.
 
 use crate::rtmp::{self, Sender, Tag};
-use crate::{Multistream, Ziel, ffmpeg_bin, schwaerzen, ziel_url};
+use crate::{
+    Multistream, Ziel,
+    ffmpeg::{ffmpeg, starten},
+    schwaerzen, ziel_url,
+};
 use anyhow::{Context, Result, bail};
 use std::collections::VecDeque;
 use std::process::Stdio;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::TcpListener;
-use tokio::process::Command;
 use tokio::sync::mpsc;
 
 enum Von {
@@ -25,38 +28,38 @@ impl Multistream {
         let vod = ziel.vodspur.max(1) - 1;
         let lauscher = TcpListener::bind("127.0.0.1:0").await?;
         let vod_port = lauscher.local_addr()?.port();
-        let mut kind = Command::new(ffmpeg_bin())
-            .args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
-            .arg(format!(
-                "udp://127.0.0.1:{port}?fifo_size=200000&overrun_nonfatal=1&timeout=10000000"
-            ))
-            .args(["-map", "0:v:0", "-map"])
-            .arg(format!("0:a:{spur}"))
-            .args([
-                "-c",
-                "copy",
-                "-f",
-                "flv",
-                "-flvflags",
-                "no_duration_filesize",
-                "pipe:1",
-            ])
-            .args(["-map", "0:v:0", "-map"])
-            .arg(format!("0:a:{vod}"))
-            .args([
-                "-c",
-                "copy",
-                "-f",
-                "flv",
-                "-flvflags",
-                "no_duration_filesize",
-            ])
-            .arg(format!("tcp://127.0.0.1:{vod_port}"))
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()?;
+        let mut kind = starten(
+            ffmpeg()
+                .args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
+                .arg(format!(
+                    "udp://127.0.0.1:{port}?fifo_size=200000&overrun_nonfatal=1&timeout=10000000"
+                ))
+                .args(["-map", "0:v:0", "-map"])
+                .arg(format!("0:a:{spur}"))
+                .args([
+                    "-c",
+                    "copy",
+                    "-f",
+                    "flv",
+                    "-flvflags",
+                    "no_duration_filesize",
+                    "pipe:1",
+                ])
+                .args(["-map", "0:v:0", "-map"])
+                .arg(format!("0:a:{vod}"))
+                .args([
+                    "-c",
+                    "copy",
+                    "-f",
+                    "flv",
+                    "-flvflags",
+                    "no_duration_filesize",
+                ])
+                .arg(format!("tcp://127.0.0.1:{vod_port}"))
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped()),
+        )?;
 
         let (tx, mut rx) = mpsc::channel::<Von>(512);
         // FFmpeg-Meldungen

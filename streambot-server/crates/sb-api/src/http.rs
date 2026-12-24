@@ -142,6 +142,7 @@ pub fn router(host: Arc<Host>) -> Router {
             "/api/internet",
             get(crate::internet::status).post(crate::internet::schalten),
         )
+        .route("/api/programm", post(programm_einstellen))
         .route("/api/update", get(update_status).post(update_anfordern))
         .route(
             "/api/users/{name}",
@@ -163,13 +164,17 @@ pub fn router(host: Arc<Host>) -> Router {
         .layer(middleware::from_fn(schutz))
         // ohne Anmeldung: Overlays für OBS
         .route("/o/{key}/{*path}", get(overlays::serve))
+        .layer(middleware::from_fn_with_state(
+            host.clone(),
+            nur_eigener_name,
+        ))
         .with_state(host)
 }
 
 pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
-    let addr = std::net::SocketAddr::from(([0, 0, 0, 0], host.config.http_port));
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    if host.open_mode().is_some() {
+    let addr = host.lausch_adresse(host.config.http_port);
+    let listener = crate::lauschen(addr).await?;
+    if host.open_mode().is_some() && !host.nur_lokal() {
         tracing::warn!("Weboberfläche ohne Passwort! STREAMBOT_ADMIN_PASSWORD setzen.");
     }
     tracing::info!("Weboberfläche auf http://{addr}/");
@@ -209,6 +214,22 @@ async fn schutz(req: Request, next: Next) -> Response {
         h.insert(k, header::HeaderValue::from_static(v));
     }
     r
+}
+
+/// Ist der Server nur auf diesem PC erreichbar, braucht es keine Anmeldung. Dann darf ihn auch keine
+/// Webseite ansprechen, deren Name auf 127.0.0.1 umgebogen wurde (DNS-Rebinding).
+async fn nur_eigener_name(State(host): State<Arc<Host>>, req: Request, next: Next) -> Response {
+    if host.nur_lokal() {
+        let name = req
+            .headers()
+            .get(header::HOST)
+            .and_then(|h| h.to_str().ok())
+            .map(|h| h.rsplit_once(':').map_or(h, |(n, _)| n).to_lowercase());
+        if !matches!(name.as_deref(), Some("127.0.0.1" | "localhost")) {
+            return (StatusCode::FORBIDDEN, "Nur über 127.0.0.1 erreichbar").into_response();
+        }
+    }
+    next.run(req).await
 }
 
 /// Adresse des Besuchers. Im Internetbetrieb ist der Port nur für Caddy offen, das die echte
@@ -912,6 +933,38 @@ async fn update_anfordern(
         .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     tracing::info!("Update-Auftrag „{datei}“ von {}", inst.user.read().name);
     Ok(Json(json!({ "ok": true })))
+}
+
+// ---------- Windows-Programm ----------
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProgrammEinstellungen {
+    twitch_client_id: String,
+}
+
+/// Beim Windows-Programm gibt es keine `.env` zum Bearbeiten auf einem Server: Client-ID in die
+/// Einstellungsdatei schreiben und das Programm um einen Neustart bitten.
+async fn programm_einstellen(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+    Json(b): Json<ProgrammEinstellungen>,
+) -> ApiResult<StatusCode> {
+    require_admin(&inst)?;
+    if !host.config.programm {
+        return Err(not_found("Windows-Programm"));
+    }
+    let id = b.twitch_client_id.trim();
+    if !(20..=60).contains(&id.len()) || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "Das ist keine Twitch-Client-ID (30 Buchstaben und Ziffern)".into(),
+        ));
+    }
+    sb_core::einstellungen::setzen(&host.config.einstellungen_datei(), "TWITCH_CLIENT_ID", id)?;
+    std::fs::write(host.config.data_dir.join("neustart"), b"")
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn me(

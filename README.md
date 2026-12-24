@@ -8,7 +8,9 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt. Actions aus Streamer.b
 
 ## Installieren
 
-Auf einem Linux-System mit [Docker](https://docs.docker.com/engine/install/):
+**Windows, ohne eigenen Server:** [simulat-streamer-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-setup.exe) herunterladen und ausführen ([Anleitung](streambot-server/crates/programm)).
+
+**Als Server** auf einem Linux-System mit [Docker](https://docs.docker.com/engine/install/):
 
 ```bash
 git clone https://github.com/areadox/simulat-streamer.git

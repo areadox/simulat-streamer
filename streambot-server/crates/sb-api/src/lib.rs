@@ -10,6 +10,20 @@ pub mod ws;
 use sb_host::Host;
 use std::sync::Arc;
 
+/// Port öffnen, mit einer Meldung, die auch ohne Vorwissen hilft.
+async fn lauschen(addr: std::net::SocketAddr) -> anyhow::Result<tokio::net::TcpListener> {
+    tokio::net::TcpListener::bind(addr).await.map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AddrInUse {
+            anyhow::anyhow!(
+                "Port {} ist schon von einem anderen Programm belegt",
+                addr.port()
+            )
+        } else {
+            anyhow::anyhow!("Port {} lässt sich nicht öffnen: {e}", addr.port())
+        }
+    })
+}
+
 /// Startet beide Server und kehrt zurück, sobald sie lauschen.
 pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
     overlays::refresh_installed(&host);

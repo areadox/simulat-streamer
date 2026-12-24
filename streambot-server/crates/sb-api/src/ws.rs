@@ -68,8 +68,8 @@ impl Client {
 
 pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
     let app = Router::new().fallback(upgrade).with_state(host.clone());
-    let addr = std::net::SocketAddr::from(([0, 0, 0, 0], host.config.ws_port));
-    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let addr = host.lausch_adresse(host.config.ws_port);
+    let listener = crate::lauschen(addr).await?;
     tracing::info!("WebSocket-Server (Streamer.bot-kompatibel) auf ws://{addr}/");
     for inst in host.instances() {
         update_status(&inst);

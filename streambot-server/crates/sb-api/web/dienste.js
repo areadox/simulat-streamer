@@ -63,7 +63,7 @@ async function ladeDienste() {
     karte('twitch', {
       name: 'Twitch', web: DN_WEB.twitch,
       zustand: tw.broadcaster ? (tw.eventsub ? 'an' : 'fehler') : 'aus',
-      stand: !tw.configured ? 'TWITCH_CLIENT_ID fehlt in der .env' : !tw.broadcaster ? 'nicht verbunden' : tw.eventsub ? 'verbunden, Ereignisse kommen an' : 'angemeldet, aber Ereignisse kommen nicht an',
+      stand: !tw.configured ? (netz.programm ? 'Client-ID fehlt, bitte in der Übersicht eintragen' : 'TWITCH_CLIENT_ID fehlt in der .env') : !tw.broadcaster ? 'nicht verbunden' : tw.eventsub ? 'verbunden, Ereignisse kommen an' : 'angemeldet, aber Ereignisse kommen nicht an',
       inhalt: !tw.configured ? '' : konto('broadcaster', 'Kanal') + konto('bot', 'Bot')
         + (rechteFehlen ? '<p class="dn-warn">Es fehlen Berechtigungen. <button class="klein" data-dn-login="broadcaster">Neu anmelden</button></p>' : '')
         + (pl ? `<div class="dn-code">Code auf <a href="${esc(pl.verificationUri)}" target="_blank" rel="noopener">twitch.tv</a> eingeben (${pl.role === 'bot' ? 'Bot-Konto' : 'Kanal'}):<div class="code-box">${esc(pl.userCode)}</div></div>` : ''),
@@ -112,7 +112,7 @@ async function ladeDienste() {
   if (netz.tailscale) {
     const t = netz.tailscale, s = dnTailscale(t);
     zugang.push(karte('tailscale', { name: netz.standort === 'internet' ? 'OBS zu Hause (Tailscale)' : 'Adresse für Kick und Ko-fi (Tailscale)', schalter: t.an, ...s,
-      extra: t.an && t.angemeldet ? '<button class="gefahr" id="dn-ts-ab">Abmelden</button>' : '', web: 'https://login.tailscale.com/admin/machines' },
+      extra: t.an && t.angemeldet && !netz.programm ? '<button class="gefahr" id="dn-ts-ab">Abmelden</button>' : '', web: 'https://login.tailscale.com/admin/machines' },
     { an: an => api('POST', 'internet', { an }) }));
   } else if (netz.standort !== 'internet') {
     zugang.push(karte('adresse', { name: 'Adresse für Kick und Ko-fi', zustand: netz.adresse ? 'an' : 'aus', stand: netz.adresse || 'noch keine, das schaltet der Admin ein' }));
@@ -218,6 +218,7 @@ function dnTailscale(t) {
   switch (t.zustand) {
     case 'aus': return { zustand: 'aus', stand: 'ausgeschaltet', inhalt: `<p class="hinweis">${wozu}</p>${hilfe}` };
     case 'keinContainer': return { zustand: 'fehler', stand: 'Der Tailscale-Container läuft nicht', inhalt: '<p class="hinweis">Auf dem Server <code>update --immer</code> ausführen.</p>' };
+    case 'nichtInstalliert': return { zustand: 'fehler', stand: 'Tailscale ist auf diesem PC nicht installiert', inhalt: `<p class="hinweis">Installieren und starten, der Rest geht von hier aus.</p>${link('https://tailscale.com/download/windows', 'Tailscale herunterladen')}` };
     case 'anmelden': return { zustand: 'fehler', stand: 'Schritt 1: mit Tailscale verbinden', inhalt: `<p class="hinweis">Anmelden oder kostenloses Konto anlegen und auf „Connect“ klicken. Diese Seite merkt es von selbst.</p>${link(t.anmelden, 'Bei Tailscale anmelden')}` };
     case 'bestaetigen': return { zustand: 'fehler', stand: 'Bitte das Gerät im Tailscale-Konto bestätigen', inhalt: '' };
     case 'freigeben': return { zustand: 'fehler', stand: 'Schritt 2: Funnel erlauben', inhalt: `<p class="hinweis">Tailscale fragt einmalig, ob dieser Server aus dem Internet erreichbar sein darf.</p>${link(t.freigeben, 'Funnel erlauben')}` };

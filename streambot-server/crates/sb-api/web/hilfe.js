@@ -74,14 +74,14 @@ const Wiki = (() => {
       <h3>Hinweis „Berechtigungen fehlen“</h3>
       <p>Neue Funktionen brauchen manchmal weitere Twitch-Rechte. Dann erscheint in der Übersicht <i>Kanal neu anmelden</i>. Einmal neu anmelden, fertig; alles andere bleibt erhalten.</p>
       <h3>Für den Admin: die Twitch-Anwendung</h3>
-      <p>Einmalig für den ganzen Server: Auf <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> eine Anwendung registrieren (Redirect-URL ${c('http://localhost')}, Client-Typ <i>Öffentlich</i>) und die Client-ID in der ${c('.env')} als ${c('TWITCH_CLIENT_ID')} eintragen.</p>
+      <p>Einmalig für den ganzen Server: Auf <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> eine Anwendung registrieren (Redirect-URL ${c('http://localhost')}, Client-Typ <i>Öffentlich</i>) und die Client-ID in der ${c('.env')} als ${c('TWITCH_CLIENT_ID')} eintragen. Beim Windows-Programm ist schon eine eingebaut, da entfällt das.</p>
       ${tipp('Welche Ereignisse von Twitch kommen, siehst du unter ' + link('trigger', 'Trigger') + '.')}` },
 
     { id: 'obs', gruppe: 'Verbindungen', titel: 'OBS verbinden', text: `
       <ol class="wiki-schritte">
         <li>In OBS: <i>Werkzeuge → WebSocket-Servereinstellungen</i> → <i>WebSocket-Server aktivieren</i>. Port ist normalerweise 4455. Unter <i>Verbindungsinformationen anzeigen</i> steht das Passwort.</li>
-        <li>In der Weboberfläche: <i>Übersicht</i> → Kachel <i>OBS</i> → <i>Einstellen</i> → IP-Adresse des Streaming-PCs, Port und Passwort eintragen.</li>
-        <li>Die Windows-Firewall muss Port 4455 im Heimnetz erlauben.</li>
+        <li>In der Weboberfläche: <i>Übersicht</i> → Kachel <i>OBS</i> → <i>Einstellen</i> → IP-Adresse des Streaming-PCs, Port und Passwort eintragen. Läuft OBS auf demselben PC wie das Windows-Programm, ist die Adresse ${c('127.0.0.1')}.</li>
+        <li>Läuft OBS auf einem anderen Gerät als der Server, muss die Windows-Firewall dort Port 4455 im Heimnetz erlauben.</li>
       </ol>
       <p>Danach kannst du in Actions Szenen wechseln, Quellen ein- und ausblenden, Filter schalten oder jede andere OBS-Anfrage schicken (${c('obs.request')}). Siehe ${link('funktionen', 'Funktionen')} → OBS.</p>
       ${tipp('Der Server verbindet sich nach einem OBS-Neustart von selbst wieder.')}` },
@@ -523,6 +523,7 @@ const Wiki = (() => {
       <p>Gelöschte Benutzer verschwinden aus der Liste, ihre Daten bleiben auf dem Server liegen.</p>` },
 
     { id: 'sichern', gruppe: 'Server', titel: 'Sichern und Umziehen', text: `
+      ${tipp('Beim Windows-Programm liegt alles in einem Ordner, siehe ' + link('windows', 'Windows-Programm') + '. Statt der Docker-Befehle unten beendest und startest du dort einfach das Programm.')}
       <ul>
         <li><b>Export:</b> <i>Übersicht → Sichern (Export)</i> speichert Actions, Befehle, Timer, dauerhafte Variablen, Zuschauer mit Punkten, Zitate, Nutzergruppen und die Community-Einstellungen als JSON-Datei. Tokens und Passwörter sind nicht dabei.</li>
         <li><b>Import:</b> <i>Übersicht → Einspielen (Import)</i>. Auch fertige Pakete wie ${c('scripts/areadox-overlays.json')}.</li>
@@ -536,6 +537,24 @@ const Wiki = (() => {
       <h3>Update</h3>
       <p>Als Admin im Tab <i>Benutzer & Update</i> auf <b>Jetzt updaten</b> klicken. Du siehst dort die einzelnen Schritte und danach, was neu dabei ist. Auf der VM geht dasselbe mit dem Befehl ${c('update')}.</p>
       <p>Daten und Einstellungen bleiben dabei erhalten.</p>` },
+
+    { id: 'windows', gruppe: 'Server', titel: 'Windows-Programm', text: `
+      <p>Den Simulat-Streamer gibt es auch als Programm für Windows 10 und 11, für alle ohne eigenen Server. Er kann dasselbe wie der Server, läuft aber nur, solange der PC an ist. <a href="https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-setup.exe" target="_blank" rel="noopener">Installer herunterladen</a></p>
+      <h3>Symbol neben der Uhr</h3>
+      <p>Doppelklick öffnet die Weboberfläche, Rechtsklick das Menü:</p>
+      ${tabelle(['Eintrag', 'Was er macht'], [
+        ['Ordner mit Overlays und Sounds', 'öffnet deine Dateien im Explorer (ein Unterordner pro Benutzer)'],
+        ['Protokoll ansehen', 'zeigt die Meldungen des Programms, hilfreich bei Fehlern'],
+        ['Mit Windows starten', 'startet das Programm bei jeder Anmeldung, ohne den Browser zu öffnen'],
+        ['Im Heimnetz erreichbar', 'normalerweise ist das Programm nur auf diesem PC erreichbar und braucht kein Passwort. Eingeschaltet kommen auch andere Geräte dran, z. B. ein zweiter Streaming-PC. Dafür vorher unter <i>Übersicht → Mein Konto</i> ein Login-Passwort setzen.'],
+        ['Updates', 'öffnet den Tab <i>Benutzer & Update</i>. Installiert wird nur, wenn du es dort anklickst.'],
+      ])}
+      <h3>Wo liegen meine Daten?</h3>
+      <p>In ${c('%LOCALAPPDATA%\\Simulat-Streamer')} (so in die Adresszeile des Explorers eingeben). Darin sind ${c('data')} (Datenbank und Sicherungen), ${c('schluessel')} (Schlüssel für deine Zugänge), ${c('dateien')} (Overlays und Sounds) und ${c('einstellungen.env')} (Ports und Twitch-Anwendung). Für einen neuen PC das Programm beenden, den ganzen Ordner kopieren und dort installieren.</p>
+      <h3>Streamer.bot läuft auch auf dem PC</h3>
+      <p>Beide benutzen Port 8080. Entweder Streamer.bot beenden oder in ${c('einstellungen.env')} die Zeile ${c('STREAMBOT_WS_PORT=8090')} eintragen, das Programm neu starten und die Overlay-Adressen in OBS neu eintragen.</p>
+      <h3>Stream Deck</h3>
+      <p>Im Stream-Deck-Plugin als Adresse ${c('http://127.0.0.1:8091')} eintragen. Benutzer und Passwort bleiben leer, solange du kein Login-Passwort gesetzt hast.</p>` },
 
     { id: 'umstieg', gruppe: 'Server', titel: 'Von Streamer.bot umsteigen', text: () => `
       <h3>Actions aus Streamer.bot übernehmen</h3>
