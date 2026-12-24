@@ -1,5 +1,7 @@
 # Soundboard
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Sounds mit Bild, GIF oder Video: per Chatbefehl, Kanalpunkte-Belohnung oder Knopfdruck im Simulat-Streamer.
 
 ## Einrichten

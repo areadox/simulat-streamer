@@ -1,5 +1,7 @@
 # Simulat-Streamer
 
+[🇩🇪 Deutsch](README.md) · 🇬🇧 English
+
 Your own streaming server by [Areadox Gaming](https://areadox.de/en/): it reacts to events from Twitch, YouTube and Kick, controls OBS, serves overlays and alerts and distributes your stream to several platforms. It runs without Windows, e.g. in a Linux VM at home or with a hosting provider, and is operated in the browser. Everything is free of charge and open source.
 
 Not affiliated with the official Streamer.bot project. Actions from Streamer.bot can be imported.
@@ -16,29 +18,29 @@ cd simulat-streamer/streambot-server
 sudo ./install.sh
 ```
 
-The detailed guide is in [`streambot-server`](streambot-server). For the streaming PC there are also:
+The detailed guide is in [`streambot-server`](streambot-server/README.en.md). For the streaming PC there are also:
 
-- [OBS plugin for multistreaming](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe) (Windows, [guide](obs-plugin))
-- [Stream Deck plugin](https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) ([guide](streamdeck-plugin))
+- [OBS plugin for multistreaming](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe) (Windows, [guide](obs-plugin/README.en.md))
+- [Stream Deck plugin](https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) ([guide](streamdeck-plugin/README.en.md))
 
 ## What is where
 
 | Folder | What it does |
 |---|---|
-| [`alert-overlay`](alert-overlay) | Alerts for follows, subs, gift subs, bits and raids in cyberpunk style – with settings page, live preview, your own sounds and your own alerts |
-| [`shoutout-overlay`](shoutout-overlay) | Shoutout card with profile picture in OBS, triggered via `!so`, on raids or when befriended streamers chat |
-| [`vip-overlay`](vip-overlay) | Welcomes VIPs at their first chat message in the stream with profile picture, crown and their own sound |
-| [`abspann-overlay`](abspann-overlay) | Transparent end credits with all followers, subscriptions, bits, raids, donations and chatters since the start of the stream |
-| [`werbe-overlay`](werbe-overlay) | Promotional inserts for GitHub, Discord, website & co. – rotating automatically or by chat command, with settings page and live preview |
-| [`sound-overlay`](sound-overlay) | Plays sounds from Simulat-Streamer actions as a browser source in OBS |
-| [`roulette-overlay`](roulette-overlay) | Roulette wheel with your own fields: spins after a countdown and shows the drawn field in large type |
-| [`zaehler-overlay`](zaehler-overlay) | Counters for viewers, followers, subs, bits, donations and more, added up across Twitch, YouTube and Kick |
-| [`chat-overlay`](chat-overlay) | Chat from Twitch, YouTube and Kick in one shared window, with emotes and Super Chats |
-| [`soundboard-overlay`](soundboard-overlay) | Soundboard for Simulat-Streamer: sounds with picture, GIF or video via button, chat command or channel points |
-| [`subathon-overlay`](subathon-overlay) | The subathon timer from the [Subathon-Tool](https://github.com/areadox/Subathon-Tool) as an overlay for Simulat-Streamer, with control dock |
-| [`streambot-server`](streambot-server) | Own re-creation of Streamer.bot in Rust that runs as a server without Windows (e.g. in a Linux VM), with web interface and Streamer.bot-compatible WebSocket for the overlays |
-| [`obs-plugin`](obs-plugin) | OBS plugin "Simulat-Streamer Multistream": sends video and several audio tracks over one connection to Simulat-Streamer, which distributes them to Twitch, YouTube and Kick |
-| [`streamdeck-plugin`](streamdeck-plugin) | Stream Deck plugin "Simulat-Streamer": run actions, start/stop and test the multistream, set title/game/tags |
+| [`alert-overlay`](alert-overlay/README.en.md) | Alerts for follows, subs, gift subs, bits and raids in cyberpunk style – with settings page, live preview, your own sounds and your own alerts |
+| [`shoutout-overlay`](shoutout-overlay/README.en.md) | Shoutout card with profile picture in OBS, triggered via `!so`, on raids or when befriended streamers chat |
+| [`vip-overlay`](vip-overlay/README.en.md) | Welcomes VIPs at their first chat message in the stream with profile picture, crown and their own sound |
+| [`abspann-overlay`](abspann-overlay/README.en.md) | Transparent end credits with all followers, subscriptions, bits, raids, donations and chatters since the start of the stream |
+| [`werbe-overlay`](werbe-overlay/README.en.md) | Promotional inserts for GitHub, Discord, website & co. – rotating automatically or by chat command, with settings page and live preview |
+| [`sound-overlay`](sound-overlay/README.en.md) | Plays sounds from Simulat-Streamer actions as a browser source in OBS |
+| [`roulette-overlay`](roulette-overlay/README.en.md) | Roulette wheel with your own fields: spins after a countdown and shows the drawn field in large type |
+| [`zaehler-overlay`](zaehler-overlay/README.en.md) | Counters for viewers, followers, subs, bits, donations and more, added up across Twitch, YouTube and Kick |
+| [`chat-overlay`](chat-overlay/README.en.md) | Chat from Twitch, YouTube and Kick in one shared window, with emotes and Super Chats |
+| [`soundboard-overlay`](soundboard-overlay/README.en.md) | Soundboard for Simulat-Streamer: sounds with picture, GIF or video via button, chat command or channel points |
+| [`subathon-overlay`](subathon-overlay/README.en.md) | The subathon timer from the [Subathon-Tool](https://github.com/areadox/Subathon-Tool) as an overlay for Simulat-Streamer, with control dock |
+| [`streambot-server`](streambot-server/README.en.md) | Own re-creation of Streamer.bot in Rust that runs as a server without Windows (e.g. in a Linux VM), with web interface and Streamer.bot-compatible WebSocket for the overlays |
+| [`obs-plugin`](obs-plugin/README.en.md) | OBS plugin "Simulat-Streamer Multistream": sends video and several audio tracks over one connection to Simulat-Streamer, which distributes them to Twitch, YouTube and Kick |
+| [`streamdeck-plugin`](streamdeck-plugin/README.en.md) | Stream Deck plugin "Simulat-Streamer": run actions, start/stop and test the multistream, set title/game/tags |
 
 You install the overlays in the server with one click in the *Overlays* tab. Each folder has its own guide.
 
@@ -62,6 +64,6 @@ Copyright (C) 2026 areadox
 
 Simulat-Streamer is free software under the **GNU Affero General Public License, version 3** or (at your option) any later version, see [LICENSE](LICENSE). You may use, modify and redistribute it free of charge, also commercially. Anyone who distributes a modified version or offers it to others over the network must also publish its source code under the AGPL. There is no warranty.
 
-Exception: the OBS plugin in [`obs-plugin`](obs-plugin) is licensed under the GNU General Public License, version 2 or later, see [obs-plugin/LICENSE](obs-plugin/LICENSE).
+Exception: the OBS plugin in [`obs-plugin`](obs-plugin/README.en.md) is licensed under the GNU General Public License, version 2 or later, see [obs-plugin/LICENSE](obs-plugin/LICENSE).
 
 Until 24 December 2026 the project was located in [streamer-hilfen](https://github.com/areadox/streamer-hilfen); the history has moved with it. Older versions there and in the history are licensed under GPL-3.0-or-later.

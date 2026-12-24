@@ -1,5 +1,7 @@
 # VIP-Begrüßung
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Begrüßt VIPs bei ihrer ersten Chatnachricht im Stream mit einer goldenen Karte: Profilbild mit Krone, Name, eigener Text und auf Wunsch ihre erste Nachricht. Dazu ein Sound (eigener pro VIP oder ein Standard-Sound) und eine Chatnachricht.
 
 | Datei | Zweck |

@@ -1,5 +1,7 @@
 # Shoutout-Overlay
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Zeigt in OBS eine Karte mit Profilbild, Name, eigener Notiz, zuletzt gespieltem Spiel und Kanal-Link, sobald du einen Shoutout gibst. Gesteuert wird alles über den [Simulat-Streamer](../streambot-server). Mehrere Shoutouts kurz hintereinander werden nacheinander angezeigt.
 
 ![Vorschau](vorschau.png)

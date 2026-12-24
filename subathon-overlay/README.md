@@ -1,5 +1,7 @@
 # Subathon
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Subathon-Timer mit Steuer-Dock. Subs, Gift Subs, Bits und optional Follows oder Raids verlängern den Timer automatisch.
 
 Das ist das [Subathon-Tool](https://github.com/areadox/Subathon-Tool) als Overlay für den Simulat-Streamer. Das Windows-Programm brauchst du dafür nicht.

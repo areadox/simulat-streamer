@@ -1,5 +1,7 @@
 # Chat
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Zeigt den Chat von Twitch, YouTube und Kick in einem gemeinsamen Fenster, mit Emotes, Rollen-Abzeichen und Super Chats.
 
 | Datei | Zweck |

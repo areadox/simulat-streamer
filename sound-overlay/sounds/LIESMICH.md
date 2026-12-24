@@ -1,5 +1,7 @@
 # Sounds
 
+🇩🇪 Deutsch · [🇬🇧 English](LIESMICH.en.md)
+
 Lege hier deine Sounds ab (MP3, WAV, OGG …), z. B. `tada.mp3`. In einer Action reicht dann der Dateiname:
 
 ```json

@@ -1,0 +1,71 @@
+# Simulat-Streamer Multistream – OBS plugin
+
+[🇩🇪 Deutsch](README.md) · 🇬🇧 English
+
+Sends video and up to 6 audio tracks over **one** SRT connection to Simulat-Streamer.
+The server distributes the stream to Twitch, YouTube, Kick and so on and gives each target the
+audio track you want (e.g. YouTube without music, Twitch VOD track).
+
+The plugin needs no settings of its own in OBS: the server sends the server address and number of
+audio tracks via obs-websocket as soon as you save in the **Multistream** tab.
+
+> The plugin's labels are currently in German; the English meaning is in brackets here.
+
+## Installation (Windows)
+
+1. Download [streambot-multistream-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe).
+2. Close OBS and run the file. The installer is not signed, so Windows may ask:
+   "More info → Run anyway".
+3. Start OBS. The **Tools** menu now contains "Simulat-Streamer Multistream starten/stoppen" (start/stop).
+
+Uninstall it via Windows → Settings → Apps.
+
+It also works by hand: unpack the [ZIP](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-windows.zip)
+to `C:\ProgramData\obs-studio\plugins\`.
+
+Requirement: OBS 31 or newer, obs-websocket switched on and connected to the server
+(Simulat-Streamer → Übersicht (Overview) → OBS).
+
+## Usage
+
+- **Defining audio tracks:** OBS → Edit → Advanced Audio Properties. Tick there
+  which source is on which track (e.g. music only on track 1).
+- **Video:** The plugin uses the video encoder from OBS → Settings → Output → Streaming
+  (encoder, bitrate, keyframe interval). If the normal OBS stream is running at the same time, encoding
+  only takes place once.
+- **Dock:** OBS → Docks → "Simulat-Streamer Multistream". Shows live time, bitrate, audio tracks and the
+  state of every target (reported by the server every 2 seconds) and has a start/stop button.
+- **Test:** "Test: nur bis zum Server senden" (Test: send only as far as the server) in the dock. The server then passes nothing on and
+  reports video and level of every audio track back. For each audio track, the dock also shows which sources
+  are on it and which targets it goes to.
+- **Starting/stopping:** in the dock, in the Multistream tab of Simulat-Streamer, in the Tools menu, via hotkey
+  (Settings → Hotkeys → "Simulat-Streamer Multistream starten/stoppen") or automatically with
+  "Start Streaming" if this is ticked in the tab.
+- If the connection is lost, the plugin reconnects up to 20 times.
+
+Recording remains free and can be used as normal.
+
+## Control via obs-websocket
+
+Vendor `streambot`, called with `CallVendorRequest`:
+
+| requestType | Data | Response |
+|---|---|---|
+| `einstellen` (configure) | `{url, spuren, abitrate?, mitStream?}` | `{ok}` |
+| `start` | `{test?}` | `{ok, fehler}` |
+| `stop` | – | `{ok}` |
+| `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
+| `melden` (report) | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok}` (for the dock) |
+
+## Building
+
+Built by GitHub Actions on every change in this folder
+(`.github/workflows/obs-plugin.yaml`). Locally on Windows with Visual Studio 2022 and CMake ≥ 3.28:
+
+```
+cmake --preset windows-x64
+cmake --build --preset windows-x64 --config RelWithDebInfo
+```
+
+Structure based on the official [obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate)
+(GPL-2.0). `src/obs-websocket-api.h` comes from [obs-websocket](https://github.com/obsproject/obs-websocket) (GPL-2.0).

@@ -1,5 +1,7 @@
 # Sicherheitsprüfung: Kann der Server im Rechenzentrum laufen?
 
+🇩🇪 Deutsch · [🇬🇧 English](SICHERHEIT.en.md)
+
 Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und Weboberfläche, dazu ein Probelauf in Docker. Maßstab waren die üblichen Empfehlungen für Webanwendungen (OWASP Top 10 und OWASP-Regeln zum Speichern von Passwörtern). Das ist kein unabhängiger Penetrationstest und keine Zertifizierung.
 
 ## Ergebnis

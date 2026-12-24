@@ -364,7 +364,10 @@ fn readme_info(dir: &FsPath) -> (String, String) {
     let Ok(t) = std::fs::read_to_string(dir.join("README.md")) else {
         return (String::new(), String::new());
     };
-    let mut lines = t.lines().filter(|l| !l.trim().is_empty());
+    // Die Zeile mit dem Sprachumschalter (🇩🇪 Deutsch · 🇬🇧 English) ist keine Beschreibung.
+    let mut lines = t
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.contains("🇬🇧"));
     let title = lines
         .next()
         .map(|l| l.trim_start_matches('#').trim().to_string())
@@ -468,6 +471,7 @@ fn copy_dir(from: &FsPath, to: &FsPath, overwrite: bool, count: &mut usize) -> s
         let n = name.to_string_lossy();
         if n.starts_with('.')
             || n == "README.md"
+            || n == "README.en.md"
             || n.ends_with(".png") && n.starts_with("vorschau")
             || n == "einstellungen.png"
         {
@@ -788,7 +792,7 @@ fn add_actions(core: &CoreRef, overlay: &str) -> ApiResult<Vec<String>> {
 
 #[cfg(test)]
 mod refresh_tests {
-    use super::behalte_ordner;
+    use super::{behalte_ordner, readme_info};
 
     #[test]
     fn keeps_folder_lines() {
@@ -798,5 +802,14 @@ mod refresh_tests {
             behalte_ordner(alt, neu),
             "// A\nconst ORDNER = 'kanal/alert-overlay';\nconst SOUNDORDNER = ORDNER + '/s';\nneu();\n"
         );
+    }
+
+    /// Der Sprachumschalter unter der Überschrift darf nicht als Beschreibung erscheinen.
+    #[test]
+    fn beschreibung_ohne_sprachumschalter() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../chat-overlay");
+        let (titel, text) = readme_info(&dir);
+        assert_eq!(titel, "Chat");
+        assert!(text.starts_with("Zeigt den Chat"), "{text}");
     }
 }

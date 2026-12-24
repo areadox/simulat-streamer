@@ -1,5 +1,7 @@
 # Simulat-Streamer Multistream – OBS-Plugin
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Schickt Bild und bis zu 6 Tonspuren über **eine** SRT-Verbindung an den Simulat-Streamer.
 Der Server verteilt den Stream an Twitch, YouTube, Kick usw. und gibt jedem Ziel die
 gewünschte Tonspur (z. B. YouTube ohne Musik, Twitch-VOD-Spur).

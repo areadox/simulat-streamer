@@ -1,5 +1,7 @@
 # Werbe-Overlay
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Blendet in OBS Werbung für deine Kanäle und Projekte ein, z. B. GitHub, Discord oder deine Website. Die Einblendungen erscheinen automatisch alle paar Minuten (der Reihe nach oder zufällig) und zusätzlich, wenn jemand im Chat den passenden Befehl schreibt. Eingestellt wird alles bequem über eine eigene Einstellseite mit Live-Vorschau, die über den [Simulat-Streamer](../streambot-server) speichert.
 
 ![Vorschau](vorschau.png)

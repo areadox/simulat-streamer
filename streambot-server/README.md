@@ -1,5 +1,7 @@
 # Simulat-Streamer: der Server
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Ein eigener Nachbau von Streamer.bot in **Rust**, der ohne Windows als Serverdienst läuft, z. B. in einer Linux-VM unter Proxmox. Bedient wird er über eine Weboberfläche im Browser. **Mehrere Streamer** können sich einen Server teilen: Jeder hat einen eigenen Login, eigene Twitch- und OBS-Verbindungen, eigene Actions und einen eigenen Dateiordner. Overlays verbinden sich wie gewohnt per WebSocket, nur mit der Adresse des Servers statt `127.0.0.1`.
 
 > **Status: erste Version (Etappe 2).** Kern, Twitch, OBS und die Overlays aus diesem Repo funktionieren. Viele Streamer.bot-Funktionen fehlen noch, siehe [Plan](docs/PLAN.md).

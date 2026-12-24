@@ -1,5 +1,7 @@
 # Plan: Simulat-Streamer
 
+🇩🇪 Deutsch · [🇬🇧 English](PLAN.en.md)
+
 Stand: 18.12.2026 · Etappe 1 abgeschlossen, Etappe 2 (erste Version) umgesetzt
 
 Dieses Dokument legt fest, **was** nachgebaut wird, **in welcher Reihenfolge** und **wie** der Server aufgebaut ist. Am Ende stehen offene Fragen, die vor dem ersten Code geklärt sein sollten.

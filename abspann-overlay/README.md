@@ -1,5 +1,7 @@
 # Abspann
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Durchsichtiger Abspann für OBS: lässt alle Follower, Abos, Bits, Raids, Spenden, VIPs, Moderatoren und Chatter seit Streamstart als Rolltext durchlaufen und zeigt am Ende einen Schlusstext.
 
 | Datei | Zweck |

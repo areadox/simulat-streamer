@@ -1,5 +1,7 @@
 # Alert-Overlay
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Zeigt in OBS Alerts für **Follows, Subs, Resubs, Gift-Subs, Gift-Bombs, Bits, Raids und Spenden** (StreamElements, Streamlabs, Ko-fi) – im Cyberpunk-Stil mit „entschlüsseltem“ Namen, Glitch-Effekten und Sound. Die Events kommen über den [Simulat-Streamer](../streambot-server). Texte, Farben, Dauer und Sounds stellst du bequem über eine Einstellseite mit Live-Vorschau ein.
 
 ![Vorschau](vorschau.png)

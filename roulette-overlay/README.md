@@ -1,5 +1,7 @@
 # Roulette
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Ein Rad mit eigenen Feldern für den Stream: Es erscheint, zählt herunter, dreht sich und zeigt groß an, welches Feld gezogen wurde.
 
 | Datei | Zweck |

@@ -1,5 +1,7 @@
 # Zähler
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Zeigt Zahlen zum Stream an: Zuschauer, Follower, Subs, Bits, Spenden und mehr, zusammengezählt über Twitch, YouTube und Kick.
 
 | Datei | Zweck |

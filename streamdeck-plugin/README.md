@@ -1,5 +1,7 @@
 # Simulat-Streamer – Stream-Deck-Plugin
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Plugin für das Elgato Stream Deck, das den Simulat-Streamer steuert.
 
 ## Installieren

@@ -1,3 +1,5 @@
+🇩🇪 Deutsch · [🇬🇧 English](LIESMICH.en.md)
+
 Hier liegen die Sounds der VIP-Begrüßung:
 
 - `standard.mp3` für alle VIPs
