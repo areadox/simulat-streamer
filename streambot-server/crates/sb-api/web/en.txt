@@ -2272,3 +2272,31 @@ ist leer / ist nicht leer => is empty / is not empty
 Discord-Nachricht (Webhook-Name oder URL) => Discord message (webhook name or URL)
 !<html lang="de"> => <html lang="en">
 automatisch => automatic
+# Maskottchen
+Maskottchen => Mascot
+Liste der Reaktionen nicht gefunden, bitte bei Maskottchen auf „Aktualisieren“ klicken => List of reactions not found, please click “Refresh” at Mascot
+Neuer Follower => New follower
+Neues Abo => New sub
+Wieder-Abo => Resub
+Verschenktes Abo => Gift sub
+Mehrere verschenkte Abos => Several gift subs
+Spende => Donation
+Brummbyte fliegt bei jedem Ereignis von rechts herein, reagiert und fliegt nach links wieder hinaus. => On every event Brummbyte flies in from the right, reacts and flies out to the left again.
+Maskottchen ist aktiv => Mascot is active
+bleibt immer im Bild, statt wegzufliegen => always stays on screen instead of flying away
+Haltepunkt % (0 = links, 50 = Mitte, 100 = rechts) => Stopping point % (0 = left, 50 = centre, 100 = right)
+Schläft ein nach (Min. ohne Chat) => Falls asleep after (min. without chat)
+Worauf reagiert er? => What does he react to?
+Eigene Texte: einer pro Zeile, bei mehreren wählt er zufällig. Leer = der graue Text. Platzhalter: <code>{name}</code>, <code>{anzahl}</code>, <code>{empfaenger}</code>. => Your own texts: one per line, with several he picks at random. Empty = the grey text. Placeholders: <code>{name}</code>, <code>{anzahl}</code> (number), <code>{empfaenger}</code> (recipient).
+Reaktion => Reaction
+Text in der Sprechblase => Text in the speech bubble
+Texte für {} => Texts for {}
+Zeigt diese Reaktion in OBS, mit den gespeicherten Texten => Shows this reaction in OBS, with the saved texts
+▶ Zeigen => ▶ Show
+Maskottchen gespeichert, OBS übernimmt es nach ein paar Sekunden => Mascot saved, OBS picks up the change after a few seconds
+Brummbyte, ein schwebender Roboterbär, fliegt bei Follows, Abos, Bits, Spenden und Raids durchs Bild, reagiert darauf und sagt den Namen in einer Sprechblase. => Brummbyte, a hovering robot bear, flies across the screen on follows, subs, bits, donations and raids, reacts to them and says the name in a speech bubble.
+Tab <i>Overlays</i> → bei <i>Maskottchen</i> auf <b>Installieren</b>. Wer „Alle Overlays zusammen“ nutzt, hat ihn damit schon in OBS. => Tab <i>Overlays</i> → at <i>Mascot</i> click <b>Install</b>. If you use “All overlays together”, he is then already in OBS.
+Unter <b>Einstellungen</b> legst du Größe und Haltepunkt fest, schaltest einzelne Reaktionen ab und schreibst eigene Texte. => Under <b>Settings</b> you set size and stopping point, switch off individual reactions and write your own texts.
+Im Chat reagiert er auf {}, {}, {} und {}, höchstens alle 5 Sekunden. => In chat he reacts to {}, {}, {} and {}, at most every 5 seconds.
+Aus einer eigenen Action lässt du ihn etwas sagen: Funktion <i>JSON an Overlays senden</i> mit {}. Mit {} statt {} zeigt er eine Reaktion. => From your own action you can make him say something: function <i>Send JSON to overlays</i> with {}. With {} instead of {} he shows a reaction.
+Mit „bleibt immer im Bild“ schwebt er dauerhaft an seinem Platz und schläft ein, wenn der Chat still ist. => With “always stays on screen” he hovers in his place permanently and falls asleep when the chat is quiet.

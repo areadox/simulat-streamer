@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Maskottchen (Simulat-Streamer)</title>
+<!--
+  Maskottchen „Brummbyte“, ein schwebender Roboterbär: fliegt bei Ereignissen herein, reagiert und fliegt wieder hinaus.
+  Browserquelle für OBS, 1920 × 1080. Anleitung und URL-Parameter: README.md
+  Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe LICENSE
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: "Rajdhani", "Segoe UI", Arial, sans-serif; }
+  #buehne { position: absolute; width: 520px; height: 760px; transform-origin: 0 0; }
+  #flug { position: absolute; inset: 0; will-change: transform; }
+  #flug.fort { visibility: hidden; }
+  #baer, #schnee { position: absolute; left: 0; top: 60px; width: 520px; height: 700px; overflow: visible; pointer-events: none; }
+  #blase { position: absolute; left: 50%; bottom: 616px; max-width: 460px; width: max-content; box-sizing: border-box;
+    padding: 12px 24px 14px; background: #14101f; color: #fff; border: 4px solid #ff2a6d; border-radius: 22px;
+    font-size: 28px; line-height: 1.15; font-weight: 700; text-align: center; overflow-wrap: anywhere;
+    transform: translateX(-50%) scale(0); transform-origin: 50% calc(100% + 18px); opacity: 0;
+    transition: transform .32s cubic-bezier(.3, 1.5, .5, 1), opacity .18s; }
+  #blase.an { transform: translateX(-50%) scale(1); opacity: 1; }
+  #blase::after { content: ""; position: absolute; left: 50%; bottom: -15px; width: 20px; height: 20px; margin-left: -12px;
+    background: #14101f; border: solid #ff2a6d; border-width: 0 4px 4px 0; transform: rotate(45deg); }
+  #blase b { color: #f9f002; }
+  .teil { position: absolute; width: 44px; height: 44px; left: 238px; top: 330px; pointer-events: none; animation: steigen var(--t) ease-out forwards; }
+  @keyframes steigen { 0% { transform: translate(0, 0) scale(.2); opacity: 0; } 15% { opacity: 1; }
+    70% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); opacity: 0; } }
+  .led { fill: var(--licht, #05d9e8); } .ledlinie { fill: none; stroke: var(--licht, #05d9e8); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+  #visierrand, #kern { stroke: var(--licht, #05d9e8); }
+</style>
+</head>
+<body>
+<div id="buehne">
+<svg id="schnee" viewBox="0 0 520 700" aria-hidden="true"></svg>
+<div id="flug">
+<svg id="baer" viewBox="0 0 520 700" role="img" aria-label="Brummbyte, ein schwebender Roboterbär mit LED-Gesicht">
+  <defs>
+    <linearGradient id="glas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1f47"/><stop offset="1" stop-color="#0c0716"/></linearGradient>
+    <clipPath id="kopfform"><rect x="112" y="204" width="296" height="240" rx="82"/></clipPath>
+    <clipPath id="rumpfform"><path d="M200 460H320Q356 460 356 496C356 550 342 588 322 606Q316 611 306 611H214Q204 611 198 606C178 588 164 550 164 496Q164 460 200 460Z"/></clipPath>
+    <clipPath id="visierform"><rect x="142" y="264" width="236" height="148" rx="46"/></clipPath>
+  </defs>
+  <ellipse id="schatten" cx="260" cy="686" rx="92" ry="10" fill="#05d9e8" opacity=".3"/>
+  <g id="alles" stroke-linejoin="round" stroke-linecap="round">
+    <path id="flamme" fill="#05d9e8" opacity=".6"/><path id="flammenkern" fill="#e6fdff"/>
+    <path d="M212 598H308L298 636Q296 642 288 642H232Q224 642 222 636Z" fill="#4a4468" stroke="#160a24" stroke-width="7"/><path d="M221 618H299" stroke="#160a24" stroke-width="6"/>
+    <!-- Hals -->
+      <rect x="222" y="430" width="76" height="44" rx="8" fill="#4a4468" stroke="#160a24" stroke-width="7"/><path d="M224 452H296" stroke="#160a24" stroke-width="6"/>
+      <!-- Panzer -->
+      <path d="M200 460H320Q356 460 356 496C356 550 342 588 322 606Q316 611 306 611H214Q204 611 198 606C178 588 164 550 164 496Q164 460 200 460Z" fill="#6a45c4"/>
+      <g clip-path="url(#rumpfform)"><path d="M322 450C346 520 330 590 296 620H370V450Z" fill="#4c2f97"/><path d="M182 500Q182 478 204 477" fill="none" stroke="#a88bf0" stroke-width="9"/>
+        <rect x="150" y="572" width="220" height="46" fill="#f9f002"/><path d="M150 618l30-46h25l-30 46zM202 618l30-46h25l-30 46zM254 618l30-46h25l-30 46zM306 618l30-46h25l-30 46z" fill="#160a24"/><path d="M150 572H370" stroke="#160a24" stroke-width="6"/></g>
+      <path d="M200 460H320Q356 460 356 496C356 550 342 588 322 606Q316 611 306 611H214Q204 611 198 606C178 588 164 550 164 496Q164 460 200 460Z" fill="none" stroke="#160a24" stroke-width="7"/>
+      <!-- Reaktor mit „A“ -->
+      <circle cx="260" cy="520" r="38" fill="#120a22" stroke="#160a24" stroke-width="7"/><circle id="kern" cx="260" cy="520" r="29" fill="none" stroke-width="6"/>
+      <path d="M247 535L260 503L273 535M252 525H268" fill="none" stroke="#fff" stroke-width="7"/>
+      
+    <g id="kopf"><!-- Antenne -->
+        <g id="antenne"><path d="M260 212V166" stroke="#160a24" stroke-width="17"/><path d="M260 206V166" stroke="#8d8aa8" stroke-width="6"/><circle id="lampe" cx="260" cy="154" r="17" stroke="#160a24" stroke-width="7"/><circle cx="254" cy="148" r="4" fill="#fff"/></g>
+        <!-- Bärenohren aus Metall -->
+        <g id="ohrL"><circle cx="152" cy="222" r="45" fill="#cfd3e8" stroke="#160a24" stroke-width="7"/><circle cx="138" cy="207" r="22" fill="#120a22" stroke="#160a24" stroke-width="5"/><circle class="led" cx="138" cy="207" r="10"/></g>
+        <g id="ohrR"><circle cx="368" cy="222" r="45" fill="#a4a8c8" stroke="#160a24" stroke-width="7"/><circle cx="382" cy="207" r="22" fill="#120a22" stroke="#160a24" stroke-width="5"/><circle class="led" cx="382" cy="207" r="10"/></g>
+        <!-- Seitengelenke -->
+        <g stroke="#160a24" stroke-width="7" fill="#ff2a6d"><rect x="86" y="294" width="46" height="76" rx="16"/><rect x="388" y="294" width="46" height="76" rx="16"/></g>
+        <!-- Kopf -->
+        <rect x="112" y="204" width="296" height="240" rx="82" fill="#eef0fa"/>
+        <g clip-path="url(#kopfform)"><path d="M352 190C396 300 372 400 250 450H420V190Z" fill="#b9bddb"/><path d="M142 268Q148 232 190 226" fill="none" stroke="#fff" stroke-width="10"/>
+          <path d="M260 204V252M112 408H176M344 408H408" stroke="#160a24" stroke-width="5"/><path d="M232 200H288V230H232Z" fill="#f9f002" stroke="#160a24" stroke-width="6"/></g>
+        <rect x="112" y="204" width="296" height="240" rx="82" fill="none" stroke="#160a24" stroke-width="7"/>
+        <g fill="#6d6a8c" stroke="#160a24" stroke-width="4"><circle cx="196" cy="241" r="7"/><circle cx="324" cy="241" r="7"/><circle cx="174" cy="424" r="7"/><circle cx="346" cy="424" r="7"/></g>
+        <g id="schirm">
+        <rect x="142" y="264" width="236" height="148" rx="46" fill="url(#glas)" stroke="#160a24" stroke-width="15"/>
+        <rect id="visierrand" x="142" y="264" width="236" height="148" rx="46" fill="none" stroke-width="5"/>
+        <g clip-path="url(#visierform)">
+          <path d="M176 255H232L166 420H110ZM246 255H260L194 420H180Z" fill="#fff" opacity=".07"/>
+          <g id="blick"><g id="augen"></g><path class="led" d="M249 349Q260 344 271 349Q271 360 260 364Q249 360 249 349Z"/><path id="mundlinie" class="ledlinie" style="stroke-width:7" d="M238 377Q249 389 260 377Q271 389 282 377"/><path id="mund" class="led"/></g>
+          <g stroke="#0c0716" stroke-width="2" opacity=".35"><path d="M140 270H380"/><path d="M140 277H380"/><path d="M140 284H380"/><path d="M140 291H380"/><path d="M140 298H380"/><path d="M140 305H380"/><path d="M140 312H380"/><path d="M140 319H380"/><path d="M140 326H380"/><path d="M140 333H380"/><path d="M140 340H380"/><path d="M140 347H380"/><path d="M140 354H380"/><path d="M140 361H380"/><path d="M140 368H380"/><path d="M140 375H380"/><path d="M140 382H380"/><path d="M140 389H380"/><path d="M140 396H380"/><path d="M140 403H380"/><path d="M140 410H380"/></g>
+        </g></g></g>
+    <g><g id="armL"><path d="M176 480L150 528" stroke="#160a24" stroke-width="36"/><path d="M176 480L150 528" stroke="#4a4468" stroke-width="22"/><path d="M162 487l18 10M154 501l18 10" stroke="#160a24" stroke-width="5"/>
+        <g id="unterarmL"><g id="f1L"><path d="M114 586Q92 604 100 628" fill="none" stroke="#160a24" stroke-width="25"/><path d="M114 586Q92 604 100 628" fill="none" stroke="#8d8aa8" stroke-width="12"/></g><g id="f3L"><path d="M134 584Q153 592 152 614" fill="none" stroke="#160a24" stroke-width="25"/><path d="M134 584Q153 592 152 614" fill="none" stroke="#8d8aa8" stroke-width="12"/></g><path d="M124 594Q121 614 130 632" fill="none" stroke="#160a24" stroke-width="25"/><path d="M124 594Q121 614 130 632" fill="none" stroke="#8d8aa8" stroke-width="12"/>
+        <path d="M139 512L172 531Q180 536 175 545L150 588Q144 598 134 592L106 576Q97 570 102 561L127 517Q132 508 139 512Z" fill="#eef0fa" stroke="#160a24" stroke-width="7"/><path d="M172 531Q180 536 175 545L150 588Q144 598 134 592L128 588L158 523Z" fill="#b9bddb"/><path d="M113 551L157 577" stroke="#ff2a6d" stroke-width="10"/></g>
+        <circle cx="178" cy="478" r="27" fill="#ff2a6d" stroke="#160a24" stroke-width="7"/><circle cx="178" cy="478" r="9" fill="#160a24"/><path d="M178 460V466" stroke="#fff" stroke-width="5"/></g></g>
+    <g transform="translate(520 0) scale(-1 1)"><g id="armR"><path d="M176 480L150 528" stroke="#160a24" stroke-width="36"/><path d="M176 480L150 528" stroke="#4a4468" stroke-width="22"/><path d="M162 487l18 10M154 501l18 10" stroke="#160a24" stroke-width="5"/>
+        <g id="unterarmR"><g id="f1R"><path d="M114 586Q92 604 100 628" fill="none" stroke="#160a24" stroke-width="25"/><path d="M114 586Q92 604 100 628" fill="none" stroke="#8d8aa8" stroke-width="12"/></g><g id="f3R"><path d="M134 584Q153 592 152 614" fill="none" stroke="#160a24" stroke-width="25"/><path d="M134 584Q153 592 152 614" fill="none" stroke="#8d8aa8" stroke-width="12"/></g><path d="M124 594Q121 614 130 632" fill="none" stroke="#160a24" stroke-width="25"/><path d="M124 594Q121 614 130 632" fill="none" stroke="#8d8aa8" stroke-width="12"/>
+        <path d="M139 512L172 531Q180 536 175 545L150 588Q144 598 134 592L106 576Q97 570 102 561L127 517Q132 508 139 512Z" fill="#cfd3e8" stroke="#160a24" stroke-width="7"/><path d="M172 531Q180 536 175 545L150 588Q144 598 134 592L128 588L158 523Z" fill="#a4a8c8"/><path d="M113 551L157 577" stroke="#ff2a6d" stroke-width="10"/></g>
+        <circle cx="178" cy="478" r="27" fill="#ff2a6d" stroke="#160a24" stroke-width="7"/><circle cx="178" cy="478" r="9" fill="#160a24"/><path d="M178 460V466" stroke="#fff" stroke-width="5"/></g></g>
+  </g>
+</svg>
+<div id="blase"></div>
+</div></div>
+
+<script src="reaktionen.js"></script>
+<script>
+"use strict";
+const p = new URLSearchParams(location.search);
+const ADRESSE = p.get("sb") || "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + (p.get("endpoint") || "/");
+const PASSWORT = p.get("passwort") || p.get("password") || "";
+const TEST = p.get("test") === "1";
+const BEFEHL_PAUSE = 5000;   // Mindestabstand zwischen Chatbefehlen
+const { befehle: BEFEHLE } = window.MASKOTTCHEN;
+const REAKTIONEN = Object.assign({ text: { pose: "ruhe", augen: "froh", dauer: 7, texte: ["{text}"] } }, window.MASKOTTCHEN.reaktionen);
+const E = {}; document.querySelectorAll("[id]").forEach(e => { E[e.id] = e; });
+const sin = Math.sin, pos = v => Math.max(0, v), klemm = (v, a, b) => Math.min(b, Math.max(a, v)), weich = u => u * u * (3 - 2 * u);
+const r1 = v => Math.round(v * 100) / 100;
+
+/* ============ Einstellungen (einstellungen.json, URL-Parameter haben Vorrang) ============ */
+let letzteEinst = null;
+let einst = { an: true, groesse: 100, halt: 50, bleiben: false, schlaf: 10, aus: [], texte: {} };
+const bleibt = () => einst.an && einst.bleiben;
+const nummer = (v, std, min, max) => v === "" || v == null || isNaN(Number(v)) ? std : klemm(Number(v), min, max);
+function uebernehmen(neu) {
+  neu = Object.assign({}, neu);
+  for (const k of ["groesse", "halt", "schlaf"]) if (p.has(k)) neu[k] = p.get(k);
+  if (p.has("bleiben")) neu.bleiben = p.get("bleiben") === "1";
+  einst = {
+    an: neu.an !== false, bleiben: neu.bleiben === true,
+    groesse: nummer(neu.groesse, 100, 30, 220), halt: nummer(neu.halt, 50, 0, 100), schlaf: nummer(neu.schlaf, 10, 1, 600),
+    aus: Array.isArray(neu.aus) ? neu.aus : [], texte: neu.texte && typeof neu.texte === "object" ? neu.texte : {},
+  };
+  einpassen();
+}
+async function ladeEinstellungen() {
+  if (!location.protocol.startsWith("http")) return;
+  try {
+    const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const text = await r.text();
+    if (text === letzteEinst) return;
+    uebernehmen(JSON.parse(text));
+    letzteEinst = text;
+  } catch (e) { /* ohne Server: Standardwerte */ }
+}
+
+/* ============ Größe und Platz ============ */
+let wegRechts = 0, wegLinks = 0;
+function einpassen() {
+  const B = innerWidth, H = innerHeight, hoehe = H * .45 * einst.groesse / 100, k = hoehe / 760;
+  const links = (B - 520 * k) * einst.halt / 100;
+  E.buehne.style.transform = `translate(${links}px, ${H - hoehe}px) scale(${k})`;
+  wegRechts = (B - links) / k + 120; wegLinks = -(links / k + 520 + 120);
+}
+
+/* ============ Federn: jeder Wert läuft weich auf sein Ziel zu ============ */
+const ist = {}, tempo = {}, ziel = {};
+let x = 0, vx = 0;
+function federn(dt) {
+  for (let n = Math.ceil(dt * 240), h = dt / n; n--;) for (const k in FEDER) {
+    const [w, d] = FEDER[k];
+    tempo[k] += ((ziel[k] - ist[k]) * w * w - 2 * d * w * tempo[k]) * h;
+    ist[k] += tempo[k] * h;
+  }
+}
+
+/* ============ Augen: wechseln nur, während das Lid zu ist ============ */
+let augen = "", augenSoll = "normal", lid = 1, lidPhase = 0, blinzeln = 2;
+function setzeAugen(a) { augen = a; E.augen.innerHTML = AUGEN[a]; }
+function lider(dt) {
+  blinzeln -= dt;
+  if (!lidPhase && (augen !== augenSoll || (blinzeln < 0 && augen === "normal"))) lidPhase = 1;
+  if (blinzeln < 0) blinzeln = 1.8 + Math.random() * 3.5;
+  if (lidPhase === 1) { lid -= dt / .07; if (lid <= .06) { lid = .06; lidPhase = 2; if (augen !== augenSoll) setzeAugen(augenSoll); } }
+  else if (lidPhase === 2) { lid += dt / .11; if (lid >= 1) { lid = 1; lidPhase = 0; } }
+}
+
+const FORMEN = {
+  herz: '<path d="M22 40C-8 20 8-2 22 12C36-2 52 20 22 40Z" fill="#ff2a6d" stroke="#160a24" stroke-width="3"/>',
+  stern: '<path d="M22 3l6 13 14 1-11 9 4 14-13-8-13 8 4-14-11-9 14-1z" fill="#f9f002" stroke="#160a24" stroke-width="3" stroke-linejoin="round"/>',
+  muenze: '<circle cx="22" cy="22" r="18" fill="#f9c402" stroke="#160a24" stroke-width="3"/><path d="M22 13V31" stroke="#160a24" stroke-width="5" stroke-linecap="round"/>',
+  z: '<path d="M8 10H34L8 36H34" fill="none" stroke="#05d9e8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+const AUGEN = {
+  normal: `<g class="led"><rect x="190" y="301" width="30" height="48" rx="14"/><rect x="300" y="301" width="30" height="48" rx="14"/></g>`,
+  froh: `<path class="ledlinie" d="M184 338Q205 298 226 338M294 338Q315 298 336 338"/>`,
+  zwinkern: `<g><rect class="led" x="190" y="301" width="30" height="48" rx="14"/><path class="ledlinie" d="M294 332Q315 306 336 332"/></g>`,
+  herz: `<path class="led" d="M205 350C160 322 184 290 205 311C226 290 250 322 205 350ZM315 350C270 322 294 290 315 311C336 290 360 322 315 350Z"/>`,
+  stern: `<path class="led" d="M205 295l9 20 21 2-16 14 5 21-19-11-19 11 5-21-16-14 21-2zM315 295l9 20 21 2-16 14 5 21-19-11-19 11 5-21-16-14 21-2z"/>`,
+  muenze: `<g><circle class="ledlinie" style="stroke-width:7" cx="205" cy="325" r="24"/><circle class="ledlinie" style="stroke-width:7" cx="315" cy="325" r="24"/><path class="ledlinie" style="stroke-width:7" d="M205 314V336M315 314V336"/></g>`,
+  alarm: `<path class="ledlinie" style="stroke-width:14" d="M205 299V327M205 348V349M315 299V327M315 348V349"/>`,
+  schlaf: `<path class="ledlinie" d="M184 322Q205 342 226 322M294 322Q315 342 336 322"/>`,
+};
+
+
+/* ============ Skelett ============
+   Jeder Wert läuft als gedämpfte Feder auf sein Ziel zu. Posen setzen nur Ziele,
+   deshalb gehen alle Bewegungen ohne Sprung ineinander über. */
+const FEDER = { y: [9, .75], neige: [9, .6], rolle: [7, .85], quetsch: [18, .5], blick: [9, .8], blickY: [9, .9], kopfR: [11, .55], kopfY: [13, .55], armL: [13, .5], armR: [13, .5],
+  ellL: [16, .45], ellR: [16, .45], greif: [18, .6], mund: [24, .8], rund: [14, .9], schub: [10, .8], antenne: [15, .16], ohren: [14, .3], nah: [8, .8] };
+let ax = 0, rollziel = 0;
+const GRUND = { y: 0, neige: 0, quetsch: 0, blick: 0, blickY: 0, kopfR: 0, kopfY: 0, armL: 6, armR: 6, ellL: 0, ellR: 0, greif: 0, mund: 0, rund: 0, schub: 1, antenne: 0, ohren: 0, nah: 0 };
+
+const schweb = t => 9 * sin(t * 1.7);
+const POSEN = {
+  ruhe: t => ({ y: schweb(t), neige: 1.6 * sin(t * 1.1), blick: blickZiel, blickY: blickYZiel, kopfR: 3 * blickZiel + 1.5 * sin(t * .8), armL: 8 + 5 * sin(t * 1.7 - .8), armR: 8 + 5 * sin(t * 1.7 - .8),
+    ellL: 5 * sin(t * 1.7 - 1.6), ellR: 5 * sin(t * 1.7 - 1.6), greif: 5 * sin(t * 1.3), schub: 1 - .12 * Math.cos(t * 1.7), ohren: 12 * pos(sin(t * .8)) ** 30 }),
+  winken: t => ({ y: schweb(t), armR: 76 + 7 * sin(t * 9), ellR: 12 + 30 * sin(t * 9 - .6), armL: 14 + 5 * sin(t * 3), ellL: 12, greif: 16, neige: -4 + 2 * sin(t * 4.5), kopfR: 7 * sin(t * 2.6), blick: .15 }),
+  jubeln: t => { const u = sin(t * 5.6); return { y: -18 - 22 * u, quetsch: .025 * Math.cos(t * 5.6), armL: 86 + 14 * u, armR: 86 + 14 * u, ellL: 10 + 22 * sin(t * 11.2), ellR: 10 - 22 * sin(t * 11.2), greif: 18, kopfR: 7 * sin(t * 2.8), kopfY: -4 - 4 * u, schub: 1.45 + .5 * Math.cos(t * 5.6), mund: .75 + .2 * u, ohren: 8 * u }; },
+  tanzen: t => { const a = t * 6.2; return { y: -12 + 14 * sin(2 * a), neige: 12 * sin(a), kopfR: -15 * sin(a), blick: .7 * sin(a / 2), armL: 62 + 44 * sin(a), armR: 62 - 44 * sin(a), ellL: 34 * sin(a - .7) + 14, ellR: -34 * sin(a - .7) + 14, greif: 12 * sin(2 * a), schub: 1.2 + .4 * sin(2 * a), mund: .55, ohren: 9 * sin(2 * a) }; },
+  alarm: t => ({ y: -14 + 4 * sin(t * 13), neige: 2.6 * sin(t * 15), blick: klemm(2 * sin(t * 3.6), -1, 1), kopfR: 6 * sin(t * 3.6), kopfY: -7, armL: 90 + 9 * sin(t * 17), armR: 90 - 9 * sin(t * 17), ellL: 20 * sin(t * 8), ellR: -20 * sin(t * 8), greif: 14 * sin(t * 20), mund: .6, rund: 1, schub: 1.5, antenne: 14 * sin(t * 14), ohren: 10 * sin(t * 12) }),
+  umarmen: t => { const zu = .5 + .5 * sin(t * 2.7 - 1.5); return { y: schweb(t), armL: 62 - 14 * zu, armR: 62 - 14 * zu, ellL: 14 - 62 * zu, ellR: 14 - 62 * zu, greif: 16 - 14 * zu, nah: .4 + .6 * zu, neige: 4 * sin(t * 2.7), kopfR: 9 * sin(t * 2.7), mund: .5, ohren: 6 * zu }; },
+  brumm: t => { const b = pos(sin(t * 3.4)); return { y: schweb(t) + 1.5 * sin(t * 60) * b, kopfY: 7 * b, quetsch: -.02 * b, armL: 26, armR: 26, ellL: -30, ellR: -30, mund: .75 * b, rund: 1, antenne: 10 * sin(t * 30) * b, ohren: 8 * b, kopfR: 3 * sin(t * 1.7) }; },
+  schlafen: t => ({ y: 12 + 5 * sin(t * 1.1), neige: 3 * sin(t * .55), kopfR: 9 + 2 * sin(t * 1.1), kopfY: 13 + 4 * sin(t * 1.1), armL: 2, armR: 2, ellL: -6, ellR: -6, greif: -6, schub: .62, blickY: .5, ohren: -10 }),
+};
+
+/* ============ Licht: Farbe blendet weich über ============ */
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), RUHELICHT = "#05d9e8";
+let licht = rgb(RUHELICHT), lichtSoll = RUHELICHT;
+function leuchte(dt) { const z = rgb(lichtSoll); licht = licht.map((v, i) => v + (z[i] - v) * Math.min(1, dt * 9)); E.baer.style.setProperty("--licht", `rgb(${licht.map(Math.round)})`); }
+
+/* ============ Zeichnen ============ */
+function male(t) {
+  const q = ist.quetsch, nah = 1 + ist.nah * .06, D = ist.neige + ist.rolle;
+  E.flug.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+  E.baer.style.transform = `translate3d(0, ${(ist.y - 14).toFixed(2)}px, 0)`;
+  E.alles.setAttribute("transform", `rotate(${r1(D)} 260 440) translate(260 640) scale(${r1((1 - q) * nah * 1000) / 1000} ${r1((1 + q) * nah * 1000) / 1000}) translate(-260 -640)`);
+  // Schatten bleibt am Boden
+  const hoch = klemm(-ist.y / 160, -.2, 1);
+  E.schatten.setAttribute("transform", `translate(0 ${r1(14 - ist.y)})`); E.schatten.setAttribute("rx", r1(92 * (1 - .4 * hoch))); E.schatten.setAttribute("opacity", r1(.3 * (1 - .7 * hoch)));
+  // Flamme: Länge folgt dem Schub, Spitze bleibt hinter der Bewegung zurück
+  const S = pos(ist.schub), zuck = 1 + .07 * sin(t * 41) + .05 * sin(t * 67 + 1), l = 58 * S * zuck, w = 34 + 5 * S, sp = klemm(-tempo.neige * .1, -26, 26) + 3 * sin(t * 23);
+  E.flamme.setAttribute("d", `M${r1(260 - w)} 638C${r1(260 - w - 3)} ${r1(638 + l * .5)} ${r1(250 + sp * .6)} ${r1(638 + l * .85)} ${r1(260 + sp)} ${r1(638 + l)}C${r1(270 + sp * .6)} ${r1(638 + l * .85)} ${r1(260 + w + 3)} ${r1(638 + l * .5)} ${r1(260 + w)} 638Z`);
+  E.flammenkern.setAttribute("d", `M240 638C239 ${r1(638 + l * .3)} ${r1(254 + sp * .4)} ${r1(638 + l * .52)} ${r1(260 + sp * .6)} ${r1(638 + l * .62)}C${r1(266 + sp * .4)} ${r1(638 + l * .52)} 281 ${r1(638 + l * .3)} 280 638Z`);
+  // Kopf: Gesicht wandert mit dem Blick, Ohren und Antenne federn nach
+  const b = klemm(ist.blick, -1.1, 1.1), by = ist.blickY * 7;
+  E.kopf.setAttribute("transform", `translate(${r1(b * 7)} ${r1(ist.kopfY)}) rotate(${r1(ist.kopfR)} 260 444)`);
+  E.schirm.setAttribute("transform", `translate(${r1(b * 8)} ${r1(by * .3)})`);
+  E.blick.setAttribute("transform", `translate(${r1(b * 17)} ${r1(by)})`);
+  E.augen.setAttribute("transform", `translate(0 325) scale(1 ${r1(lid * 100) / 100}) translate(0 -325)`);
+  E.antenne.setAttribute("transform", `rotate(${r1(klemm(ist.antenne, -38, 38))} 260 212)`);
+  E.lampe.style.fill = `color-mix(in srgb, ${lichtSoll === RUHELICHT ? "#ff2a6d" : "var(--licht)"} ${Math.round(72 + 28 * sin(t * (reaktion && reaktion.pose === "alarm" ? 16 : 4)))}%, #3a0f2a)`;
+  E.kern.setAttribute("stroke-opacity", r1(.78 + .22 * sin(t * 3.3))); E.kern.setAttribute("r", r1(29 + 1.2 * sin(t * 3.3)));
+  E.ohrL.setAttribute("transform", `translate(${r1(-b * 6)} 0) rotate(${r1(-ist.ohren)} 190 260)`); E.ohrR.setAttribute("transform", `translate(${r1(-b * 6)} 0) rotate(${r1(ist.ohren)} 330 260)`);
+  const auf = klemm(ist.mund, 0, 1), W = 26 - 13 * klemm(ist.rund, 0, 1), h = 30 * auf, zu = klemm((auf - .06) / .14, 0, 1);
+  E.mundlinie.setAttribute("opacity", r1(1 - zu)); E.mund.setAttribute("opacity", r1(zu));
+  E.mund.setAttribute("d", `M${r1(260 - W)} 375C${r1(260 - W * .5)} ${r1(375 - 7 * ist.rund)} ${r1(260 + W * .5)} ${r1(375 - 7 * ist.rund)} ${r1(260 + W)} 375C${r1(260 + W)} ${r1(375 + h * .75)} ${r1(260 + W * .55)} ${r1(375 + h)} 260 ${r1(375 + h)}C${r1(260 - W * .55)} ${r1(375 + h)} ${r1(260 - W)} ${r1(375 + h * .75)} ${r1(260 - W)} 375Z`);
+  for (const k of ["L", "R"]) {
+    E["arm" + k].setAttribute("transform", `rotate(${r1(ist["arm" + k])} 178 478)`);
+    E["unterarm" + k].setAttribute("transform", `rotate(${r1(ist["ell" + k])} 154 522)`);
+    E["f1" + k].setAttribute("transform", `rotate(${r1(ist.greif)} 114 586)`); E["f3" + k].setAttribute("transform", `rotate(${r1(-ist.greif)} 134 584)`);
+  }
+}
+
+/* ============ Funken aus der Düse ============ */
+const flocken = Array.from({ length: 34 }, () => {
+  const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  c.setAttribute("fill", Math.random() < .3 ? "#e6fdff" : "#05d9e8"); c.setAttribute("visibility", "hidden"); E.schnee.append(c);
+  return { c, l: 0 };
+});
+let schneeRest = 0;
+function schneien(dt, menge) {
+  schneeRest += dt * menge;
+  for (const f of flocken) {
+    if (f.l <= 0) {
+      if (schneeRest < 1) continue;
+      schneeRest--;
+      const w = (ist.neige + ist.rolle) * Math.PI / 180, c = Math.cos(w), n = sin(w), seite = (Math.random() - .5) * 44, kraft = 160 + Math.random() * 200;
+      f.x = x + 260 - n * 215 + c * seite; f.y = 426 + ist.y + c * 215 + n * seite; f.vx = vx * .3 - n * kraft + seite; f.vy = c * kraft; f.r = 3 + Math.random() * 6; f.d = f.l = .3 + Math.random() * .4;
+      f.c.setAttribute("visibility", "visible");
+    }
+    f.l -= dt; f.x += f.vx * dt; f.y = Math.min(690, f.y + f.vy * dt);
+    if (f.l <= 0) { f.c.setAttribute("visibility", "hidden"); continue; }
+    f.c.setAttribute("cx", r1(f.x)); f.c.setAttribute("cy", r1(f.y)); f.c.setAttribute("r", r1(f.r * (.5 + .5 * f.l / f.d))); f.c.setAttribute("opacity", r1(Math.min(1, f.l / f.d * 1.6) * .9));
+  }
+  schneeRest = Math.min(schneeRest, 3);
+}
+
+/* ============ Ablauf ============ */
+const schlange = [];
+let phase = "weg", seit = 0, uhr = 0, reaktion = null, regen = 0, schlaeft = false, letzterChat = 0, letzterBefehl = 0;
+let blickZiel = 0, blickYZiel = 0, blickWechsel = 0;
+function wechsle(neu) { phase = neu; seit = 0; }
+
+function sagen(vorlage, werte) {   // Namen kommen aus dem Chat und werden nur als Text eingesetzt
+  E.blase.textContent = "";
+  for (const teil of vorlage.split(/(\{\w+\})/)) {
+    const m = teil.match(/^\{(\w+)\}$/);
+    if (!m) { E.blase.append(teil); continue; }
+    const b = document.createElement("b"); b.textContent = String(werte[m[1]] ?? "").slice(0, m[1] === "text" ? 120 : 40); E.blase.append(b);
+  }
+  E.blase.classList.add("an");
+}
+function teilchen(art) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"), w = (Math.random() - .5) * 460;
+  e.setAttribute("viewBox", "0 0 44 44"); e.setAttribute("class", "teil"); e.innerHTML = FORMEN[art];
+  e.style.cssText = `--x:${w}px;--y:${-120 - Math.random() * 200}px;--r:${w / 6}deg;--t:${1.4 + Math.random()}s`;
+  e.addEventListener("animationend", () => e.remove()); E.flug.insertBefore(e, E.blase);
+}
+function reagiere(art, werte = {}) {
+  if (!REAKTIONEN[art] || !einst.an || schlange.length > 20) return;
+  letzterChat = uhr;
+  if (schlaeft) { schlaeft = false; if (art !== "aufwachen") schlange.push(["aufwachen", {}]); }
+  schlange.push([art, werte]);
+}
+function chat(name, text) {
+  letzterChat = uhr;
+  const wort = String(text).trim().split(/\s+/)[0].toLowerCase(), befehl = Object.hasOwn(BEFEHLE, wort) && !einst.aus.includes(BEFEHLE[wort]) && BEFEHLE[wort];
+  if (befehl && Date.now() - letzterBefehl > BEFEHL_PAUSE) { letzterBefehl = Date.now(); reagiere(befehl, { name }); }
+  else if (schlaeft) reagiere("aufwachen");
+}
+// eigene Texte aus den Einstellungen, sonst die mitgelieferten; nur solche, deren Platzhalter bekannt sind
+function textFuer(art, r, werte) {
+  const eigene = Array.isArray(einst.texte[art]) ? einst.texte[art].filter(t => typeof t === "string" && t.trim()) : [];
+  const alle = eigene.length ? eigene : r.texte;
+  const passt = alle.filter(t => (t.match(/\{(anzahl|empfaenger)\}/g) || []).every(k => werte[k.slice(1, -1)] != null));
+  return passt.length ? passt[Math.floor(Math.random() * passt.length)] : r.ohne || r.texte[0];
+}
+function beginne() {
+  const [art, werte] = schlange.shift();
+  reaktion = REAKTIONEN[art]; regen = 0; wechsle("reaktion");
+  sagen(textFuer(art, reaktion, werte), werte);
+}
+function schritt(dt) {
+  uhr += dt; seit += dt;
+  const T = uhr, v0 = vx;
+  let pose = POSEN.ruhe(T), funken = 2, kraft = 0; augenSoll = "normal"; lichtSoll = RUHELICHT;
+  if ((blickWechsel -= dt) < 0) { blickWechsel = 1.2 + Math.random() * 2.4; blickZiel = [-1, -.45, 0, 0, .45, 1][Math.floor(Math.random() * 6)]; blickYZiel = (Math.random() - .5) * 1.4; }
+  const halten = () => -20 * x - 7.6 * vx;                      // zieht ihn weich an seinen Platz
+  const flug = { armL: -34, armR: 52, ellL: -14, ellR: 26, greif: -8, blick: -.9, ohren: -14 };     // Arme wehen hinterher
+
+  if (phase === "weg") {
+    if (schlange.length || bleibt()) {
+      wechsle("rein"); x = wegRechts; vx = -wegRechts * 1.5; ax = 0; for (const k in FEDER) tempo[k] = 0;
+      ist.y = -230; ist.neige = -24; ist.schub = 2; ist.rolle = rollziel = 0; E.flug.classList.remove("fort"); return schritt(1e-4);
+    }
+    schneien(dt, 0); return;
+  }
+  if (phase === "rein") {                                        // im Bogen heranfliegen, abbremsen, ausschwingen
+    kraft = halten(); const nah = klemm(1 - Math.abs(x) / 420, 0, 1);
+    Object.assign(pose, flug, { y: -120 * klemm(x / 900, 0, 1), mund: .7 * (1 - nah * .4) });
+    for (const k in flug) pose[k] = flug[k] * (1 - nah) + (GRUND[k] || 0) * nah;
+    augenSoll = "froh"; funken = 45 * (1 - nah);
+    if (seit > .5 && Math.abs(x) < 26 && Math.abs(vx) < 130) schlange.length ? beginne() : wechsle("ruhe");
+  } else if (phase === "reaktion") {
+    const r = reaktion; kraft = halten(); pose = (POSEN[r.pose] || POSEN.ruhe)(seit); augenSoll = r.augen; lichtSoll = r.licht || RUHELICHT; funken = r.pose === "ruhe" ? 2 : 9;
+    if (r.pose === "tanzen" && Math.floor(seit / 3.3) > Math.floor((seit - dt) / 3.3)) rollziel += 360;      // Rolle vorwärts
+    if (r.pose !== "brumm" && r.pose !== "alarm" && seit < 1.7) pose.mund = .2 + .6 * Math.abs(sin(seit * 11));  // spricht
+    if (r.teile && (regen -= dt) < 0 && seit < r.dauer - .6) { regen = .26; teilchen(r.teile); }
+    if (seit > r.dauer) { E.blase.classList.remove("an"); reaktion = null; wechsle("ruhe"); }
+  } else if (phase === "ruhe") {
+    kraft = halten();
+    if (schlange.length && seit > .5) beginne();
+    else if (!bleibt() && seit > .6) wechsle("los");
+    schlaeft = bleibt() && (schlaeft || uhr - letzterChat > einst.schlaf * 60);
+    if (schlaeft) { pose = POSEN.schlafen(T); augenSoll = "schlaf"; funken = 0; if ((regen -= dt) < 0) { regen = 1.4; teilchen("z"); } }
+  } else if (phase === "los") {                                  // Schwung holen
+    kraft = -34 * (x - 95) - 8 * vx; Object.assign(pose, { y: 22, blick: -.9, quetsch: -.05, armL: 30, armR: 30, ellL: -20, ellR: -20, schub: 1.5 }); augenSoll = "froh";
+    if (seit > .55) wechsle("raus");
+  } else if (phase === "raus") {                                 // Vollgas nach links
+    kraft = -900 - 1700 * klemm(seit * 1.6, 0, 1); Object.assign(pose, flug, { y: -210 * weich(klemm(seit / 1.1, 0, 1)), mund: .7, schub: 2.3 }); augenSoll = "froh"; funken = 60;
+    if (x < wegLinks) { E.flug.classList.add("fort"); wechsle("weg"); }
+  }
+  for (let n = Math.ceil(dt * 240), h = dt / n; n--;) { vx += kraft * h; x += vx * h; }
+  if (dt > 1e-3) ax += ((vx - v0) / dt - ax) * Math.min(1, dt * 12);
+  Object.assign(ziel, GRUND, pose);
+  // Neigung und Schub ergeben sich aus dem Flug: nach vorn beim Beschleunigen, zurück beim Bremsen
+  ziel.neige += klemm(vx * .008 + ax * .0045, -30, 22);
+  ziel.schub += klemm(Math.abs(vx) * .0005 + Math.abs(ax) * .0002, 0, 1);
+  ziel.antenne = pose.antenne || 0; ziel.antenne += klemm(-ax * .011, -30, 30) - tempo.kopfR * .1 - tempo.neige * .1; ziel.rolle = rollziel;
+  if (phase === "weg") { schneien(dt, 0); return; }
+  federn(Math.max(dt, 1e-4)); lider(dt); leuchte(dt); schneien(dt, funken); male(uhr);
+}
+let vorher = 0;
+function bild(ms) {
+  const dt = (ms - vorher) / 1000; vorher = ms;
+  if (dt > 5) schlange.length = 0;                 // Quelle war ausgeblendet: Altes nicht nachholen
+  schritt(klemm(dt, .001, .05));
+  requestAnimationFrame(bild);
+}
+
+/* ============ Ereignisse ============ */
+function suche(o, namen, tiefe = 0) {
+  if (!o || typeof o !== "object" || tiefe > 4) return undefined;
+  for (const n of namen) if (o[n] != null && typeof o[n] !== "object") return o[n];
+  for (const k in o) {
+    if (["recipient", "recipients", "badges", "emotes", "parts", "fragments"].includes(k)) continue;
+    const t = suche(o[k], namen, tiefe + 1); if (t !== undefined) return t;
+  }
+}
+function wer(d) {
+  if (d.isAnonymous === true || d.anonymous === true || d.is_anonymous === true) return "Anonym";
+  if (typeof d.user === "string") return d.user;
+  const N = ["user_name", "displayName", "display_name", "userName", "name", "user_login", "login", "username"];
+  return d.from_broadcaster_user_name || d.fromBroadcasterUserName || suche(d.user, N) || suche(d, N) || "jemand";
+}
+function zahl(d, namen) { const n = parseInt(suche(d, namen), 10); return isNaN(n) ? null : n; }
+const bomben = {};
+const GLEICH = { Subscription: "Sub", Resubscription: "ReSub", GiftSubscription: "GiftSub", MassGiftSubscription: "GiftBomb",
+  NewSponsor: "Sub", MemberMileStone: "ReSub", MembershipGift: "GiftBomb", SuperChat: "Spende", SuperSticker: "Spende", Message: "ChatMessage" };
+// Ereignisse lassen sich in den Einstellungen abschalten
+const melde = (art, werte) => { if (!einst.aus.includes(art)) reagiere(art, werte); };
+function ereignis(quelle, typ, d) {
+  if (["StreamElements", "Streamlabs", "Kofi"].includes(quelle)) {
+    const s = d.donation || {};
+    return melde("spende", { name: (typeof d.user === "string" && d.user) || d.tipUsername || d.donationFrom || d.from || d.from_name || (s.user && s.user.username) || d.name || "jemand" });
+  }
+  typ = GLEICH[typ] || typ;
+  const name = wer(d);
+  if (typ === "ChatMessage") {
+    const m = d.message && typeof d.message === "object" ? d.message : {};
+    return chat(m.displayName || m.username || name, m.message ?? d.text ?? d.message ?? "");
+  }
+  if (typ === "Follow") melde("follow", { name });
+  if (typ === "Sub") melde("sub", { name });
+  if (typ === "ReSub") melde("resub", { name, anzahl: zahl(d, ["cumulative_months", "cumulativeMonths", "cumulative", "months", "monthsSubscribed"]) });
+  if (typ === "GiftBomb") { bomben[name] = Date.now() + 15000; melde("giftbomb", { name, anzahl: zahl(d, ["gifts", "total", "amount", "count"]) }); }
+  if (typ === "GiftSub") {
+    if (["fromSubBomb", "from_sub_bomb", "fromCommunitySubGift", "from_community_sub_gift", "isCommunityGift", "is_community_gift"].some(k => d[k] === true)) return;
+    const empfaenger = d.recipientDisplayName || d.recipient_display_name || d.recipient_user_name || d.recipientUserName || suche(d.recipient, ["displayName", "display_name", "name", "login"]);
+    setTimeout(() => { if (!(bomben[name] > Date.now())) melde("giftsub", { name, empfaenger }); }, 1500);
+  }
+  if (typ === "Cheer") melde("cheer", { name, anzahl: zahl(d, ["bits", "amount", "cheerAmount"]) });
+  if (typ === "Raid") melde("raid", { name, anzahl: zahl(d, ["viewers", "viewerCount", "viewer_count"]) });
+  if (typ === "Spende") melde("spende", { name: (d.message && d.message.displayName) || name });
+}
+// Aus einer eigenen Action: CPH.WebsocketBroadcastJson('{"areadox":"maskottchen","aktion":"follow","name":"Areadox"}')
+// oder mit eigenem Text: {"areadox":"maskottchen","text":"Gleich geht es los!"}
+function eigenes(o, tiefe = 0) {
+  if (o == null || tiefe > 5) return null;
+  if (typeof o === "string") { if (!o.includes("maskottchen")) return null; try { return eigenes(JSON.parse(o), tiefe + 1); } catch { return null; } }
+  if (typeof o !== "object") return null;
+  if (o.areadox === "maskottchen") return o;
+  for (const k in o) { const t = eigenes(o[k], tiefe + 1); if (t) return t; }
+  return null;
+}
+
+/* ============ Verbindung ============ */
+// SHA-256 für die Passwort-Anmeldung (crypto.subtle fehlt in OBS über http://)
+function sha256(bytes) {
+  const prim = [], K = [], H = [], bruch = x => ((x - Math.floor(x)) * 4294967296) >>> 0;
+  for (let n = 2; prim.length < 64; n++) if (prim.every(q => n % q)) { prim.push(n); K.push(bruch(Math.cbrt(n))); if (H.length < 8) H.push(bruch(Math.sqrt(n))); }
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6, m = new Uint8Array(n), dv = new DataView(m.buffer);
+  m.set(bytes); m[l] = 128; dv.setUint32(n - 4, l * 8);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 64; i++) w[i] = i < 16 ? dv.getUint32(o + i * 4)
+      : w[i-16] + (r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3)) + w[i-7] + (r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10));
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const aus = new DataView(new ArrayBuffer(32)); H.forEach((v, i) => aus.setUint32(i * 4, v));
+  return new Uint8Array(aus.buffer);
+}
+const b64 = u => btoa(String.fromCharCode(...u)), hashB64 = s => b64(sha256(new TextEncoder().encode(s)));
+
+let warte = 1000;
+function verbinden() {
+  const ws = new WebSocket(ADRESSE);
+  let an = false;
+  const abo = () => {
+    if (an || ws.readyState !== 1) return;
+    an = true;
+    ws.send(JSON.stringify({ request: "Subscribe", id: "areadox-maskottchen", events: {
+      Twitch: ["ChatMessage", "Follow", "Sub", "ReSub", "GiftSub", "GiftBomb", "Cheer", "Raid"],
+      Kick: ["ChatMessage", "Follow", "Subscription", "Resubscription", "GiftSubscription", "MassGiftSubscription"],
+      YouTube: ["Message", "NewSponsor", "MemberMileStone", "MembershipGift", "SuperChat", "SuperSticker"],
+      StreamElements: ["Tip"], Streamlabs: ["Donation"], Kofi: ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"], General: ["Custom"] } }));
+  };
+  ws.onopen = () => { warte = 1000; setTimeout(() => { if (!ws.anmeldung) abo(); }, 1500); };
+  ws.onmessage = ev => {
+    let d; try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.request === "Hello") {
+      const a = d.authentication;
+      if (!a) return abo();
+      ws.anmeldung = true;
+      return ws.send(JSON.stringify({ request: "Authenticate", id: "areadox-maskottchen-auth", authentication: hashB64(hashB64(PASSWORT + a.salt) + a.challenge) }));
+    }
+    if (d.id === "areadox-maskottchen-auth") { if (d.status === "ok") abo(); else console.warn("[Maskottchen] Passwort falsch"); return; }
+    if (d.event && !["General", "Raw"].includes(d.event.source)) ereignis(d.event.source, d.event.type, d.data || {});
+    const e = eigenes(d);
+    if (e) e.text ? reagiere("text", { text: String(e.text).slice(0, 120) }) : reagiere(e.aktion, { name: e.name || "Brummbyte", anzahl: e.anzahl, empfaenger: e.empfaenger });
+  };
+  ws.onclose = () => { setTimeout(verbinden, warte); warte = Math.min(warte * 2, 15000); };
+}
+
+/* ============ Start ============ */
+const BEISPIEL = { follow: { name: "NightCityRunner" }, sub: { name: "Sternenfahrer" }, giftbomb: { name: "Honigdieb", anzahl: 10 }, cheer: { name: "Pixelpfote", anzahl: 500 }, raid: { name: "NetwatchAgent", anzahl: 42 } };
+function testlauf() {
+  for (const art in BEISPIEL) if (!einst.aus.includes(art)) reagiere(art, BEISPIEL[art]);
+  for (const art of new Set(Object.values(BEFEHLE))) if (!einst.aus.includes(art)) reagiere(art, { name: "Chatfan" });
+}
+for (const k in FEDER) ist[k] = tempo[k] = ziel[k] = 0;
+E.flug.classList.add("fort"); setzeAugen("normal"); uebernehmen({});
+addEventListener("resize", einpassen);
+requestAnimationFrame(ms => { vorher = ms; bild(ms); });
+ladeEinstellungen().then(() => {
+  setInterval(ladeEinstellungen, 5000);
+  if (!TEST) return verbinden();
+  testlauf(); setInterval(() => { if (phase === "weg" && !schlange.length) testlauf(); }, 1500);
+});
+</script>
+</body>
+</html>

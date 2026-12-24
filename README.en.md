@@ -38,6 +38,7 @@ The detailed guide is in [`streambot-server`](streambot-server/README.en.md). Fo
 | [`roulette-overlay`](roulette-overlay/README.en.md) | Roulette wheel with your own fields: spins after a countdown and shows the drawn field in large type |
 | [`zaehler-overlay`](zaehler-overlay/README.en.md) | Counters for viewers, followers, subs, bits, donations and more, added up across Twitch, YouTube and Kick |
 | [`chat-overlay`](chat-overlay/README.en.md) | Chat from Twitch, YouTube and Kick in one shared window, with emotes and Super Chats |
+| [`maskottchen-overlay`](maskottchen-overlay/README.en.md) | Brummbyte, a hovering robot bear: flies across the screen on follows, subs, bits, donations and raids and reacts to chat commands |
 | [`soundboard-overlay`](soundboard-overlay/README.en.md) | Soundboard for Simulat-Streamer: sounds with picture, GIF or video via button, chat command or channel points |
 | [`subathon-overlay`](subathon-overlay/README.en.md) | The subathon timer from the [Subathon-Tool](https://github.com/areadox/Subathon-Tool) as an overlay for Simulat-Streamer, with control dock |
 | [`streambot-server`](streambot-server/README.en.md) | Own re-creation of Streamer.bot in Rust that runs as a server without Windows (e.g. in a Linux VM), with web interface and Streamer.bot-compatible WebSocket for the overlays |

@@ -1669,6 +1669,7 @@ const EINSTELLUNGEN = {
   'roulette-overlay': rouletteEinstellungen,
   'zaehler-overlay': zaehlerEinstellungen,
   'chat-overlay': chatEinstellungen,
+  'maskottchen-overlay': maskottchenEinstellungen,
 };
 const EINST_TEXT = { 'subathon-overlay': '⏱ Steuerung', 'soundboard-overlay': '🔊 Einträge' };
 
@@ -2115,6 +2116,75 @@ async function chatEinstellungen() {
   dlg.showModal();
 }
 
+// Maskottchen: Platz, Größe, Reaktionen und Texte (maskottchen-overlay/einstellungen.json).
+// Welche Reaktionen es gibt, steht in maskottchen-overlay/reaktionen.js.
+async function maskottchenEinstellungen() {
+  const ORDNER = 'maskottchen-overlay/', EINST = ORDNER + 'einstellungen.json';
+  if (!window.MASKOTTCHEN) await new Promise((ok, f) => {
+    const s = document.createElement('script');
+    s.src = overlayBasis() + ORDNER + 'reaktionen.js?v=' + Date.now();
+    s.onload = ok;
+    s.onerror = () => f(new Error('Liste der Reaktionen nicht gefunden, bitte bei Maskottchen auf „Aktualisieren“ klicken'));
+    document.head.appendChild(s);
+  });
+  const { befehle, reaktionen } = window.MASKOTTCHEN;
+  const EREIGNISSE = { follow: 'Neuer Follower', sub: 'Neues Abo', resub: 'Wieder-Abo', giftsub: 'Verschenktes Abo', giftbomb: 'Mehrere verschenkte Abos', cheer: 'Bits', spende: 'Spende', raid: 'Raid' };
+  const zeilen = Object.entries(EREIGNISSE).map(([id, name]) => ({ id, name }));
+  for (const id of new Set(Object.values(befehle))) zeilen.push({ id, name: Object.keys(befehle).filter(b => befehle[b] === id).join(', ') });
+  let einst = { an: true, groesse: 100, halt: 50, bleiben: false, schlaf: 10, aus: [], texte: {} };
+  try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
+  const aus = Array.isArray(einst.aus) ? einst.aus : [], texte = einst.texte || {};
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  dlg.innerHTML = `<h2>Maskottchen</h2>
+    <p class="hinweis">Brummbyte fliegt bei jedem Ereignis von rechts herein, reagiert und fliegt nach links wieder hinaus.</p>
+    <form id="mk-form" class="vip-form">
+      <label class="check"><input name="an" type="checkbox"> Maskottchen ist aktiv</label>
+      <label class="check"><input name="bleiben" type="checkbox"> bleibt immer im Bild, statt wegzufliegen</label>
+      <label>Größe %<input name="groesse" type="number" min="30" max="220" step="5"></label>
+      <label>Haltepunkt % (0 = links, 50 = Mitte, 100 = rechts)<input name="halt" type="number" min="0" max="100" step="1"></label>
+      <label data-nur-bleiben>Schläft ein nach (Min. ohne Chat)<input name="schlaf" type="number" min="1" max="600"></label>
+      <h3 class="vip-voll">Worauf reagiert er?</h3>
+      <p class="hinweis vip-voll">Eigene Texte: einer pro Zeile, bei mehreren wählt er zufällig. Leer = der graue Text. Platzhalter: <code>{name}</code>, <code>{anzahl}</code>, <code>{empfaenger}</code>.</p>
+      <div class="so-tabelle zl-rahmen vip-voll"><table class="tabelle zl-tabelle mk-tabelle"><thead><tr><th></th><th>Reaktion</th><th>Text in der Sprechblase</th><th></th></tr></thead><tbody>${zeilen.map(z => `<tr>
+        <td><input type="checkbox" id="mk-an-${z.id}" data-an="${z.id}" ${aus.includes(z.id) ? '' : 'checked'}></td>
+        <td><label for="mk-an-${z.id}"><b>${esc(z.name)}</b></label></td>
+        <td><textarea data-text="${z.id}" rows="${Math.max(2, reaktionen[z.id].texte.length)}" placeholder="${esc(reaktionen[z.id].texte.join('\n'))}" aria-label="Texte für ${esc(z.name)}">${esc((texte[z.id] || []).join('\n'))}</textarea></td>
+        <td><button type="button" class="klein" data-zeig="${z.id}" title="Zeigt diese Reaktion in OBS, mit den gespeicherten Texten">▶ Zeigen</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button><button type="button" id="mk-vorschau">Speichern und Vorschau</button></div>
+    </form>
+    <div class="knoepfe"><button type="button" id="mk-zu">Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  const f = dlg.querySelector('#mk-form').elements;
+  const ZAHLEN = { groesse: [30, 220, 100], halt: [0, 100, 50], schlaf: [1, 600, 10] };
+  for (const k in ZAHLEN) f[k].value = einst[k];
+  f.an.checked = einst.an !== false;
+  f.bleiben.checked = einst.bleiben === true;
+  const form = () => { dlg.querySelector('[data-nur-bleiben]').hidden = !f.bleiben.checked; };
+  f.bleiben.onchange = form; form();
+  const speichern = async () => {
+    const neu = Object.assign({}, einst, { an: f.an.checked, bleiben: f.bleiben.checked, aus: [], texte: {} });
+    for (const [k, [min, max, std]] of Object.entries(ZAHLEN)) neu[k] = f[k].value === '' ? std : Math.min(max, Math.max(min, Number(f[k].value)));
+    dlg.querySelectorAll('[data-an]').forEach(c => { if (!c.checked) neu.aus.push(c.dataset.an); });
+    dlg.querySelectorAll('[data-text]').forEach(t => {
+      const liste = t.value.split('\n').map(z => z.trim()).filter(Boolean);
+      if (liste.length) neu.texte[t.dataset.text] = liste;
+    });
+    await jsonSchreiben(EINST, neu);
+    toast('Maskottchen gespeichert, OBS übernimmt es nach ein paar Sekunden');
+  };
+  dlg.querySelector('#mk-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); });
+  dlg.querySelector('#mk-vorschau').onclick = versuch(async () => { await speichern(); overlayVorschau(ORDNER + 'maskottchen.html', 'Maskottchen'); });
+  dlg.querySelectorAll('[data-zeig]').forEach(b => b.onclick = versuch(async () => {
+    await op('core.broadcastJson', { json: JSON.stringify({ areadox: 'maskottchen', aktion: b.dataset.zeig, name: (ich && ich.name) || 'Testzuschauer', anzahl: 5, empfaenger: 'Glitch_Queen' }) });
+    toast('Test gesendet, schau in OBS');
+  }));
+  dlg.querySelector('#mk-zu').onclick = () => dlg.close();
+  dlg.showModal();
+}
+
 // Roulette: Räder mit Feldern, Zeiten, Auslösern (roulette-overlay/einstellungen.json).
 // Dazu gehören der Befehl „Roulette“ (ein Auslöser pro Rad) und je Rad ein Timer „Roulette: <Name>“.
 async function rouletteEinstellungen() {
@@ -2374,6 +2444,7 @@ const OV_TEST = {
   'vip-overlay': async () => ({ areadox: 'vip', login: 'glitch_queen', name: 'Glitch_Queen', avatar: '', nachricht: 'Test vom Simulat-Streamer', test: true }),
   'abspann-overlay': async () => ({ areadox: 'abspann', aktion: 'start', test: true }),
   'roulette-overlay': async () => ({ areadox: 'roulette', test: true }),
+  'maskottchen-overlay': async () => ({ areadox: 'maskottchen', aktion: 'follow', name: (ich && ich.name) || 'Testzuschauer' }),
   'soundboard-overlay': async () => {
     const e = (await sbdLaden()).eintraege.find(x => x.sound || x.bild || x.text);
     if (!e) throw new Error('Im Soundboard ist noch kein Eintrag');
@@ -2418,7 +2489,7 @@ async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
-  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'abspann-overlay': 'Abspann', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard', 'roulette-overlay': 'Roulette', 'zaehler-overlay': 'Zähler', 'chat-overlay': 'Chat' };
+  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'abspann-overlay': 'Abspann', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard', 'roulette-overlay': 'Roulette', 'zaehler-overlay': 'Zähler', 'chat-overlay': 'Chat', 'maskottchen-overlay': 'Maskottchen' };
   const istEinst = pfad => /einstellungen|-dock\.html$/i.test(pfad);
   const seitenName = pfad => pfad.split('/').pop().replace(/\.html?$/i, '');
   $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => {

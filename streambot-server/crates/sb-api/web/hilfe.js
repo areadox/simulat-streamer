@@ -336,6 +336,16 @@ const Wiki = (() => {
       <p>Einzelne Zähler als eigene Browserquelle: an die Adresse ${c('&nur=subs')} anhängen (mehrere mit Komma, z. B. ${c('&nur=zuschauer,follower')}).</p>
       ${tipp('Test-Ereignisse zählen mit. Danach in den Einstellungen auf <b>Zähler seit Streamstart auf 0</b> klicken.')}` },
 
+    { id: 'maskottchen', gruppe: 'Overlays & Sounds', titel: 'Maskottchen', text: `
+      <p>Brummbyte, ein schwebender Roboterbär, fliegt bei Follows, Abos, Bits, Spenden und Raids durchs Bild, reagiert darauf und sagt den Namen in einer Sprechblase.</p>
+      <ol>
+        <li>Tab <i>Overlays</i> → bei <i>Maskottchen</i> auf <b>Installieren</b>. Wer „Alle Overlays zusammen“ nutzt, hat ihn damit schon in OBS.</li>
+        <li>Unter <b>Einstellungen</b> legst du Größe und Haltepunkt fest, schaltest einzelne Reaktionen ab und schreibst eigene Texte.</li>
+      </ol>
+      <p>Im Chat reagiert er auf ${c('!winken')}, ${c('!tanzen')}, ${c('!umarmen')} und ${c('!brumm')}, höchstens alle 5 Sekunden.</p>
+      <p>Aus einer eigenen Action lässt du ihn etwas sagen: Funktion <i>JSON an Overlays senden</i> mit ${c('{"areadox":"maskottchen","text":"Gleich geht es los!"}')}. Mit ${c('"aktion":"tanzen"')} statt ${c('"text"')} zeigt er eine Reaktion.</p>
+      ${tipp('Mit „bleibt immer im Bild“ schwebt er dauerhaft an seinem Platz und schläft ein, wenn der Chat still ist.')}` },
+
     { id: 'roulette', gruppe: 'Overlays & Sounds', titel: 'Roulette', text: `
       <p>Ein oder mehrere Räder mit deinen eigenen Feldern. Das Rad erscheint im Stream, zählt herunter, dreht sich und zeigt groß an, welches Feld gezogen wurde.</p>
       <ol>
