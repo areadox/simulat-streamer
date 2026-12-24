@@ -14,7 +14,7 @@ Shows figures about the stream: viewers, followers, subs, bits, donations and mo
 
 1. In the **Overlays** tab, click **Install** next to *Counters*.
 2. Under **Settings**, tick what should be visible, sort the counters and choose bar, list or "one after the other".
-3. **+ Counter** adds more, each with its own selection, position and appearance. Two at the same position are stacked.
+3. **+ Counter** adds more, each with its own selection, position and appearance. In "All overlays together" each one has its own layer that you can move.
 4. The overlay is automatically included in "All overlays together".
 
 YouTube and Kick are counted too if they are connected in the **Multistream** tab. A counter for which there is no figure (e.g. Twitch subs without affiliate status) is hidden. The counters "since the start of the stream" begin at 0 with every stream.

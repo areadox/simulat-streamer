@@ -1563,7 +1563,9 @@ function overlayUrl(pfad) {
   if (ich.wsPassword) q.set('passwort', ich.wsPassword);
   // Overlays richten sich nach ihrer Adresse, damit sich ein laufender Stream nie von selbst umstellt
   if (document.documentElement.lang === 'en') q.set('sprache', 'en');
-  return overlayBasis() + pfadUrl(pfad) + '?' + q.toString().replace(/%2F/g, '/');
+  // Ebenen können eine Auswahl mitbringen, z. B. zaehler.html?gruppe=z2
+  const [datei, auswahl] = pfad.split('?');
+  return overlayBasis() + pfadUrl(datei) + '?' + (auswahl ? auswahl + '&' : '') + q.toString().replace(/%2F/g, '/');
 }
 // Abspann: Texte, Tempo, Farben, Abschnitte, Start (abspann-overlay/einstellungen.json)
 async function abspannEinstellungen() {
@@ -2102,6 +2104,7 @@ async function zaehlerEinstellungen() {
       zaehler: g.zaehler.map(z => Object.assign({ id: z.id, an: z.an }, z.name.trim() ? { name: z.name.trim() } : {})),
     })) });
     toast('Zähler gespeichert, OBS übernimmt es nach ein paar Sekunden');
+    await ladeOverlays();   // Ebenen in „Alle Overlays zusammen“ anpassen
   };
   q('#zl-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); });
   q('#zl-vorschau').onclick = versuch(async () => { await speichern(); overlayVorschau(ORDNER + 'zaehler.html', 'Zähler'); });
@@ -2818,6 +2821,28 @@ async function ladeOverlays() {
 // Gespeichert in overlay-szene.json (liest alle-overlays.html).
 // Overlays mit mehreren Ebenen: Namen je Seite
 const SEITEN_NAMEN = { 'subathon-overlay/subathon.html': 'Subathon-Timer', 'subathon-overlay/subathon-feuerwerk.html': 'Subathon-Feuerwerk', 'subathon-overlay/subathon-legende.html': 'Subathon-Legende' };
+// Mehrere Zähler: jeder bekommt seine eigene Ebene (zaehler.html?gruppe=<id>), damit man ihn verschieben kann
+const ZAEHLER_SEITE = 'zaehler-overlay/zaehler.html';
+async function zaehlerEbenen() {
+  try {
+    const r = await fetch(overlayBasis() + 'zaehler-overlay/einstellungen.json?v=' + Date.now(), { cache: 'no-store' });
+    const gruppen = r.ok ? (await r.json()).gruppen || [] : [];
+    if (gruppen.length < 2) return [];
+    return gruppen.map((g, i) => {
+      const name = g.name || `Zähler ${i + 1}`;
+      return { name: /^(Zähler|Counter)/i.test(name) ? name : `Zähler: ${name}`, pfad: ZAEHLER_SEITE + '?gruppe=' + encodeURIComponent(g.id), gruppe: g };
+    });
+  } catch { return []; }
+}
+// Bisher standen Zähler an derselben Position untereinander. Als eigene Ebenen lägen sie
+// aufeinander, darum beim Anlegen ungefähr um die Höhe der anderen versetzen.
+function zaehlerVersatz(v, alle) {
+  const lage = g => g.position || 'unten-mitte';
+  const hoehe = g => (g.darstellung === 'liste' ? 60 * g.zaehler.filter(z => z.an !== false).length : 92) * (Number(g.groesse) || 100) / 100;
+  const i = alle.indexOf(v), unten = lage(v.gruppe).startsWith('unten');
+  const andere = (unten ? alle.slice(i + 1) : alle.slice(0, i)).filter(x => lage(x.gruppe) === lage(v.gruppe));
+  return Math.round(andere.reduce((s, x) => s + hoehe(x.gruppe), 0)) * (unten ? -1 : 1);
+}
 async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste = []) {
   const verfuegbar = [];
   for (const p of pakete) {
@@ -2825,6 +2850,8 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
     for (const x of (p.pages || []).filter(x => !istEinst(x)))
       verfuegbar.push({ name: SEITEN_NAMEN[p.name + '/' + x] || NAMEN[p.name] || p.title || p.name, pfad: p.name + '/' + x, unsichtbar: p.name === 'sound-overlay' });
   }
+  const zaehler = verfuegbar.some(v => v.pfad === ZAEHLER_SEITE) ? await zaehlerEbenen() : [];
+  if (zaehler.length) verfuegbar.splice(verfuegbar.findIndex(v => v.pfad === ZAEHLER_SEITE), 1, ...zaehler);
   // eigene hochgeladene Seiten (oft ganze Szenen mit Hintergrund) – darum anfangs ausgeschaltet
   for (const pfad of eigene)
     verfuegbar.push({ name: pfad.replace(/\.html?$/i, '').split('/').pop(), pfad, eigen: true });
@@ -2839,14 +2866,22 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
     const r = await fetch(overlayBasis() + 'overlay-szene.json?v=' + Date.now(), { cache: 'no-store' });
     if (r.ok) gespeichert = (await r.json()).ebenen || [];
   } catch {}
+  // Wechsel zwischen einer gemeinsamen Ebene und einer je Zähler: Lage und Aussehen mitnehmen
+  const istZaehler = e => e.pfad.split('?')[0] === ZAEHLER_SEITE;
+  const alteSzene = gespeichert;
+  const bisher = gespeichert.findIndex(istZaehler);
+  if (bisher >= 0 && zaehler.length && gespeichert[bisher].pfad === ZAEHLER_SEITE)
+    gespeichert = gespeichert.flatMap((e, i) => i === bisher ? zaehler.map(v => Object.assign({}, e, { pfad: v.pfad, y: (Number(e.y) || 0) + zaehlerVersatz(v, zaehler) * (Number(e.groesse) || 100) / 100 })) : [e]);
+  else if (bisher >= 0 && !zaehler.length)
+    gespeichert = gespeichert.flatMap((e, i) => i === bisher ? [Object.assign({}, e, { pfad: ZAEHLER_SEITE })] : istZaehler(e) ? [] : [e]);
   const ebenen = [];
   for (const e of gespeichert) {
     const v = verfuegbar.find(x => x.pfad === e.pfad);
-    if (v) ebenen.push(Object.assign({}, v, { an: e.an !== false, x: Number(e.x) || 0, y: Number(e.y) || 0, groesse: Number(e.groesse) || 100 }, ovExtras(e)));
+    if (v) ebenen.push(Object.assign({}, v, { an: e.an !== false, x: Number(e.x) || 0, y: Number(e.y) || 0, groesse: Number(e.groesse) || 100 }, ovExtras(e), { name: v.name }));
   }
-  for (const v of verfuegbar) if (!ebenen.some(e => e.pfad === v.pfad)) ebenen.push(Object.assign({}, v, { an: !v.eigen, x: 0, y: 0, groesse: 100 }));
+  for (const v of verfuegbar) if (!ebenen.some(e => e.pfad === v.pfad)) ebenen.push(Object.assign({}, v, { an: !v.eigen, x: 0, y: v.gruppe && !gespeichert.some(istZaehler) ? zaehlerVersatz(v, zaehler) : 0, groesse: 100 }));
   // neu dazugekommen oder gelöscht: gespeicherte Szene gleich anpassen
-  const neuDazu = ebenen.some(e => !gespeichert.some(g => g.pfad === e.pfad)) || gespeichert.some(g => !ebenen.some(e => e.pfad === g.pfad));
+  const neuDazu = ebenen.some(e => !alteSzene.some(g => g.pfad === e.pfad && (!e.gruppe || g.name === e.name))) || alteSzene.some(g => !ebenen.some(e => e.pfad === g.pfad));
 
   const buehne = $('#ov-buehne');
   const wahl = $('#ov-gesamt-wahl');
@@ -2874,7 +2909,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
     $('#ov-gesamt-stand').textContent = 'wird gespeichert …';
   };
   // neu installierte Overlays gleich in overlay-szene.json eintragen, damit OBS sie auch zeigt
-  if (neuDazu && gespeichert.length) speichern();
+  if (neuDazu && alteSzene.length) speichern();
 
   // Bühne pixelgenau 16:9: Breite ein Vielfaches von 16, Höhe genau 9/16 davon.
   const groesseSetzen = () => {
@@ -3116,7 +3151,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
 // Dieselbe Darstellung steht in alle-overlays.html (verwandlung) – beide gleich halten.
 function ovExtras(e) {
   const x = {};
-  if (dnIstDienst(e.pfad) && e.name) x.name = e.name;   // für Stream Deck
+  if ((dnIstDienst(e.pfad) || e.pfad.includes('?')) && e.name) x.name = e.name;   // für Stream Deck
   if (e.deckkraft != null && Number(e.deckkraft) !== 100) x.deckkraft = Number(e.deckkraft);
   if (Number(e.drehung)) x.drehung = Number(e.drehung);
   if (e.spiegeln) x.spiegeln = true;

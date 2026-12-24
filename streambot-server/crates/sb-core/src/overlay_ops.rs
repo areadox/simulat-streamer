@@ -179,18 +179,7 @@ impl Core {
     /// Ebenen aus overlay-szene.json mit Namen
     pub async fn overlay_ebenen(&self) -> Result<Vec<Value>> {
         let d = self.json_datei(SZENE).await?.unwrap_or(Value::Null);
-        Ok(d["ebenen"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|e| {
-                let pfad = e["pfad"].as_str()?;
-                let name = e["name"]
-                    .as_str()
-                    .map_or_else(|| ebenen_name(pfad), String::from);
-                Some(json!({ "pfad": pfad, "name": name, "an": e["an"].as_bool() != Some(false) }))
-            })
-            .collect())
+        Ok(ebenen_liste(&d))
     }
 
     /// Ebene ein- oder ausschalten; `an` = None schaltet um. Ergebnis: neuer Zustand.
@@ -202,16 +191,63 @@ impl Core {
         let ebenen = d["ebenen"]
             .as_array_mut()
             .ok_or_else(|| anyhow!("overlay-szene.json hat keine Ebenen"))?;
-        let e = ebenen
-            .iter_mut()
-            .find(|e| e["pfad"].as_str() == Some(pfad))
+        let neu = ebenen_schalten(ebenen, pfad, an)
             .ok_or_else(|| anyhow!("Overlay „{pfad}“ ist nicht in der Szene"))?;
-        let neu = an.unwrap_or(e["an"].as_bool() == Some(false));
-        e["an"] = json!(neu);
         let text = serde_json::to_string_pretty(&d)? + "\n";
         self.write_bytes(SZENE, text.as_bytes(), false).await?;
         Ok(neu)
     }
+}
+
+/// Seite einer Ebene, die nur einen Teil davon zeigt (`zaehler.html?gruppe=z2` → `zaehler.html`)
+fn ganze_seite(e: &Value) -> Option<&str> {
+    Some(e["pfad"].as_str()?.split_once('?')?.0)
+}
+
+fn ist_an(e: &Value) -> bool {
+    e["an"].as_bool() != Some(false)
+}
+
+/// Ebenen mit Namen. Ist eine Seite auf mehrere Ebenen verteilt, steht davor ein Eintrag für
+/// alle zusammen; er behält den bisherigen Pfad, damit Stream-Deck-Tasten weiter funktionieren.
+fn ebenen_liste(szene: &Value) -> Vec<Value> {
+    let ebenen = szene["ebenen"].as_array().map_or(&[][..], |l| l);
+    let mut aus: Vec<Value> = Vec::new();
+    for e in ebenen {
+        let Some(pfad) = e["pfad"].as_str() else {
+            continue;
+        };
+        if let Some(seite) = ganze_seite(e)
+            && !aus.iter().any(|x| x["pfad"] == seite)
+        {
+            let an = ebenen
+                .iter()
+                .any(|x| ganze_seite(x) == Some(seite) && ist_an(x));
+            aus.push(json!({ "pfad": seite, "name": ebenen_name(seite), "an": an }));
+        }
+        let name = e["name"]
+            .as_str()
+            .map_or_else(|| ebenen_name(pfad), String::from);
+        aus.push(json!({ "pfad": pfad, "name": name, "an": ist_an(e) }));
+    }
+    aus
+}
+
+/// Ebene (oder alle Teile einer Seite) schalten. Ergebnis: neuer Zustand, `None` = gibt es nicht.
+fn ebenen_schalten(ebenen: &mut [Value], pfad: &str, an: Option<bool>) -> Option<bool> {
+    let genau = ebenen.iter().any(|e| e["pfad"] == pfad);
+    let mut ziele: Vec<&mut Value> = ebenen
+        .iter_mut()
+        .filter(|e| e["pfad"] == pfad || (!genau && ganze_seite(e) == Some(pfad)))
+        .collect();
+    if ziele.is_empty() {
+        return None;
+    }
+    let neu = an.unwrap_or(!ziele.iter().any(|e| ist_an(e)));
+    for e in &mut ziele {
+        e["an"] = json!(neu);
+    }
+    Some(neu)
 }
 
 /// Räder aus den Roulette-Einstellungen (gleiche Regeln wie alleRaeder() in roulette.js)
@@ -338,6 +374,36 @@ mod tests {
             vec![json!({"id": "rad1", "name": "Roulette", "felder": 3})]
         );
         assert!(roulette_raeder(&Value::Null).is_empty());
+    }
+
+    #[test]
+    fn geteilte_seite() {
+        let mut d = json!({"ebenen": [
+            {"pfad": "a/a.html"},
+            {"pfad": "zaehler-overlay/zaehler.html?gruppe=z1", "name": "Zähler 1", "an": false},
+            {"pfad": "zaehler-overlay/zaehler.html?gruppe=z2", "name": "Geld"}]});
+        let namen: Vec<_> = ebenen_liste(&d)
+            .iter()
+            .map(|e| (e["name"].as_str().unwrap().to_string(), ist_an(e)))
+            .collect();
+        let soll = [
+            ("a/a.html", true),
+            ("Zähler", true),
+            ("Zähler 1", false),
+            ("Geld", true),
+        ];
+        assert_eq!(namen, soll.map(|(n, an)| (n.to_string(), an)));
+
+        let l = d["ebenen"].as_array_mut().unwrap();
+        let alle = "zaehler-overlay/zaehler.html";
+        assert_eq!(ebenen_schalten(l, alle, None), Some(false));
+        assert!(ist_an(&l[0]) && !ist_an(&l[1]) && !ist_an(&l[2]));
+        assert_eq!(ebenen_schalten(l, alle, None), Some(true));
+        assert!(ist_an(&l[1]) && ist_an(&l[2]));
+        let einer = "zaehler-overlay/zaehler.html?gruppe=z1";
+        assert_eq!(ebenen_schalten(l, einer, None), Some(false));
+        assert!(!ist_an(&l[1]) && ist_an(&l[2]));
+        assert_eq!(ebenen_schalten(l, "x.html", None), None);
     }
 
     #[test]

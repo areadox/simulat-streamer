@@ -36,7 +36,7 @@
           // später installierte Overlays sind noch nicht in der Datei: hinten anhängen
           const liste = s.ebenen.slice();
           for (const pfad of STANDARD)
-            if (!liste.some(e => e && e.pfad === pfad) && await gibtEs(pfad)) liste.push({ pfad, an: true });
+            if (!liste.some(e => e && String(e.pfad).split('?')[0] === pfad) && await gibtEs(pfad)) liste.push({ pfad, an: true });
           return liste;
         }
       }
@@ -98,7 +98,10 @@
       if (e.an === false) { if (f) { lage(f, e); verstecken(f); } return; }
       if (!f) {
         f = document.createElement('iframe');
-        f.src = e.pfad.split('/').map(encodeURIComponent).join('/') + (suche ? '?' + suche : '');
+        // Ebenen können eine Auswahl mitbringen, z. B. zaehler.html?gruppe=z2
+        const [datei, auswahl] = e.pfad.split('?');
+        const frage = [auswahl, suche].filter(Boolean).join('&');
+        f.src = datei.split('/').map(encodeURIComponent).join('/') + (frage ? '?' + frage : '');
         f.allow = 'autoplay';
         f.title = e.pfad;
         document.body.appendChild(f);
