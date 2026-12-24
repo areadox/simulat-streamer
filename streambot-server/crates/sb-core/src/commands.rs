@@ -66,6 +66,9 @@ pub fn match_command(cmd: &Command, message: &str) -> Option<(String, String)> {
 
 impl crate::Core {
     pub fn check_commands(&self, ev: &Event) {
+        if ev.is_echo() {
+            return;
+        }
         let message = match ev.args.get("message") {
             Some(Value::String(s)) => s.clone(),
             _ => return,
@@ -77,7 +80,13 @@ impl crate::Core {
             .unwrap_or("")
             .to_lowercase();
         let level = user_level(&ev.args);
-        for cmd in self.store.commands().iter().filter(|c| c.enabled) {
+        let plattform = ev.source.to_lowercase();
+        for cmd in self
+            .store
+            .commands()
+            .iter()
+            .filter(|c| c.enabled && c.on_platform(&plattform))
+        {
             let Some((used, rest)) = match_command(cmd, &message) else {
                 continue;
             };

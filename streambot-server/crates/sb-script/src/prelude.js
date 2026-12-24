@@ -104,7 +104,11 @@
     WebsocketBroadcastString: s => call('core.broadcastJson', { json: String(s) }),
 
     // Twitch
-    SendMessage: (message, bot = true) => call('twitch.sendMessage', { message: String(message), bot: !!bot }),
+    // Kam der Auslöser von YouTube oder Kick, geht die Antwort dorthin (wie antwort_op in engine.rs)
+    SendMessage: (message, bot = true) => call((['youtube', 'kick'].includes(args.chatPlattform) ? args.chatPlattform : 'twitch') + '.sendMessage', { message: String(message), bot: !!bot }),
+    SendYouTubeMessage: message => call('youtube.sendMessage', { message: String(message) }),
+    SendKickMessage: message => call('kick.sendMessage', { message: String(message) }),
+    SendMessageToAll: message => call('chat.sendMessage', { message: String(message) }),
     SendAction: (message, bot = true) => CPH.SendMessage(message, bot),
     TwitchSendShoutoutByLogin: login => call('twitch.shoutout', { login }),
     TwitchGetExtendedUserInfoByLogin: login => call('twitch.getUserInfoByLogin', { login }),

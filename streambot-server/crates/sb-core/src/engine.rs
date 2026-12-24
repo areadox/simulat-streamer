@@ -89,7 +89,7 @@ pub fn spawn(core: CoreRef) {
         loop {
             match rx.recv().await {
                 Ok(ev) => {
-                    if ev.kind == "ChatMessage" {
+                    if ev.is_chat() {
                         core.check_commands(&ev);
                     }
                     core.handle_event(&ev);
@@ -639,6 +639,7 @@ impl crate::Core {
             }
             SubAction::Call { op, params, into } => {
                 let p = substitute_value(params, &ctx.args, &self.store);
+                let op = antwort_op(op, &ctx.args);
                 let res = self.call_op(op, p).await?;
                 if let Some(into) = into {
                     ctx.args.insert(into.clone(), res);
@@ -646,6 +647,16 @@ impl crate::Core {
             }
         }
         Ok(Flow::Continue)
+    }
+}
+
+/// Kam der Auslöser aus dem Chat von YouTube oder Kick, geht „Chatnachricht senden“ dorthin
+/// zurück statt zu Twitch. Skripte machen dasselbe in prelude.js (`CPH.SendMessage`).
+fn antwort_op<'a>(op: &'a str, args: &Args) -> &'a str {
+    match args.get("chatPlattform").and_then(|v| v.as_str()) {
+        Some("youtube") if op == "twitch.sendMessage" => "youtube.sendMessage",
+        Some("kick") if op == "twitch.sendMessage" => "kick.sendMessage",
+        _ => op,
     }
 }
 

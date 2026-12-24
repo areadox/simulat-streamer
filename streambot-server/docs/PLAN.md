@@ -199,7 +199,7 @@ Mehrere Streamer teilen sich einen Server (Crate `sb-host`): eigener Login, eige
 ### Etappe 3: Integrationen ausbauen
 
 - ~~Restliche Twitch-Funktionen (Umfragen, Vorhersagen, Hype Train, Werbung, Moderation)~~ erledigt 19.12.2026; offen: Shared Chat, Kanalpunkte-Belohnungen verwalten
-- YouTube, Kick
+- ~~YouTube, Kick~~ erledigt 24.12.2026 (Chat, Ereignisse, gemeinsames Chat-Overlay; `sb-multistream/src/chat.rs`)
 - ~~Sounds über die Audio-Browserquelle~~ erledigt 19.12.2026 (sound-overlay); Punkte, Zitate, Nutzergruppen erledigt 19.12.2026 (Crate sb-community, Tab „Community“); ~~Action Queues~~ erledigt 19.12.2026 (anhalten/fortsetzen/leeren, Verlauf, Zufallsschritt, Actions/Befehle/Timer schalten, tägliche Sicherung)
 - ~~Discord-Webhooks~~ erledigt 19.12.2026 (inkl. Live-Meldung); ~~StreamElements, Streamlabs, Ko-fi~~ erledigt 19.12.2026 (Crate sb-donations); offen: weitere Spendendienste
 - HTTP- und UDP-Server, WebSocket-Clients
