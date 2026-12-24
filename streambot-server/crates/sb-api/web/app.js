@@ -1679,6 +1679,7 @@ const EINSTELLUNGEN = {
   'chat-overlay': chatEinstellungen,
   'maskottchen-overlay': maskottchenEinstellungen,
   'eve-overlay': eveEinstellungen,
+  'steam-overlay': steamEinstellungen,
 };
 const EINST_TEXT = { 'subathon-overlay': '⏱ Steuerung', 'soundboard-overlay': '🔊 Einträge' };
 
@@ -2268,6 +2269,62 @@ async function eveEinstellungen() {
   dlg.showModal();
 }
 
+// Steam: was wann gezeigt wird (steam-overlay/einstellungen.json).
+async function steamEinstellungen() {
+  const ORDNER = 'steam-overlay/', EINST = ORDNER + 'einstellungen.json';
+  let einst = { spiel: 'immer', spielzeit: true, erfolge: true, position: 'unten-links', dauer: 20, meldung: true, meldungPosition: 'oben-mitte', meldungDauer: 8, lautstaerke: 40, groesse: 100, farbe: '#66c0f4', sprache: 'de' };
+  try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
+  const LAGEN = [['oben', 'Oben'], ['mitte', 'Mitte'], ['unten', 'Unten']].map(([v, n]) => [['links', 'links'], ['mitte', 'mittig'], ['rechts', 'rechts']].map(([w, m]) => `<option value="${v}-${w}">${n} ${m}</option>`).join('')).join('');
+
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  dlg.innerHTML = `<h2>Steam</h2>
+    ${((status.modules || {}).steam || {}).verbunden ? '' : '<p class="dn-warn">Steam ist noch nicht verbunden. Das machst du im Tab <i>Dienste</i>.</p>'}
+    <form id="st-form" class="vip-form">
+      <h3 class="vip-voll">Aktuelles Spiel</h3>
+      <label>Anzeigen<select name="spiel"><option value="immer">Die ganze Zeit</option><option value="wechsel">Nur kurz nach dem Start</option><option value="aus">Gar nicht</option></select></label>
+      <label data-nur-wechsel>Dauer (Sek.)<input name="dauer" type="number" min="3" max="600"></label>
+      <label data-nur-spiel>Position<select name="position">${LAGEN}</select></label>
+      <label class="check" data-nur-spiel><input name="spielzeit" type="checkbox"> Spielzeit</label>
+      <label class="check" data-nur-spiel><input name="erfolge" type="checkbox"> Zahl der Erfolge</label>
+      <h3 class="vip-voll">Neuer Erfolg</h3>
+      <label class="check vip-voll"><input name="meldung" type="checkbox"> Neue Erfolge einblenden</label>
+      <label data-nur-meldung>Position<select name="meldungPosition">${LAGEN}</select></label>
+      <label data-nur-meldung>Dauer (Sek.)<input name="meldungDauer" type="number" min="3" max="60"></label>
+      <label data-nur-meldung>Lautstärke %<input name="lautstaerke" type="number" min="0" max="100" step="5"></label>
+      <h3 class="vip-voll">Aussehen</h3>
+      <label>Größe %<input name="groesse" type="number" min="40" max="300" step="5"></label>
+      <label>Farbe<input name="farbe" type="color"></label>
+      <label>Sprache im Overlay<select name="sprache"><option value="de">Deutsch</option><option value="en">English</option></select></label>
+      <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button><button type="button" id="st-vorschau">Speichern und Vorschau</button></div>
+    </form>
+    <div class="knoepfe"><button type="button" id="st-zu">Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  const q = sel => dlg.querySelector(sel), f = q('#st-form').elements;
+  const HAKEN = ['spielzeit', 'erfolge', 'meldung'], WERTE = ['spiel', 'position', 'dauer', 'meldungPosition', 'meldungDauer', 'lautstaerke', 'groesse', 'farbe', 'sprache'];
+  for (const k of WERTE) f[k].value = einst[k];
+  for (const k of HAKEN) f[k].checked = einst[k] !== false;
+  const form = () => {
+    const zeige = (sel, an) => dlg.querySelectorAll(sel).forEach(x => x.hidden = !an);
+    zeige('[data-nur-wechsel]', f.spiel.value === 'wechsel');
+    zeige('[data-nur-spiel]', f.spiel.value !== 'aus');
+    zeige('[data-nur-meldung]', f.meldung.checked);
+  };
+  f.spiel.onchange = f.meldung.onchange = form; form();
+  const speichern = async () => {
+    const neu = {};
+    for (const k of HAKEN) neu[k] = f[k].checked;
+    for (const k of WERTE) neu[k] = f[k].type === 'number' ? Math.min(Number(f[k].max), Math.max(Number(f[k].min), Number(f[k].value) || 0)) : f[k].value;
+    await jsonSchreiben(EINST, Object.assign({}, einst, neu));
+    toast('Steam gespeichert, OBS übernimmt es nach ein paar Sekunden');
+  };
+  q('#st-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); });
+  q('#st-vorschau').onclick = versuch(async () => { await speichern(); overlayVorschau(ORDNER + 'steam.html', 'Steam'); });
+  q('#st-zu').onclick = () => dlg.close();
+  dlg.showModal();
+}
+
 // Roulette: Räder mit Feldern, Zeiten, Auslösern (roulette-overlay/einstellungen.json).
 // Dazu gehören der Befehl „Roulette“ (ein Auslöser pro Rad) und je Rad ein Timer „Roulette: <Name>“.
 async function rouletteEinstellungen() {
@@ -2536,6 +2593,7 @@ const OV_TEST = {
   'abspann-overlay': async () => ({ areadox: 'abspann', aktion: 'start', test: true }),
   'roulette-overlay': async () => ({ areadox: 'roulette', test: true }),
   'maskottchen-overlay': async () => ({ areadox: 'maskottchen', aktion: 'follow', name: (ich && ich.name) || 'Testzuschauer' }),
+  'steam-overlay': async () => ({ areadox: 'steam', test: true }),
   'soundboard-overlay': async () => {
     const e = (await sbdLaden()).eintraege.find(x => x.sound || x.bild || x.text);
     if (!e) throw new Error('Im Soundboard ist noch kein Eintrag');
@@ -2584,6 +2642,7 @@ const OV_INFO = {
   'vip-overlay': { symbol: '👑', name: 'VIP-Begrüßung', kurz: 'Goldene Karte bei der ersten Nachricht eines VIPs' },
   'maskottchen-overlay': { symbol: '🐻', name: 'Maskottchen', kurz: 'Brummbyte fliegt durchs Bild und reagiert auf Ereignisse' },
   'eve-overlay': { symbol: '🚀', name: 'EVE-Charakter', kurz: 'Porträt, Corporation, Allianz und Schiff aus EVE Online' },
+  'steam-overlay': { symbol: '🏆', name: 'Steam', kurz: 'Aktuelles Spiel, Spielzeit und neue Erfolge' },
   'soundboard-overlay': { symbol: '🎛️', name: 'Soundboard', kurz: 'Sounds mit Bild, GIF oder Video auf Knopfdruck' },
   'sound-overlay': { symbol: '🔊', name: 'Sounds', kurz: 'Spielt Sounds aus deinen Actions ab, ohne Bild' },
   'roulette-overlay': { symbol: '🎡', name: 'Roulette', kurz: 'Glücksrad mit eigenen Feldern' },

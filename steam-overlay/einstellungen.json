@@ -1,0 +1,14 @@
+{
+  "spiel": "immer",
+  "spielzeit": true,
+  "erfolge": true,
+  "position": "unten-links",
+  "dauer": 20,
+  "meldung": true,
+  "meldungPosition": "oben-mitte",
+  "meldungDauer": 8,
+  "lautstaerke": 40,
+  "groesse": 100,
+  "farbe": "#66c0f4",
+  "sprache": "de"
+}

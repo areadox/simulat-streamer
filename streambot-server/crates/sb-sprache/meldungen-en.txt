@@ -664,3 +664,12 @@ EVE-Charakter anmelden. Ergebnis: {url} zum Öffnen im Browser => Sign in an EVE
 EVE-Anmeldung abschließen. {url} (Adresse nach der Weiterleitung) => Complete the EVE sign-in. {url} (address after the redirect)
 EVE-Charakter entfernen. {id} => Remove an EVE character. {id}
 Neuer Kontostand eines EVE-Charakters für die ISK-Zähler. {id, stand} oder {id, weg: true} => New wallet balance of an EVE character for the ISK counters. {id, stand} or {id, weg: true}
+Steam ist gerade nicht erreichbar => Steam cannot be reached right now
+Die Spieldetails sind nicht öffentlich, darum fehlen Erfolge und Spielzeit => The game details are not public, so achievements and playtime are missing
+Steam lehnt den Schlüssel ab => Steam rejects the key
+Bitte den Steam-Schlüssel eintragen => Please enter the Steam key
+Das ist keine Adresse eines Steam-Profils => That is not the address of a Steam profile
+Dieses Steam-Profil gibt es nicht => This Steam profile does not exist
+Aktuelles Steam-Spiel mit Spielzeit und Erfolgen. => Current Steam game with playtime and achievements.
+Steam-Profil verbinden. {schluessel (leer = gespeicherten behalten), profil (Adresse, Name oder Steam-ID), englisch (Namen der Erfolge)} => Connect a Steam profile. {schluessel (empty = keep the saved key), profil (address, name or Steam ID), englisch (achievement names in English)}
+Steam-Profil und Schlüssel entfernen. => Remove the Steam profile and key.

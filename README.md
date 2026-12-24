@@ -40,6 +40,7 @@ Die ausf체hrliche Anleitung steht bei [`streambot-server`](streambot-server). F�
 | [`chat-overlay`](chat-overlay) | Chat von Twitch, YouTube und Kick in einem gemeinsamen Fenster, mit Emotes und Super Chats |
 | [`maskottchen-overlay`](maskottchen-overlay) | Brummbyte, ein schwebender Roboterb채r: fliegt bei Follows, Abos, Bits, Spenden und Raids durchs Bild und reagiert auf Chatbefehle |
 | [`eve-overlay`](eve-overlay) | EVE-Online-Charaktere mit Portr채t, Corporation, Allianz und Schiff |
+| [`steam-overlay`](steam-overlay) | Aktuelles Steam-Spiel mit Spielzeit und Erfolgen, neue Erfolge werden eingeblendet |
 | [`soundboard-overlay`](soundboard-overlay) | Soundboard f체r den Simulat-Streamer: Sounds mit Bild, GIF oder Video per Knopf, Chatbefehl oder Kanalpunkte |
 | [`subathon-overlay`](subathon-overlay) | Der Subathon-Timer aus dem [Subathon-Tool](https://github.com/areadox/Subathon-Tool) als Overlay f체r den Simulat-Streamer, mit Steuer-Dock |
 | [`streambot-server`](streambot-server) | Eigener Nachbau von Streamer.bot in Rust, der ohne Windows als Server l채uft (z. B. in einer Linux-VM), mit Weboberfl채che und Streamer.bot-kompatiblem WebSocket f체r die Overlays |

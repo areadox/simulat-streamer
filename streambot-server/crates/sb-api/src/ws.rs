@@ -42,6 +42,7 @@ pub fn known_events() -> Value {
         "StreamElements": ["Tip"],
         "Streamlabs": ["Donation"],
         "Kofi": ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"],
+        "Steam": ["GameStarted", "GameStopped", "Achievement"],
         "Discord": ["Message", "MemberJoin", "MemberLeave", "SlashCommand"]
     })
 }
@@ -488,6 +489,10 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
         }
         "GetZaehler" => match core.call_op("zaehler.get", json!({})).await {
             Ok(v) => ok(&id, v),
+            Err(e) => err(&id, e),
+        },
+        "GetSteam" => match core.call_op("steam.stand", json!({})).await {
+            Ok(v) => ok(&id, json!({ "spiel": v["spiel"] })),
             Err(e) => err(&id, e),
         },
         "CreditsFertig" => match core.call_op("streamende.abspannFertig", json!({})).await {

@@ -17,7 +17,7 @@ const DN_VORLAGEN = {
 const DN_WEB = {
   twitch: 'https://dashboard.twitch.tv', youtube: 'https://studio.youtube.com', kick: 'https://kick.com',
   streamelements: 'https://streamelements.com/dashboard', streamlabs: 'https://streamlabs.com/dashboard', kofi: 'https://ko-fi.com',
-  freesound: 'https://freesound.org', klipy: 'https://klipy.com', eve: 'https://developers.eveonline.com',
+  freesound: 'https://freesound.org', klipy: 'https://klipy.com', eve: 'https://developers.eveonline.com', steam: 'https://steamcommunity.com',
 };
 const dnSeite = id => `dienste/${id}.html`;
 const dnIstDienst = pfad => pfad.startsWith('dienste/');
@@ -97,6 +97,45 @@ async function dnEve() {
     });
   };
   zeichnen();
+  dlg.showModal();
+  await fertig;
+}
+
+// Steam: eigenen Schlüssel und Profil eintragen
+async function dnSteam() {
+  const s = await op('steam.stand');
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  dlg.innerHTML = `<h2>Steam</h2>
+    <p class="hinweis">Damit weiß der Server, welches Spiel gerade läuft, und bekommt neue Erfolge mit. Gespeichert werden nur der Schlüssel (verschlüsselt), deine Steam-ID und dein Name.</p>
+    ${s.verbunden ? `<p class="zeile"><span><b>${esc(s.name)}</b>${s.fehler ? ` <span class="dn-warn">${esc(s.fehler)}</span>` : ''}</span><button class="klein gefahr" data-weg>Entfernen</button></p>` : ''}
+    <ol>
+      <li>Auf <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">steamcommunity.com/dev/apikey</a> anmelden und einen Schlüssel anlegen. Als Domänenname reicht <code>localhost</code>. Den Schlüssel niemandem zeigen, auch nicht im Stream.</li>
+      <li>In Steam im eigenen Profil: <i>Profil bearbeiten → Privatsphäre-Einstellungen</i>. „Mein Profil“ und „Spieldetails“ auf <b>Öffentlich</b> stellen und den Haken bei „Gesamtspielzeit immer privat halten“ entfernen.</li>
+      <li>Schlüssel und Adresse deines Profils hier eintragen.</li>
+    </ol>
+    <form class="formular">
+      <label>Schlüssel <input name="schluessel" type="password" autocomplete="off" placeholder="${s.verbunden ? 'gespeichert, leer lassen zum Behalten' : ''}"></label>
+      <label>Adresse deines Profils <input name="profil" autocomplete="off" value="${s.id ? 'https://steamcommunity.com/profiles/' + esc(s.id) : ''}" placeholder="https://steamcommunity.com/id/…"></label>
+      <label>Sprache der Erfolge <select name="sprache"><option value="de">Deutsch</option><option value="en" ${s.englisch ? 'selected' : ''}>English</option></select></label>
+      <div class="knoepfe"><button class="primaer">Verbinden</button><button type="button" data-zu>Schließen</button></div>
+    </form>
+    <p class="hinweis">Inoffizielles Angebot, nicht von Valve. Steam ist eine Marke der Valve Corporation.</p>`;
+  document.body.appendChild(dlg);
+  const fertig = new Promise(ok => dlg.addEventListener('close', () => { dlg.remove(); ok(); }));
+  const f = dlg.querySelector('form').elements;
+  dlg.querySelector('[data-zu]').onclick = () => dlg.close();
+  if (s.verbunden) dlg.querySelector('[data-weg]').onclick = versuch(async () => {
+    if (!confirm('Steam entfernen?')) return;
+    await op('steam.trennen');
+    dlg.close();
+  });
+  dlg.querySelector('form').onsubmit = versuch(async e => {
+    e.preventDefault();
+    const r = await op('steam.verbinden', { schluessel: f.schluessel.value.trim(), profil: f.profil.value.trim(), englisch: f.sprache.value === 'en' });
+    toast(r.oeffentlich ? `Verbunden mit ${r.name}` : `Verbunden mit ${r.name}, aber das Profil ist nicht öffentlich`);
+    dlg.close();
+  });
   dlg.showModal();
   await fertig;
 }
@@ -214,6 +253,13 @@ async function ladeDienste() {
     stand: !ev.konten.length ? 'nicht eingerichtet' : evFehler ? `${evFehler.name}: ${evFehler.fehler}` : 'angemeldet: ' + ev.konten.map(k => k.name).join(', '),
     inhalt: '<p class="hinweis">Für die ISK-Zähler. Bilder und Charakter-Anzeige gehen ohne Anmeldung.</p>',
   }, { einst: dnEve })];
+  const st = m.steam || {};
+  spiele.push(karte('steam', {
+    name: 'Steam', web: DN_WEB.steam, knopf: st.verbunden ? 'Einstellen' : 'Einrichten',
+    zustand: !st.verbunden ? 'aus' : st.fehler ? 'fehler' : 'an',
+    stand: !st.verbunden ? 'nicht eingerichtet' : st.fehler || (st.spiel ? `${st.name} spielt ${st.spiel.name}` : `verbunden: ${st.name}`),
+    inhalt: '<p class="hinweis">Aktuelles Spiel, Spielzeit und neue Erfolge für das Overlay <i>Steam</i> und eigene Actions.</p>',
+  }, { einst: dnSteam }));
 
   // Suche nach Sounds und GIFs
   const z = m.medien || {};

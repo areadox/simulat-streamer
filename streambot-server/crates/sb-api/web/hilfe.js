@@ -357,6 +357,18 @@ const Wiki = (() => {
       <p>Im Tab <i>Overlays</i> bei <i>EVE-Charakter</i> auf <b>Installieren</b>, dann unter <b>Einstellungen</b> einen oder mehrere Charaktere eintragen. Corporation, Allianz und Sicherheitsstatus bleiben von selbst aktuell. Das Schiff wählst du von Hand.</p>
       ${tipp('EVE Online und alle Bilder daraus gehören CCP hf. CCP erlaubt die Nutzung nicht-kommerziell, freiwillige Spenden sind in Ordnung.')}` },
 
+    { id: 'steam', gruppe: 'Overlays & Sounds', titel: 'Steam', text: `
+      <p>Zeigt im Stream, was du gerade auf Steam spielst, wie lange schon und wie viele Erfolge du hast. Ein neuer Erfolg wird eingeblendet.</p>
+      <ol>
+        <li>Tab <i>Dienste</i> → bei <i>Steam</i> auf <b>Einrichten</b> und den Schritten im Fenster folgen.</li>
+        <li>Tab <i>Overlays</i> → bei <i>Steam</i> auf <b>Installieren</b>. Wer „Alle Overlays zusammen“ nutzt, hat es damit schon in OBS.</li>
+        <li>Unter <b>Einstellungen</b> legst du fest, wo und wie lange etwas zu sehen ist.</li>
+      </ol>
+      <p>Der Server fragt alle 20 Sekunden bei Steam nach, ein Erfolg erscheint also etwas später als im Spiel. Bei Spielen, die nicht von Steam kommen, gibt es nur den Namen.</p>
+      <h3>Eigene Actions</h3>
+      <p>Als Trigger gibt es ${c('Steam.GameStarted')}, ${c('Steam.GameStopped')} und ${c('Steam.Achievement')}. Damit schreibst du z. B. neue Erfolge in den Chat: ${c('Neuer Erfolg: %achievement% (%achievementsUnlocked%/%achievementsTotal%)')}</p>
+      ${tipp('Steam zeigt Erfolge und Spielzeit nur, wenn im Profil unter „Privatsphäre-Einstellungen“ die Spieldetails auf „Öffentlich“ stehen.')}` },
+
     { id: 'maskottchen', gruppe: 'Overlays & Sounds', titel: 'Maskottchen', text: `
       <p>Brummbyte, ein schwebender Roboterbär, fliegt bei Follows, Abos, Bits, Spenden und Raids durchs Bild, reagiert darauf und sagt den Namen in einer Sprechblase.</p>
       <ol>
@@ -659,6 +671,9 @@ const Wiki = (() => {
     'Kofi.Resubscription': { from: 'Anna', amount: 5, currency: 'EUR', tier: 'Unterstützer', user: 'Anna', formattedAmount: '5,00 €' },
     'Kofi.ShopOrder': { from: 'Anna', amount: 20, currency: 'EUR', itemCount: 1, user: 'Anna', formattedAmount: '20,00 €' },
     'Kofi.Commission': { from: 'Anna', amount: 50, currency: 'EUR', user: 'Anna', formattedAmount: '50,00 €' },
+    'Steam.GameStarted': { user: 'Anna', game: 'Portal 2', gameId: 620, gameImage: 'https://…/header.jpg' },
+    'Steam.GameStopped': { user: 'Anna', game: 'Portal 2', gameId: 620, gameImage: 'https://…/header.jpg' },
+    'Steam.Achievement': { user: 'Anna', achievement: 'Weckruf', achievementText: 'Überlebe die manuelle Übersteuerung', achievementImage: 'https://…/icon.jpg', achievementPercent: 89.1, achievementsUnlocked: 12, achievementsTotal: 51, game: 'Portal 2', gameId: 620, gameImage: 'https://…/header.jpg' },
     'YouTube.Message': { user: 'Anna', userName: 'anna@youtube', userId: 'UC…', message: 'Hallo', msgId: '…', role: 1, isModerator: false, isSubscribed: false, isBroadcaster: false },
     'YouTube.SuperChat': { user: 'Anna', userName: 'anna@youtube', amount: 5, currency: 'EUR', formattedAmount: '5,00 €', message: 'Weiter so!' },
     'YouTube.SuperSticker': { user: 'Anna', userName: 'anna@youtube', amount: 2, currency: 'EUR', formattedAmount: '2,00 €', message: 'Sticker-Text' },
