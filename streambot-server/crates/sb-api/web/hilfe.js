@@ -483,7 +483,8 @@ const Wiki = (() => {
         <li>Auf Ko-fi: <i>Settings → More → API</i> → <i>Advanced</i> öffnen und den <b>Verification Token</b> kopieren.</li>
         <li>Bei Ko-fi auf <i>Einrichten</i>, Token einfügen, speichern. Dort steht auch der geheime Pfad, z. B. ${c('/kofi/abc123…')}.</li>
         <li>Im Tab <i>Dienste</i> die <b>Adresse für Kick und Ko-fi</b> einschalten, siehe ${link('internet', 'Aus dem Internet erreichbar')}. Ein Cloudflare-Tunnel oder eine Portfreigabe auf Port 8092 geht auch.</li>
-        <li>Bei Ko-fi wieder auf <i>Einstellen</i>: Dort steht jetzt die ganze Adresse. In Ko-fi bei <i>Webhook URL</i> eintragen und <i>Send Single Donation Test</i> klicken. Im Live-Log erscheint ${c('Kofi.Donation')}.</li>
+        <li>Bei Ko-fi wieder auf <i>Einstellen</i>: Dort steht jetzt die ganze Adresse. In Ko-fi bei <i>Webhook URL</i> eintragen und speichern, dann <i>Send single tip test</i> klicken. Im Live-Log erscheint ${c('Kofi.Donation')}.</li>
+        <li>Kommt nichts an? Öffne die ganze Adresse im Browser am Handy ohne WLAN: Dort steht, ob sie stimmt. Auf der Karte <b>Ko-fi</b> im Tab <i>Dienste</i> steht, was zuletzt ankam und warum etwas abgelehnt wurde.</li>
       </ol>
       ${tipp('Wird der Pfad bekannt, erzeugst du unter „Einrichten“ einfach einen neuen. Ohne den richtigen Verification Token nimmt der Server ohnehin nichts an.')}
       <h3>Trigger und Argumente</h3>
@@ -602,7 +603,7 @@ const Wiki = (() => {
         <dt>Punkte werden nicht mehr.</dt>
         <dd>Standardmäßig gibt es Punkte nur während des Streams. Unter <i>Community → Punkte → Einstellungen</i> lässt sich das ändern.</dd>
         <dt>Spenden kommen nicht an.</dt>
-        <dd>Im Tab <i>Dienste</i> bei „Spenden“ steht, ob StreamElements und Streamlabs verbunden sind, sonst den Token neu kopieren. Bei Ko-fi: Ist Port 8092 von außen erreichbar und stimmt der Pfad? Ko-fi zeigt beim Test einen Fehler, wenn die Adresse nicht antwortet. Siehe ${link('spenden', 'Spenden')}.</dd>
+        <dd>Im Tab <i>Dienste</i> bei „Spenden“ steht, ob StreamElements und Streamlabs verbunden sind, sonst den Token neu kopieren. Bei Ko-fi steht dort, was zuletzt ankam oder abgelehnt wurde. Kam nichts an, öffne die Webhook-Adresse im Browser: Sie sagt, ob sie stimmt. Siehe ${link('spenden', 'Spenden')}.</dd>
         <dt>Skriptfehler.</dt>
         <dd>Die Meldung steht im <i>Live-Log</i> mit Zeilennummer. Häufig: Tippfehler im Namen eines CPH-Befehls (Groß-/Kleinschreibung zählt).</dd>
       </dl>` },

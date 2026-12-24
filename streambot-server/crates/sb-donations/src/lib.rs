@@ -68,6 +68,8 @@ pub struct Donations {
     sl_restart: Notify,
     /// zuletzt gesehene IDs (gegen doppelte Meldungen nach Neuverbindung oder Ko-fi-Wiederholung)
     seen: Mutex<VecDeque<String>>,
+    /// Letzter Aufruf der Ko-fi-Adresse seit dem Serverstart: {zeit, ok, info}
+    kofi_zuletzt: Mutex<Option<Value>>,
 }
 
 fn p(v: &Value, k: &str) -> String {
@@ -136,7 +138,7 @@ impl Donations {
             json!({
                 "streamelements": { "enabled": c.streamelements.enabled, "hasToken": !c.streamelements.token.is_empty(), "connected": se.connected, "info": se.info },
                 "streamlabs": { "enabled": c.streamlabs.enabled, "hasToken": !c.streamlabs.token.is_empty(), "connected": sl.connected, "info": sl.info },
-                "kofi": { "enabled": c.kofi.enabled, "hasToken": !c.kofi.verification_token.is_empty(), "hookPath": format!("/kofi/{}", c.kofi.hook_key), "webhookPort": self.core.config.webhook_port },
+                "kofi": { "enabled": c.kofi.enabled, "hasToken": !c.kofi.verification_token.is_empty(), "hookPath": format!("/kofi/{}", c.kofi.hook_key), "webhookPort": self.core.config.webhook_port, "zuletzt": *self.kofi_zuletzt.lock() },
             }),
         );
     }
@@ -341,6 +343,33 @@ impl Donations {
     // ---------- Ko-fi ----------
     /// Verarbeitet den Inhalt des Ko-fi-Formularfelds `data`.
     /// `webhook`: echter Aufruf von außen (dann muss Ko-fi an sein und der Token stimmen).
+    /// Aufruf von Ko-fi verarbeiten und das Ergebnis für die Weboberfläche merken. Was kein
+    /// Spenden-Ereignis auslöst, steht mit dem Grund als `Webhook.Kofi` im Live-Log.
+    fn kofi_webhook(&self, data: &Value) -> Result<Value> {
+        let res = match data {
+            Value::String(s) => serde_json::from_str(s)
+                .map_err(|_| anyhow!("Daten von Ko-fi nicht lesbar"))
+                .and_then(|d| self.kofi(&d, true)),
+            d => self.kofi(d, true),
+        };
+        let (ok, info) = match &res {
+            Ok(v) if v["duplicate"] == true => (true, "schon verarbeitet (gleiche ID)".into()),
+            Ok(v) => (true, p(v, "event")),
+            Err(e) => (false, format!("{e:#}")),
+        };
+        if !matches!(&res, Ok(v) if v["ok"] == true) {
+            let mut a = Args::new();
+            a.insert("ergebnis".into(), json!(info));
+            self.core
+                .bus
+                .publish(Event::new("Webhook", "Kofi", a).internal());
+        }
+        *self.kofi_zuletzt.lock() =
+            Some(json!({ "zeit": chrono::Utc::now().to_rfc3339(), "ok": ok, "info": info }));
+        self.publish_status();
+        res
+    }
+
     pub fn kofi(&self, data: &Value, webhook: bool) -> Result<Value> {
         let cfg = self.config().kofi;
         if webhook && !cfg.enabled {
@@ -466,6 +495,7 @@ pub fn start(core: &CoreRef) -> Arc<Donations> {
         se_restart: Notify::new(),
         sl_restart: Notify::new(),
         seen: Mutex::new(VecDeque::new()),
+        kofi_zuletzt: Mutex::new(None),
     });
     d.publish_status();
     register_ops(core, &d);
@@ -590,13 +620,7 @@ fn register_ops(core: &CoreRef, d: &Arc<Donations>) {
         d,
         "donations.kofiWebhook",
         "Intern: Ko-fi-Webhook verarbeiten. {data}",
-        |m, v| {
-            let data = match &v["data"] {
-                Value::String(s) => serde_json::from_str(s)?,
-                x => x.clone(),
-            };
-            m.kofi(&data, true)
-        }
+        |m, v| { m.kofi_webhook(&v["data"]) }
     );
 }
 
