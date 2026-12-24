@@ -21,8 +21,9 @@ concurrency:
 env:
   FFMPEG_VERSION: 9.0.1
   FFMPEG_SHA256: 49A73BDF0850092A252AC4641D922F3048D63ED113E196CC65CE1E4F7FB33E85
-  # öffentliche Client-ID der Twitch-Anwendung (Repo-Variable); leer = jeder trägt seine eigene ein
-  SIMULAT_TWITCH_CLIENT_ID: ${{ vars.TWITCH_CLIENT_ID }}
+  # Twitch-Anwendung „Simulat-Streamer“ von areadox, damit nicht jeder eine eigene anlegen muss.
+  # Client-IDs sind öffentlich. Wer den Code übernimmt, setzt die Repo-Variable auf seine eigene.
+  SIMULAT_TWITCH_CLIENT_ID: ${{ vars.TWITCH_CLIENT_ID || '14ziccgjjbgwakna1sn5e4nj7kx23g' }}
 
 jobs:
   windows:

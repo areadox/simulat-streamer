@@ -74,7 +74,7 @@ const Wiki = (() => {
       <h3>Hinweis „Berechtigungen fehlen“</h3>
       <p>Neue Funktionen brauchen manchmal weitere Twitch-Rechte. Dann erscheint in der Übersicht <i>Kanal neu anmelden</i>. Einmal neu anmelden, fertig; alles andere bleibt erhalten.</p>
       <h3>Für den Admin: die Twitch-Anwendung</h3>
-      <p>Einmalig für den ganzen Server: Auf <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> eine Anwendung registrieren (Redirect-URL ${c('http://localhost')}, Client-Typ <i>Öffentlich</i>) und die Client-ID in der ${c('.env')} als ${c('TWITCH_CLIENT_ID')} eintragen. Beim Windows-Programm trägst du sie in der <i>Übersicht</i> bei Twitch ein.</p>
+      <p>Einmalig für den ganzen Server: Auf <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> eine Anwendung registrieren (Redirect-URL ${c('http://localhost')}, Client-Typ <i>Öffentlich</i>) und die Client-ID in der ${c('.env')} als ${c('TWITCH_CLIENT_ID')} eintragen. Beim Windows-Programm ist schon eine eingebaut, da entfällt das.</p>
       ${tipp('Welche Ereignisse von Twitch kommen, siehst du unter ' + link('trigger', 'Trigger') + '.')}` },
 
     { id: 'obs', gruppe: 'Verbindungen', titel: 'OBS verbinden', text: `
