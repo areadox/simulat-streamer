@@ -1479,6 +1479,24 @@ setInterval(() => {
   if ($('#log-verlauf').classList.contains('aktiv')) ladeVerlauf().catch(() => {});
 }, 3000);
 
+// ---------- Schlüssel für die gespeicherten Zugänge ----------
+async function schluesselLaden() {
+  const r = await formDialog('Schlüssel herunterladen', [
+    { name: 'passwort', type: 'password', label: 'Dein Login-Passwort' },
+    { name: 'dateiPasswort', type: 'password', label: 'Neues Passwort für die Datei (mindestens 12 Zeichen, gut merken: ohne es ist die Datei wertlos)' },
+    { name: 'nochmal', type: 'password', label: 'Passwort für die Datei wiederholen' },
+  ], {});
+  if (!r) return;
+  if (r.dateiPasswort !== r.nochmal) throw new Error('Die beiden Passwörter für die Datei sind verschieden');
+  const text = await api('POST', 'schluessel', { passwort: r.passwort, dateiPasswort: r.dateiPasswort });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = 'streambot-schluessel.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast('Schlüssel heruntergeladen');
+}
+
 // ---------- Tägliche Sicherungen ----------
 $('#sicherungen-knopf').onclick = versuch(async () => {
   const liste = await op('core.backups', {});
@@ -1488,12 +1506,15 @@ $('#sicherungen-knopf').onclick = versuch(async () => {
     || '<tr><td colspan="3" class="hinweis">Noch keine Sicherung vorhanden.</td></tr>';
   dlg.innerHTML = `<h2>Tägliche Sicherungen</h2>
     <p class="hinweis">Der Server sichert deine komplette Datenbank (Actions, Befehle, Timer, Variablen, Zuschauer, Zitate, Verbindungen) einmal am Tag in den Datenordner unter <code>backups/</code> und hebt die letzten 7 Tage auf. Stream-Keys, Tokens und Passwörter sind darin verschlüsselt, der Schlüssel dazu liegt getrennt in <code>schluessel/</code>.</p>
+    ${ich.admin ? `<div class="knoepfe"><button id="sich-schluessel">Schlüssel herunterladen</button></div>
+    <p class="hinweis">Einmal herunterladen und an einem anderen Ort als die Sicherungen aufbewahren. Ohne ihn lassen sich die Zugänge aus einer Sicherung nicht mehr lesen.</p>` : ''}
     <table class="tabelle"><thead><tr><th>Tag</th><th>Größe</th><th></th></tr></thead><tbody id="sich-liste">${zeilen()}</tbody></table>
     <div class="knoepfe"><button id="sich-jetzt" class="primaer">Jetzt sichern</button><button id="sich-zu">Schließen</button></div>`;
   document.body.appendChild(dlg);
   dlg.showModal();
   dlg.addEventListener('close', () => dlg.remove());
   dlg.querySelector('#sich-zu').onclick = () => dlg.close();
+  if (ich.admin) dlg.querySelector('#sich-schluessel').onclick = versuch(schluesselLaden);
   dlg.querySelector('#sich-jetzt').onclick = versuch(async () => {
     const name = await op('core.backupNow', {});
     toast('Gesichert: ' + name);

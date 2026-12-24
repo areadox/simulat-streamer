@@ -43,6 +43,13 @@ fn env(name: &str, default: &str) -> String {
 }
 
 impl Config {
+    /// Ordner mit dem Schlüssel für die gespeicherten Zugänge.
+    pub fn schluessel_ordner(&self) -> PathBuf {
+        self.schluessel_dir
+            .clone()
+            .unwrap_or_else(|| self.data_dir.join("schluessel"))
+    }
+
     pub fn from_env() -> Self {
         let data_dir = PathBuf::from(env("STREAMBOT_DATA_DIR", "./data"));
         let files_dir = std::env::var("STREAMBOT_FILES_DIR")

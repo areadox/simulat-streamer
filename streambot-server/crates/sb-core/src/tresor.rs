@@ -17,6 +17,12 @@ use std::path::Path;
 const PREFIX: &str = "verschl1:";
 const DATEI: &str = "streambot.key";
 const NONCE: usize = 24;
+/// Kennzeichen der Zeile mit dem Schlüssel in einer heruntergeladenen Schlüsseldatei.
+const KOPIE: &str = "streambot-schluessel-1:";
+/// Name der heruntergeladenen Schlüsseldatei.
+pub const KOPIE_DATEI: &str = "streambot-schluessel.txt";
+/// Mindestlänge für das Passwort der Schlüsseldatei: Wer sie hat, kann beliebig oft raten.
+pub const KOPIE_PASSWORT_MIN: usize = 12;
 
 pub struct Tresor {
     cipher: XChaCha20Poly1305,
@@ -84,6 +90,67 @@ impl Tresor {
         #[cfg(unix)]
         std::fs::File::open(dir)?.sync_all()?;
         Ok(())
+    }
+
+    /// Schlüssel als Textdatei zum Aufbewahren, mit einem Passwort verschlüsselt.
+    pub fn kopie(&self, passwort: &str) -> Result<String> {
+        if passwort.chars().count() < KOPIE_PASSWORT_MIN {
+            bail!("Das Passwort für die Datei braucht mindestens {KOPIE_PASSWORT_MIN} Zeichen");
+        }
+        let salz: [u8; 16] = rand::random();
+        let geheim =
+            Self::aus_passwort(passwort, &salz)?.zu(KOPIE, &B64.encode(self.schluessel))?;
+        Ok(format!(
+            "Schlüssel deines Simulat-Streamer-Servers, mit deinem Passwort geschützt.\n\
+             Getrennt von den Sicherungen aufbewahren. Zurückspielen: Datei in den Ordner schluessel/ legen, dann im\n\
+             Ordner streambot-server: docker compose run --rm streambot streambot schluessel-wiederherstellen\n\n\
+             {KOPIE}{}:{geheim}\n",
+            B64.encode(salz)
+        ))
+    }
+
+    /// Liest eine mit [`Tresor::kopie`] erzeugte Datei.
+    pub fn aus_kopie(text: &str, passwort: &str) -> Result<Self> {
+        let (salz, geheim) = text
+            .lines()
+            .find_map(|z| z.trim().strip_prefix(KOPIE))
+            .and_then(|z| z.split_once(':'))
+            .ok_or_else(|| anyhow!("Das ist keine Schlüsseldatei dieses Servers"))?;
+        let b64 = Self::aus_passwort(passwort, &B64.decode(salz)?)?
+            .auf(KOPIE, geheim)
+            .map_err(|_| anyhow!("Falsches Passwort oder beschädigte Datei"))?;
+        let bytes: [u8; 32] = B64
+            .decode(b64)?
+            .try_into()
+            .map_err(|_| anyhow!("Schlüsseldatei beschädigt"))?;
+        Ok(Self::aus(bytes))
+    }
+
+    /// Argon2id mit 64 MiB und 3 Durchgängen, damit Ausprobieren teuer bleibt.
+    fn aus_passwort(passwort: &str, salz: &[u8]) -> Result<Self> {
+        let params = argon2::Params::new(64 * 1024, 3, 1, Some(32)).map_err(|e| anyhow!("{e}"))?;
+        let mut out = [0u8; 32];
+        argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
+            .hash_password_into(passwort.as_bytes(), salz, &mut out)
+            .map_err(|e| anyhow!("{e}"))?;
+        Ok(Self::aus(out))
+    }
+
+    /// Schlüssel im Ordner durch diesen ersetzen; ein anderer vorhandener bleibt daneben liegen.
+    /// `false`, wenn genau dieser Schlüssel schon da ist.
+    pub fn einsetzen(&self, dir: &Path) -> Result<bool> {
+        if let Ok(Some(da)) = Self::laden(dir)
+            && da.schluessel == self.schluessel
+        {
+            return Ok(false);
+        }
+        let pfad = dir.join(DATEI);
+        if pfad.exists() {
+            let zeit = chrono::Local::now().format("%Y%m%d-%H%M%S");
+            std::fs::rename(&pfad, dir.join(format!("{DATEI}.alt-{zeit}")))?;
+        }
+        self.speichern(dir)?;
+        Ok(true)
     }
 
     /// `zweck` bindet den Wert an seinen Platz: Vertauschte Werte lassen sich nicht lesen.
@@ -222,6 +289,25 @@ mod tests {
         assert!(t.auf("settings/y", &a).is_err(), "an den Platz gebunden");
         assert!(Tresor::neu().auf("settings/x", &a).is_err());
         assert!(t.auf("settings/x", PREFIX).is_err());
+    }
+
+    #[test]
+    fn kopie_mit_passwort() {
+        let t = Tresor::neu();
+        assert!(t.kopie("zu kurz").is_err());
+        let text = t.kopie("ein langes Passwort").unwrap();
+        assert!(!text.contains(&B64.encode(t.schluessel)));
+        assert!(Tresor::aus_kopie(&text, "ein falsches Passwort").is_err());
+        assert!(Tresor::aus_kopie("irgendwas", "ein langes Passwort").is_err());
+        // Windows-Zeilenenden dürfen nicht stören
+        let k = Tresor::aus_kopie(&text.replace('\n', "\r\n"), "ein langes Passwort").unwrap();
+        assert_eq!(k.schluessel, t.schluessel);
+
+        let dir = std::env::temp_dir().join(format!("tresor-{}", uuid::Uuid::new_v4()));
+        assert!(k.einsetzen(&dir).unwrap());
+        assert!(!k.einsetzen(&dir).unwrap());
+        assert!(Tresor::neu().einsetzen(&dir).unwrap());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "alter bleibt");
     }
 
     #[test]

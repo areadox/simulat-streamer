@@ -135,6 +135,7 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/api/import/streamerbot", post(import_streamerbot))
         .route("/api/script/csharp", post(translate_csharp))
         .route("/api/backups/{name}", get(download_backup))
+        .route("/api/schluessel", post(schluessel_kopie))
         .route("/api/me", get(me).put(update_me))
         .route("/api/users", get(list_users).post(create_user))
         .route(
@@ -223,6 +224,9 @@ fn besucher(host: &Host, headers: &HeaderMap, verbindung: SocketAddr) -> IpAddr 
         .unwrap_or(verbindung.ip())
 }
 
+/// Plätze für die langsamen Passwort-Hashes.
+static PLAETZE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+
 async fn auth(
     State(host): State<Arc<Host>>,
     ConnectInfo(verbindung): ConnectInfo<SocketAddr>,
@@ -254,7 +258,6 @@ async fn auth(
                 .into_response();
         }
         // der Passwort-Hash rechnet absichtlich lange: nicht im Server-Thread, höchstens zwei zugleich
-        static PLAETZE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
         let platz = PLAETZE.acquire().await;
         let (h, n, p) = (host.clone(), name.trim().to_string(), pw.to_string());
         inst = tokio::task::spawn_blocking(move || h.verify_login(&n, &p))
@@ -703,6 +706,67 @@ async fn download_backup(
             ),
         ],
         data,
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SchluesselBody {
+    /// Login-Passwort des Admins, noch einmal eingegeben
+    passwort: String,
+    datei_passwort: String,
+}
+
+/// Schlüssel für die gespeicherten Zugänge herunterladen. Eine offene Anmeldung im Browser reicht
+/// dafür nicht, und die Datei ist selbst verschlüsselt (im Heimnetz läuft die Seite über http).
+async fn schluessel_kopie(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+    ConnectInfo(verbindung): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(b): Json<SchluesselBody>,
+) -> ApiResult<impl IntoResponse> {
+    require_admin(&inst)?;
+    let verboten = |t: &str| ApiError(StatusCode::FORBIDDEN, t.into());
+    if !inst.user.read().has_password() {
+        return Err(verboten(
+            "Bitte erst ein Login-Passwort setzen (Mein Konto)",
+        ));
+    }
+    let ip = besucher(&host, &headers, verbindung);
+    if host.schluessel_sperre.gesperrt(ip).is_some() {
+        return Err(ApiError(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Zu viele falsche Passwörter. Bitte in 15 Minuten noch einmal versuchen.".into(),
+        ));
+    }
+    let name = inst.name();
+    let platz = PLAETZE.acquire().await;
+    let (h, n) = (host.clone(), name.clone());
+    let datei = tokio::task::spawn_blocking(move || {
+        h.verify_login(&n, &b.passwort)
+            .ok_or(b.passwort)
+            .map(|_| h.schluessel_kopie(&b.datei_passwort))
+    })
+    .await
+    .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    drop(platz);
+    let datei = match datei {
+        Ok(d) => d?,
+        Err(falsch) => {
+            tracing::warn!("Schlüssel-Download von {ip}: falsches Passwort für „{name}“");
+            host.schluessel_sperre.falsch(ip, &falsch);
+            return Err(verboten("Das Login-Passwort stimmt nicht"));
+        }
+    };
+    host.schluessel_sperre.richtig(ip);
+    tracing::warn!("Schlüssel für die Zugänge von „{name}“ heruntergeladen ({ip})");
+    Ok((
+        [
+            (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        datei,
     ))
 }
 
