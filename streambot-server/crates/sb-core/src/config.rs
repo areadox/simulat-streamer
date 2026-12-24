@@ -6,6 +6,9 @@ use std::path::PathBuf;
 pub struct Config {
     /// Ordner für Datenbank und Logs.
     pub data_dir: PathBuf,
+    /// Ordner für den Schlüssel, mit dem Zugänge verschlüsselt sind. Gehört nicht in den Datenordner;
+    /// ohne Angabe liegt er trotzdem dort (`schluessel/`), z. B. beim Entwickeln.
+    pub schluessel_dir: Option<PathBuf>,
     /// Ordner, auf den Skripte und Datei-Sub-Actions zugreifen dürfen.
     pub files_dir: PathBuf,
     /// Port des Streamer.bot-kompatiblen WebSocket-Servers.
@@ -47,6 +50,10 @@ impl Config {
             .unwrap_or_else(|_| data_dir.join("files"));
         Config {
             data_dir,
+            schluessel_dir: std::env::var("STREAMBOT_SCHLUESSEL_DIR")
+                .ok()
+                .filter(|d| !d.trim().is_empty())
+                .map(PathBuf::from),
             files_dir,
             ws_port: env("STREAMBOT_WS_PORT", "8080").parse().unwrap_or(8080),
             http_port: env("STREAMBOT_HTTP_PORT", "8091").parse().unwrap_or(8091),

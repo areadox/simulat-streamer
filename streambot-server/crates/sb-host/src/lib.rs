@@ -5,17 +5,21 @@
 //! Aufbau auf der Platte:
 //! - `<data>/users.db` – Benutzerliste
 //! - `<data>/users/<name>/streambot.db` – Daten eines Benutzers
+//! - `<data>/users/<name>/backups/` – tägliche Sicherungen
+//! - `<schluessel>/streambot.key` – Schlüssel für die Zugänge in den Datenbanken (siehe `tresor`)
 //! - `<files>/<name>/` – Dateiordner eines Benutzers (änderbar)
 
 mod passwort;
 mod sperre;
+mod tresor;
 
 use anyhow::{Context, Result, anyhow, bail};
 use parking_lot::{Mutex, RwLock};
 use passwort::{hash_neu, passt};
 use rusqlite::{Connection, OptionalExtension, params};
+use sb_core::tresor::BENUTZER;
 use sb_core::util::{random_b64, sha256_b64};
-use sb_core::{Config, Core, CoreRef, Store};
+use sb_core::{Config, Core, CoreRef, Store, Tresor};
 use serde::Serialize;
 pub use sperre::Sperre;
 use std::collections::BTreeMap;
@@ -87,6 +91,7 @@ impl Instance {
 pub struct Host {
     pub config: Config,
     db: Mutex<Connection>,
+    tresor: Arc<Tresor>,
     instances: RwLock<BTreeMap<String, Arc<Instance>>>,
     /// Bremse gegen das Durchprobieren von Passwörtern
     pub sperre: Sperre,
@@ -120,15 +125,17 @@ impl Host {
     pub fn open(config: Config) -> Result<Arc<Host>> {
         std::fs::create_dir_all(&config.data_dir)?;
         std::fs::create_dir_all(&config.files_dir)?;
-        let conn = Connection::open(config.data_dir.join("users.db"))?;
+        let mut conn = Connection::open(config.data_dir.join("users.db"))?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS users (
                 name TEXT PRIMARY KEY, display TEXT NOT NULL, pw_salt TEXT NOT NULL, pw_hash TEXT NOT NULL,
                 ws_password TEXT NOT NULL, admin INTEGER NOT NULL, files_dir TEXT NOT NULL, created TEXT NOT NULL);",
         )?;
+        let tresor = Arc::new(tresor::oeffnen(&config, &mut conn)?);
         let host = Arc::new(Host {
             config,
             db: Mutex::new(conn),
+            tresor,
             instances: RwLock::new(BTreeMap::new()),
             sperre: Sperre::default(),
             geprueft: Mutex::default(),
@@ -194,18 +201,32 @@ impl Host {
         let conn = self.db.lock();
         let mut stmt = conn.prepare("SELECT name, display, pw_salt, pw_hash, ws_password, admin, files_dir, created FROM users ORDER BY name")?;
         let rows = stmt.query_map([], row_to_user)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        rows.map(|u| self.entschluesselt(u?)).collect()
     }
 
     fn load_user(&self, name: &str) -> Result<Option<User>> {
         let conn = self.db.lock();
-        Ok(conn
-            .query_row(
+        conn.query_row(
                 "SELECT name, display, pw_salt, pw_hash, ws_password, admin, files_dir, created FROM users WHERE name = ?1",
                 [name],
                 row_to_user,
             )
-            .optional()?)
+            .optional()?
+            .map(|u| self.entschluesselt(u))
+            .transpose()
+    }
+
+    /// Das WebSocket-Passwort steht verschlüsselt in der Datenbank.
+    fn entschluesselt(&self, mut u: User) -> Result<User> {
+        u.ws_password = self.tresor.auf(&BENUTZER.zweck(&u.name), &u.ws_password)?;
+        Ok(u)
+    }
+
+    fn ws_verschluesselt(&self, name: &str, ws: &str) -> Result<String> {
+        if ws.is_empty() {
+            return Ok(String::new());
+        }
+        self.tresor.zu(&BENUTZER.zweck(name), ws)
     }
 
     fn insert_user(
@@ -225,7 +246,7 @@ impl Host {
         };
         self.db.lock().execute(
             "INSERT INTO users (name, display, pw_salt, pw_hash, ws_password, admin, files_dir, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![name, display, salt, hash, ws_pw, admin, files_dir, chrono::Utc::now().to_rfc3339()],
+            params![name, display, salt, hash, self.ws_verschluesselt(name, ws_pw)?, admin, files_dir, chrono::Utc::now().to_rfc3339()],
         )?;
         Ok(())
     }
@@ -238,7 +259,7 @@ impl Host {
         cfg.instance_name = format!("{} ({})", self.config.instance_name, user.display);
         std::fs::create_dir_all(&cfg.data_dir)?;
         std::fs::create_dir_all(&cfg.files_dir)?;
-        let store = Store::open(&cfg.data_dir.join("streambot.db"))
+        let store = Store::open(&cfg.data_dir.join("streambot.db"), self.tresor.clone())
             .with_context(|| format!("Daten von {}", user.name))?;
         let core = Core::new(cfg, store);
         core.set_script_runner(Arc::new(sb_script::JsRunner::default()));
@@ -397,7 +418,7 @@ impl Host {
             if u.ws_password.chars().count() < self.min_passwort() {
                 self.db.lock().execute(
                     "UPDATE users SET ws_password = ?2 WHERE name = ?1",
-                    params![u.name, ws_passwort_neu()],
+                    params![u.name, self.ws_verschluesselt(&u.name, &ws_passwort_neu())?],
                 )?;
                 tracing::info!(
                     "Benutzer „{}“ hat ein neues WebSocket-Passwort bekommen, Overlay-Adressen in OBS neu eintragen",
@@ -522,7 +543,7 @@ impl Host {
         }
         self.db.lock().execute(
             "UPDATE users SET display = ?2, pw_salt = ?3, pw_hash = ?4, ws_password = ?5, admin = ?6, files_dir = ?7 WHERE name = ?1",
-            params![user.name, user.display, user.pw_salt, user.pw_hash, user.ws_password, user.admin, user.files_dir],
+            params![user.name, user.display, user.pw_salt, user.pw_hash, self.ws_verschluesselt(&user.name, &user.ws_password)?, user.admin, user.files_dir],
         )?;
         if restart {
             self.start_instance(user)?;
@@ -659,7 +680,7 @@ mod tests {
         let c = cfg();
         // alte Einzelbenutzer-Datenbank mit einer globalen Variable
         std::fs::create_dir_all(&c.data_dir).unwrap();
-        Store::open(&c.data_dir.join("streambot.db"))
+        Store::open(&c.data_dir.join("streambot.db"), Arc::new(Tresor::neu()))
             .unwrap()
             .set_global("alt", serde_json::json!(1), true)
             .unwrap();
@@ -739,5 +760,122 @@ mod tests {
         let host = Host::open(c).unwrap();
         assert!(host.verify_login("admin", "start123").is_some());
         assert_eq!(host.instances().len(), 1);
+    }
+
+    /// Alle Dateien unter `dir`, in denen der Text im Klartext vorkommt.
+    fn klartext(dir: &std::path::Path, text: &str) -> Vec<PathBuf> {
+        let mut funde = Vec::new();
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                funde.extend(klartext(&p, text));
+            } else {
+                let inhalt = std::fs::read(&p).unwrap();
+                if inhalt.windows(text.len()).any(|w| w == text.as_bytes()) {
+                    funde.push(p);
+                }
+            }
+        }
+        funde
+    }
+
+    /// Ende des Dienstes nachstellen. Die Instanzen halten ihre Datenbank im selben Prozess weiter
+    /// offen, deshalb geht es mit einer Kopie des Datenordners weiter.
+    fn beenden(host: Arc<Host>, c: &mut Config) {
+        fn kopieren(von: &std::path::Path, nach: &std::path::Path) {
+            std::fs::create_dir_all(nach).unwrap();
+            for e in std::fs::read_dir(von).unwrap().flatten() {
+                let ziel = nach.join(e.file_name());
+                if e.path().is_dir() {
+                    kopieren(&e.path(), &ziel);
+                } else {
+                    std::fs::copy(e.path(), ziel).unwrap();
+                }
+            }
+        }
+        host.instances().iter().for_each(|i| i.core.stop());
+        let neu = c
+            .data_dir
+            .with_file_name(format!("data-{}", uuid::Uuid::new_v4()));
+        kopieren(&c.data_dir, &neu);
+        c.data_dir = neu;
+    }
+
+    #[tokio::test]
+    async fn zugaenge_werden_verschluesselt() {
+        use serde_json::{Value, json};
+        let mut c = cfg();
+        let schluessel = c.data_dir.with_file_name("schluessel");
+        c.schluessel_dir = Some(schluessel.clone());
+        beenden(Host::open(c.clone()).unwrap(), &mut c);
+
+        // Stand vor dem Update nachbauen: alles im Klartext, dazu eine Sicherung, eine
+        // beschädigte Sicherung und die Daten eines gelöschten Benutzers
+        std::fs::remove_dir_all(&schluessel).unwrap();
+        let users = Connection::open(c.data_dir.join("users.db")).unwrap();
+        users
+            .execute("UPDATE users SET ws_password = 'wsadmin'", [])
+            .unwrap();
+        drop(users);
+        let ordner = c.data_dir.join("users");
+        std::fs::create_dir_all(ordner.join("admin/backups")).unwrap();
+        std::fs::create_dir_all(ordner.join("weg")).unwrap();
+        let sicherung = ordner.join("admin/backups/streambot-2026-12-23.db");
+        let db = Connection::open(ordner.join("admin/streambot.db")).unwrap();
+        db.execute_batch(
+            r#"DELETE FROM settings; INSERT INTO settings VALUES ('test', '{"key":"live_geheim"}')"#,
+        )
+        .unwrap();
+        for ziel in [&sicherung, &ordner.join("weg/streambot.db")] {
+            db.execute("VACUUM INTO ?1", [ziel.to_str().unwrap()])
+                .unwrap();
+        }
+        drop(db);
+        std::fs::write(ordner.join("admin/backups/streambot-kaputt.db"), "kaputt").unwrap();
+        assert!(klartext(&c.data_dir, "live_geheim").len() >= 3);
+
+        let gelesen = |h: &Host| h.get("admin").unwrap().core.store.setting::<Value>("test");
+        let host = Host::open(c.clone()).unwrap();
+        assert_eq!(gelesen(&host), Some(json!({ "key": "live_geheim" })));
+        assert_eq!(
+            host.get("admin").unwrap().user.read().ws_password,
+            "wsadmin"
+        );
+        assert_eq!(klartext(&c.data_dir, "live_geheim"), Vec::<PathBuf>::new());
+        assert_eq!(klartext(&c.data_dir, "wsadmin"), Vec::<PathBuf>::new());
+        beenden(host, &mut c);
+
+        // Sicherung zurückspielen
+        let ordner = c.data_dir.join("users");
+        for ext in ["-wal", "-shm"] {
+            let _ = std::fs::remove_file(ordner.join(format!("admin/streambot.db{ext}")));
+        }
+        let sicherung = ordner.join("admin/backups/streambot-2026-12-23.db");
+        std::fs::copy(&sicherung, ordner.join("admin/streambot.db")).unwrap();
+        let host = Host::open(c.clone()).unwrap();
+        assert_eq!(gelesen(&host), Some(json!({ "key": "live_geheim" })));
+        beenden(host, &mut c);
+
+        // Schlüssel weg: kein Start, kein neuer Schlüssel, nichts verloren
+        let beiseite = c.data_dir.with_file_name("kopie");
+        std::fs::rename(&schluessel, &beiseite).unwrap();
+        assert!(Host::open(c.clone()).is_err());
+        assert!(!schluessel.exists());
+        std::fs::rename(&beiseite, &schluessel).unwrap();
+        let host = Host::open(c.clone()).unwrap();
+        assert_eq!(gelesen(&host), Some(json!({ "key": "live_geheim" })));
+        beenden(host, &mut c);
+
+        // Schlüssel endgültig verloren: bewusst neu anfangen
+        std::fs::remove_dir_all(&schluessel).unwrap();
+        std::fs::create_dir_all(&schluessel).unwrap();
+        std::fs::write(schluessel.join("neu-anfangen"), "").unwrap();
+        let host = Host::open(c.clone()).unwrap();
+        assert_eq!(gelesen(&host), None);
+        assert!(host.verify_login("admin", "start123").is_some());
+        assert_eq!(host.get("admin").unwrap().user.read().ws_password.len(), 32);
+        assert!(!schluessel.join("neu-anfangen").exists());
+        beenden(host, &mut c);
+        assert!(Host::open(c).is_ok());
     }
 }

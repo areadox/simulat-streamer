@@ -1487,7 +1487,7 @@ $('#sicherungen-knopf').onclick = versuch(async () => {
   const zeilen = () => liste.map(b => `<tr><td>${esc(b.name.replace(/^streambot-|\.db$/g, ''))}</td><td>${groesse(b.size)}</td><td><a class="knopf" href="api/backups/${encodeURIComponent(b.name)}" download>Herunterladen</a></td></tr>`).join('')
     || '<tr><td colspan="3" class="hinweis">Noch keine Sicherung vorhanden.</td></tr>';
   dlg.innerHTML = `<h2>Tägliche Sicherungen</h2>
-    <p class="hinweis">Der Server sichert deine komplette Datenbank (Actions, Befehle, Timer, Variablen, Zuschauer, Zitate, Verbindungen) einmal am Tag in den Datenordner unter <code>backups/</code> und hebt die letzten 7 Tage auf.</p>
+    <p class="hinweis">Der Server sichert deine komplette Datenbank (Actions, Befehle, Timer, Variablen, Zuschauer, Zitate, Verbindungen) einmal am Tag in den Datenordner unter <code>backups/</code> und hebt die letzten 7 Tage auf. Stream-Keys, Tokens und Passwörter sind darin verschlüsselt, der Schlüssel dazu liegt getrennt in <code>schluessel/</code>.</p>
     <table class="tabelle"><thead><tr><th>Tag</th><th>Größe</th><th></th></tr></thead><tbody id="sich-liste">${zeilen()}</tbody></table>
     <div class="knoepfe"><button id="sich-jetzt" class="primaer">Jetzt sichern</button><button id="sich-zu">Schließen</button></div>`;
   document.body.appendChild(dlg);
