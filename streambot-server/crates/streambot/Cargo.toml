@@ -9,6 +9,7 @@ description = "Streamer.bot-Nachbau als Serverdienst"
 sb-core.workspace = true
 sb-api.workspace = true
 sb-host.workspace = true
+sb-sprache.workspace = true
 anyhow.workspace = true
 tokio.workspace = true
 tracing.workspace = true

@@ -5,6 +5,7 @@ use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, params};
 use sb_core::tresor::{BENUTZER, EINSTELLUNGEN, KOPIE_DATEI};
 use sb_core::{Config, Tresor};
+use sb_sprache::lokal;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
@@ -145,7 +146,7 @@ pub fn schluessel_wiederherstellen(config: &Config, datei: Option<&Path>) -> Res
     let datei = datei.map_or_else(|| dir.join(KOPIE_DATEI), Into::into);
     let text = std::fs::read_to_string(&datei)
         .with_context(|| format!("Schlüsseldatei {datei:?} nicht lesbar"))?;
-    print!("Passwort der Schlüsseldatei: ");
+    print!("{} ", lokal("Passwort der Schlüsseldatei:"));
     std::io::stdout().flush()?;
     let mut pw = String::new();
     echo(false);
@@ -155,15 +156,15 @@ pub fn schluessel_wiederherstellen(config: &Config, datei: Option<&Path>) -> Res
     gelesen?;
     if Tresor::aus_kopie(&text, pw.trim_end_matches(['\r', '\n']))?.einsetzen(&dir)? {
         println!(
-            "Schlüssel wiederhergestellt. Jetzt {}",
-            if config.programm {
-                "das Programm starten."
+            "{}",
+            lokal(if config.programm {
+                "Schlüssel wiederhergestellt. Jetzt das Programm starten."
             } else {
-                "den Server starten: docker compose up -d"
-            }
+                "Schlüssel wiederhergestellt. Jetzt den Server starten: docker compose up -d"
+            })
         );
     } else {
-        println!("Dieser Schlüssel ist schon eingerichtet.");
+        println!("{}", lokal("Dieser Schlüssel ist schon eingerichtet."));
     }
     Ok(())
 }

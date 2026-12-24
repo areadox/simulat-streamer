@@ -9,6 +9,7 @@ description = "Simulat-Streamer als Windows-Programm mit Symbol neben der Uhr"
 sb-core.workspace = true
 sb-api.workspace = true
 sb-host.workspace = true
+sb-sprache.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 reqwest.workspace = true
@@ -26,6 +27,7 @@ uuid.workspace = true
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Graphics_Gdi",
     "Win32_Security",
     "Win32_System_Console",

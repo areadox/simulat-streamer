@@ -445,6 +445,8 @@ header h1 { padding: 0 10px 12px; white-space: nowrap; font-size: 18px; }
 nav { display: flex; flex-direction: column; gap: 2px; }
 nav h2 { margin: 14px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
 nav button { background: none; border: 0; color: var(--text); padding: 7px 10px; border-radius: 6px; text-align: left; }
+.sprachwahl { margin: 14px 10px 0; font-size: 12px; color: var(--muted); }
+.sprachwahl select { width: 100%; margin-top: 4px; }
 nav button:hover { background: var(--panel2); }
 nav button.aktiv { background: var(--panel2); color: var(--accent); font-weight: 600; }
 #menue-knopf { display: none; }

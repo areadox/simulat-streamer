@@ -84,7 +84,7 @@ const ActionEditor = (() => {
   // Parameter aus der Beschreibung „… {title, choices?: …, duration? (Sek.)}“
   function opParams(name) {
     const o = (status.ops || []).find(x => x.name === name);
-    const m = o && /\{([^{}]*)\}\s*$/.exec(o.description.replace(/Ergebnis:.*$/, '').trim());
+    const m = o && /\{([^{}]*)\}\s*$/.exec(o.description.replace(/(Ergebnis|Result):.*$/, '').trim());
     if (!m) return [];
     const out = [];
     let tiefe = 0, teil = '';

@@ -13,20 +13,116 @@ use futures_util::Stream;
 use sb_core::model::{Action, Command, Timer};
 use sb_core::{Args, CoreRef};
 use sb_host::{Host, Instance, UserUpdate};
+use sb_sprache::web::{Tabelle, Uebersetzer};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::convert::Infallible;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::BroadcastStream;
 use uuid::Uuid;
 
-const INDEX_HTML: &str = include_str!("../web/index.html");
-const APP_JS: &str = include_str!("../web/app.js");
-const EDITOR_JS: &str = include_str!("../web/editor.js");
-const HILFE_JS: &str = include_str!("../web/hilfe.js");
-const DIENSTE_JS: &str = include_str!("../web/dienste.js");
+/// Dateien der Weboberfläche, deutsch wie im Quelltext und englisch über `web/en.txt`.
+struct Seite {
+    de: &'static str,
+    en: LazyLock<String>,
+}
+
+macro_rules! seite {
+    ($name:literal) => {
+        Seite {
+            de: include_str!(concat!("../web/", $name)),
+            en: LazyLock::new(|| englische_seite($name, include_str!(concat!("../web/", $name)))),
+        }
+    };
+}
+
+static WEB_TABELLE: LazyLock<Tabelle> =
+    LazyLock::new(|| Tabelle::neu(include_str!("../web/en.txt")));
+static INDEX_HTML: Seite = seite!("index.html");
+static APP_JS: Seite = seite!("app.js");
+static EDITOR_JS: Seite = seite!("editor.js");
+static HILFE_JS: Seite = seite!("hilfe.js");
+static DIENSTE_JS: Seite = seite!("dienste.js");
+
+fn englische_seite(name: &str, de: &str) -> String {
+    Uebersetzer::neu(&WEB_TABELLE).datei(name, de)
+}
+
+impl Seite {
+    fn antwort(&'static self, typ: &'static str, kopf: &HeaderMap) -> impl IntoResponse + use<> {
+        let text = if will_englisch(kopf) {
+            self.en.as_str()
+        } else {
+            self.de
+        };
+        (
+            [
+                (header::CONTENT_TYPE, typ),
+                (header::CACHE_CONTROL, "no-cache"),
+                (header::VARY, "Cookie, Accept-Language"),
+            ],
+            text,
+        )
+    }
+}
+
+pub(crate) fn will_englisch(kopf: &HeaderMap) -> bool {
+    let k = |n| kopf.get(n).and_then(|v| v.to_str().ok());
+    sb_sprache::englisch(k(header::COOKIE), k(header::ACCEPT_LANGUAGE))
+}
+
+/// Meldungen und Beschreibungen in den Antworten der API in der Sprache des Browsers. Gespeicherte
+/// Inhalte (Actions, Befehle, Dateien, Export) gehen unverändert durch.
+async fn sprache(req: Request, next: Next) -> Response {
+    let pfad = req.uri().path();
+    let uebersetzbar = [
+        "/api/status",
+        "/api/ops/",
+        "/api/import",
+        "/api/script/",
+        "/api/update",
+        "/api/internet",
+    ]
+    .iter()
+    .any(|p| pfad.starts_with(p));
+    let zuletzt = will_englisch(req.headers()).then_some(uebersetzbar);
+    let r = next.run(req).await;
+    let Some(uebersetzbar) = zuletzt else {
+        return r;
+    };
+    let schlecht = r.status().is_client_error() || r.status().is_server_error();
+    let typ = r
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|t| t.to_str().ok())
+        .unwrap_or("");
+    let ist_json = typ.starts_with("application/json");
+    if !(schlecht && (ist_json || typ.starts_with("text/plain")) || uebersetzbar && ist_json) {
+        return r;
+    }
+    let (mut kopf, inhalt) = r.into_parts();
+    let Ok(daten) = axum::body::to_bytes(inhalt, usize::MAX).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let neu = if ist_json {
+        serde_json::from_slice::<Value>(&daten).ok().map(|mut v| {
+            sb_sprache::json_uebersetzen(&mut v);
+            v.to_string()
+        })
+    } else {
+        std::str::from_utf8(&daten)
+            .ok()
+            .map(sb_sprache::uebersetzen)
+    };
+    kopf.headers.remove(header::CONTENT_LENGTH);
+    match neu {
+        Some(t) => Response::from_parts(kopf, t.into()),
+        None => Response::from_parts(kopf, daten.into()),
+    }
+}
+
 const STYLE_CSS: &str = include_str!("../web/style.css");
 
 pub struct ApiError(pub StatusCode, pub String);
@@ -53,47 +149,32 @@ pub fn router(host: Arc<Host>) -> Router {
     Router::new()
         .route(
             "/",
-            get(|| async {
-                (
-                    [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-                    INDEX_HTML,
-                )
+            get(|h: HeaderMap| async move {
+                INDEX_HTML.antwort("text/html; charset=utf-8", &h)
             }),
         )
         .route(
             "/app.js",
-            get(|| async {
-                (
-                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
-                    APP_JS,
-                )
+            get(|h: HeaderMap| async move {
+                APP_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
             "/dienste.js",
-            get(|| async {
-                (
-                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
-                    DIENSTE_JS,
-                )
+            get(|h: HeaderMap| async move {
+                DIENSTE_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
             "/hilfe.js",
-            get(|| async {
-                (
-                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
-                    HILFE_JS,
-                )
+            get(|h: HeaderMap| async move {
+                HILFE_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
             "/editor.js",
-            get(|| async {
-                (
-                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
-                    EDITOR_JS,
-                )
+            get(|h: HeaderMap| async move {
+                EDITOR_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
@@ -162,6 +243,7 @@ pub fn router(host: Arc<Host>) -> Router {
         .layer(DefaultBodyLimit::max(overlays::MAX_UPLOAD + 1024))
         .layer(middleware::from_fn_with_state(host.clone(), auth))
         .layer(middleware::from_fn(schutz))
+        .layer(middleware::from_fn(sprache))
         // ohne Anmeldung: Overlays für OBS
         .route("/o/{key}/{*path}", get(overlays::serve))
         .layer(middleware::from_fn_with_state(
@@ -1069,4 +1151,39 @@ async fn delete_user(
     }
     host.delete_user(&name)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Die englische Oberfläche muss sich bauen lassen und darf keine Texte auslassen. Meldet der
+    /// Test etwas, fehlt eine Zeile in `web/en.txt`.
+    #[test]
+    fn oberflaeche_vollstaendig_englisch() {
+        let mut fehlt = Vec::new();
+        for (name, s) in [
+            ("index.html", &INDEX_HTML),
+            ("app.js", &APP_JS),
+            ("editor.js", &EDITOR_JS),
+            ("hilfe.js", &HILFE_JS),
+            ("dienste.js", &DIENSTE_JS),
+        ] {
+            let mut u = Uebersetzer::neu(&WEB_TABELLE);
+            assert_ne!(u.datei(name, s.de), s.de);
+            // Kennungen, Code und Namen sehen auch wie Texte aus; hier zählt, was deutsch ist
+            fehlt.extend(u.fehlt.into_iter().filter(|t| {
+                t.contains(|c| "äöüßÄÖÜ„".contains(c))
+                    || t.split(|c: char| !c.is_alphabetic()).any(|w| {
+                        [
+                            "und", "oder", "der", "das", "nicht", "ist", "mit", "für", "von",
+                            "ein", "eine", "kein", "keine", "wird", "zum", "zur", "bei", "noch",
+                            "bitte", "alle", "fehlt", "aus", "auf",
+                        ]
+                        .contains(&w)
+                    })
+            }));
+        }
+        assert!(fehlt.is_empty(), "ohne Übersetzung: {fehlt:#?}");
+    }
 }

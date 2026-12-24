@@ -55,6 +55,15 @@ function anhoeren(pfad) {
   if (hoerprobe) hoerprobe.play().catch(() => {});
 }
 
+// ---------- Sprache ----------
+// Der Server liefert Oberfläche und Meldungen je nach Cookie oder Browsersprache deutsch oder englisch
+$('#sprachwahl').value = (document.cookie.match(/(?:^|; )sprache=(de|en)/) || [])[1] || '';
+$('#sprachwahl').onchange = e => {
+  const w = e.target.value;
+  document.cookie = `sprache=${w}; Path=/; SameSite=Lax; Max-Age=${w ? 31536000 : 0}`;
+  location.reload();
+};
+
 // ---------- Tabs ----------
 // Auf schmalen Bildschirmen klappt das Menü über den ☰-Knopf auf
 function menueZeigen(auf) {
@@ -533,7 +542,7 @@ async function ladeKanalpunkte() {
     [rewards, acts] = await Promise.all([op('twitch.rewards'), api('GET', 'actions'), sbdLaden()]);
   } catch (e) {
     liste.innerHTML = '';
-    info.innerHTML = /nicht verbunden/.test(e.message)
+    info.innerHTML = /nicht verbunden|not connected/.test(e.message)
       ? 'Verbinde zuerst deinen Twitch-Kanal in der <a href="#uebersicht" data-ztab="uebersicht">Übersicht</a>.'
       : esc(e.message);
     info.querySelectorAll('[data-ztab]').forEach(x => x.onclick = ev => { ev.preventDefault(); zumTab(x.dataset.ztab); });
@@ -729,7 +738,7 @@ function medienSuche(art, vorschlag) {
       let r;
       try { r = await op(sound ? 'medien.sounds' : 'medien.gifs', { q: begriff, page: seite }); }
       catch (e) {
-        box.innerHTML = `<p class="hinweis">${esc(e.message)}</p>` + (/Schlüssel/.test(e.message) ? '<button data-zur-uebersicht>Zu den Diensten</button>' : '');
+        box.innerHTML = `<p class="hinweis">${esc(e.message)}</p>` + (/Schlüssel|key/i.test(e.message) ? '<button data-zur-uebersicht>Zu den Diensten</button>' : '');
         const zb = q('[data-zur-uebersicht]'); if (zb) zb.onclick = () => { dlg.close(); zumTab('dienste'); };
         return;
       }
@@ -1341,7 +1350,7 @@ $('#si-setzen').onclick = versuch(async () => {
   $('#si-ergebnis').innerHTML = '<p class="hinweis">Wird übernommen …</p>';
   const r = await op('streaminfo.setzen', { titel: $('#si-titel').value.trim(), spiel: $('#si-spiel').value.trim(), tags: $('#si-tags').value, plattformen });
   const namen = { twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick' };
-  $('#si-ergebnis').innerHTML = '<div class="ms-ergebnis">' + Object.entries(r).map(([k, v]) => `<div>${msMarke(String(v).startsWith('ok') ? 'live' : /beim Start/.test(v) ? 'wartet' : 'fehler', namen[k] || k)} ${esc(v === 'ok' ? 'übernommen' : String(v).replace(/^ok/, 'übernommen'))}</div>`).join('') + '</div>';
+  $('#si-ergebnis').innerHTML = '<div class="ms-ergebnis">' + Object.entries(r).map(([k, v]) => `<div>${msMarke(String(v).startsWith('ok') ? 'live' : /beim Start|when the stream starts/.test(v) ? 'wartet' : 'fehler', namen[k] || k)} ${esc(v === 'ok' ? 'übernommen' : String(v).replace(/^ok/, 'übernommen'))}</div>`).join('') + '</div>';
 });
 // Rückkehr von der Kick-Anmeldung (?code=…&state=…)
 (async () => {

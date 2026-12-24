@@ -37,6 +37,27 @@ const VORLAGE: &str = "\
 \r
 # 1 = nur auf diesem PC erreichbar, 0 = im ganzen Heimnetz (Schalter am Symbol neben der Uhr)\r
 STREAMBOT_NUR_LOKAL=1\r
+\r
+# Sprache des Programms: de oder en, sonst wie Windows. Die Weboberfläche richtet sich nach dem Browser.\r
+#STREAMBOT_SPRACHE=\r
+";
+const VORLAGE_EN: &str = "\
+# Settings of the Simulat-Streamer. After a change, quit the program and start it again.\r
+# Lines starting with # have no effect.\r
+\r
+# Your own Twitch application instead of the built-in one (then log in to Twitch again)\r
+#TWITCH_CLIENT_ID=\r
+\r
+# Ports. Streamer.bot also uses 8080: if both are to run at the same time, enter another one here.\r
+#STREAMBOT_WS_PORT=8080\r
+#STREAMBOT_HTTP_PORT=8091\r
+#STREAMBOT_WEBHOOK_PORT=8092\r
+\r
+# 1 = only reachable on this PC, 0 = in the whole home network (switch in the icon next to the clock)\r
+STREAMBOT_NUR_LOKAL=1\r
+\r
+# Language of the program: de or en, otherwise the same as Windows. The web interface follows the browser.\r
+#STREAMBOT_SPRACHE=\r
 ";
 
 /// Was das Programm nach dem Ende tun soll.
@@ -49,11 +70,14 @@ pub enum Ende {
 ///
 /// # Safety
 /// Nur ganz am Anfang aufrufen, solange es keinen zweiten Thread gibt.
-unsafe fn vorbereiten(base: &Path) -> Result<()> {
+unsafe fn vorbereiten(base: &Path, englisch: bool) -> Result<()> {
+    let sprache = if englisch { "en" } else { "de" };
+    // gilt schon für Fehler auf den nächsten Zeilen
+    unsafe { std::env::set_var("STREAMBOT_SPRACHE", sprache) };
     std::fs::create_dir_all(base).with_context(|| format!("Ordner {base:?}"))?;
     let datei = base.join("einstellungen.env");
     if !datei.exists() {
-        std::fs::write(&datei, VORLAGE)?;
+        std::fs::write(&datei, if englisch { VORLAGE_EN } else { VORLAGE })?;
     }
     let text = std::fs::read(&datei).with_context(|| format!("{datei:?} nicht lesbar"))?;
     let app = std::env::current_exe()?
@@ -154,7 +178,7 @@ fn main() {
 fn main() -> Result<()> {
     let base = std::env::var_os("STREAMBOT_ORDNER").context("STREAMBOT_ORDNER fehlt")?;
     let base = PathBuf::from(base);
-    unsafe { vorbereiten(&base)? };
+    unsafe { vorbereiten(&base, sb_sprache::lokal_englisch())? };
     protokoll::starten(&base.join("protokoll"))?;
     tokio::runtime::Runtime::new()?.block_on(async {
         starten(|e| {

@@ -20,6 +20,7 @@ sb-discord = { path = "crates/sb-discord" }
 sb-medien = { path = "crates/sb-medien" }
 sb-multistream = { path = "crates/sb-multistream" }
 sb-host = { path = "crates/sb-host" }
+sb-sprache = { path = "crates/sb-sprache" }
 anyhow = "1"
 argon2 = "0.6"
 async-trait = "0.1"

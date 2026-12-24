@@ -5,12 +5,14 @@ use crate::{Ende, protokoll, starten, vorbereiten};
 use anyhow::{Context, Result, bail};
 use sb_core::{Config, einstellungen};
 use sb_host::Host;
+use sb_sprache::lokal;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::System::Console::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::*;
@@ -49,6 +51,7 @@ fn w(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
 }
 
 fn meldung(text: &str, art: u32) -> i32 {
+    let text = lokal(text);
     unsafe {
         MessageBoxW(
             null_mut(),
@@ -73,6 +76,11 @@ fn oeffnen(ziel: impl AsRef<std::ffi::OsStr>) {
     }
 }
 
+/// Windows ist nicht auf Deutsch eingestellt (die unteren 10 Bit nennen die Sprache, 7 = Deutsch).
+fn windows_englisch() -> bool {
+    unsafe { GetUserDefaultUILanguage() & 0x3ff != 7 }
+}
+
 fn oberflaeche(config: &Config, tab: &str) {
     oeffnen(format!("http://127.0.0.1:{}/{tab}", config.http_port));
 }
@@ -95,7 +103,7 @@ pub fn main() {
         return;
     }
     // Safety: noch gibt es keinen zweiten Thread
-    if let Err(e) = unsafe { vorbereiten(&base) } {
+    if let Err(e) = unsafe { vorbereiten(&base, windows_englisch()) } {
         meldung(&format!("{e:#}"), MB_ICONERROR);
         return;
     }
@@ -256,7 +264,7 @@ fn symbol(fenster: HWND, was: u32, hinweis: Option<&str>) {
             d.uFlags |= NIF_INFO;
             d.dwInfoFlags = NIIF_INFO;
             kopieren(&mut d.szInfoTitle, NAME);
-            kopieren(&mut d.szInfo, t);
+            kopieren(&mut d.szInfo, &lokal(t));
         }
         if Shell_NotifyIconW(was, &d) == 0 && was == NIM_ADD {
             tracing::warn!("Symbol neben der Uhr fehlt (noch keine Taskleiste)");
@@ -308,7 +316,7 @@ fn menue(h: HWND) -> Option<usize> {
     unsafe {
         let m = CreatePopupMenu();
         let zeile = |id: usize, art: u32, text: &str| {
-            AppendMenuW(m, MF_STRING | art, id, w(text).as_ptr());
+            AppendMenuW(m, MF_STRING | art, id, w(lokal(text)).as_ptr());
         };
         let strich = || {
             AppendMenuW(m, MF_SEPARATOR, 0, null());
@@ -448,8 +456,8 @@ fn schluessel_wiederherstellen() {
         )
     });
     if let Err(e) = r {
-        println!("\n{e:#}");
+        println!("\n{}", lokal(&format!("{e:#}")));
     }
-    println!("\nEnter schließt dieses Fenster.");
+    println!("\n{}", lokal("Enter schließt dieses Fenster."));
     let _ = std::io::stdin().read_line(&mut String::new());
 }

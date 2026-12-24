@@ -360,8 +360,14 @@ fn html_files(dir: &FsPath) -> Vec<String> {
 }
 
 /// Titel (erste Zeile) und erster Satz der README eines Overlays.
-fn readme_info(dir: &FsPath) -> (String, String) {
-    let Ok(t) = std::fs::read_to_string(dir.join("README.md")) else {
+fn readme_info(dir: &FsPath, englisch: bool) -> (String, String) {
+    let lesen = |n: &str| std::fs::read_to_string(dir.join(n));
+    let en = if englisch {
+        lesen("README.en.md").ok()
+    } else {
+        None
+    };
+    let Some(t) = en.or_else(|| lesen("README.md").ok()) else {
         return (String::new(), String::new());
     };
     // Die Zeile mit dem Sprachumschalter (🇩🇪 Deutsch · 🇬🇧 English) ist keine Beschreibung.
@@ -382,7 +388,7 @@ fn readme_info(dir: &FsPath) -> (String, String) {
 /// Erster Satz; Abkürzungen wie „z. B.“ oder „bzw.“ beenden ihn nicht.
 fn first_sentence(t: &str) -> String {
     const ABK: &[&str] = &[
-        "bzw", "ca", "usw", "evtl", "inkl", "ggf", "vgl", "bspw", "etc",
+        "bzw", "ca", "usw", "evtl", "inkl", "ggf", "vgl", "bspw", "etc", "e.g", "i.e",
     ];
     for (i, _) in t.match_indices(". ") {
         let word = t[..i]
@@ -421,12 +427,14 @@ fn strip_markdown(s: &str) -> String {
 pub async fn list_bundled(
     State(host): State<Arc<Host>>,
     Extension(inst): Extension<Arc<Instance>>,
+    kopf: HeaderMap,
 ) -> Json<Value> {
+    let en = crate::http::will_englisch(&kopf);
     let files_root = inst.core.config.files_dir.clone();
     let list: Vec<Value> = bundled(&host)
         .into_iter()
         .map(|(name, dir)| {
-            let (title, description) = readme_info(&dir);
+            let (title, description) = readme_info(&dir, en);
             json!({
                 "name": name,
                 "title": title,
@@ -808,8 +816,10 @@ mod refresh_tests {
     #[test]
     fn beschreibung_ohne_sprachumschalter() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../chat-overlay");
-        let (titel, text) = readme_info(&dir);
+        let (titel, text) = readme_info(&dir, false);
         assert_eq!(titel, "Chat");
         assert!(text.starts_with("Zeigt den Chat"), "{text}");
+        let (_, text) = readme_info(&dir, true);
+        assert!(text.starts_with("Shows the chat"), "{text}");
     }
 }

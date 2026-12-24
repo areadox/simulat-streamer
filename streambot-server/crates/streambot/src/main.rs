@@ -7,7 +7,14 @@ use sb_core::Config;
 use std::path::Path;
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn main() {
+    if let Err(e) = laufen().await {
+        eprintln!("{}", sb_sprache::lokal(&format!("Fehler: {e:#}")));
+        std::process::exit(1);
+    }
+}
+
+async fn laufen() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_env("STREAMBOT_LOG")
