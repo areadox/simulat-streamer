@@ -60,6 +60,10 @@ Each of these tools has its own repo with ready-made downloads:
 - [areadox-blur](https://github.com/areadox/areadox-blur): blur plugin for OBS
 - [Chat Collection](https://github.com/areadox/streamer-hilfen/tree/main/chat-collection): collecting game for Twitch chat
 
+## Support
+
+If the program helps you, I'd appreciate a coffee: [ko-fi.com/areadox](https://ko-fi.com/areadox) – voluntary, no strings attached.
+
 ## Licence
 
 Copyright (C) 2026 areadox
