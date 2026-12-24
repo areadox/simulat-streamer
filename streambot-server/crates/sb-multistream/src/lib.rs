@@ -11,12 +11,14 @@
 
 pub mod chat;
 mod ende;
+mod ffmpeg;
 mod rtmp;
 mod streaminfo;
 mod vod;
 
 use anyhow::{Result, bail};
 use chrono::{DateTime, Utc};
+use ffmpeg::{ffmpeg, starten};
 use parking_lot::Mutex;
 use sb_core::CoreRef;
 use sb_core::event::{Args, Event};
@@ -26,7 +28,6 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::process::Command;
 use tokio::sync::watch;
 
 const SETTINGS_KEY: &str = "multistream.config";
@@ -231,10 +232,6 @@ pub struct Multistream {
     ende: ende::Ende,
 }
 
-fn ffmpeg_bin() -> String {
-    std::env::var("STREAMBOT_FFMPEG").unwrap_or_else(|_| "ffmpeg".into())
-}
-
 /// Stream-Key aus Fehlermeldungen entfernen.
 fn schwaerzen(text: &str, ziele: &[Ziel]) -> String {
     let mut t = text.to_string();
@@ -313,7 +310,7 @@ impl Multistream {
 
     /// Hauptschleife: wartet auf OBS, startet die Ziele, beginnt nach dem Ende von vorn.
     async fn laufen(self: Arc<Self>) {
-        let ok = Command::new(ffmpeg_bin())
+        let ok = ffmpeg()
             .arg("-version")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -386,7 +383,12 @@ impl Multistream {
             .map(|_| freier_udp_port())
             .collect::<Result<_>>()?;
         let mut srt = format!(
-            "srt://0.0.0.0:{}?mode=listener&latency={}",
+            "srt://{}:{}?mode=listener&latency={}",
+            if self.core.config.nur_lokal {
+                "127.0.0.1"
+            } else {
+                "0.0.0.0"
+            },
             cfg.port,
             cfg.latenz.clamp(20, 8000) * 1000
         );
@@ -402,16 +404,16 @@ impl Multistream {
             .collect::<Vec<_>>()
             .join("|");
         tracing::info!("Multistream: warte auf OBS (SRT, UDP-Port {})", cfg.port);
-        let mut kind = Command::new(ffmpeg_bin())
-            .args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
-            .arg(&srt)
-            .args(["-map", "0", "-c", "copy", "-f", "tee"])
-            .arg(&tee)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()?;
+        let mut kind = starten(
+            ffmpeg()
+                .args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
+                .arg(&srt)
+                .args(["-map", "0", "-c", "copy", "-f", "tee"])
+                .arg(&tee)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped()),
+        )?;
         let mut zeilen = BufReader::new(kind.stderr.take().expect("stderr")).lines();
         let mut gestartet = false;
         let mut im_eingang = false;
@@ -503,7 +505,7 @@ impl Multistream {
             return;
         }
         let mut filter = String::new();
-        let mut cmd = Command::new(ffmpeg_bin());
+        let mut cmd = ffmpeg();
         // die Messwerte von ebur128 (framelog=verbose) erscheinen nur mit -loglevel verbose
         cmd.args(["-hide_banner", "-nostats", "-loglevel", "verbose", "-i"])
             .arg(format!(
@@ -534,12 +536,11 @@ impl Multistream {
         ])
         .arg(&bild);
         *self.vorschau.lock() = Some(bild.clone());
-        let kind = cmd
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn();
+        let kind = starten(
+            cmd.stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped()),
+        );
         let Ok(mut kind) = kind else { return };
         let mut zeilen = BufReader::new(kind.stderr.take().expect("stderr")).lines();
         while let Ok(Some(zeile)) = zeilen.next_line().await {
@@ -596,20 +597,20 @@ impl Multistream {
             } else {
                 "flv"
             };
-            let kind = Command::new(ffmpeg_bin())
-                .args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
-                .arg(format!(
-                    "udp://127.0.0.1:{port}?fifo_size=200000&overrun_nonfatal=1&timeout=10000000"
-                ))
-                .args(["-map", "0:v:0", "-map"])
-                .arg(format!("0:a:{spur}"))
-                .args(["-c", "copy", "-f", format])
-                .arg(&url)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::piped())
-                .kill_on_drop(true)
-                .spawn();
+            let kind = starten(
+                ffmpeg()
+                    .args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
+                    .arg(format!(
+                        "udp://127.0.0.1:{port}?fifo_size=200000&overrun_nonfatal=1&timeout=10000000"
+                    ))
+                    .args(["-map", "0:v:0", "-map"])
+                    .arg(format!("0:a:{spur}"))
+                    .args(["-c", "copy", "-f", format])
+                    .arg(&url)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::piped()),
+            );
             let mut kind = match kind {
                 Ok(k) => k,
                 Err(e) => {
@@ -1045,8 +1046,14 @@ impl Multistream {
             let c = me.einstellungen();
             let pl = me.plugin_status().await;
             let mut text = format!(
-                "Das OBS-Plugin sendet an {}:{}, aber am Server kommt nichts an. Prüfe die Server-Adresse für OBS, den Port (mit Docker nur 9000–9009) und eine Firewall auf der VM (ufw/Proxmox).",
-                c.obs_host, c.port
+                "Das OBS-Plugin sendet an {}:{}, aber am Server kommt nichts an. {}",
+                c.obs_host,
+                c.port,
+                if me.core.config.programm {
+                    "Läuft OBS auf diesem PC, muss die Server-Adresse für OBS 127.0.0.1 sein. Läuft es auf einem anderen, im Symbol neben der Uhr „Im Heimnetz erreichbar“ einschalten."
+                } else {
+                    "Prüfe die Server-Adresse für OBS, den Port (mit Docker nur 9000–9009) und eine Firewall auf der VM (ufw/Proxmox)."
+                }
             );
             if let Some(f) = pl["fehler"].as_str().filter(|f| !f.is_empty()) {
                 text.push_str(&format!(" Plugin meldet: {f}"));

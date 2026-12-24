@@ -100,8 +100,8 @@ pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
     if port == 0 {
         return Ok(());
     }
-    let addr = std::net::SocketAddr::from(([0, 0, 0, 0], port));
-    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let addr = host.lausch_adresse(port);
+    let listener = crate::lauschen(addr).await?;
     tracing::info!("Webhooks (Ko-fi, Kick) auf http://{addr}/");
     let app = router(host);
     tokio::spawn(async move {

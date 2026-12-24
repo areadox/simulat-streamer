@@ -2,3 +2,8 @@
 /data
 /schluessel
 .env
+/paket
+/fertig
+/alt
+/probe
+/ffmpeg*

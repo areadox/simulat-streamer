@@ -20,12 +20,37 @@ pub fn safe_path(root: &Path, rel: &str) -> Result<PathBuf> {
     let mut out = root.to_path_buf();
     for c in p.components() {
         match c {
-            Component::Normal(s) => out.push(s),
+            Component::Normal(s) => {
+                let name = s.to_string_lossy();
+                if cfg!(windows) && !windows_name(&name) {
+                    bail!("Name nicht erlaubt: {name}");
+                }
+                out.push(s);
+            }
             Component::CurDir => {}
             _ => bail!("Pfad nicht erlaubt: {rel} (nur relativ zum Dateiordner, ohne ..)"),
         }
     }
     Ok(out)
+}
+
+/// Unter Windows wäre `C:x` mitten im Pfad ein anderes Laufwerk, `a.html::$DATA` ein anderer Name
+/// für `a.html`, und `con` oder `com1` sind Geräte. Endende Punkte und Leerzeichen lässt Windows weg.
+fn windows_name(name: &str) -> bool {
+    let stamm = name.split('.').next().unwrap_or("").trim_end();
+    let stamm = stamm.to_ascii_lowercase();
+    let geraet = matches!(
+        stamm.as_str(),
+        "con" | "prn" | "aux" | "nul" | "conin$" | "conout$"
+    ) || ["com", "lpt"]
+        .iter()
+        .filter_map(|p| stamm.strip_prefix(p))
+        .any(|z| z.chars().count() == 1 && z.chars().all(|c| "0123456789¹²³".contains(c)));
+    !geraet
+        && !name.ends_with(['.', ' '])
+        && !name
+            .chars()
+            .any(|c| c.is_control() || r#"<>:"|?*"#.contains(c))
 }
 
 /// Wert als Text, wie er in Platzhaltern erscheint.
@@ -55,6 +80,34 @@ mod tests {
         assert!(safe_path(root, "../x").is_err());
         assert!(safe_path(root, "/etc/passwd").is_err());
         assert!(safe_path(root, "a/../../x").is_err());
+    }
+
+    #[test]
+    fn windows_namen() {
+        for n in [
+            "a.txt",
+            "alert-overlay",
+            "Ton 1.mp3",
+            "common.js",
+            "com10",
+            ".x",
+        ] {
+            assert!(windows_name(n), "{n}");
+        }
+        for n in [
+            "C:x",
+            "a.html::$DATA",
+            "con",
+            "NUL.txt",
+            "com1.log",
+            "a.",
+            "a ",
+            "a?",
+        ] {
+            assert!(!windows_name(n), "{n}");
+        }
+        #[cfg(windows)]
+        assert!(safe_path(Path::new("x"), "a/C:b").is_err());
     }
 
     #[test]

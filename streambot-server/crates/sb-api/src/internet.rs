@@ -55,6 +55,8 @@ fn tailscale(dir: &Path) -> Value {
     let zustand = match () {
         _ if !an => "aus",
         _ if !laeuft => "keinContainer",
+        // meldet das Windows-Programm: Tailscale ist auf dem PC nicht installiert
+        _ if dir.join("fehlt").exists() => "nichtInstalliert",
         _ if backend == "NeedsMachineAuth" => "bestaetigen",
         _ if backend != "Running" && anmelden.is_some() => "anmelden",
         _ if backend != "Running" => "startet",
@@ -93,6 +95,7 @@ pub async fn status(
     let mut v = json!({
         "standort": if host.config.internet { "internet" } else { "heimnetz" },
         "adresse": adresse(&host, &ts),
+        "programm": host.config.programm,
     });
     // Anmelde-Links und Schalter gehen nur den Admin etwas an
     if inst.user.read().admin {

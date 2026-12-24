@@ -125,7 +125,9 @@ async function ladeStatus() {
   // Twitch
   const tw = m.twitch || {};
   if (!tw.configured) {
-    kachel('#k-twitch', 'Twitch', false, '<p>TWITCH_CLIENT_ID fehlt in der <code>.env</code>.</p>', '<a class="knopf" href="#hilfe/twitch">Anleitung</a>');
+    kachel('#k-twitch', 'Twitch', false, netz.programm ? '<p>Einmalig fehlt noch die Client-ID deiner Twitch-Anwendung.</p>' : '<p>TWITCH_CLIENT_ID fehlt in der <code>.env</code>.</p>',
+      (netz.programm ? '<button class="klein" id="tw-client-id">Client-ID eintragen</button>' : '') + '<a class="knopf" href="#hilfe/twitch">Anleitung</a>');
+    if (netz.programm) $('#tw-client-id').onclick = versuch(twitchClientId);
   } else {
     const konto = (rolle, titel) => {
       const a = tw[rolle];
@@ -193,16 +195,26 @@ async function ladeZahlen() {
   zeigeFehlerZahl(hist);
 }
 
+// Nur beim Windows-Programm: Es startet danach neu, die Seite wartet darauf.
+async function twitchClientId() {
+  const r = await formDialog('Twitch-Anwendung', [{ name: 'id', label: 'Client-ID von dev.twitch.tv/console/apps (Client-Typ „Öffentlich“)' }], { id: '' });
+  if (!r) return;
+  await api('POST', 'programm', { twitchClientId: r.id });
+  toast('Gespeichert, das Programm startet kurz neu …');
+  const warten = async () => { try { await api('GET', 'me'); location.reload(); } catch (e) { setTimeout(warten, 1000); } };
+  setTimeout(warten, 4000);
+}
+
 async function obsEinstellen() {
   const o = (status.modules || {}).obs || {};
   const r = await formDialog('OBS verbinden', [
     { name: 'enabled', type: 'checkbox', label: 'mit OBS verbinden' },
-    { name: 'host', label: 'IP-Adresse des Streaming-PCs', placeholder: '192.168.0.20' },
+    { name: 'host', label: netz.programm ? 'IP-Adresse des PCs mit OBS (127.0.0.1 = dieser PC)' : 'IP-Adresse des Streaming-PCs', placeholder: netz.programm ? '127.0.0.1' : '192.168.0.20' },
     { name: 'port', type: 'number', label: 'Port (OBS: Werkzeuge → WebSocket-Servereinstellungen)' },
     { name: 'password', type: 'password', label: 'Passwort', placeholder: o.hasPassword ? 'gesetzt – leer lassen für unverändert' : 'kein Passwort' },
-  ], { enabled: true, host: o.host || '', port: o.port || 4455 });
+  ], { enabled: true, host: o.host || (netz.programm ? '127.0.0.1' : ''), port: o.port || 4455 });
   if (!r) return;
-  const body = { enabled: r.enabled, host: r.host.trim(), port: r.port || 4455 };
+  const body = { enabled: r.enabled, host: r.host.trim() || (netz.programm ? '127.0.0.1' : ''), port: r.port || 4455 };
   if (r.password) body.password = r.password;
   await op('obs.configure', body);
   toast('OBS-Einstellungen gespeichert');
@@ -966,7 +978,7 @@ async function ladeMultistream() {
   $('#ms-an').checked = msCfg.an;
   $('#ms-port').value = msCfg.port;
   $('#ms-latenz').value = msCfg.latenz;
-  $('#ms-host').value = msCfg.obsHost || (/^(localhost|127\.)/.test(location.hostname) ? '' : location.hostname);
+  $('#ms-host').value = msCfg.obsHost || (/^(localhost|127\.)/.test(location.hostname) ? (netz.programm ? '127.0.0.1' : '') : location.hostname);
   $('#ms-mitstream').checked = !!msCfg.mitStream;
   msVideoLaden();
   $('#ms-pass').value = '';
@@ -1035,10 +1047,10 @@ function msObs() {
     </details>
     <details><summary>Adresse zum Nachschauen</summary>
       <p>Das Plugin verbindet sich mit <code class="ms-url">${esc(url)}</code> <button class="klein" id="ms-url-kopie">kopieren</button></p>
-      <p class="hinweis">Die Adresse stellst du oben bei „Server-Adresse für OBS“ ein (IP der VM, so wie der OBS-PC sie erreicht).</p>
+      <p class="hinweis">Die Adresse stellst du oben bei „Server-Adresse für OBS“ ein (${netz.programm ? '127.0.0.1, wenn OBS auf diesem PC läuft' : 'IP der VM, so wie der OBS-PC sie erreicht'}).</p>
     </details>
     <p class="hinweis">Die Aufnahme bleibt frei und du kannst wie gewohnt aufnehmen.</p>
-    <p class="hinweis">Läuft der Server bei dir zu Hause, geht jeder Stream einzeln über deine Leitung raus. Rechne mit Bitrate × Anzahl der Ziele an Upload. Der SRT-Port (UDP) muss in Docker freigegeben sein (siehe Hilfe).</p>`;
+    <p class="hinweis">Läuft der Server bei dir zu Hause, geht jeder Stream einzeln über deine Leitung raus. Rechne mit Bitrate × Anzahl der Ziele an Upload.${netz.programm ? '' : ' Der SRT-Port (UDP) muss in Docker freigegeben sein (siehe Hilfe).'}</p>`;
   $('#ms-url-kopie').onclick = versuch(async () => { await kopieren(url); toast('Adresse kopiert'); });
   $('#ms-dock-kopie').onclick = versuch(async () => { await kopieren(dockUrl); toast('Dock-Adresse kopiert'); });
 }
@@ -1155,7 +1167,7 @@ async function msStatus() {
   const st = await op('multistream.status');
   const seit = st.seit ? new Date(st.seit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
   let text;
-  if (!st.ffmpeg) text = msMarke('fehler', 'FFmpeg fehlt') + ' Im Docker-Image ist FFmpeg ab diesem Update dabei. Ohne Docker: <code>apt install ffmpeg</code>.';
+  if (!st.ffmpeg) text = msMarke('fehler', 'FFmpeg fehlt') + (netz.programm ? ' Es gehört zum Programm. Bitte den Installer noch einmal ausführen.' : ' Im Docker-Image ist FFmpeg ab diesem Update dabei. Ohne Docker: <code>apt install ffmpeg</code>.');
   else if (st.eingang === 'aus') text = msMarke('aus') + ' Multistream ist aus oder hat keine Ziele.';
   else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte mit dem Knopf rechts oder in OBS.' + (st.fehler ? `<p class="ms-warn">${esc(st.fehler)}</p>` : '');
   else if (st.eingang === 'test') text = msMarke('test', 'Test von OBS') + ` Kommt an: ${esc(st.video || '?')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}. Es wird nichts an die Plattformen gesendet.`
@@ -2888,11 +2900,12 @@ const dauerText = sek => sek < 60 ? `${Math.max(0, Math.round(sek))} s` : `${Mat
 // Die Schritte aus update.sh (Überschriften „==> …“) als Liste mit Haken
 function updateSchritte(u, zustand) {
   const da = re => (u.schritte || []).some(x => re.test(x));
-  const plan = [['Neuen Stand holen', /^Neuen Stand holen/], ['Server bauen und neu starten', /^Neu bauen/], ['Aufräumen', /^Alte Images/]];
+  const plan = netz.programm ? [['Neuen Stand laden', /^Neuen Stand holen/], ['Installieren und neu starten', /^Neu starten/]]
+    : [['Neuen Stand holen', /^Neuen Stand holen/], ['Server bauen und neu starten', /^Neu bauen/], ['Aufräumen', /^Alte Images/]];
   const letzter = u.wartet.starten ? -1 : plan.reduce((n, p, i) => da(p[1]) ? i : n, -1);
   return `<ol class="up-schritte">${plan.map(([name], i) => {
     const art = i < letzter || (i === letzter && zustand === 'fertig') ? 'fertig' : i > letzter ? 'offen' : zustand === 'fehler' ? 'fehler' : 'laeuft';
-    const mehr = i === 1 && art === 'laeuft' ? (u.kompiliert ? `${u.kompiliert} Pakete übersetzt` : 'dauert ein paar Minuten') : '';
+    const mehr = !netz.programm && i === 1 && art === 'laeuft' ? (u.kompiliert ? `${u.kompiliert} Pakete übersetzt` : 'dauert ein paar Minuten') : '';
     return `<li class="${art}"><span class="up-zeichen">${{ fertig: '✓', fehler: '✕', offen: '', laeuft: '' }[art]}</span>${name}${mehr ? ` <span class="hinweis">${mehr}</span>` : ''}</li>`;
   }).join('')}</ol>`;
 }
@@ -2954,7 +2967,7 @@ async function ladeUpdate() {
   if ($('#update-neuladen')) $('#update-neuladen').onclick = () => location.reload();
   $('#update-pruefen').onclick = versuch(async () => { await api('POST', 'update', { aktion: 'pruefen' }); toast('Sehe nach …'); setTimeout(() => versuch(ladeUpdate)(), 4000); });
   $('#update-starten').onclick = versuch(async () => {
-    if (!confirm('Jetzt updaten? Der Server wird neu gebaut und startet am Ende kurz neu. Overlays verbinden sich danach von selbst wieder.')) return;
+    if (!confirm(`Jetzt updaten? ${netz.programm ? 'Das Programm lädt die neue Version und startet kurz neu. Läuft gerade ein Multistream, bricht er dabei ab.' : 'Der Server wird neu gebaut und startet am Ende kurz neu.'} Overlays verbinden sich danach von selbst wieder.`)) return;
     await api('POST', 'update', { aktion: 'starten' }); updateLief = true; ladeUpdate();
   });
   if (laeuft || u.wartet.pruefen) nochmal(3000);

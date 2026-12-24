@@ -26,6 +26,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+pub use tresor::schluessel_wiederherstellen;
 
 /// Passwort aus `.env.example`; im Internetbetrieb nie erlaubt.
 const BEISPIEL_PASSWORT: &str = "bitte-aendern";
@@ -308,6 +309,22 @@ impl Host {
             [only] if !only.user.read().has_password() => Some(only.clone()),
             _ => None,
         }
+    }
+
+    /// Lauschen nur auf diesem Rechner? Das Windows-Programm hat am Anfang kein Passwort und bleibt
+    /// dann in jedem Fall lokal.
+    pub fn nur_lokal(&self) -> bool {
+        self.config.nur_lokal || (self.config.programm && self.open_mode().is_some())
+    }
+
+    /// Adresse, auf der die Server lauschen.
+    pub fn lausch_adresse(&self, port: u16) -> std::net::SocketAddr {
+        let ip = if self.nur_lokal() {
+            std::net::Ipv4Addr::LOCALHOST
+        } else {
+            std::net::Ipv4Addr::UNSPECIFIED
+        };
+        (ip, port).into()
     }
 
     pub fn verify_login(&self, name: &str, pw: &str) -> Option<Arc<Instance>> {
