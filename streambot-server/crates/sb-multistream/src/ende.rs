@@ -129,10 +129,14 @@ impl Multistream {
         } else {
             ""
         };
+        let mut hinweis = json!(wann);
+        if self.dock_englisch() {
+            crate::dock_text(&mut hinweis);
+        }
         if let Err(e) = self
             .plugin(
                 "raidFenster",
-                json!({ "vorschlaege": vorschlaege, "hinweis": wann }),
+                json!({ "vorschlaege": vorschlaege, "hinweis": hinweis }),
             )
             .await
         {

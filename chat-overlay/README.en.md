@@ -11,9 +11,9 @@ Shows the chat from Twitch, YouTube and Kick in one shared window, with emotes, 
 
 ## Simulat-Streamer
 
-1. In the **Overlays** tab, click **Installieren** (Install) next to *Chat*.
-2. Under **Einstellungen** (Settings), choose position, size and appearance.
-3. You connect YouTube and Kick in the **Multistream** tab. How the Kick chat reaches the server is explained in the help wiki under *Chat von YouTube und Kick* (Chat from YouTube and Kick).
+1. In the **Overlays** tab, click **Install** next to *Chat*.
+2. Under **Settings**, choose position, size and appearance.
+3. You connect YouTube and Kick in the **Multistream** tab. How the Kick chat reaches the server is explained in the help wiki under *Chat from YouTube and Kick*.
 
 Deleted messages and messages from banned viewers also disappear from the overlay. Exception: single deleted messages on Kick, because Kick does not report them.
 

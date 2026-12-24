@@ -6,11 +6,13 @@ Your own streaming server by [Areadox Gaming](https://areadox.de/en/): it reacts
 
 Not affiliated with the official Streamer.bot project. Actions from Streamer.bot can be imported.
 
-> The web interface and the overlay settings pages are currently in German.
+> The web interface, the overlay settings pages, the Windows program and the plugins are available in German and English. The language is chosen automatically and can be changed with *Sprache / Language* in the menu. The overlays shown on stream stay German unless their address contains `sprache=en`; if you copy the address from the English web interface, this is already included.
 
 ## Installing
 
-On a Linux system with [Docker](https://docs.docker.com/engine/install/):
+**Windows, without your own server:** download and run [simulat-streamer-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-setup.exe) ([guide](streambot-server/crates/programm/README.en.md)).
+
+**As a server** on a Linux system with [Docker](https://docs.docker.com/engine/install/):
 
 ```bash
 git clone https://github.com/areadox/simulat-streamer.git

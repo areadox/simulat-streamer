@@ -25,11 +25,11 @@ Shows promotional inserts in OBS for your channels and projects, e.g. GitHub, Di
 
 ## 1. Setting it up
 
-In Simulat-Streamer, in the **Overlays** tab, click **Installieren** (Install) next to *Werbung* (Promotion). This also creates the action **`Werbung speichern`** (Save promotion): the settings page uses it to save, and it writes the chat messages.
+In Simulat-Streamer, in the **Overlays** tab, click **Install** next to *Ads*. This also creates the action **`Werbung speichern`** (Save promotion): the settings page uses it to save, and it writes the chat messages.
 
-To make the link appear in chat, enter a **Chatnachricht** (Chat message) for the promotion on the settings page. The overlay has it written to chat when the insert appears (via your bot account, if set up). The chat message is only sent if the browser source is loaded in OBS, and not during the preview or a test from the settings page.
+To make the link appear in chat, enter a **Chat message** for the promotion on the settings page. The overlay has it written to chat when the insert appears (via your bot account, if set up). The chat message is only sent if the browser source is loaded in OBS, and not during the preview or a test from the settings page.
 
-Triggering a promotion from an action of your own (step *Skript* (Script)):
+Triggering a promotion from an action of your own (step *Script*):
 
 ```js
 CPH.WebsocketBroadcastJson(JSON.stringify({ areadox: 'werbung', id: 'github' }));   // a particular promotion
@@ -40,16 +40,16 @@ CPH.WebsocketBroadcastJson(JSON.stringify({ areadox: 'werbung' }));             
 
 ![Settings page](einstellungen.png)
 
-1. In the **Overlays** tab, click **⚙ Einstellungen** (Settings) next to *Werbung*. The page connects to the server by itself.
+1. In the **Overlays** tab, click **⚙ Settings** next to *Ads*. The page connects to the server by itself.
 2. Create, copy, sort or switch off promotions on the left. Edit them on the right. Simply drag image, frame and sound into the fields; they are saved immediately.
-3. **Speichern** (Save), or `Ctrl + S`. OBS applies the changes with the next insert.
-4. **📺 In OBS testen** (Test in OBS) immediately shows the selected promotion in the real overlay. This also works if it is switched off, and unsaved changes are saved first. The page must be connected to the server for this.
+3. **Save**, or `Ctrl + S`. OBS applies the changes with the next insert.
+4. **📺 Test in OBS** immediately shows the selected promotion in the real overlay. This also works if it is switched off, and unsaved changes are saved first. The page must be connected to the server for this.
 
 Without a connection you can edit and download `werbung.json`, or you edit it directly with a text editor (structure see below).
 
 ## 4. Adding the overlay to OBS
 
-The easiest way is the shared address from **Overlays → Alle Overlays zusammen** (All overlays together; one browser source for everything). Separately, use the address under *Für OBS* (For OBS) next to *Werbung*: new source → *Browser*, width **1920**, height **1080**.
+The easiest way is the shared address from **Overlays → All overlays together** (one browser source for everything). Separately, use the address under *For OBS* next to *Ads*: new source → *Browser*, width **1920**, height **1080**.
 
 **Trying it out:** `werbung.html?test=1` immediately shows a promotion and then the next one every 20 seconds. `?debug=1` shows the connection status at the bottom left.
 

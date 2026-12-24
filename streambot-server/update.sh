@@ -11,6 +11,9 @@
 #   update --immer    auch ohne Neuerungen neu bauen
 #   update --pruefen  nur nachsehen, ob es Neues gibt (schreibt data/update/stand.json)
 #   update --dienst   wird vom Systemdienst aufgerufen
+#
+# Im Terminal erscheinen die Texte in der Sprache aus der .env (STREAMBOT_SPRACHE=de oder en). Die
+# „==>“-Überschriften ohne Terminal bleiben deutsch: Daran erkennt die Weboberfläche die Schritte.
 set -euo pipefail
 
 # Ordner dieses Skripts finden, auch wenn es über einen Link aufgerufen wird
@@ -38,6 +41,20 @@ F_OK=""; F_ERR=""; F_AKZ=""; F_GRAU=""; F_FETT=""; F_AUS=""
 if [ -n "$SCHOEN" ] && [ -z "${NO_COLOR:-}" ]; then
   F_OK=$'\e[32m'; F_ERR=$'\e[31m'; F_AKZ=$'\e[36m'; F_GRAU=$'\e[90m'; F_FETT=$'\e[1m'; F_AUS=$'\e[0m'
 fi
+SPRACHE="$(sed -n 's/^STREAMBOT_SPRACHE=//p' .env 2>/dev/null | tail -n 1 | tr -d "\"' \r" || true)"
+t() { if [ "$SPRACHE" = en ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+# Namen der Schritte und Meldungen für das Terminal
+im_terminal() {
+  case "$1" in
+    "Neuen Stand holen") t "$1" "Fetching the latest version" ;;
+    "Grundimages auffrischen") t "$1" "Refreshing the base images" ;;
+    "Neu bauen") t "$1" "Rebuilding" ;;
+    "Neu bauen (ohne neue Grundimages)") t "$1" "Rebuilding (without new base images)" ;;
+    "Neu starten") t "$1" "Restarting" ;;
+    "Alte Images aufräumen") t "$1" "Cleaning up old images" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
 dauer() { if [ "$1" -lt 60 ]; then echo "$1 s"; else printf '%d min %02d s' $(($1 / 60)) $(($1 % 60)); fi; }
 
 # schritt "Text" befehl …: im Terminal läuft der Befehl still mit Laufzeitanzeige, seine Ausgabe
@@ -49,6 +66,7 @@ schritt() {
     "$@"
     return
   fi
+  text="$(im_terminal "$text")"
   local log="$UPD/terminal.log" start=$SECONDS pid n=0 code=0 mehr zeichen=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
   mkdir -p "$UPD"
   "$@" > "$log" 2>&1 &
@@ -56,7 +74,7 @@ schritt() {
   trap 'kill "$pid" 2>/dev/null || true; printf "\n"; exit 130' INT TERM
   while kill -0 "$pid" 2>/dev/null; do
     mehr="$(grep -c ' Compiling ' "$log" || true)"
-    [ "$mehr" = 0 ] && mehr="" || mehr=", $mehr Pakete übersetzt"
+    [ "$mehr" = 0 ] && mehr="" || mehr=", $mehr $(t "Pakete übersetzt" "packages compiled")"
     printf '\r\e[K  %s%s%s %s %s%s%s%s' "$F_AKZ" "${zeichen[n % 10]}" "$F_AUS" "$text" "$F_GRAU" "$(dauer $((SECONDS - start)))" "$mehr" "$F_AUS"
     n=$((n + 1)); sleep 0.2
   done
@@ -67,7 +85,7 @@ schritt() {
   else
     printf '\r\e[K  %s✕ %s%s\n\n' "$F_ERR" "$text" "$F_AUS"
     tail -n 20 "$log" | sed 's/^/    /'
-    printf '\n  Ganzes Protokoll: %s\n' "$log"
+    printf '\n  %s %s\n' "$(t "Ganzes Protokoll:" "Full log:")" "$log"
   fi
   return "$code"
 }
@@ -131,20 +149,21 @@ ExecStart=$ORDNER/update.sh --dienst
     printf '%s' "$s_inhalt" > "$dienst"
     systemctl daemon-reload || true
     systemctl enable --now streambot-update.path >/dev/null 2>&1 || true
-    echo "==> Dienst für Updates aus der Weboberfläche eingerichtet."
+    if [ -n "$SCHOEN" ]; then printf '==> %s\n' "$(t "Dienst für Updates aus der Weboberfläche eingerichtet." "Service for updates from the web interface set up.")"
+    else echo "==> Dienst für Updates aus der Weboberfläche eingerichtet."; fi
   fi
 }
 
 # eigentliches Update; $1 = --immer
 aktualisieren() {
-  [ -z "$SCHOEN" ] || printf '\n%sSimulat-Streamer aktualisieren%s\n\n' "$F_FETT" "$F_AUS"
+  [ -z "$SCHOEN" ] || printf '\n%s%s%s\n\n' "$F_FETT" "$(t "Simulat-Streamer aktualisieren" "Update Simulat-Streamer")" "$F_AUS"
   VORHER="$(git rev-parse --short HEAD)"
   schritt "Neuen Stand holen" git pull -q --ff-only || return 1
   NACHHER="$(git rev-parse --short HEAD)"
 
   if [ "$VORHER" = "$NACHHER" ] && [ "${1:-}" != "--immer" ]; then
     if [ -n "$SCHOEN" ]; then
-      printf '\n%s✓ Schon aktuell%s %s(%s)%s\n  Trotzdem neu bauen: update --immer\n\n' "$F_OK" "$F_AUS" "$F_GRAU" "$NACHHER" "$F_AUS"
+      printf '\n%s✓ %s%s %s(%s)%s\n  %s update --immer\n\n' "$F_OK" "$(t "Schon aktuell" "Already up to date")" "$F_AUS" "$F_GRAU" "$NACHHER" "$F_AUS" "$(t "Trotzdem neu bauen:" "Rebuild anyway:")"
     else
       echo "==> Schon aktuell ($NACHHER). Mit „update --immer“ trotzdem neu bauen."
     fi
@@ -159,12 +178,12 @@ aktualisieren() {
   schritt "Alte Images aufräumen" docker image prune -f || true
 
   if [ -n "$SCHOEN" ]; then
-    printf '\n%s✓ Update fertig%s %s%s → %s, %s%s\n' "$F_OK" "$F_AUS" "$F_GRAU" "$VORHER" "$NACHHER" "$(dauer "$SECONDS")" "$F_AUS"
+    printf '\n%s✓ %s%s %s%s → %s, %s%s\n' "$F_OK" "$(t "Update fertig" "Update finished")" "$F_AUS" "$F_GRAU" "$VORHER" "$NACHHER" "$(dauer "$SECONDS")" "$F_AUS"
     if [ "$VORHER" != "$NACHHER" ]; then
-      printf '\n%sNeu dabei:%s\n' "$F_FETT" "$F_AUS"
+      printf '\n%s%s%s\n' "$F_FETT" "$(t "Neu dabei:" "New:")" "$F_AUS"
       git --no-pager log --no-merges --format='  • %s' -20 "$VORHER..$NACHHER" 2>/dev/null || true
     fi
-    printf '\n%sInstallierte Overlays bekommen ihre neuen Dateien automatisch beim Start.%s\n\n' "$F_GRAU" "$F_AUS"
+    printf '\n%s%s%s\n\n' "$F_GRAU" "$(t "Installierte Overlays bekommen ihre neuen Dateien automatisch beim Start." "Installed overlays receive their new files automatically at startup.")" "$F_AUS"
   else
     echo "==> Fertig: $VORHER → $NACHHER"
     git --no-pager log --format='    %h %s' -20 "$VORHER..$NACHHER" 2>/dev/null || true

@@ -108,14 +108,16 @@ static obs_encoder_t *encoder_wie_obs(void)
 	obs_encoder_t *vorlage = stream_encoder();
 	if (vorlage) {
 		if (obs_encoder_video(vorlage)) {
-			snprintf(video_info, sizeof(video_info), "Encoder vom laufenden Stream (%s)",
+			snprintf(video_info, sizeof(video_info),
+				 TXT("Encoder vom laufenden Stream (%s)", "encoder of the running stream (%s)"),
 				 obs_encoder_get_id(vorlage));
 			return vorlage;
 		}
 		obs_data_t *s = obs_encoder_get_settings(vorlage);
 		const char *id = obs_encoder_get_id(vorlage);
 		obs_encoder_t *e = encoder_anlegen(id, s);
-		snprintf(video_info, sizeof(video_info), "%s, %lld kbit/s (wie Stream)", id,
+		snprintf(video_info, sizeof(video_info),
+			 TXT("%s, %lld kbit/s (wie Stream)", "%s, %lld kbit/s (like the stream)"), id,
 			 obs_data_get_int(s, "bitrate"));
 		obs_data_release(s);
 		obs_encoder_release(vorlage);
@@ -169,7 +171,7 @@ static obs_encoder_t *encoder_eigene_werte(void)
 	}
 	obs_encoder_set_video(e, obs_get_video());
 	snprintf(video_info, sizeof(video_info), "%s, %s, %d kbit/s", id,
-		 v->aufloesung[0] ? v->aufloesung : "OBS-Auflösung", v->bitrate);
+		 v->aufloesung[0] ? v->aufloesung : TXT("OBS-Auflösung", "OBS resolution"), v->bitrate);
 	return e;
 }
 
@@ -186,7 +188,7 @@ static obs_encoder_t *video_encoder_holen(void)
 	obs_data_set_string(s, "preset", "veryfast");
 	e = encoder_anlegen("obs_x264", s);
 	obs_data_release(s);
-	snprintf(video_info, sizeof(video_info), "obs_x264, 6000 kbit/s (Ersatz)");
+	snprintf(video_info, sizeof(video_info), "obs_x264, 6000 kbit/s (%s)", TXT("Ersatz", "fallback"));
 	return e;
 }
 
@@ -206,19 +208,22 @@ static void bei_stopp(void *data, calldata_t *cd)
 	long long code = calldata_int(cd, "code");
 	if (code != OBS_OUTPUT_SUCCESS) {
 		const char *err = ausgabe ? obs_output_get_last_error(ausgabe) : NULL;
-		struct dstr t = {0};
-		dstr_printf(&t, "Verbindung zum Simulat-Streamer beendet (Code %lld)%s%s", code, err ? ": " : "",
+		struct dstr de = {0}, en = {0};
+		dstr_printf(&de, "Verbindung zum Simulat-Streamer beendet (Code %lld)%s%s", code, err ? ": " : "",
 			    err ? err : "");
-		fehler_setzen(t.array);
-		dstr_free(&t);
+		dstr_printf(&en, "Connection to Simulat-Streamer closed (code %lld)%s%s", code, err ? ": " : "",
+			    err ? err : "");
+		fehler_setzen(de.array, en.array);
+		dstr_free(&de);
+		dstr_free(&en);
 	} else {
 		obs_log(LOG_INFO, "Multistream gestoppt");
 	}
 }
 
-static bool scheitern(const char *text)
+static bool scheitern(const char *deutsch, const char *englisch)
 {
-	fehler_setzen(text);
+	fehler_setzen(deutsch, englisch);
 	ausgabe_freigeben();
 	return false;
 }
@@ -230,11 +235,12 @@ bool ausgabe_starten(bool test)
 	test_modus = test;
 	if (!sb_ms_eingestellt()) {
 		fehler_setzen(
-			"Noch keine Server-Adresse. Im Simulat-Streamer-Tab „Multistream“ speichern, während OBS verbunden ist.");
+			"Noch keine Server-Adresse. Im Simulat-Streamer-Tab „Multistream“ speichern, während OBS verbunden ist.",
+			"No server address yet. Save in the “Multistream” tab of Simulat-Streamer while OBS is connected.");
 		return false;
 	}
 	ausgabe_freigeben();
-	fehler_setzen("");
+	fehler_setzen("", "");
 
 	char url[1024];
 	sb_ms_url(url, sizeof(url));
@@ -256,15 +262,18 @@ bool ausgabe_starten(bool test)
 		obs_data_release(as);
 		dstr_free(&name);
 		if (!audio_enc[i])
-			return scheitern("AAC-Encoder konnte nicht erstellt werden");
+			return scheitern("AAC-Encoder konnte nicht erstellt werden",
+					 "The AAC encoder could not be created");
 		obs_encoder_set_audio(audio_enc[i], obs_get_audio());
 	}
 	if (!dienst || !video_enc)
-		return scheitern("Video-Encoder oder Dienst konnte nicht erstellt werden");
+		return scheitern("Video-Encoder oder Dienst konnte nicht erstellt werden",
+				 "The video encoder or service could not be created");
 
 	ausgabe = obs_output_create("ffmpeg_mpegts_muxer", "streambot_ms_ausgabe", NULL, NULL);
 	if (!ausgabe)
-		return scheitern("SRT-Ausgabe (ffmpeg_mpegts_muxer) nicht verfügbar");
+		return scheitern("SRT-Ausgabe (ffmpeg_mpegts_muxer) nicht verfügbar",
+				 "SRT output (ffmpeg_mpegts_muxer) is not available");
 	obs_output_set_service(ausgabe, dienst);
 	obs_output_set_video_encoder(ausgabe, video_enc);
 	for (int i = 0; i < spuren; i++)
@@ -276,13 +285,16 @@ bool ausgabe_starten(bool test)
 
 	if (!obs_output_start(ausgabe)) {
 		const char *err = obs_output_get_last_error(ausgabe);
-		struct dstr t = {0};
-		dstr_printf(&t, "Start fehlgeschlagen%s%s",
+		struct dstr de = {0}, en = {0};
+		dstr_printf(&de, "Start fehlgeschlagen%s%s",
 			    err ? ": " : " (Details im OBS-Log unter Hilfe → Protokolldateien)", err ? err : "");
+		dstr_printf(&en, "Start failed%s%s", err ? ": " : " (details in the OBS log under Help → Log Files)",
+			    err ? err : "");
 		signal_handler_disconnect(sh, "stop", bei_stopp, NULL);
 		signal_handler_disconnect(sh, "start", bei_start, NULL);
-		scheitern(t.array);
-		dstr_free(&t);
+		scheitern(de.array, en.array);
+		dstr_free(&de);
+		dstr_free(&en);
 		return false;
 	}
 	obs_log(LOG_INFO, "Multistream %s (%d Tonspuren, %s)", test ? "Test gestartet" : "gestartet", spuren,

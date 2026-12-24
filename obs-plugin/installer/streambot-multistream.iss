@@ -39,6 +39,11 @@ Source: "{#Quelle}\streambot-multistream\*"; DestDir: "{app}"; Flags: ignorevers
 
 [Messages]
 de.FinishedLabel=Das Plugin ist installiert. Starte OBS und speichere danach im Simulat-Streamer-Tab „Multistream“ einmal, damit das Plugin seine Einstellungen bekommt.
+en.FinishedLabel=The plugin is installed. Start OBS and then save once in the “Multistream” tab of Simulat-Streamer so that the plugin receives its settings.
+
+[CustomMessages]
+de.ObsLaeuft=OBS läuft noch. Bitte OBS schließen und dann auf OK klicken.
+en.ObsLaeuft=OBS is still running. Please close OBS and then click OK.
 
 [Code]
 function ObsLaeuft(): Boolean;
@@ -61,7 +66,7 @@ begin
   Result := True;
   while ObsLaeuft() do
   begin
-    if MsgBox('OBS läuft noch. Bitte OBS schließen und dann auf OK klicken.',
+    if MsgBox(CustomMessage('ObsLaeuft'),
               mbInformation, MB_OKCANCEL) = IDCANCEL then
     begin
       Result := False;

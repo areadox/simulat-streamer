@@ -131,7 +131,7 @@
     {
       "UUID": "de.areadox.streambot.overlayaktion",
       "Name": "Overlay action",
-      "Tooltip": "Show promotion, start/stop end credits, stop soundboard",
+      "Tooltip": "Show ad, start/stop credits, stop soundboard",
       "Icon": "imgs/a-overlayaktion",
       "PropertyInspectorPath": "pi/overlayaktion.html",
       "States": [
@@ -183,7 +183,7 @@
     {
       "UUID": "de.areadox.streambot.modul",
       "Name": "Overlay module",
-      "Tooltip": "Subathon (start, pause, time …), test alerts, shoutout, promotion, end credits and more",
+      "Tooltip": "Subathon (start, pause, time …), test alerts, shoutout, ads, credits and more",
       "Icon": "imgs/a-modul",
       "PropertyInspectorPath": "pi/modul.html",
       "States": [

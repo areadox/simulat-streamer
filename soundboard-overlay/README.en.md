@@ -6,8 +6,8 @@ Sounds with a picture, GIF or video: via chat command, channel points reward or 
 
 ## Setting it up
 
-1. In the **Overlays** tab, click **Installieren** (Install) next to *Soundboard*. This creates the action **Soundboard**.
-2. In OBS, the shared link under *Alle Overlays zusammen* (All overlays together) is enough. You also define there where GIFs appear. To use it separately, click *Adresse kopieren* (Copy address) next to `soundboard` (browser source 1920 × 1080, "Control audio via OBS" on).
+1. In the **Overlays** tab, click **Install** next to *Soundboard*. This creates the action **Soundboard**.
+2. In OBS, the shared link under *All overlays together* is enough. You also define there where GIFs appear. To use it separately, click *Copy address* next to `soundboard` (browser source 1920 × 1080, "Control audio via OBS" on).
 3. Create entries in the **Soundboard** tab: name, sound, picture/GIF/video, optionally a chat command (e.g. `!airhorn`) and a channel points reward.
 
 ## Good to know

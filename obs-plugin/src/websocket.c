@@ -46,6 +46,8 @@ static void ws_melden(obs_data_t *req, obs_data_t *res, void *p)
 	server_json = bstrdup(json ? json : "");
 	server_zeit = os_gettime_ns();
 	pthread_mutex_unlock(&sb_sperre);
+	/* Der Server schickt seine Meldungen für das Dock in dieser Sprache */
+	obs_data_set_string(res, "sprache", TXT("de", "en"));
 	obs_data_set_bool(res, "ok", true);
 }
 

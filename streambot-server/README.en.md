@@ -6,7 +6,7 @@ An independent re-creation of Streamer.bot in **Rust** that runs as a server ser
 
 > **Status: first version (stage 2).** Core, Twitch, OBS and the overlays from this repo work. Many Streamer.bot functions are still missing, see [plan](docs/PLAN.en.md).
 
-> The web interface is currently in German. This guide gives the German labels with the English meaning in brackets.
+> The web interface is available in German and English. It follows the browser language; *Sprache / Language* in the menu sets it permanently. Names of supplied actions, chat commands and the bot's chat messages are German by default and can be changed.
 
 Not affiliated with the official Streamer.bot project.
 
@@ -21,8 +21,8 @@ Not affiliated with the official Streamer.bot project.
 | Timers | interval in seconds or cron expression |
 | Twitch | sign-in by code (without a browser on the server), channel and bot account, reading and writing chat, follow, sub, resub, gift sub, gift bomb, bits, raid, channel points, stream online/offline, first words, channel update, polls, predictions, Hype Train (with level-ups), ad breaks, goals, ban/timeout, mods and VIPs, shoutouts (given/received), deleted messages. Actions: chat, shoutout, announcement, title/game, start/end poll and prediction, ban/timeout/unban, delete message, clear chat, chat modes, grant VIP/mod, ads, clip, marker, raid, any Helix calls |
 | Community | viewer points (chat, watch time, bonuses for follow/sub/bits/raid) with leaderboard and `!punkte`/`!top`, quotes with `!zitat` (search, `add`, `del`), user groups, Discord webhooks and automatic live message |
-| YouTube and Kick | reading and writing chat, commands, points, Super Chats, memberships, follows, subs, gift subs, Kicks and rewards as triggers. The server queries YouTube itself; Kick sends webhooks and needs a public https address for this (switch in the *Dienste* (Services) tab). Shared [chat overlay](../chat-overlay/README.en.md) |
-| Donations | StreamElements (tips), Streamlabs (donations) and Ko-fi (donations, memberships, shop) as triggers with Streamer.bot arguments, alert "Spende" (Donation) in the alert overlay |
+| YouTube and Kick | reading and writing chat, commands, points, Super Chats, memberships, follows, subs, gift subs, Kicks and rewards as triggers. The server queries YouTube itself; Kick sends webhooks and needs a public https address for this (switch in the *Services* tab). Shared [chat overlay](../chat-overlay/README.en.md) |
+| Donations | StreamElements (tips), Streamlabs (donations) and Ko-fi (donations, memberships, shop) as triggers with Streamer.bot arguments, alert "Donation" in the alert overlay |
 | Sounds | via the [sound overlay](../sound-overlay/README.en.md) as a browser source in OBS, also "wait until finished" |
 | OBS | OBS WebSocket 5: scene, sources, filters, sound, stream/recording and any other request; events such as scene changes |
 | WebSocket server | Streamer.bot-compatible with password: `Authenticate`, `Subscribe`, `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`, `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`, `ExecuteCodeTrigger` |
@@ -50,7 +50,7 @@ cd simulat-streamer/streambot-server
 sudo ./install.sh
 ```
 
-The script asks **where the server is located** and sets everything up accordingly:
+The script first asks for the language (Deutsch/English), then **where the server is located** and sets everything up accordingly:
 
 | | Home network | Internet (e.g. at a hosting provider) |
 |---|---|---|
@@ -63,18 +63,18 @@ You can change the location later by running it again; data and settings are kep
 
 The first build takes a few minutes. After that, the server runs along with the system (`restart: unless-stopped`). The database is in `streambot-server/data/`.
 
-**Back up the key:** Stream keys, tokens and passwords are only stored encrypted in the database and in the daily backups. The server creates the key for them on first start in `streambot-server/schluessel/streambot.key`. The admin downloads it under *Übersicht → Tägliche Sicherungen → Schlüssel herunterladen* (Overview → Daily backups → Download key; after entering the password again, and the file gets its own password) and keeps it in a different place from the backups. If the key is missing later, the server does not start. In that case, put `streambot-schluessel.txt` into the folder `schluessel/` and run `docker compose run --rm streambot streambot schluessel-wiederherstellen`, then `docker compose up -d`. If there is no copy left, create an empty file `schluessel/neu-anfangen` and restart; then only the credentials have to be entered again.
+**Back up the key:** Stream keys, tokens and passwords are only stored encrypted in the database and in the daily backups. The server creates the key for them on first start in `streambot-server/schluessel/streambot.key`. The admin downloads it under *Overview → Daily backups → Download key* (after entering the password again, and the file gets its own password) and keeps it in a different place from the backups. If the key is missing later, the server does not start. In that case, put `streambot-schluessel.txt` into the folder `schluessel/` and run `docker compose run --rm streambot streambot schluessel-wiederherstellen`, then `docker compose up -d`. If there is no copy left, create an empty file `schluessel/neu-anfangen` and restart; then only the credentials have to be entered again.
 
 ### 3. Web interface
 
 Open `http://<server-ip>:8091/` and sign in with the user and password from `.env` (default user `admin`).
 
-- **Twitch:** under *Kanal* (Channel), click *anmelden* (sign in). A code appears that you enter at [twitch.tv/activate](https://www.twitch.tv/activate). Optionally do the same for a *Bot-Konto* (Bot account; it is best to sign in with the bot account in a private browser window).
+- **Twitch:** under *Channel*, click *sign in*. A code appears that you enter at [twitch.tv/activate](https://www.twitch.tv/activate). Optionally do the same for a *Bot account* (it is best to sign in with the bot account in a private browser window).
 - **OBS:** in OBS, switch on the server under *Tools → WebSocket Server Settings* and look up the password. In the web interface, enter the IP of the streaming PC, port `4455` and the password. The Windows firewall must allow port 4455 on the home network.
 
 ### 4. Create further streamers
 
-As admin, assign name and password under *Benutzer → Neuer Benutzer* (Users → New user). The new user signs in with their details, connects their own Twitch and OBS and sets a **WebSocket password** under *Übersicht → Mein Konto* (Overview → My account).
+As admin, assign name and password under *Users → New user*. The new user signs in with their details, connects their own Twitch and OBS and sets a **WebSocket password** under *Overview → My account*.
 
 How does the server know whom an overlay belongs to? By the WebSocket password in the overlay (`?passwort=…`). With several users, everyone therefore needs their own WebSocket password; the server does not allow the same one twice. Alternatively, the path `ws://<server-ip>:8080/u/<name>` works (for the overlays `&endpoint=/u/<name>`); all overlays and settings pages in this repo support it, and the addresses in the *Overlays* tab already contain it. If there is only one user, the server behaves like a normal Streamer.bot.
 
@@ -85,10 +85,10 @@ All users share the Twitch application (`TWITCH_CLIENT_ID`) but each signs in wi
 The server serves the overlays itself; no separate web server is needed.
 
 1. Open the **Overlays** tab in the web interface.
-2. Under *Fertige Overlays* (Ready-made overlays), click **Installieren** (Install; alert, shoutout, promotion). This copies the overlay into your file folder and creates the matching actions (*Alerts speichern*, *Alerts Chat*, *Shoutout* with the command `!so`/`!shoutout`, *Werbung speichern*). Existing actions with the same name remain unchanged. **Aktualisieren** (Update) fetches new versions of the HTML files; your settings (`alerts.json`, `werbung.json`) and your own sounds are kept.
+2. Under *Ready-made overlays*, click **Install** (alert, shoutout, promotion). This copies the overlay into your file folder and creates the matching actions (*Alerts speichern*, *Alerts Chat*, *Shoutout* with the command `!so`/`!shoutout`, *Werbung speichern*). Existing actions with the same name remain unchanged. **Refresh** fetches new versions of the HTML files; your settings (`alerts.json`, `werbung.json`) and your own sounds are kept.
 3. Simply drag your own overlays onto the upload field (individual files or whole folders).
-4. Under *Deine Overlay-Adressen für OBS* (Your overlay addresses for OBS), copy the address and add it in OBS as a **browser source**. Server, port, your user path (`endpoint=/u/<name>`) and, if applicable, your WebSocket password are already in the address. This way the overlay finds the right user even without a password. Open the settings pages (`…einstellungen.html`) in a normal browser via *Öffnen* (Open).
-5. Trigger a follow under *Übersicht → Test-Ereignis* (Overview → Test event): the alert overlay should show it.
+4. Under *Your overlay addresses for OBS*, copy the address and add it in OBS as a **browser source**. Server, port, your user path (`endpoint=/u/<name>`) and, if applicable, your WebSocket password are already in the address. This way the overlay finds the right user even without a password. Open the settings pages (`…einstellungen.html`) in a normal browser via *Open*.
+5. Trigger a follow under *Overview → Test event*: the alert overlay should show it.
 
 The addresses look like this: `http://<server-ip>:8091/o/<name>/alert-overlay/follow-alert.html?host=<server-ip>&port=8080&endpoint=/u/<name>` (with a WebSocket password, the path contains `<name>-<key>` instead of `<name>`, and `&passwort=…` is at the end). If the password changes, enter the addresses in OBS again.
 
@@ -104,15 +104,15 @@ sudo ln -sf "$(pwd)/update.sh" /usr/local/bin/update
 
 After that, `update` is enough on the VM: it fetches the new state, rebuilds the container and starts it. `update --immer` (always) rebuilds even without changes.
 
-On the first `update` (as root, with systemd), the service `streambot-update.path` is also set up. After that, the admin can also start the update in the web interface under *Benutzer & Update* (Users & update). For this the container merely places an empty file in `data/update/`, and the service then runs `update.sh`. It does not read any content from the file, and the container gets no further rights (no Docker socket). Switching it off: `systemctl disable --now streambot-update.path`.
+On the first `update` (as root, with systemd), the service `streambot-update.path` is also set up. After that, the admin can also start the update in the web interface under *Users & update*. For this the container merely places an empty file in `data/update/`, and the service then runs `update.sh`. It does not read any content from the file, and the container gets no further rights (no Docker socket). Switching it off: `systemctl disable --now streambot-update.path`.
 
-Overlays from another web server also work: append `?host=<server-ip>&port=8080&passwort=…` to the URL. The actions are then available via *Übersicht → Einspielen (Import)* with [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
+Overlays from another web server also work: append `?host=<server-ip>&port=8080&passwort=…` to the URL. The actions are then available via *Overview → Restore (import)* with [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
 
 ### 6. Sounds
 
 1. Install `sound-overlay` in the **Overlays** tab and add its address in OBS as a browser source; switch on **"Control audio via OBS"** there.
 2. Upload sounds to the folder `sound-overlay/sounds` (upload field, folder `sound-overlay/sounds`).
-3. In an action, use the sub-action *Sound abspielen* (Play sound): `{"type": "playSound", "file": "tada.mp3", "volume": 0.8, "wait": true}`, in a script `CPH.PlaySound("tada.mp3", 0.8, true)`.
+3. In an action, use the sub-action *Play sound*: `{"type": "playSound", "file": "tada.mp3", "volume": 0.8, "wait": true}`, in a script `CPH.PlaySound("tada.mp3", 0.8, true)`.
 
 More about this in the [README of the sound overlay](../sound-overlay/README.en.md).
 
@@ -120,7 +120,7 @@ More about this in the [README of the sound overlay](../sound-overlay/README.en.
 
 Everything in the **Community** tab:
 
-- **Points:** run immediately (default: 1 per message, 5 every 5 minutes for watching, only during the stream). Under *Einstellungen* (Settings) you can change the name ("Kekse" (cookies)), amounts, bonuses and the chat commands `!punkte` and `!top`. In the list you can change points, delete viewers or set everything to 0. In actions: `CPH.GetPoints(user)`, `CPH.AddPoints(user, 100)`, `CPH.RemovePoints(…)` or the functions `points.*`.
+- **Points:** run immediately (default: 1 per message, 5 every 5 minutes for watching, only during the stream). Under *Settings* you can change the name (e.g. "Cookies"), amounts, bonuses and the chat commands `!punkte` and `!top`. In the list you can change points, delete viewers or set everything to 0. In actions: `CPH.GetPoints(user)`, `CPH.AddPoints(user, 100)`, `CPH.RemovePoints(…)` or the functions `points.*`.
 - **Quotes:** `!zitat` (random), `!zitat 5`, `!zitat searchword`, `!zitat add Text - Person`, `!zitat del 5`. Who may add/delete is defined in the settings (default: moderators).
 - **Discord:** In Discord, *Edit Channel → Integrations → Webhooks → New Webhook*, copy the URL and enter it here with a name. The **live message** automatically sends text plus a card with title, game and preview image when the stream starts (at most once every 30 minutes). In actions: function `discord.send` with `webhook` = name, or `CPH.DiscordPostTextToWebhook("Name", "Text")`.
 - **User groups:** e.g. "Stammzuschauer" (regulars). Query with `CPH.UserInGroup(user, "Stammzuschauer")` or `groups.has`.
@@ -129,19 +129,19 @@ Watch time uses Twitch's list of chatters. The channel needs the permission `mod
 
 ### 8. Donations (StreamElements, Streamlabs, Ko-fi)
 
-All services with status, switch and settings are in the **Dienste** (Services) tab. You enter third-party services without an interface (Tangia, Sound Alerts …) there with their overlay link.
+All services with status, switch and settings are in the **Services** tab. You enter third-party services without an interface (Tangia, Sound Alerts …) there with their overlay link.
 
-Under *Dienste → Spenden → Einrichten* (Services → Donations → Set up):
+Under *Services → Donations → Set up*:
 
 - **StreamElements:** paste the JWT token from the dashboard (profile picture → Channel → *Show secrets*).
 - **Streamlabs:** paste the *Socket API Token* from *Settings → API Settings → API Tokens*.
 - **Ko-fi:** paste the *Verification Token* from Ko-fi (*Settings → More → API*). Ko-fi sends webhooks, so the server needs an address reachable from the internet, see the next section. The dialog then shows the complete address for Ko-fi.
 
-The server connects to StreamElements and Streamlabs itself, so nothing has to be opened for that. Donations appear in the alert overlay as the alert "Spende" (after *Overlays → alert-overlay → Aktualisieren*). Details are in the help wiki under *Spenden*.
+The server connects to StreamElements and Streamlabs itself, so nothing has to be opened for that. Donations appear in the alert overlay as the alert "Donation". Details are in the help wiki under *Donations*.
 
 ### Address for Kick and Ko-fi (Tailscale Funnel)
 
-On the home network, the admin switches on the card **Adresse für Kick und Ko-fi** (Address for Kick and Ko-fi) under *Dienste*, signs in to Tailscale via the link shown (free account) and allows Funnel. Nothing else is necessary, not even port forwarding. Only the webhook port `8092` becomes public; the web interface stays on the home network.
+On the home network, the admin switches on the card **Address for Kick and Ko-fi** under *Services*, signs in to Tailscale via the link shown (free account) and allows Funnel. Nothing else is necessary, not even port forwarding. Only the webhook port `8092` becomes public; the web interface stays on the home network.
 
 Tailscale runs in a separate container (`tailscale/dienst.sh`), which just waits when switched off. Server and container exchange information via files in `data/tailscale/`; the server gets no access to Docker. A Cloudflare tunnel or port forwarding to `8092` still works.
 
@@ -149,7 +149,7 @@ If the server is on the internet, it already has an address. In that case the sa
 
 ### Twitch permissions after an update
 
-New functions sometimes need further Twitch permissions. The overview then shows a notice with the button **Kanal neu anmelden** (Sign the channel in again). Sign in again once and you are done; actions and settings are kept.
+New functions sometimes need further Twitch permissions. The overview then shows a notice with the button **Sign in the channel again**. Sign in again once and you are done; actions and settings are kept.
 
 ## Multistream
 
@@ -157,7 +157,7 @@ OBS sends one stream with several audio tracks via SRT to the server (UDP port 9
 
 ## Switching from Streamer.bot
 
-- You build **actions** in the graphical editor: the triggers at the top ("Wann?" (When?)), the steps below ("Was passiert?" (What happens?)). *+ Schritt* (+ Step) offers all types, functions of Twitch, OBS and sound as well as ready-made templates. Via the *JSON* switch, everything can also be edited as text.
+- You build **actions** in the graphical editor: the triggers at the top ("When?"), the steps below ("What happens?"). *+ Step* offers all types, functions of Twitch, OBS and sound as well as ready-made templates. Via the *JSON* switch, everything can also be edited as text.
 - **Triggers** are named like the events: `Twitch.Follow`, `Twitch.ChatMessage`, `Command.Triggered`, `Timer.Elapsed` … You narrow them down with `filter`, e.g. `{"type": "Twitch.RewardRedemption", "filter": {"rewardName": "Hydrate"}}`.
 - **C#** becomes **JavaScript**. `CPH` and `args` still exist. The four C# scripts of this repo are available in translated form in [`scripts/`](scripts).
 - **Arguments** have the same names as in Streamer.bot (`user`, `userName`, `userId`, `message`, `input0`, `rawInput`, `bits`, `viewers`, `tier` …).

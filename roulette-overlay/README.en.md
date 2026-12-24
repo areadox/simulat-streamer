@@ -12,9 +12,9 @@ A wheel with your own fields for the stream: it appears, counts down, spins and 
 
 ## Simulat-Streamer
 
-1. In the **Overlays** tab, click **Installieren** (Install) next to *Roulette*. The action **`Roulette`** and the command **`!roulette`** (initially for mods only) are created as well.
-2. Enter the fields under **Einstellungen** (Settings). Larger fields are wider and accordingly come up more often; with **Anzahl** (Quantity) a field appears on the wheel several times. Images (PNG, JPG, WebP, GIF, SVG) appear in the field and large in the centre when it is drawn. Each field can start an action or another wheel. **+ Rad** (+ Wheel) creates further wheels.
-3. The overlay is automatically included in "Alle Overlays zusammen" (All overlays together). You set position and size there.
+1. In the **Overlays** tab, click **Install** next to *Roulette*. The action **`Roulette`** and the command **`!roulette`** (initially for mods only) are created as well.
+2. Enter the fields under **Settings**. Larger fields are wider and accordingly come up more often; with **Number** a field appears on the wheel several times. Images (PNG, JPG, WebP, GIF, SVG) appear in the field and large in the centre when it is drawn. Each field can start an action or another wheel. **+ Wheel** creates further wheels.
+3. The overlay is automatically included in "All overlays together". You set position and size there.
 
 Each wheel has its own chat command, its own channel points reward and its own automatic mode (timer "Roulette: <Name>"). `!roulette <Name>` spins a wheel by name. The server draws the field; the overlay only displays it. Several starts run one after the other.
 

@@ -6,6 +6,8 @@ Dein eigener Streaming-Server von [Areadox Gaming](https://areadox.de): Er reagi
 
 Nicht verbunden mit dem offiziellen Streamer.bot-Projekt. Actions aus Streamer.bot lassen sich importieren.
 
+> Weboberfläche, Einstellseiten der Overlays, Windows-Programm und Plugins gibt es auf Deutsch und Englisch. Die Sprache wird automatisch gewählt und lässt sich im Menü unter *Sprache / Language* umstellen. Die Overlays im Stream bleiben deutsch, außer ihre Adresse enthält `sprache=en`; kopierst du die Adresse aus der englischen Weboberfläche, ist das schon drin.
+
 ## Installieren
 
 **Windows, ohne eigenen Server:** [simulat-streamer-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-setup.exe) herunterladen und ausführen ([Anleitung](streambot-server/crates/programm)).

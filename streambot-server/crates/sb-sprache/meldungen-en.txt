@@ -625,3 +625,14 @@ Befehl nicht gefunden => Command not found
 ausgeschaltet => switched off
 eingeschaltet => switched on
 startet => starting
+# OBS-Plugin und Stream-Ende
+Stream beendet => Stream ended
+Verbindung zum Simulat-Streamer beendet (Code {}): {e} => Connection to Simulat-Streamer closed (code {}): {e}
+Verbindung zum Simulat-Streamer beendet (Code {}) => Connection to Simulat-Streamer closed (code {})
+Noch keine Server-Adresse. Im Simulat-Streamer-Tab „Multistream“ speichern, während OBS verbunden ist. => No server address yet. Save in the “Multistream” tab of Simulat-Streamer while OBS is connected.
+AAC-Encoder konnte nicht erstellt werden => The AAC encoder could not be created
+Video-Encoder oder Dienst konnte nicht erstellt werden => The video encoder or service could not be created
+SRT-Ausgabe (ffmpeg_mpegts_muxer) nicht verfügbar => SRT output (ffmpeg_mpegts_muxer) is not available
+Start fehlgeschlagen: {e} => Start failed: {e}
+Start fehlgeschlagen (Details im OBS-Log unter Hilfe → Protokolldateien) => Start failed (details in the OBS log under Help → Log Files)
+OBS-Plugin: {e} => OBS plugin: {e}

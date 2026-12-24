@@ -35,7 +35,7 @@ void einstellungen_laden(void);
 void einstellungen_speichern(void);
 void einstellungen_vom_server(obs_data_t *req);
 void einstellungen_freigeben(void);
-void fehler_setzen(const char *text);
+void fehler_setzen(const char *deutsch, const char *englisch);
 
 /* ausgabe.c – SRT-Ausgabe, Encoder, Aufnahme */
 bool ausgabe_aktiv(void);

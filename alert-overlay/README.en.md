@@ -29,19 +29,19 @@ Shows alerts in OBS for **follows, subs, resubs, gift subs, gift bombs, bits, ra
 
 ## 1. Setting it up
 
-In Simulat-Streamer, in the **Overlays** tab, click **Installieren** (Install) next to *Alerts*. This also creates the actions:
+In Simulat-Streamer, in the **Overlays** tab, click **Install** next to *Alerts*. This also creates the actions:
 
 - **`Alerts speichern`** (Save alerts): the settings page uses it to save texts, images and sounds
 - **`Alerts Chat`**: writes a thank-you message to chat for every alert
 - **`Alerts Eigene`** (Custom alerts): plays your own alerts (see below)
 
-You set the chat texts on the settings page in the field **Chatnachricht** (Chat message; empty = no message). Placeholders: `{name}`, `{anzahl}` (amount), `{empfaenger}` (recipient), `{stufe}` (tier). For a gift bomb only one message is sent, not one per gifted sub.
+You set the chat texts on the settings page in the field **Chat message** (empty = no message). Placeholders: `{name}`, `{anzahl}` (amount), `{empfaenger}` (recipient), `{stufe}` (tier). For a gift bomb only one message is sent, not one per gifted sub.
 
 ### Custom alerts
 
-On the settings page, **"+ Eigener Alert"** (+ Custom alert) creates further alerts. Each one gets a trigger: chat command (e.g. `!hype`), channel points reward (title) or everyone's first message in the stream. There is a separate overlay for VIPs: [`vip-overlay`](../vip-overlay/README.en.md). The yellow line and chat message know `{name}` and `{nachricht}` (message).
+On the settings page, **"+ Your own alert"** creates further alerts. Each one gets a trigger: chat command (e.g. `!hype`), channel points reward (title) or everyone's first message in the stream. There is a separate overlay for VIPs: [`vip-overlay`](../vip-overlay/README.en.md). The yellow line and chat message know `{name}` and `{nachricht}` (message).
 
-Triggering an alert from an action of your own (step *Skript* (Script)):
+Triggering an alert from an action of your own (step *Script*):
 
 ```js
 CPH.WebsocketBroadcastJson(JSON.stringify({ areadox: 'alert', type: 'raid', user: 'Name', amount: 42 }));
@@ -53,32 +53,32 @@ Possible values for `type`: `follow`, `sub`, `resub`, `giftsub`, `giftbomb`, `ch
 
 ![Settings page](einstellungen.png)
 
-1. In the **Overlays** tab, click **⚙ Einstellungen** (Settings) next to *Alerts*. The page connects to the server by itself.
+1. In the **Overlays** tab, click **⚙ Settings** next to *Alerts*. The page connects to the server by itself.
 2. Choose an alert type on the left and switch it on or off with the checkbox. Edit it on the right. Below the preview you can change test name, amount and sub tier.
-3. Simply drag new sounds into the field "Neuer Sound" (New sound). They end up in the sound folder and are set for the selected alert type straight away.
-4. Under **Bild & Rahmen** (Image & frame), drag in an image of your own (appears to the left of the name) and a frame of your own (transparent PNG over the whole card). They are saved immediately and apply only to the selected alert type. You set size and overhang at the top with *Bildgröße* (Image size) and *Rahmen-Überstand* (Frame overhang).
-5. **Speichern** (Save), or `Ctrl + S`. OBS applies the changes with the next alert.
-6. **📺 In OBS testen** (Test in OBS) immediately shows the selected alert type with your test data in the real overlay. This also works if it is switched off, and unsaved changes are saved first.
+3. Simply drag new sounds into the field "New sound". They end up in the sound folder and are set for the selected alert type straight away.
+4. Under **Image & Frame**, drag in an image of your own (appears to the left of the name) and a frame of your own (transparent PNG over the whole card). They are saved immediately and apply only to the selected alert type. You set size and overhang at the top with *Image size* and *Frame overhang*.
+5. **Save**, or `Ctrl + S`. OBS applies the changes with the next alert.
+6. **📺 Test in OBS** immediately shows the selected alert type with your test data in the real overlay. This also works if it is switched off, and unsaved changes are saved first.
 
-You set position and size of the whole alert overlay in Simulat-Streamer in the tab **Overlays → Alle Overlays zusammen** (All overlays together). There is also a single OBS link there for all overlays.
+You set position and size of the whole alert overlay in Simulat-Streamer in the tab **Overlays → All overlays together**. There is also a single OBS link there for all overlays.
 
-Without a connection, "Speichern" downloads `alerts.json`. You can also edit the file directly (structure see below).
+Without a connection, "Save" downloads `alerts.json`. You can also edit the file directly (structure see below).
 
 ### Your own design (designer)
 
-Instead of the cyberpunk card you can design every alert type yourself: click **"Eigenes Design (Baukasten)"** (Own design (designer)) at the top of the editor.
+Instead of the cyberpunk card you can design every alert type yourself: click **"Own design (construction kit)"** at the top of the editor.
 
 - Add **layers**: text (with placeholders such as `{name}` or `{anzahl}`), image or GIF, profile picture and shapes (rectangle, circle, with gradient, border and glow).
 - Click on the canvas and **drag**, resize at the yellow **corner**. Arrow keys move by 1 px (10 px with Shift), Delete removes.
 - At the bottom: order (▲ ▼), on/off and all properties: font, size, colour, outline, glow, rotation, opacity and a continuous effect (pulse, wobble, float, rotate, glow, blink).
 - For the whole alert you choose how it **appears** and **disappears** (fade in, from the top/bottom/left/right, zoom, pop up, spin in).
-- Sound, duration and chat message stay as they are. "Cyberpunk-Karte" (Cyberpunk card) switches back at any time; your design stays saved.
+- Sound, duration and chat message stay as they are. "Cyberpunk card" switches back at any time; your design stays saved.
 
 The profile picture is available for custom alerts. For follow, sub and so on, the layer shows its substitute image if you upload one.
 
 ## 4. Adding the overlay to OBS
 
-The easiest way is the shared address from **Overlays → Alle Overlays zusammen** (one browser source for everything). Separately, use the address under *Für OBS* (For OBS) next to *Alerts*: new source → *Browser*, width **1920**, height **1080**.
+The easiest way is the shared address from **Overlays → All overlays together**. Separately, use the address under *For OBS* next to *Alerts*: new source → *Browser*, width **1920**, height **1080**.
 
 **Trying it out:** `follow-alert.html?test=1` plays all alert types one after the other. `?debug=1` shows the connection status at the bottom left.
 

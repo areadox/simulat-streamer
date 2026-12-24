@@ -230,6 +230,15 @@ pub struct Multistream {
     /// Testmodus: Datei mit dem letzten Standbild vom Eingang
     vorschau: Mutex<Option<std::path::PathBuf>>,
     ende: ende::Ende,
+    /// OBS läuft nicht auf Deutsch (meldet das Plugin): Meldungen für das Dock auf Englisch schicken
+    dock_englisch: std::sync::atomic::AtomicBool,
+}
+
+/// Eine Meldung für das Dock ins Englische übersetzen.
+fn dock_text(v: &mut Value) {
+    if let Some(t) = v.as_str() {
+        *v = json!(sb_sprache::uebersetzen(t));
+    }
 }
 
 /// Stream-Key aus Fehlermeldungen entfernen.
@@ -713,6 +722,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         neu: tx,
         vorschau: Mutex::new(None),
         ende: ende::Ende::neu(),
+        dock_englisch: Default::default(),
     });
     if core.config.internet {
         m.srt_passwort_sicherstellen();
@@ -1003,13 +1013,27 @@ impl Multistream {
                     })
                 })
                 .collect();
-            let _ = self
-                .plugin(
-                    "melden",
-                    json!({ "eingang": st.eingang, "tonspuren": st.tonspuren, "video": st.video, "pegel": pegel, "ziele": ziele, "titel": info.titel, "spiel": info.spiel, "tags": info.tags.join(", "), "infoErgebnis": self.info.dock_ergebnis.lock().clone(), "ende": self.ende.json() }),
-                )
-                .await;
+            let mut daten = json!({ "eingang": st.eingang, "tonspuren": st.tonspuren, "video": st.video, "pegel": pegel, "ziele": ziele, "titel": info.titel, "spiel": info.spiel, "tags": info.tags.join(", "), "infoErgebnis": self.info.dock_ergebnis.lock().clone(), "ende": self.ende.json() });
+            if self.dock_englisch() {
+                // „zustand“ und „phase“ sind Kennungen und bleiben, nur die Meldungen wechseln
+                for z in daten["ziele"].as_array_mut().into_iter().flatten() {
+                    dock_text(&mut z["fehler"]);
+                }
+                dock_text(&mut daten["ende"]["meldung"]);
+                sb_sprache::json_uebersetzen(&mut daten["infoErgebnis"]);
+            }
+            if let Ok(r) = self.plugin("melden", daten).await {
+                self.dock_englisch.store(
+                    r["sprache"].as_str() == Some("en"),
+                    std::sync::atomic::Ordering::Relaxed,
+                );
+            }
         }
+    }
+
+    fn dock_englisch(&self) -> bool {
+        self.dock_englisch
+            .load(std::sync::atomic::Ordering::Relaxed)
     }
 
     async fn plugin_status(&self) -> Value {

@@ -14,7 +14,7 @@ Plays sounds from your actions in OBS, e.g. for channel points, commands or foll
 1. In the web interface of Simulat-Streamer, install `sound-overlay` under **Overlays**.
 2. Copy the address of `sound-overlay/sound.html` and add it in OBS as a **browser source**. The size does not matter.
 3. In the properties of the browser source, switch on **"Control audio via OBS"**. The sound then appears in the audio mixer and can be adjusted there.
-4. Upload sounds: under *Overlays → Eigenes Overlay hochladen* (Upload your own overlay), enter `sound-overlay/sounds` as the folder and drag the files in.
+4. Upload sounds: under *Overlays → Upload your own overlay*, enter `sound-overlay/sounds` as the folder and drag the files in.
 
 ## Using it in actions
 

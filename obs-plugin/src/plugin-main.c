@@ -146,10 +146,13 @@ bool obs_module_load(void)
 	pthread_mutex_init(&sb_sperre, NULL);
 	einstellungen_laden();
 	obs_frontend_add_event_callback(bei_ereignis, NULL);
-	obs_frontend_add_tools_menu_item("Simulat-Streamer Multistream starten/stoppen", menue_umschalten, NULL);
-	sb_hotkeys = obs_hotkey_pair_register_frontend("streambot_ms_start", "Simulat-Streamer Multistream starten",
-						       "streambot_ms_stop", "Simulat-Streamer Multistream stoppen",
-						       hotkey_start, hotkey_stop, NULL, NULL);
+	obs_frontend_add_tools_menu_item(TXT("Simulat-Streamer Multistream starten/stoppen",
+					     "Simulat-Streamer multistream start/stop"),
+					 menue_umschalten, NULL);
+	sb_hotkeys = obs_hotkey_pair_register_frontend(
+		"streambot_ms_start", TXT("Simulat-Streamer Multistream starten", "Start Simulat-Streamer multistream"),
+		"streambot_ms_stop", TXT("Simulat-Streamer Multistream stoppen", "Stop Simulat-Streamer multistream"),
+		hotkey_start, hotkey_stop, NULL, NULL);
 	if (cfg.hotkey_start || cfg.hotkey_stop)
 		obs_hotkey_pair_load(sb_hotkeys, cfg.hotkey_start, cfg.hotkey_stop);
 	sb_dock_anlegen();
@@ -180,5 +183,6 @@ const char *obs_module_name(void)
 
 const char *obs_module_description(void)
 {
-	return "Schickt Bild und mehrere Tonspuren per SRT an den Simulat-Streamer.";
+	return TXT("Schickt Bild und mehrere Tonspuren per SRT an den Simulat-Streamer.",
+		   "Sends video and several audio tracks to Simulat-Streamer via SRT.");
 }

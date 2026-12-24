@@ -9,6 +9,8 @@ gewünschte Tonspur (z. B. YouTube ohne Musik, Twitch-VOD-Spur).
 Das Plugin braucht keine eigenen Einstellungen in OBS: Server-Adresse und Anzahl der
 Tonspuren schickt der Server über obs-websocket, sobald du im Tab **Multistream** speicherst.
 
+Das Plugin richtet sich nach der Sprache von OBS: Deutsch, wenn OBS auf Deutsch steht, sonst Englisch.
+
 ## Installation (Windows)
 
 1. [streambot-multistream-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe) herunterladen.
@@ -53,7 +55,7 @@ Vendor `streambot`, Aufruf mit `CallVendorRequest`:
 | `start` | `{test?}` | `{ok, fehler}` |
 | `stop` | – | `{ok}` |
 | `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
-| `melden` | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok}` (für das Dock) |
+| `melden` | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok, sprache}` (für das Dock; `sprache` ist `de` oder `en`, der Server schickt seine Meldungen passend) |
 
 ## Bauen
 

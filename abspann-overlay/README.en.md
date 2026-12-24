@@ -13,18 +13,18 @@ Transparent end credits for OBS: scrolls through all followers, subscriptions, b
 
 From the start of the stream, Simulat-Streamer records who has followed, subscribed, gifted, cheered, donated, raided or written in chat. The list starts afresh with every new stream. The overlay fetches it with the WebSocket request `GetCredits`, just as with Streamer.bot.
 
-**When it starts** (settings in Simulat-Streamer under Overlays → Abspann):
+**When it starts** (settings in Simulat-Streamer under Overlays → Credits):
 
-- **Szene** (Scene): as soon as the configured scene (default "Abspann") becomes active in OBS. It fades out when you leave the scene.
-- **Beim Laden** (On load): immediately when the browser source is loaded (in OBS, tick "Refresh browser when scene becomes active").
-- **Nur per Knopf** (By button only): via "▶ In OBS testen" (Test in OBS) or an action that sends `{"areadox":"abspann","aktion":"start"}` (`stop` fades it out).
+- **Scene**: as soon as the configured scene (default "Abspann") becomes active in OBS. It fades out when you leave the scene.
+- **On load**: immediately when the browser source is loaded (in OBS, tick "Refresh browser when scene becomes active").
+- **Only by button**: via "▶ Test in OBS" or an action that sends `{"areadox":"abspann","aktion":"start"}` (`stop` fades it out).
 
 ## End of stream: raid and stopping
 
-In the settings under "Stream-Ende" (End of stream; applies when switching to the configured scene):
+In the settings under "End of stream" (applies when switching to the configured scene):
 
-- **Raid-Fenster in OBS öffnen** (Open raid window in OBS): the OBS plugin "Simulat-Streamer Multistream" shows a window with the streamers you know from the shoutout list who are currently live, or you enter a channel. The server starts the raid on Twitch.
-- **Stream beenden** (Stop the stream): after the raid (as soon as Twitch carries it out, without a raid after the credits) or after the credits, in each case after the configured delay. The multistream and "Start Streaming" in OBS are stopped. Changing the scene beforehand cancels the stop.
+- **Open raid window in OBS**: the OBS plugin "Simulat-Streamer Multistream" shows a window with the streamers you know from the shoutout list who are currently live, or you enter a channel. The server starts the raid on Twitch.
+- **End stream**: after the raid (as soon as Twitch carries it out, without a raid after the credits) or after the credits, in each case after the configured delay. The multistream and "Start Streaming" in OBS are stopped. Changing the scene beforehand cancels the stop.
 - At the end of the scrolling text the overlay sends the WebSocket request `CreditsFertig`.
 
 ## URL parameters

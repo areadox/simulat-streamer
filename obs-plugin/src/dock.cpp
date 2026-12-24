@@ -102,12 +102,12 @@ QString zustand_text(const char *zustand)
 	if (z == "live")
 		return "live";
 	if (z == "verbindet")
-		return "verbindet …";
+		return TXT("verbindet …", "connecting …");
 	if (z == "fehler")
-		return "Fehler";
+		return TXT("Fehler", "error");
 	if (z == "aus")
-		return "aus";
-	return "bereit";
+		return TXT("aus", "off");
+	return TXT("bereit", "ready");
 }
 
 /* Letzte Meldung des Servers (nullptr, wenn keine oder älter als 10 s); obs_data_release nicht vergessen */
@@ -124,8 +124,10 @@ obs_data_t *server_meldung()
 QString ziele_html(obs_data_t *d)
 {
 	if (!d)
-		return "<span style='color:#8d93a5'>Keine Meldung vom Simulat-Streamer. Ist OBS dort verbunden "
-		       "(Übersicht → OBS) und Multistream eingeschaltet?</span>";
+		return TXT(
+			"<span style='color:#8d93a5'>Keine Meldung vom Simulat-Streamer. Ist OBS dort verbunden "
+			"(Übersicht → OBS) und Multistream eingeschaltet?</span>",
+			"<span style='color:#8d93a5'>No report from Simulat-Streamer. Is OBS connected there (Overview → OBS) and multistream switched on?</span>");
 	QString html;
 	obs_data_array_t *liste = obs_data_get_array(d, "ziele");
 	const size_t n = liste ? obs_data_array_count(liste) : 0;
@@ -136,13 +138,15 @@ QString ziele_html(obs_data_t *d)
 		const long long spur = obs_data_get_int(z, "tonspur");
 		const long long vod = obs_data_get_int(z, "vodspur");
 		const bool test = QString::fromUtf8(zst) == "test";
-		html += QString("<div><b>%1</b> <span style='color:#8d93a5'>Spur %2%3</span> &nbsp; "
-				"<span style='color:%4'><b>%5</b></span></div>")
+		html += QString(TXT("<div><b>%1</b> <span style='color:#8d93a5'>Spur %2%3</span> &nbsp; "
+				    "<span style='color:%4'><b>%5</b></span></div>",
+				    "<div><b>%1</b> <span style='color:#8d93a5'>Track %2%3</span> &nbsp; <span style='color:%4'><b>%5</b></span></div>"))
 				.arg(name)
 				.arg(spur)
 				.arg(vod ? QString(" · VOD %1").arg(vod) : QString())
 				.arg(test ? QString("#00bcd4") : farbe(zst))
-				.arg(test ? QString("Test – wird nicht gesendet") : zustand_text(zst));
+				.arg(test ? QString(TXT("Test – wird nicht gesendet", "Test – not sent"))
+					  : zustand_text(zst));
 		const char *f = obs_data_get_string(z, "fehler");
 		if (f && *f && QString::fromUtf8(zst) != "live")
 			html += QString("<div style='color:#ff5c5c; font-size:small'>%1</div>")
@@ -150,7 +154,8 @@ QString ziele_html(obs_data_t *d)
 		obs_data_release(z);
 	}
 	if (!n)
-		html = "<span style='color:#8d93a5'>Keine Ziele eingeschaltet.</span>";
+		html = TXT("<span style='color:#8d93a5'>Keine Ziele eingeschaltet.</span>",
+			   "<span style='color:#8d93a5'>No targets switched on.</span>");
 	obs_data_array_release(liste);
 	return html;
 }
@@ -238,8 +243,10 @@ void verteilung_aktualisieren(Dock *d, obs_data_t *meldung)
 			kopf->setAlignment(Qt::AlignCenter);
 			if (!geht_raus)
 				kopf->setStyleSheet("color:#8d93a5");
-			QString tip = tn && *tn ? QString::fromUtf8(tn) : QString("Spur %1").arg(s + 1);
-			tip += geht_raus ? " – geht an den Simulat-Streamer" : " – wird nicht an den Server gesendet";
+			QString tip = tn && *tn ? QString::fromUtf8(tn)
+						: QString(TXT("Spur %1", "Track %1")).arg(s + 1);
+			tip += geht_raus ? TXT(" – geht an den Simulat-Streamer", " – goes to Simulat-Streamer")
+					 : TXT(" – wird nicht an den Server gesendet", " – is not sent to the server");
 			kopf->setToolTip(tip);
 			d->raster->addWidget(kopf, 0, s + 1);
 			auto *ziel = new QLabel(d->verteilung);
@@ -249,7 +256,7 @@ void verteilung_aktualisieren(Dock *d, obs_data_t *meldung)
 			d->raster->addWidget(ziel, 1, s + 1);
 			d->ziel_labels.push_back(ziel);
 		}
-		auto *gehtAn = new QLabel("geht an", d->verteilung);
+		auto *gehtAn = new QLabel(TXT("geht an", "goes to"), d->verteilung);
 		gehtAn->setStyleSheet("color:#8d93a5; font-size:small");
 		d->raster->addWidget(gehtAn, 1, 0);
 		int zeile = 2;
@@ -259,7 +266,9 @@ void verteilung_aktualisieren(Dock *d, obs_data_t *meldung)
 			std::vector<QCheckBox *> reihe;
 			for (int s = 0; s < n; s++) {
 				auto *cb = new QCheckBox(d->verteilung);
-				cb->setToolTip(QString("%1 auf Tonspur %2").arg(q.name).arg(s + 1));
+				cb->setToolTip(QString(TXT("%1 auf Tonspur %2", "%1 on audio track %2"))
+						       .arg(q.name)
+						       .arg(s + 1));
 				const QString qn = q.name;
 				QObject::connect(cb, &QCheckBox::toggled, d->verteilung,
 						 [qn, s](bool an) { spur_umschalten(qn, s, an); });
@@ -316,17 +325,21 @@ void verbindung_aktualisieren(Dock *d)
 	auto zeile = [&](const QString &k, const QString &v) {
 		html += QString("<tr><td>%1</td><td><b>%2</b></td></tr>").arg(grau.arg(k), v);
 	};
-	zeile("Server", u.isEmpty() ? QString("<i>noch nicht eingestellt</i>") : server_adresse(u).toHtmlEscaped());
-	zeile("Verschlüsselt", pass ? "ja (Passwort gesetzt)" : "nein");
-	zeile("Tonspuren", QString::number(sb_ms_spuren()));
-	zeile("Audio-Bitrate", QString("%1 kbps").arg(sb_ms_abitrate()));
-	zeile("Mit „Stream starten“", sb_ms_mit_stream() ? "ja, startet und stoppt mit" : "nein, eigener Knopf");
+	zeile("Server", u.isEmpty() ? QString(TXT("<i>noch nicht eingestellt</i>", "<i>not set up yet</i>"))
+				    : server_adresse(u).toHtmlEscaped());
+	zeile(TXT("Verschlüsselt", "Encrypted"),
+	      pass ? TXT("ja (Passwort gesetzt)", "yes (password set)") : TXT("nein", "no"));
+	zeile(TXT("Tonspuren", "Audio tracks"), QString::number(sb_ms_spuren()));
+	zeile(TXT("Audio-Bitrate", "Audio bitrate"), QString("%1 kbps").arg(sb_ms_abitrate()));
+	zeile(TXT("Mit „Stream starten“", "With “Start Streaming”"),
+	      sb_ms_mit_stream() ? TXT("ja, startet und stoppt mit", "yes, starts and stops with it")
+				 : TXT("nein, eigener Knopf", "no, separate button"));
 	char text[256];
 	sb_ms_video_text(text, sizeof(text));
-	zeile("Bild", QString::fromUtf8(text).toHtmlEscaped());
+	zeile(TXT("Bild", "Video"), QString::fromUtf8(text).toHtmlEscaped());
 	sb_ms_gesendet(text, sizeof(text));
 	if (text[0])
-		zeile("Sendet gerade", QString::fromUtf8(text).toHtmlEscaped());
+		zeile(TXT("Sendet gerade", "Currently sending"), QString::fromUtf8(text).toHtmlEscaped());
 	html += "</table>";
 	d->verbindung->setText(html);
 }
@@ -335,8 +348,9 @@ void verbindung_aktualisieren(Dock *d)
 QString test_html(obs_data_t *d)
 {
 	if (!d || QString::fromUtf8(obs_data_get_string(d, "eingang")) != "test")
-		return "<span style='color:#8d93a5'>Warte auf den Server …</span>";
-	QString html = QString("<div><b>Server empfängt:</b> %1</div>")
+		return TXT("<span style='color:#8d93a5'>Warte auf den Server …</span>",
+			   "<span style='color:#8d93a5'>Waiting for the server …</span>");
+	QString html = QString(TXT("<div><b>Server empfängt:</b> %1</div>", "<div><b>Server receives:</b> %1</div>"))
 			       .arg(QString::fromUtf8(obs_data_get_string(d, "video")).toHtmlEscaped());
 	obs_data_array_t *pegel = obs_data_get_array(d, "pegel");
 	const size_t n = pegel ? obs_data_array_count(pegel) : 0;
@@ -350,11 +364,12 @@ QString test_html(obs_data_t *d)
 		for (int k = 0; k < 10; k++)
 			balken += k < stufen ? "▮" : "▯";
 		const bool stumm = !da || lufs < -60.0;
-		html += QString("<div>Spur %1: <span style='color:%2'>%3</span> %4</div>")
+		html += QString(TXT("<div>Spur %1: <span style='color:%2'>%3</span> %4</div>",
+				    "<div>Track %1: <span style='color:%2'>%3</span> %4</div>"))
 				.arg(i + 1)
 				.arg(stumm ? "#8d93a5" : "#2ecc71")
 				.arg(balken)
-				.arg(stumm ? QString("stumm") : QString("%1 LUFS").arg(lufs, 0, 'f', 1));
+				.arg(stumm ? QString(TXT("stumm", "silent")) : QString("%1 LUFS").arg(lufs, 0, 'f', 1));
 	}
 	obs_data_array_release(pegel);
 	return html;
@@ -371,11 +386,14 @@ void ende_aktualisieren(Dock *d, obs_data_t *meldung)
 	obs_data_release(e);
 	QString html;
 	if (phase == "abspann")
-		html = "<b>Abspann läuft</b>";
+		html = TXT("<b>Abspann läuft</b>", "<b>End credits running</b>");
 	else if (phase == "raid")
-		html = QString("<b style='color:#a970ff'>Raid zu %1</b>").arg(ziel);
+		html = QString(TXT("<b style='color:#a970ff'>Raid zu %1</b>",
+				   "<b style='color:#a970ff'>Raid to %1</b>"))
+			       .arg(ziel);
 	else if (phase == "beendet")
-		html = "<b style='color:#ff5c5c'>Stream wird beendet</b>";
+		html = TXT("<b style='color:#ff5c5c'>Stream wird beendet</b>",
+			   "<b style='color:#ff5c5c'>The stream is ending</b>");
 	if (!text.isEmpty())
 		html += (html.isEmpty() ? "" : "<br>") + QString("<span style='color:#8d93a5'>%1</span>").arg(text);
 	d->ende->setText(html);
@@ -390,7 +408,8 @@ QString ergebnis_text(obs_data_t *e)
 	if (!e)
 		return QString();
 	if (obs_data_get_bool(e, "laeuft"))
-		return "<span style='color:#f1c40f'>Wird gesetzt …</span>";
+		return TXT("<span style='color:#f1c40f'>Wird gesetzt …</span>",
+			   "<span style='color:#f1c40f'>Being set …</span>");
 	QStringList teile;
 	const char *namen[][2] = {{"twitch", "Twitch"}, {"youtube", "YouTube"}, {"kick", "Kick"}};
 	for (auto &n : namen) {
@@ -399,9 +418,10 @@ QString ergebnis_text(obs_data_t *e)
 		const QString r = QString::fromUtf8(obs_data_get_string(e, n[0]));
 		if (r.startsWith("ok"))
 			teile << QString("<span style='color:#2ecc71'>%1 ✓</span>").arg(n[1]);
-		else if (r.contains("beim Start"))
+		else if (r.contains("beim Start") || r.contains("stream starts"))
 			/* YouTube ohne laufenden Stream: wird beim nächsten Start nachgeholt, kein Fehler */
-			teile << QString("<span style='color:#f1c40f'>%1: wird beim Streamstart gesetzt</span>")
+			teile << QString(TXT("<span style='color:#f1c40f'>%1: wird beim Streamstart gesetzt</span>",
+					     "<span style='color:#f1c40f'>%1: is set when the stream starts</span>"))
 					 .arg(n[1]);
 		else
 			teile << QString("<span style='color:#ff5c5c'>%1: %2</span>").arg(n[1], r.toHtmlEscaped());
@@ -439,13 +459,15 @@ void streaminfo_senden(Dock *d)
 	const QByteArray spiel = d->spiel->text().trimmed().toUtf8();
 	const QByteArray tags = d->tags->text().trimmed().toUtf8();
 	if (!sb_ms_streaminfo_senden(titel.constData(), spiel.constData(), tags.constData())) {
-		d->infoErgebnis->setText("<span style='color:#ff5c5c'>Nicht gesendet: obs-websocket fehlt.</span>");
+		d->infoErgebnis->setText(TXT("<span style='color:#ff5c5c'>Nicht gesendet: obs-websocket fehlt.</span>",
+					     "<span style='color:#ff5c5c'>Not sent: obs-websocket is missing.</span>"));
 		d->infoErgebnis->setVisible(true);
 		return;
 	}
 	d->info_bearbeitet = true;
 	d->info_gesendet = os_gettime_ns();
-	d->infoErgebnis->setText("<span style='color:#f1c40f'>Wird gesetzt …</span>");
+	d->infoErgebnis->setText(TXT("<span style='color:#f1c40f'>Wird gesetzt …</span>",
+				     "<span style='color:#f1c40f'>Being set …</span>"));
 	d->infoErgebnis->setVisible(true);
 }
 
@@ -468,7 +490,7 @@ void aktualisieren(Dock *d)
 	QString punkt, titel;
 	if (an && neu) {
 		punkt = "#f1c40f";
-		titel = "Verbindet neu …";
+		titel = TXT("Verbindet neu …", "Reconnecting …");
 	} else if (an && sb_ms_test()) {
 		punkt = "#00bcd4";
 		titel = "TEST";
@@ -477,7 +499,7 @@ void aktualisieren(Dock *d)
 		titel = "LIVE";
 	} else {
 		punkt = "#8d93a5";
-		titel = "Aus";
+		titel = TXT("Aus", "Off");
 	}
 	d->kopf->setText(QString("<span style='color:%1; font-size:20px'>●</span> "
 				 "<span style='font-size:18px; font-weight:700'>%2</span> &nbsp; "
@@ -485,15 +507,18 @@ void aktualisieren(Dock *d)
 				 .arg(punkt, titel, an ? dauer(sb_ms_seit()) : QString()));
 
 	const int spuren = sb_ms_spuren();
-	QString info = QString("%1 Tonspur%2").arg(spuren).arg(spuren == 1 ? "" : "en");
+	QString info =
+		QString(spuren == 1 ? TXT("%1 Tonspur", "%1 audio track") : TXT("%1 Tonspuren", "%1 audio tracks"))
+			.arg(spuren);
 	if (an)
 		info = QString("%1 kbit/s · ").arg((int)d->kbps) + info;
 	if (obs_frontend_recording_active())
-		info += " · Aufnahme läuft";
+		info += TXT(" · Aufnahme läuft", " · recording");
 	else if (sb_ms_mit_aufnahme())
-		info += " · nimmt beim Start auf";
+		info += TXT(" · nimmt beim Start auf", " · records on start");
 	if (!sb_ms_eingestellt())
-		info += " · noch nicht eingestellt (im Simulat-Streamer-Tab Multistream speichern)";
+		info += TXT(" · noch nicht eingestellt (im Simulat-Streamer-Tab Multistream speichern)",
+			    " · not set up yet (save in the Multistream tab of Simulat-Streamer)");
 	d->info->setText(info);
 
 	obs_data_t *meldung = server_meldung();
@@ -509,19 +534,19 @@ void aktualisieren(Dock *d)
 	obs_data_release(meldung);
 
 	char f[512];
-	sb_ms_fehler(f, sizeof(f));
+	sb_ms_fehler_dock(f, sizeof(f));
 	d->fehler->setText(QString::fromUtf8(f));
 	d->fehler->setVisible(f[0] != 0);
 
 	d->testKnopf->setVisible(!an);
 	if (an && sb_ms_test()) {
-		d->knopf->setText("■  Test beenden");
+		d->knopf->setText(TXT("■  Test beenden", "■  End test"));
 		d->knopf->setStyleSheet("QPushButton { background:#00838f; color:white; font-weight:bold; }");
 	} else if (an) {
-		d->knopf->setText("■  Multistream stoppen");
+		d->knopf->setText(TXT("■  Multistream stoppen", "■  Stop multistream"));
 		d->knopf->setStyleSheet("QPushButton { background:#c0392b; color:white; font-weight:bold; }");
 	} else {
-		d->knopf->setText("▶  Multistream starten");
+		d->knopf->setText(TXT("▶  Multistream starten", "▶  Start multistream"));
 		d->knopf->setStyleSheet("QPushButton { background:#00bcd4; color:#001; font-weight:bold; }");
 	}
 }
@@ -540,23 +565,25 @@ extern "C" void sb_dock_anlegen(void)
 	d->info = new QLabel(d->w);
 	d->info->setWordWrap(true);
 	d->info->setStyleSheet("color:#8d93a5");
-	auto *infoTitel = new QLabel("<b>Titel, Spiel und Tags</b>", d->w);
+	auto *infoTitel = new QLabel(TXT("<b>Titel, Spiel und Tags</b>", "<b>Title, game and tags</b>"), d->w);
 	auto *infoBox = new QWidget(d->w);
 	auto *form = new QFormLayout(infoBox);
 	form->setContentsMargins(0, 0, 0, 0);
 	d->titel = new QLineEdit(infoBox);
 	d->titel->setMaxLength(140);
-	d->titel->setPlaceholderText("Streamtitel");
+	d->titel->setPlaceholderText(TXT("Streamtitel", "Stream title"));
 	d->spiel = new QLineEdit(infoBox);
-	d->spiel->setPlaceholderText("z. B. EVE Online");
+	d->spiel->setPlaceholderText(TXT("z. B. EVE Online", "e.g. EVE Online"));
 	d->tags = new QLineEdit(infoBox);
-	d->tags->setPlaceholderText("mit Komma getrennt, höchstens 10");
-	form->addRow("Titel", d->titel);
-	form->addRow("Spiel", d->spiel);
+	d->tags->setPlaceholderText(TXT("mit Komma getrennt, höchstens 10", "separated by commas, 10 at most"));
+	form->addRow(TXT("Titel", "Title"), d->titel);
+	form->addRow(TXT("Spiel", "Game"), d->spiel);
 	form->addRow("Tags", d->tags);
-	d->infoKnopf = new QPushButton("Für alle Plattformen übernehmen", d->w);
-	d->infoKnopf->setToolTip("Setzt Titel, Spiel und Tags auf Twitch und – wenn im Simulat-Streamer "
-				 "verbunden – auf YouTube und Kick.");
+	d->infoKnopf = new QPushButton(TXT("Für alle Plattformen übernehmen", "Apply to all platforms"), d->w);
+	d->infoKnopf->setToolTip(TXT(
+		"Setzt Titel, Spiel und Tags auf Twitch und – wenn im Simulat-Streamer "
+		"verbunden – auf YouTube und Kick.",
+		"Sets title, game and tags on Twitch and – if connected in Simulat-Streamer – on YouTube and Kick."));
 	d->infoErgebnis = new QLabel(d->w);
 	d->infoErgebnis->setTextFormat(Qt::RichText);
 	d->infoErgebnis->setWordWrap(true);
@@ -573,10 +600,11 @@ extern "C" void sb_dock_anlegen(void)
 	linieInfo->setFrameShape(QFrame::HLine);
 	d->knopf = new QPushButton(d->w);
 	d->knopf->setMinimumHeight(40);
-	d->testKnopf = new QPushButton("Test: nur bis zum Server senden", d->w);
-	d->testKnopf->setToolTip(
+	d->testKnopf = new QPushButton(TXT("Test: nur bis zum Server senden", "Test: send only to the server"), d->w);
+	d->testKnopf->setToolTip(TXT(
 		"Schickt Bild und Ton an den Simulat-Streamer, aber nicht an Twitch, YouTube oder Kick. "
-		"Der Server zeigt, was ankommt, und den Pegel jeder Tonspur.");
+		"Der Server zeigt, was ankommt, und den Pegel jeder Tonspur.",
+		"Sends video and audio to Simulat-Streamer, but not to Twitch, YouTube or Kick. The server shows what arrives and the level of every audio track."));
 	d->test = new QLabel(d->w);
 	d->test->setTextFormat(Qt::RichText);
 	d->test->setWordWrap(true);
@@ -589,13 +617,13 @@ extern "C" void sb_dock_anlegen(void)
 	d->ende->setTextFormat(Qt::RichText);
 	d->ende->setWordWrap(true);
 	d->ende->setVisible(false);
-	d->raidAbbrechen = new QPushButton("Raid abbrechen", d->w);
+	d->raidAbbrechen = new QPushButton(TXT("Raid abbrechen", "Cancel raid"), d->w);
 	d->raidAbbrechen->setVisible(false);
 	QObject::connect(d->raidAbbrechen, &QPushButton::clicked, d->w,
 			 []() { sb_ms_raid_senden("raidAbbrechen", ""); });
 	auto *linie = new QFrame(d->w);
 	linie->setFrameShape(QFrame::HLine);
-	auto *zieleTitel = new QLabel("<b>Ziele</b>", d->w);
+	auto *zieleTitel = new QLabel(TXT("<b>Ziele</b>", "<b>Targets</b>"), d->w);
 	d->ziele = new QLabel(d->w);
 	d->ziele->setTextFormat(Qt::RichText);
 	d->ziele->setWordWrap(true);
@@ -620,8 +648,10 @@ extern "C" void sb_dock_anlegen(void)
 
 	QObject::connect(d->knopf, &QPushButton::clicked, d->w, [d]() {
 		if (sb_ms_aktiv()) {
-			if (!sb_ms_test() && QMessageBox::question(d->w, "Simulat-Streamer Multistream",
-								   "Multistream wirklich stoppen?") != QMessageBox::Yes)
+			if (!sb_ms_test() &&
+			    QMessageBox::question(d->w, "Simulat-Streamer Multistream",
+						  TXT("Multistream wirklich stoppen?",
+						      "Really stop the multistream?")) != QMessageBox::Yes)
 				return;
 			sb_ms_stoppen();
 		} else {
@@ -643,28 +673,33 @@ extern "C" void sb_dock_anlegen(void)
 	/* Reiter „Einstellungen“: Verbindung (vom Server) und Tonspuren verteilen */
 	auto *einst = new QWidget();
 	auto *el = new QVBoxLayout(einst);
-	auto *vbTitel = new QLabel("<b>Verbindung</b>", einst);
+	auto *vbTitel = new QLabel(TXT("<b>Verbindung</b>", "<b>Connection</b>"), einst);
 	d->verbindung = new QLabel(einst);
 	d->verbindung->setTextFormat(Qt::RichText);
 	d->verbindung->setWordWrap(true);
-	auto *vbInfo = new QLabel("Diese Werte kommen vom Simulat-Streamer. Ändern kannst du sie in der Weboberfläche "
-				  "im Tab „Multistream“ (dort speichern, während OBS verbunden ist).",
-				  einst);
+	auto *vbInfo = new QLabel(
+		TXT("Diese Werte kommen vom Simulat-Streamer. Ändern kannst du sie in der Weboberfläche "
+		    "im Tab „Multistream“ (dort speichern, während OBS verbunden ist).",
+		    "These values come from Simulat-Streamer. You can change them in the web interface in the “Multistream” tab (save there while OBS is connected)."),
+		einst);
 	vbInfo->setWordWrap(true);
 	vbInfo->setStyleSheet("color:#8d93a5");
-	auto *aufnahme = new QCheckBox("Beim Multistream-Start auch aufnehmen", einst);
-	aufnahme->setToolTip(
+	auto *aufnahme = new QCheckBox(
+		TXT("Beim Multistream-Start auch aufnehmen", "Also record when the multistream starts"), einst);
+	aufnahme->setToolTip(TXT(
 		"Startet die OBS-Aufnahme mit dem Multistream und stoppt sie wieder mit ihm. "
-		"Beim Test wird nicht aufgenommen. Spuren und Qualität: OBS-Einstellungen → Ausgabe → Aufnahme.");
+		"Beim Test wird nicht aufgenommen. Spuren und Qualität: OBS-Einstellungen → Ausgabe → Aufnahme.",
+		"Starts the OBS recording with the multistream and stops it again together with it. Tests are not recorded. Tracks and quality: OBS settings → Output → Recording."));
 	aufnahme->setChecked(sb_ms_mit_aufnahme());
 	QObject::connect(aufnahme, &QCheckBox::toggled, einst, [](bool an) { sb_ms_mit_aufnahme_setzen(an); });
 	auto *linie3 = new QFrame(einst);
 	linie3->setFrameShape(QFrame::HLine);
-	auto *vTitel = new QLabel("<b>Tonspuren verteilen</b>", einst);
+	auto *vTitel = new QLabel(TXT("<b>Tonspuren verteilen</b>", "<b>Assign audio tracks</b>"), einst);
 	auto *vInfo = new QLabel(
-		"Häkchen = Quelle ist auf dieser Tonspur (wie in OBS unter „Erweiterte "
-		"Audioeigenschaften“). Fette Spurnummern gehen an den Server. Graue Quelle = gerade in keiner "
-		"aktiven Szene.",
+		TXT("Häkchen = Quelle ist auf dieser Tonspur (wie in OBS unter „Erweiterte "
+		    "Audioeigenschaften“). Fette Spurnummern gehen an den Server. Graue Quelle = gerade in keiner "
+		    "aktiven Szene.",
+		    "Tick = the source is on this audio track (as in OBS under “Advanced Audio Properties”). Bold track numbers go to the server. Grey source = currently in no active scene."),
 		einst);
 	vInfo->setWordWrap(true);
 	vInfo->setStyleSheet("color:#8d93a5");
@@ -691,7 +726,7 @@ extern "C" void sb_dock_anlegen(void)
 	auto *reiter = new QTabWidget();
 	reiter->setObjectName("streambotMultistreamDockReiter");
 	reiter->addTab(rollbar(d->w), "Info");
-	reiter->addTab(rollbar(einst), "Einstellungen");
+	reiter->addTab(rollbar(einst), TXT("Einstellungen", "Settings"));
 	aktualisieren(d);
 	if (!obs_frontend_add_dock_by_id("streambot_multistream", "Simulat-Streamer Multistream", reiter))
 		blog(LOG_WARNING, "[streambot-multistream] Dock konnte nicht angelegt werden");
@@ -712,7 +747,9 @@ extern "C" void sb_raid_fenster_zeigen(const char *json)
 	dlg->setWindowTitle("Simulat-Streamer – Raid");
 	dlg->setMinimumWidth(420);
 	auto *lay = new QVBoxLayout(dlg);
-	auto *titel = new QLabel("<b style='font-size:16px'>Wen möchtest du raiden?</b>", dlg);
+	auto *titel = new QLabel(TXT("<b style='font-size:16px'>Wen möchtest du raiden?</b>",
+				     "<b style='font-size:16px'>Who would you like to raid?</b>"),
+				 dlg);
 	auto *liste = new QListWidget(dlg);
 	obs_data_array_t *vs = d ? obs_data_get_array(d, "vorschlaege") : nullptr;
 	const size_t n = vs ? obs_data_array_count(vs) : 0;
@@ -720,24 +757,28 @@ extern "C" void sb_raid_fenster_zeigen(const char *json)
 		obs_data_t *v = obs_data_array_item(vs, i);
 		const QString name = QString::fromUtf8(obs_data_get_string(v, "name"));
 		const QString spiel = QString::fromUtf8(obs_data_get_string(v, "spiel"));
-		auto *it = new QListWidgetItem(QString("%1 – %2 (%3 Zuschauer)")
-						       .arg(name, spiel.isEmpty() ? QString("ohne Kategorie") : spiel)
-						       .arg(obs_data_get_int(v, "zuschauer")),
-					       liste);
+		auto *it = new QListWidgetItem(
+			QString(TXT("%1 – %2 (%3 Zuschauer)", "%1 – %2 (%3 viewers)"))
+				.arg(name, spiel.isEmpty() ? QString(TXT("ohne Kategorie", "no category")) : spiel)
+				.arg(obs_data_get_int(v, "zuschauer")),
+			liste);
 		it->setData(Qt::UserRole, QString::fromUtf8(obs_data_get_string(v, "login")));
 		it->setToolTip(QString::fromUtf8(obs_data_get_string(v, "titel")));
 		obs_data_release(v);
 	}
 	obs_data_array_release(vs);
-	auto *leer = new QLabel("Keiner deiner bekannten Streamer (Shoutout-Liste) ist gerade live. "
-				"Gib den Kanal unten ein.",
-				dlg);
+	auto *leer = new QLabel(
+		TXT("Keiner deiner bekannten Streamer (Shoutout-Liste) ist gerade live. "
+		    "Gib den Kanal unten ein.",
+		    "None of your known streamers (shoutout list) is live right now. Enter the channel below."),
+		dlg);
 	leer->setWordWrap(true);
 	leer->setStyleSheet("color:#8d93a5");
 	leer->setVisible(n == 0);
 	liste->setVisible(n > 0);
 	auto *eingabe = new QLineEdit(dlg);
-	eingabe->setPlaceholderText("oder Kanalname eingeben, z. B. areadox");
+	eingabe->setPlaceholderText(
+		TXT("oder Kanalname eingeben, z. B. areadox", "or enter a channel name, e.g. areadox"));
 	const QString hinweis = d ? QString::fromUtf8(obs_data_get_string(d, "hinweis")) : QString();
 	obs_data_release(d);
 	auto *hinweisLabel = new QLabel(hinweis, dlg);
@@ -745,10 +786,10 @@ extern "C" void sb_raid_fenster_zeigen(const char *json)
 	hinweisLabel->setStyleSheet("color:#8d93a5");
 	hinweisLabel->setVisible(!hinweis.isEmpty());
 	auto *knoepfe = new QHBoxLayout();
-	auto *raid = new QPushButton("Raid starten", dlg);
+	auto *raid = new QPushButton(TXT("Raid starten", "Start raid"), dlg);
 	raid->setDefault(true);
 	raid->setStyleSheet("QPushButton { background:#9146ff; color:white; font-weight:bold; padding:6px 14px; }");
-	auto *keiner = new QPushButton("Kein Raid", dlg);
+	auto *keiner = new QPushButton(TXT("Kein Raid", "No raid"), dlg);
 	knoepfe->addStretch(1);
 	knoepfe->addWidget(keiner);
 	knoepfe->addWidget(raid);

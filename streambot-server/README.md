@@ -6,6 +6,8 @@ Ein eigener Nachbau von Streamer.bot in **Rust**, der ohne Windows als Serverdie
 
 > **Status: erste Version (Etappe 2).** Kern, Twitch, OBS und die Overlays aus diesem Repo funktionieren. Viele Streamer.bot-Funktionen fehlen noch, siehe [Plan](docs/PLAN.md).
 
+> Die Weboberfläche gibt es auf Deutsch und Englisch. Sie richtet sich nach der Sprache des Browsers; *Sprache / Language* im Menü stellt sie fest ein. Mitgelieferte Actions, Chat-Befehle und Chatnachrichten des Bots sind von Haus aus deutsch und lassen sich ändern.
+
 Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 
 ## Was schon geht
@@ -48,7 +50,7 @@ cd simulat-streamer/streambot-server
 sudo ./install.sh
 ```
 
-Das Skript fragt, **wo der Server steht**, und richtet alles passend ein:
+Das Skript fragt zuerst nach der Sprache (Deutsch/English), dann, **wo der Server steht**, und richtet alles passend ein:
 
 | | Heimnetz | Internet (z. B. beim Hoster) |
 |---|---|---|

@@ -9,14 +9,14 @@ audio track you want (e.g. YouTube without music, Twitch VOD track).
 The plugin needs no settings of its own in OBS: the server sends the server address and number of
 audio tracks via obs-websocket as soon as you save in the **Multistream** tab.
 
-> The plugin's labels are currently in German; the English meaning is in brackets here.
+The plugin follows the language of OBS: German if OBS is set to German, otherwise English.
 
 ## Installation (Windows)
 
 1. Download [streambot-multistream-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe).
 2. Close OBS and run the file. The installer is not signed, so Windows may ask:
    "More info → Run anyway".
-3. Start OBS. The **Tools** menu now contains "Simulat-Streamer Multistream starten/stoppen" (start/stop).
+3. Start OBS. The **Tools** menu now contains "Simulat-Streamer multistream start/stop".
 
 Uninstall it via Windows → Settings → Apps.
 
@@ -24,7 +24,7 @@ It also works by hand: unpack the [ZIP](https://github.com/areadox/simulat-strea
 to `C:\ProgramData\obs-studio\plugins\`.
 
 Requirement: OBS 31 or newer, obs-websocket switched on and connected to the server
-(Simulat-Streamer → Übersicht (Overview) → OBS).
+(Simulat-Streamer → Overview → OBS).
 
 ## Usage
 
@@ -35,11 +35,11 @@ Requirement: OBS 31 or newer, obs-websocket switched on and connected to the ser
   only takes place once.
 - **Dock:** OBS → Docks → "Simulat-Streamer Multistream". Shows live time, bitrate, audio tracks and the
   state of every target (reported by the server every 2 seconds) and has a start/stop button.
-- **Test:** "Test: nur bis zum Server senden" (Test: send only as far as the server) in the dock. The server then passes nothing on and
+- **Test:** "Test: send only to the server" in the dock. The server then passes nothing on and
   reports video and level of every audio track back. For each audio track, the dock also shows which sources
   are on it and which targets it goes to.
 - **Starting/stopping:** in the dock, in the Multistream tab of Simulat-Streamer, in the Tools menu, via hotkey
-  (Settings → Hotkeys → "Simulat-Streamer Multistream starten/stoppen") or automatically with
+  (Settings → Hotkeys → "Start/Stop Simulat-Streamer multistream") or automatically with
   "Start Streaming" if this is ticked in the tab.
 - If the connection is lost, the plugin reconnects up to 20 times.
 
@@ -55,7 +55,7 @@ Vendor `streambot`, called with `CallVendorRequest`:
 | `start` | `{test?}` | `{ok, fehler}` |
 | `stop` | – | `{ok}` |
 | `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
-| `melden` (report) | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok}` (for the dock) |
+| `melden` (report) | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok, sprache}` (for the dock; `sprache` is `de` or `en`, the server sends its messages accordingly) |
 
 ## Building
 

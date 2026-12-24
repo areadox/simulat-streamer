@@ -12,9 +12,9 @@ Welcomes VIPs at their first chat message in the stream with a golden card: prof
 
 ## Simulat-Streamer
 
-1. In the **Overlays** tab, click **Installieren** (Install) next to *VIP-Begrüßung* (VIP welcome). The action **`VIP Begrüßung`** (trigger *Twitch → First Word*) is created as well.
-2. Under **Einstellungen** (Settings) you choose who is welcomed (VIPs, also mods, also subscribers, plus individual names), the texts, the chat message and the colour. You also upload sounds there and test with a real Twitch name.
-3. The overlay is automatically included in "Alle Overlays zusammen" (All overlays together). You set position and size there.
+1. In the **Overlays** tab, click **Install** next to *VIP welcome*. The action **`VIP Begrüßung`** (trigger *Twitch → First Word*) is created as well.
+2. Under **Settings** you choose who is welcomed (VIPs, also mods, also subscribers, plus individual names), the texts, the chat message and the colour. You also upload sounds there and test with a real Twitch name.
+3. The overlay is automatically included in "All overlays together". You set position and size there.
 
 Placeholder in heading, text and chat message: `{name}`.
 

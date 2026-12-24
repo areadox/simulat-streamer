@@ -9,6 +9,10 @@
 extern "C" {
 #endif
 
+/* Texte in der Sprache von OBS: Deutsch auf Deutsch, sonst Englisch */
+bool sb_englisch(void);
+#define TXT(deutsch, englisch) (sb_englisch() ? (englisch) : (deutsch))
+
 bool sb_ms_aktiv(void);
 bool sb_ms_verbindet(void);
 bool sb_ms_eingestellt(void);
@@ -23,7 +27,9 @@ void sb_ms_mit_aufnahme_setzen(bool an);
 uint64_t sb_ms_bytes(void);
 /* Zeitpunkt des Starts (os_gettime_ns), 0 = läuft nicht */
 uint64_t sb_ms_seit(void);
+/* Letzter Fehler: für den Server immer deutsch (er übersetzt selbst), für das Dock in der Sprache von OBS */
 void sb_ms_fehler(char *puffer, size_t laenge);
+void sb_ms_fehler_dock(char *puffer, size_t laenge);
 /* Bildwerte laut Server als Text, und womit gerade wirklich gesendet wird ("" wenn aus) */
 void sb_ms_video_text(char *puffer, size_t laenge);
 void sb_ms_gesendet(char *puffer, size_t laenge);

@@ -1,5 +1,7 @@
 # Simulat-Streamer für Windows
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Der Simulat-Streamer als Programm für Windows 10 und 11, für alle ohne eigenen Server. Es ist derselbe Code wie der [Server](../..), mit denselben Overlays, Actions und demselben Stream-Deck-Plugin. Docker brauchst du nicht. Das Programm läuft nur, solange der PC an ist.
 
 ## Installieren
@@ -16,6 +18,7 @@ FFmpeg für den Multistream ist dabei.
 
 Doppelklick auf das Symbol neben der Uhr öffnet die Weboberfläche. Im Menü (Rechtsklick) gibt es den Ordner mit Overlays und Sounds, das Protokoll, *Mit Windows starten*, *Im Heimnetz erreichbar*, *Updates* und *Beenden*.
 
+- **Sprache:** Auf einem deutschen Windows ist alles deutsch, sonst englisch. In `einstellungen.env` lässt sich das mit `STREAMBOT_SPRACHE=de` oder `en` festlegen, die Weboberfläche hat dafür *Sprache / Language* im Menü.
 - **Zugriff:** Das Programm ist nur auf diesem PC erreichbar und braucht deshalb kein Login. *Im Heimnetz erreichbar* geht erst, wenn unter *Übersicht → Mein Konto* ein Login-Passwort gesetzt ist.
 - **Updates:** Das Programm sieht zweimal am Tag nach und zeigt Neuerungen an. Installiert wird nur auf Knopfdruck, unter *Benutzer & Update*.
 - **Kick und Ko-fi:** Dafür [Tailscale](https://tailscale.com/download/windows) auf dem PC installieren und im Tab *Dienste* die Karte *Adresse für Kick und Ko-fi* einschalten.

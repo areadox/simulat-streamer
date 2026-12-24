@@ -16,20 +16,35 @@ struct sb_einstellungen cfg = {
 };
 pthread_mutex_t sb_sperre;
 static char letzter_fehler[512] = "";
+static char letzter_fehler_en[512] = "";
 
-void fehler_setzen(const char *text)
+bool sb_englisch(void)
+{
+	const char *sprache = obs_get_locale();
+	return sprache && *sprache && strncmp(sprache, "de", 2) != 0;
+}
+
+void fehler_setzen(const char *deutsch, const char *englisch)
 {
 	pthread_mutex_lock(&sb_sperre);
-	snprintf(letzter_fehler, sizeof(letzter_fehler), "%s", text ? text : "");
+	snprintf(letzter_fehler, sizeof(letzter_fehler), "%s", deutsch ? deutsch : "");
+	snprintf(letzter_fehler_en, sizeof(letzter_fehler_en), "%s", englisch ? englisch : "");
 	pthread_mutex_unlock(&sb_sperre);
-	if (text && *text)
-		obs_log(LOG_WARNING, "%s", text);
+	if (deutsch && *deutsch)
+		obs_log(LOG_WARNING, "%s", deutsch);
 }
 
 void sb_ms_fehler(char *puffer, size_t laenge)
 {
 	pthread_mutex_lock(&sb_sperre);
 	snprintf(puffer, laenge, "%s", letzter_fehler);
+	pthread_mutex_unlock(&sb_sperre);
+}
+
+void sb_ms_fehler_dock(char *puffer, size_t laenge)
+{
+	pthread_mutex_lock(&sb_sperre);
+	snprintf(puffer, laenge, "%s", TXT(letzter_fehler, letzter_fehler_en));
 	pthread_mutex_unlock(&sb_sperre);
 }
 
@@ -210,17 +225,20 @@ void sb_ms_video_text(char *puffer, size_t laenge)
 {
 	const struct sb_video *v = &cfg.video;
 	if (strcmp(v->modus, "obs") == 0) {
-		snprintf(puffer, laenge, "wie „Stream“ in den OBS-Einstellungen");
+		snprintf(puffer, laenge, "%s",
+			 TXT("wie „Stream“ in den OBS-Einstellungen", "like “Stream” in the OBS settings"));
 		return;
 	}
-	const char *enc = strcmp(v->encoder, "x264") == 0       ? "x264 (Prozessor)"
-			  : strcmp(v->encoder, "hardware") == 0 ? "Grafikkarte"
-								: "Grafikkarte, sonst x264";
+	const char *enc = strcmp(v->encoder, "x264") == 0 ? TXT("x264 (Prozessor)", "x264 (processor)")
+			  : strcmp(v->encoder, "hardware") == 0
+				  ? TXT("Grafikkarte", "graphics card")
+				  : TXT("Grafikkarte, sonst x264", "graphics card, otherwise x264");
 	char fps[16];
 	if (v->fps > 0)
 		snprintf(fps, sizeof(fps), "%d", v->fps);
 	else
 		snprintf(fps, sizeof(fps), "OBS-");
-	snprintf(puffer, laenge, "%s, %s fps, %d kbit/s, %s%s", v->aufloesung[0] ? v->aufloesung : "OBS-Auflösung", fps,
-		 v->bitrate, enc, strcmp(v->modus, "auto") == 0 ? " (automatisch nach Plattform)" : "");
+	snprintf(puffer, laenge, "%s, %s fps, %d kbit/s, %s%s",
+		 v->aufloesung[0] ? v->aufloesung : TXT("OBS-Auflösung", "OBS resolution"), fps, v->bitrate, enc,
+		 strcmp(v->modus, "auto") == 0 ? TXT(" (automatisch nach Plattform)", " (automatic by platform)") : "");
 }

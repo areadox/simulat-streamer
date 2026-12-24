@@ -10,7 +10,7 @@ Shows a card in OBS with profile picture, name, your own note, last game played 
 |---|---|
 | `shoutout.html` | the overlay (OBS browser source) |
 | `sounds/` | optional sounds per streamer (`sounds/<loginname>.mp3`) |
-| `einstellungen.json` | with Simulat-Streamer only: scene, heading, duration, volume from *Overlays → Shoutout → Einstellungen* (Settings); URL parameters take precedence |
+| `einstellungen.json` | with Simulat-Streamer only: scene, heading, duration, volume from *Overlays → Shoutout → Settings*; URL parameters take precedence |
 
 ## Features
 
@@ -23,9 +23,9 @@ Shows a card in OBS with profile picture, name, your own note, last game played 
 
 ## 1. Setting it up
 
-In Simulat-Streamer, in the **Overlays** tab, click **Installieren** (Install) next to *Shoutout*. This also creates the action **`Shoutout`** (triggers: command `!so` / `!shoutout` for mods and you, raid, first message) and the command.
+In Simulat-Streamer, in the **Overlays** tab, click **Install** next to *Shoutout*. This also creates the action **`Shoutout`** (triggers: command `!so` / `!shoutout` for mods and you, raid, first message) and the command.
 
-Under **⚙ Einstellungen** (Settings) you enter the streamers you are friends with (with text for the card and their own sound), choose the scene and set heading, duration and volume. Whether a chat message and the official Twitch shoutout are sent is defined at the top of the action's script (`CHAT_NACHRICHT`, `TWITCH_SHOUTOUT`).
+Under **⚙ Settings** you enter the streamers you are friends with (with text for the card and their own sound), choose the scene and set heading, duration and volume. Whether a chat message and the official Twitch shoutout are sent is defined at the top of the action's script (`CHAT_NACHRICHT`, `TWITCH_SHOUTOUT`).
 
 If a VIP is on your list, they only get the shoutout and no additional [VIP welcome](../vip-overlay/README.en.md).
 
@@ -33,7 +33,7 @@ If a VIP is on your list, they only get the shoutout and no additional [VIP welc
 
 New source → *Browser*:
 
-- **URL**: the easiest is the shared address from **Overlays → Alle Overlays zusammen** (All overlays together), otherwise the address under *Für OBS* (For OBS) next to *Shoutout*.
+- **URL**: the easiest is the shared address from **Overlays → All overlays together**, otherwise the address under *For OBS* next to *Shoutout*.
 - Width **1920**, height **1080**, the background stays transparent.
 - Under **Page permissions**, choose at least *Read access to user information*. Only then can the overlay detect which scene is currently active.
 
