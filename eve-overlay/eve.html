@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>EVE-Charakter (Simulat-Streamer)</title>
+<!--
+  EVE-Charakter für OBS (Browserquelle): Porträt, Corporation, Allianz und Schiff aus EVE Online.
+  Wer gezeigt wird, steht in einstellungen.json. Die Bilder kommen von images.evetech.net, neue
+  Angaben (Corp-Wechsel, Sicherheitsstatus) von der öffentlichen Schnittstelle esi.evetech.net.
+  Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe LICENSE
+  EVE Online und alle Bilder daraus: © 2014 CCP hf. All rights reserved.
+  Anleitung und URL-Parameter: README.md
+-->
+<style>
+  :root { --farbe: #00e5ff; --g: 1; }
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", "Inter", Arial, sans-serif; color: #fff; }
+  #buehne { position: absolute; inset: 0; padding: 30px; box-sizing: border-box; display: flex; }
+  #liste { display: flex; flex-direction: column; gap: calc(12px * var(--g)); }
+  .nebeneinander #liste { flex-flow: row wrap; justify-content: inherit; align-items: flex-end; }
+  .c {
+    position: relative; display: flex; align-items: stretch; overflow: hidden; box-sizing: border-box;
+    width: calc(560px * var(--g)); min-height: calc(132px * var(--g));
+    background: rgba(9, 12, 20, .9); border-radius: calc(6px * var(--g));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--farbe) 40%, transparent);
+  }
+  .wechsel .c { display: none; }
+  .wechsel .c.dran { display: flex; animation: rein .5s ease-out; }
+  @keyframes rein { from { opacity: 0; transform: translateY(14px); } }
+  .portrait { width: calc(132px * var(--g)); flex: none; background: #05070d; }
+  .portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .text { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(5px * var(--g)); padding: calc(12px * var(--g)) calc(18px * var(--g)); }
+  .name { font-size: calc(28px * var(--g)); font-weight: 700; line-height: 1.15; }
+  .z { display: flex; align-items: center; gap: calc(8px * var(--g)); font-size: calc(18px * var(--g)); line-height: 1.25; color: #d5dbe8; }
+  .z img { width: calc(24px * var(--g)); height: calc(24px * var(--g)); flex: none; }
+  .name, .z span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 0 6px #090c14, 0 0 3px #090c14; }
+  .z .kuerzel { flex: none; color: var(--farbe); font-weight: 600; }
+  .sec { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .schiff {
+    position: absolute; right: 0; top: 0; height: 100%; width: 46%; object-fit: cover; opacity: .75;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 65%); mask-image: linear-gradient(to right, transparent, #000 65%);
+  }
+  .schiff.symbol { object-fit: contain; width: 22%; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="buehne"><div id="liste"></div></div>
+
+<script>
+const p = new URLSearchParams(location.search);
+const TEST = p.get("test") === "1";
+const $ = id => document.getElementById(id);
+const BILDER = p.get("bilder") || "https://images.evetech.net", ESI = p.get("esi") || "https://esi.evetech.net";
+// Nummer 1 ist das Standardbild von EVE Online, kein echter Spieler
+const BEISPIEL = [{ id: 1, name: "Beispielpilot", sicherheit: 2.4, text: "Unterwegs im Wurmloch",
+  corp: { id: 1, name: "Beispiel-Corporation", kuerzel: "BSPL" }, allianz: { id: 1, name: "Beispiel-Allianz", kuerzel: "TEST" },
+  schiff: { id: 587, name: "Rifter", bild: "render" } }];
+
+let einst = {}, letzteEinst = null, charaktere = [];
+
+/* ===================== Anzeige ===================== */
+function bild(pfad, groesse, klasse) {
+  const i = new Image();
+  i.alt = "";
+  if (klasse) i.className = klasse;
+  i.onerror = () => { i.hidden = true; };
+  i.src = BILDER + pfad + (groesse ? "?size=" + groesse : "");
+  return i;
+}
+function zeile(teile) {
+  const z = document.createElement("div");
+  z.className = "z";
+  for (const [text, klasse] of teile) {
+    if (text instanceof Node) { z.appendChild(text); continue; }
+    const s = document.createElement("span");
+    s.textContent = text;
+    if (klasse) s.className = klasse;
+    z.appendChild(s);
+  }
+  return z;
+}
+function karte(c) {
+  const el = document.createElement("div"), an = k => einst[k] !== false;
+  el.className = "c";
+  if (an("schiff") && c.schiff) {
+    const render = c.schiff.bild === "render";
+    el.appendChild(bild(`/types/${Number(c.schiff.id)}/${encodeURIComponent(c.schiff.bild || "render")}`, render ? 512 : 0, render ? "schiff" : "schiff symbol"));
+  }
+  const portrait = document.createElement("div");
+  portrait.className = "portrait";
+  portrait.appendChild(bild(`/characters/${Number(c.id)}/portrait`, 512));
+  const text = document.createElement("div");
+  text.className = "text";
+  const name = document.createElement("div");
+  name.className = "name";
+  name.textContent = c.name;
+  text.appendChild(name);
+  const gruppe = (art, g) => text.appendChild(zeile([[bild(`/${art}/${Number(g.id)}/logo`, 64)], [g.name], ...(g.kuerzel ? [[art === "alliances" ? `<${g.kuerzel}>` : `[${g.kuerzel}]`, "kuerzel"]] : [])]));
+  if (an("corp") && c.corp) gruppe("corporations", c.corp);
+  if (an("allianz") && c.allianz) gruppe("alliances", c.allianz);
+  const unten = [];
+  if (an("sicherheit") && typeof c.sicherheit === "number") unten.push(["Sec " + c.sicherheit.toFixed(1), "sec"]);
+  if (an("schiff") && c.schiff) unten.push([c.schiff.name]);
+  if (unten.length) text.appendChild(zeile(unten));
+  const sec = text.querySelector(".sec");
+  if (sec) sec.style.color = c.sicherheit <= -5 ? "#ff5c5c" : c.sicherheit < 0 ? "#ffb347" : "#7ee0a1";
+  if (c.text) text.appendChild(zeile([[c.text]]));
+  el.append(portrait, text);
+  return el;
+}
+let wechselTimer;
+function weiter() {
+  clearTimeout(wechselTimer);
+  const da = [...$("liste").children];
+  if (!da.length) return;
+  const i = da.findIndex(k => k.classList.contains("dran")), dran = da[(i + 1) % da.length];
+  if (da[i] !== dran) { da.forEach(k => k.classList.remove("dran")); dran.classList.add("dran"); }
+  wechselTimer = setTimeout(weiter, Math.min(600, Math.max(2, Number(einst.wechsel) || 10)) * 1000);
+}
+function aufbauen() {
+  document.body.className = ["nebeneinander", "wechsel"].includes(einst.darstellung) ? einst.darstellung : "";
+  const wurzel = document.documentElement.style;
+  wurzel.setProperty("--farbe", /^#[0-9a-f]{6}$/i.test(einst.farbe || "") ? einst.farbe : "#00e5ff");
+  wurzel.setProperty("--g", String(Math.min(3, Math.max(0.4, (Number(p.get("groesse") || einst.groesse) || 100) / 100))));
+  const [hoch, quer] = String(p.get("position") || einst.position || "unten-links").split("-");
+  const LAGE = { oben: "flex-start", mitte: "center", unten: "flex-end", links: "flex-start", rechts: "flex-end" };
+  $("buehne").style.alignItems = LAGE[hoch] || "flex-end";
+  $("buehne").style.justifyContent = LAGE[quer] || "flex-start";
+  $("liste").replaceChildren(...charaktere.map(karte));
+  weiter();
+}
+
+/* ===================== Einstellungen ===================== */
+async function ladeEinstellungen() {
+  if (location.protocol.startsWith("http")) {
+    try {
+      const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" });
+      const text = r.ok ? await r.text() : letzteEinst;
+      if (text === letzteEinst) return;
+      einst = JSON.parse(text);
+      letzteEinst = text;
+    } catch { return; /* Server kurz weg: Anzeige behalten */ }
+  }
+  charaktere = (Array.isArray(einst.charaktere) ? einst.charaktere : []).filter(c => c && c.id);
+  if (!charaktere.length && TEST) charaktere = structuredClone(BEISPIEL);
+  aufbauen();
+  auffrischen();
+}
+
+/* ===================== Neue Angaben aus EVE Online ===================== */
+// Der Browser hält sich an die Ablaufzeiten von ESI, öfter als nötig fragt das also nie an.
+async function esi(pfad) {
+  const r = await fetch(`${ESI}${pfad}?compatibility_date=2026-08-18&user_agent=simulat-streamer-eve-overlay`);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function auffrischen() {
+  let neu = false;
+  for (const c of charaktere) {
+    if (c.id === 1) continue;
+    try {
+      const d = await esi(`/characters/${Number(c.id)}`);
+      const gruppe = async (art, id, alt) => {
+        if (!id) return null;
+        if (alt && alt.id === id) return alt;
+        const g = await esi(`/${art}/${id}`);
+        return { id, name: g.name, kuerzel: g.ticker };
+      };
+      const corp = await gruppe("corporations", d.corporation_id, c.corp), allianz = await gruppe("alliances", d.alliance_id, c.allianz);
+      const stand = JSON.stringify(c);
+      Object.assign(c, { corp, allianz, sicherheit: d.security_status });
+      neu = neu || JSON.stringify(c) !== stand;
+    } catch { /* gespeicherte Angaben bleiben stehen */ }
+  }
+  if (neu) aufbauen();
+}
+
+ladeEinstellungen();
+setInterval(ladeEinstellungen, 5000);
+setInterval(auffrischen, 3600 * 1000);
+</script>
+</body>
+</html>

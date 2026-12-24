@@ -108,6 +108,8 @@
     "Lila": "Purple",
     "Eigene …": "Custom …",
     "Datei wählen": "Choose file",
+    "EVE-Bilder suchen": "Search EVE images",
+    "Die EVE-Suche geht nur, wenn du diese Seite aus der Weboberfläche öffnest": "The EVE search only works if you open this page from the web interface",
     "Entfernen": "Remove",
     "BILD & RAHMEN": "PICTURE & FRAME",
     "– eigene Dateien für {}, werden sofort gespeichert": "– your own files for {}, saved immediately",

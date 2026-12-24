@@ -2,7 +2,9 @@
 //!
 //! Die API-Schlüssel trägt jeder Streamer im Tab „Dienste“ ein. Heruntergeladen
 //! werden nur Adressen, die eine Suche vorher geliefert hat (kein Abruf beliebiger Adressen
-//! aus dem Heimnetz heraus).
+//! aus dem Heimnetz heraus). Bilder aus EVE Online stehen in [`eve`].
+
+mod eve;
 
 use anyhow::{Result, anyhow, bail};
 use parking_lot::Mutex;
@@ -276,6 +278,7 @@ pub fn start(core: &CoreRef) -> Arc<Medien> {
         erlaubt: Mutex::new(VecDeque::new()),
     });
     m.publish_status();
+    eve::start(core);
 
     let me = m.clone();
     core.register_op(
