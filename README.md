@@ -1,5 +1,7 @@
 # Simulat-Streamer
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Dein eigener Streaming-Server von [Areadox Gaming](https://areadox.de): Er reagiert auf Ereignisse aus Twitch, YouTube und Kick, steuert OBS, liefert Overlays und Alerts aus und verteilt deinen Stream an mehrere Plattformen. Er läuft ohne Windows, z. B. in einer Linux-VM zu Hause oder bei einem Hoster, und wird im Browser bedient. Alles ist kostenlos und quelloffen.
 
 Nicht verbunden mit dem offiziellen Streamer.bot-Projekt. Actions aus Streamer.bot lassen sich importieren.
