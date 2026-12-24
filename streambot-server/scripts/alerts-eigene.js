@@ -6,12 +6,15 @@
 //   erste_alle   – erste Nachricht von irgendwem im Stream
 //   (VIPs, Mods, Abos und einzelne Zuschauer begrüßt das VIP-Overlay mit der Action „VIP Begrüßung“)
 //
-// Trigger: Twitch.ChatMessage (nur Nachrichten mit !), Twitch.RewardRedemption, Twitch.FirstWord
+// Trigger: Twitch.ChatMessage, YouTube.Message, Kick.ChatMessage (nur Nachrichten mit !), Twitch.RewardRedemption, Twitch.FirstWord
 // ORDNER ist relativ zum Dateiordner des Servers.
 // Copyright (C) 2026 areadox – GPL-3.0-or-later
 
 const ORDNER = 'alert-overlay';
 const ALS_BOT = true;   // Chatnachricht über das Bot-Konto (falls verbunden)
+
+// Chatnachrichten von Twitch, YouTube und Kick
+const CHAT = ['Twitch.ChatMessage', 'YouTube.Message', 'Kick.ChatMessage'];
 
 const arg = n => (args[n] === undefined || args[n] === null ? '' : String(args[n]));
 const wahr = n => arg(n).toLowerCase() === 'true';
@@ -37,7 +40,7 @@ const ohneAusrufe = s => klein(s).replace(/^!/, '');
 function passt(a, quelle) {
   const aus = a.ausloeser || {};
   const art = aus.art || '';
-  if (quelle === 'Twitch.ChatMessage' && art === 'befehl') {
+  if (CHAT.includes(quelle) && art === 'befehl') {
     const teile = arg('message').trim().split(/\s+/);
     if (!teile[0].startsWith('!') || ohneAusrufe(teile[0]) !== ohneAusrufe(aus.wert) || !ohneAusrufe(aus.wert)) return null;
     return teile.slice(1).join(' ');
@@ -66,7 +69,8 @@ function abgekuehlt(a) {
 }
 
 function profilbild(login) {
-  if (!login) return '';
+  if (arg('userAvatar').startsWith('https://')) return arg('userAvatar');   // YouTube und Kick schicken es mit
+  if (!login || login.includes('@')) return '';
   try {
     const info = CPH.TwitchGetExtendedUserInfoByLogin(login);
     const url = info && (info.ProfileImageUrl || info.profileImageUrl);

@@ -19,9 +19,10 @@ use std::time::Duration;
 const KEY: &str = "streaminfo";
 const YT_SCOPE: &str = "https://www.googleapis.com/auth/youtube";
 const YT_API: &str = "https://www.googleapis.com/youtube/v3";
+const GOOGLE_TOKEN: &str = "https://oauth2.googleapis.com/token";
 const KICK_ID: &str = "https://id.kick.com";
 const KICK_API: &str = "https://api.kick.com/public";
-const KICK_SCOPES: &str = "user:read channel:read channel:write";
+const KICK_SCOPES: &str = "user:read channel:read channel:write chat:write events:subscribe";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -33,6 +34,8 @@ pub struct Konto {
     /// Ablauf des Access-Tokens (Unix-Sekunden)
     pub ablauf: i64,
     pub name: String,
+    /// Erteilte Berechtigungen (nur Kick; leer = vor dem Chat verbunden)
+    pub rechte: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -49,7 +52,12 @@ pub struct Daten {
 
 pub struct StreamInfo {
     core: CoreRef,
-    http: reqwest::Client,
+    pub(crate) http: reqwest::Client,
+    /// Adressen der Dienste (für Tests über Umgebungsvariablen änderbar)
+    pub(crate) yt_api: String,
+    google_token: String,
+    pub(crate) kick_api: String,
+    kick_id: String,
     /// Kick-Anmeldung: (state, code_verifier, redirect_uri)
     kick_pkce: Mutex<Option<(String, String, String)>>,
     /// YouTube-Anmeldung läuft: (user_code, verification_url) oder letzter Fehler
@@ -121,6 +129,30 @@ pub fn youtube_kategorie(spiel: &str) -> &'static str {
 }
 
 impl StreamInfo {
+    /// Dem Chat (chat.rs) Bescheid geben, dass sich eine Anmeldung geändert hat
+    fn konto_geaendert(&self) {
+        self.core
+            .bus
+            .publish(sb_core::Event::new("Plattform", "Konto", sb_core::Args::new()).internal());
+    }
+
+    pub(crate) fn yt_verbunden(&self) -> bool {
+        !self.daten().youtube.refresh_token.is_empty()
+    }
+
+    pub(crate) fn kick_verbunden(&self) -> bool {
+        let k = self.daten().kick;
+        !k.refresh_token.is_empty() || (!k.access_token.is_empty() && k.ablauf > jetzt())
+    }
+
+    pub(crate) fn kick_hat_recht(&self, recht: &str) -> bool {
+        self.daten()
+            .kick
+            .rechte
+            .split([' ', ','])
+            .any(|r| r == recht)
+    }
+
     pub fn daten(&self) -> Daten {
         self.core.store.setting(KEY).unwrap_or_default()
     }
@@ -136,7 +168,7 @@ impl StreamInfo {
         Ok(d)
     }
 
-    async fn json(&self, r: reqwest::RequestBuilder, was: &str) -> Result<Value> {
+    pub(crate) async fn json(&self, r: reqwest::RequestBuilder, was: &str) -> Result<Value> {
         let r = r
             .send()
             .await
@@ -200,7 +232,7 @@ impl StreamInfo {
             let k = self.daten().youtube;
             let r = self
                 .http
-                .post("https://oauth2.googleapis.com/token")
+                .post(&self.google_token)
                 .form(&[
                     ("client_id", k.client_id.as_str()),
                     ("client_secret", k.client_secret.as_str()),
@@ -236,7 +268,7 @@ impl StreamInfo {
             let name = self
                 .json(
                     self.http
-                        .get(format!("{YT_API}/channels"))
+                        .get(format!("{}/channels", self.yt_api))
                         .query(&[("part", "snippet"), ("mine", "true")])
                         .bearer_auth(&access),
                     "YouTube-Kanal",
@@ -246,11 +278,12 @@ impl StreamInfo {
                 .unwrap_or_default();
             self.aendern(|d| d.youtube.name = name.clone())?;
             tracing::info!("YouTube verbunden: {name}");
+            self.konto_geaendert();
             return Ok(());
         }
     }
 
-    async fn yt_token(&self) -> Result<String> {
+    pub(crate) async fn yt_token(&self) -> Result<String> {
         let k = self.daten().youtube;
         if k.refresh_token.is_empty() {
             bail!("YouTube ist nicht verbunden");
@@ -260,14 +293,12 @@ impl StreamInfo {
         }
         let v = self
             .json(
-                self.http
-                    .post("https://oauth2.googleapis.com/token")
-                    .form(&[
-                        ("client_id", k.client_id.as_str()),
-                        ("client_secret", k.client_secret.as_str()),
-                        ("refresh_token", k.refresh_token.as_str()),
-                        ("grant_type", "refresh_token"),
-                    ]),
+                self.http.post(&self.google_token).form(&[
+                    ("client_id", k.client_id.as_str()),
+                    ("client_secret", k.client_secret.as_str()),
+                    ("refresh_token", k.refresh_token.as_str()),
+                    ("grant_type", "refresh_token"),
+                ]),
                 "YouTube-Token",
             )
             .await
@@ -287,7 +318,7 @@ impl StreamInfo {
             let v = self
                 .json(
                     self.http
-                        .get(format!("{YT_API}/liveBroadcasts"))
+                        .get(format!("{}/liveBroadcasts", self.yt_api))
                         .query(&[
                             ("part", "id"),
                             ("broadcastStatus", status),
@@ -329,7 +360,7 @@ impl StreamInfo {
             let v = self
                 .json(
                     self.http
-                        .get(format!("{YT_API}/videos"))
+                        .get(format!("{}/videos", self.yt_api))
                         .query(&[("part", "snippet"), ("id", id.as_str())])
                         .bearer_auth(&token),
                     "YouTube-Video",
@@ -347,7 +378,7 @@ impl StreamInfo {
             }
             self.json(
                 self.http
-                    .put(format!("{YT_API}/videos"))
+                    .put(format!("{}/videos", self.yt_api))
                     .query(&[("part", "snippet")])
                     .bearer_auth(&token)
                     .json(&json!({ "id": id, "snippet": snippet })),
@@ -375,7 +406,7 @@ impl StreamInfo {
             .encode(Sha256::digest(verifier.as_bytes()));
         *self.kick_pkce.lock() = Some((state.clone(), verifier, redirect.to_string()));
         let url = reqwest::Url::parse_with_params(
-            &format!("{KICK_ID}/oauth/authorize"),
+            &format!("{}/oauth/authorize", self.kick_id),
             &[
                 ("response_type", "code"),
                 ("client_id", k.client_id.as_str()),
@@ -401,14 +432,16 @@ impl StreamInfo {
         let k = self.daten().kick;
         let v = self
             .json(
-                self.http.post(format!("{KICK_ID}/oauth/token")).form(&[
-                    ("grant_type", "authorization_code"),
-                    ("code", code),
-                    ("client_id", k.client_id.as_str()),
-                    ("client_secret", k.client_secret.as_str()),
-                    ("redirect_uri", redirect.as_str()),
-                    ("code_verifier", verifier.as_str()),
-                ]),
+                self.http
+                    .post(format!("{}/oauth/token", self.kick_id))
+                    .form(&[
+                        ("grant_type", "authorization_code"),
+                        ("code", code),
+                        ("client_id", k.client_id.as_str()),
+                        ("client_secret", k.client_secret.as_str()),
+                        ("redirect_uri", redirect.as_str()),
+                        ("code_verifier", verifier.as_str()),
+                    ]),
                 "Kick-Anmeldung",
             )
             .await?;
@@ -418,7 +451,7 @@ impl StreamInfo {
         let name = self
             .json(
                 self.http
-                    .get(format!("{KICK_API}/v1/users"))
+                    .get(format!("{}/v1/users", self.kick_api))
                     .bearer_auth(&token),
                 "Kick-Benutzer",
             )
@@ -426,6 +459,7 @@ impl StreamInfo {
             .map(|v| p(&v["data"][0], "name"))
             .unwrap_or_default();
         self.aendern(|d| d.kick.name = name.clone())?;
+        self.konto_geaendert();
         Ok(name)
     }
 
@@ -445,11 +479,15 @@ impl StreamInfo {
                 d.kick.refresh_token = refresh;
             }
             d.kick.ablauf = jetzt() + laenge - 60;
+            let rechte = p(v, "scope");
+            if !rechte.is_empty() {
+                d.kick.rechte = rechte;
+            }
         })?;
         Ok(())
     }
 
-    async fn kick_token(&self) -> Result<String> {
+    pub(crate) async fn kick_token(&self) -> Result<String> {
         let k = self.daten().kick;
         if k.refresh_token.is_empty() && k.access_token.is_empty() {
             bail!("Kick ist nicht verbunden");
@@ -459,12 +497,14 @@ impl StreamInfo {
         }
         let v = self
             .json(
-                self.http.post(format!("{KICK_ID}/oauth/token")).form(&[
-                    ("grant_type", "refresh_token"),
-                    ("refresh_token", k.refresh_token.as_str()),
-                    ("client_id", k.client_id.as_str()),
-                    ("client_secret", k.client_secret.as_str()),
-                ]),
+                self.http
+                    .post(format!("{}/oauth/token", self.kick_id))
+                    .form(&[
+                        ("grant_type", "refresh_token"),
+                        ("refresh_token", k.refresh_token.as_str()),
+                        ("client_id", k.client_id.as_str()),
+                        ("client_secret", k.client_secret.as_str()),
+                    ]),
                 "Kick-Token",
             )
             .await
@@ -485,7 +525,7 @@ impl StreamInfo {
             match self
                 .json(
                     self.http
-                        .get(format!("{KICK_API}/v2/categories"))
+                        .get(format!("{}/v2/categories", self.kick_api))
                         .query(&[("name", d.spiel.as_str())])
                         .bearer_auth(&token),
                     "Kick-Kategorie",
@@ -518,7 +558,7 @@ impl StreamInfo {
         let senden = |b: &Value| {
             self.json(
                 self.http
-                    .patch(format!("{KICK_API}/v1/channels"))
+                    .patch(format!("{}/v1/channels", self.kick_api))
                     .bearer_auth(&token)
                     .json(b),
                 "Kick speichern",
@@ -566,7 +606,7 @@ impl StreamInfo {
         let kanal = self
             .json(
                 self.http
-                    .get(format!("{YT_API}/channels"))
+                    .get(format!("{}/channels", self.yt_api))
                     .query(&[("part", "statistics"), ("mine", "true")])
                     .bearer_auth(&token),
                 "YouTube-Kanal",
@@ -575,7 +615,7 @@ impl StreamInfo {
         let aktiv = self
             .json(
                 self.http
-                    .get(format!("{YT_API}/liveBroadcasts"))
+                    .get(format!("{}/liveBroadcasts", self.yt_api))
                     .query(&[
                         ("part", "id"),
                         ("broadcastStatus", "active"),
@@ -594,7 +634,7 @@ impl StreamInfo {
             let v = self
                 .json(
                     self.http
-                        .get(format!("{YT_API}/videos"))
+                        .get(format!("{}/videos", self.yt_api))
                         .query(&[
                             ("part", "liveStreamingDetails"),
                             ("id", ids.join(",").as_str()),
@@ -623,7 +663,7 @@ impl StreamInfo {
         let v = self
             .json(
                 self.http
-                    .get(format!("{KICK_API}/v1/channels"))
+                    .get(format!("{}/v1/channels", self.kick_api))
                     .bearer_auth(&token),
                 "Kick-Kanal",
             )
@@ -728,8 +768,13 @@ impl StreamInfo {
 }
 
 pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
+    let adresse = |k: &str, std: &str| std::env::var(k).unwrap_or_else(|_| std.to_string());
     let s = Arc::new(StreamInfo {
         core: core.clone(),
+        yt_api: adresse("STREAMBOT_YOUTUBE_API", YT_API),
+        google_token: adresse("STREAMBOT_GOOGLE_TOKEN", GOOGLE_TOKEN),
+        kick_api: adresse("STREAMBOT_KICK_API", KICK_API),
+        kick_id: adresse("STREAMBOT_KICK_ID", KICK_ID),
         http: reqwest::Client::builder()
             .timeout(Duration::from_secs(20))
             .build()
@@ -911,7 +956,9 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
                     k.refresh_token.clear();
                     k.ablauf = 0;
                     k.name.clear();
+                    k.rechte.clear();
                 })?;
+                me.konto_geaendert();
                 Ok(me.uebersicht())
             }
         },

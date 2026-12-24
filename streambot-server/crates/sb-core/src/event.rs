@@ -45,6 +45,19 @@ impl Event {
         self
     }
 
+    /// Chatnachricht einer der drei Plattformen (bei YouTube heißt sie wie bei Streamer.bot `Message`)
+    pub fn is_chat(&self) -> bool {
+        matches!(
+            (self.source.as_str(), self.kind.as_str()),
+            ("Twitch" | "Kick", "ChatMessage") | ("YouTube", "Message")
+        )
+    }
+
+    /// Hat der Server die Nachricht selbst geschrieben (YouTube und Kick schicken sie zurück)?
+    pub fn is_echo(&self) -> bool {
+        self.args.get("vomServer") == Some(&Value::Bool(true))
+    }
+
     /// `Quelle.Ereignis`
     pub fn name(&self) -> String {
         format!("{}.{}", self.source, self.kind)

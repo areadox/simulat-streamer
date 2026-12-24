@@ -7,6 +7,8 @@
 
 const ORDNER = 'soundboard-overlay';
 const ALS_BOT = true;   // Chatnachricht über das Bot-Konto (falls verbunden)
+// Chatnachrichten von Twitch, YouTube und Kick
+const CHAT = ['Twitch.ChatMessage', 'YouTube.Message', 'Kick.ChatMessage'];
 // Darstellung, die ans Overlay geht (Position, Animation, Textfarbe)
 const DARSTELLUNG = ['position', 'animation', 'textfarbe'];
 
@@ -38,7 +40,7 @@ function passend(liste) {
     const name = String(args.rewardName || '').toLowerCase();
     return liste.find(e => (e.rewardId && e.rewardId === id) || (!e.rewardId && e.rewardTitle && e.rewardTitle.toLowerCase() === name));
   }
-  if (args.triggerType === 'Twitch.ChatMessage') {
+  if (CHAT.includes(args.triggerType)) {
     const wort = String(args.message || '').trim().split(/\s+/)[0].toLowerCase();
     if (!wort.startsWith('!')) return null;
     return liste.find(e => e.befehl && ('!' + String(e.befehl).replace(/^!/, '').toLowerCase()) === wort);
@@ -50,7 +52,7 @@ function execute() {
   const e = passend(eintraege());
   if (!e) return true;
   // Abklingzeit pro Eintrag (nur für Chatbefehle; Kanalpunkte regelt Twitch selbst)
-  if (args.triggerType === 'Twitch.ChatMessage') {
+  if (CHAT.includes(args.triggerType)) {
     if (!darf(e.recht || 'alle')) return true;
     const jetzt = Date.now();
     const key = 'soundboard.zuletzt.' + e.id;

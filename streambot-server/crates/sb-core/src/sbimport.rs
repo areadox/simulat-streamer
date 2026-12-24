@@ -759,6 +759,8 @@ fn convert_trigger(
         _ => {
             let split = [
                 ("Twitch", "Twitch"),
+                ("YouTube", "YouTube"),
+                ("Kick", "Kick"),
                 ("Obs", "Obs"),
                 ("Kofi", "Kofi"),
                 ("StreamElements", "StreamElements"),
@@ -897,6 +899,7 @@ fn convert_command(v: &Value, notes: &mut Vec<String>) -> Command {
         global_cooldown: n(v, "globalCooldown").max(0) as u64,
         user_cooldown: n(v, "userCooldown").max(0) as u64,
         broadcaster_ignores_cooldown: true,
+        plattformen: Vec::new(),
     }
 }
 

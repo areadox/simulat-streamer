@@ -284,6 +284,15 @@ pub struct Command {
     /// Broadcaster darf Cooldowns ignorieren.
     #[serde(default = "yes")]
     pub broadcaster_ignores_cooldown: bool,
+    /// Nur auf diesen Plattformen (`twitch`, `youtube`, `kick`); leer = überall.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plattformen: Vec<String>,
+}
+
+impl Command {
+    pub fn on_platform(&self, plattform: &str) -> bool {
+        self.plattformen.is_empty() || self.plattformen.iter().any(|p| p == plattform)
+    }
 }
 
 /// Timer. Löst `Timer.Elapsed` mit `timerName` aus.

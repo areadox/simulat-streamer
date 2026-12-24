@@ -2,6 +2,8 @@
 // Gift-Sub, Gift-Bomb, Bits, Raid und Spenden.
 //
 // Trigger: Twitch.Follow, Twitch.Sub, Twitch.ReSub, Twitch.GiftSub, Twitch.GiftBomb, Twitch.Cheer, Twitch.Raid,
+//          Kick.Follow/Subscription/Resubscription/GiftSubscription/MassGiftSubscription,
+//          YouTube.NewSponsor/MemberMileStone/MembershipGift/SuperChat/SuperSticker,
 //          StreamElements.Tip, Streamlabs.Donation, Kofi.Donation/Subscription/Resubscription/ShopOrder
 // Texte kommen von der Einstellseite (globale Variablen alertChat_<art>).
 // Platzhalter: {name} {anzahl} {empfaenger} {stufe}
@@ -15,7 +17,9 @@ const erstes = (...namen) => { for (const n of namen) if (arg(n) !== '') return 
 
 function typ() {
   const quelle = arg('__source').replace('.', '');   // „Twitch.Follow“ und „TwitchFollow“
-  const map = { TwitchFollow: 'follow', TwitchSub: 'sub', TwitchReSub: 'resub', TwitchGiftSub: 'giftsub', TwitchGiftBomb: 'giftbomb', TwitchCheer: 'cheer', TwitchRaid: 'raid' };
+  const map = { TwitchFollow: 'follow', TwitchSub: 'sub', TwitchReSub: 'resub', TwitchGiftSub: 'giftsub', TwitchGiftBomb: 'giftbomb', TwitchCheer: 'cheer', TwitchRaid: 'raid',
+    KickFollow: 'follow', KickSubscription: 'sub', KickResubscription: 'resub', KickGiftSubscription: 'giftsub', KickMassGiftSubscription: 'giftbomb',
+    YouTubeNewSponsor: 'sub', YouTubeMemberMileStone: 'resub', YouTubeMembershipGift: 'giftbomb', YouTubeSuperChat: 'spende', YouTubeSuperSticker: 'spende' };
   if (map[quelle]) return map[quelle];
   if (/^(StreamElements|Streamlabs|Kofi)/.test(quelle) || 'tipAmount' in args || 'donationAmount' in args) return 'spende';
   if ('viewers' in args) return 'raid';
