@@ -955,16 +955,21 @@ fn update_dir(host: &Host) -> std::path::PathBuf {
     host.config.data_dir.join("update")
 }
 
+/// `stand.json` von update.sh bzw. vom Windows-Programm; `Null`, wenn es sie nicht gibt.
+pub(crate) fn update_stand(host: &Host) -> Value {
+    std::fs::read_to_string(update_dir(host).join("stand.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(Value::Null)
+}
+
 async fn update_status(
     Extension(inst): Extension<Arc<Instance>>,
     State(host): State<Arc<Host>>,
 ) -> ApiResult<Json<Value>> {
     require_admin(&inst)?;
     let dir = update_dir(&host);
-    let stand: Value = std::fs::read_to_string(dir.join("stand.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or(Value::Null);
+    let stand = update_stand(&host);
     let log = std::fs::read_to_string(dir.join("log.txt")).unwrap_or_default();
     let zeilen: Vec<&str> = log.lines().collect();
     // für die Schritt-Anzeige: Überschriften des Skripts und wie viele Pakete schon übersetzt sind

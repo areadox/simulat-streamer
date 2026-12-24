@@ -431,16 +431,38 @@ pub async fn list_bundled(
 ) -> Json<Value> {
     let en = crate::http::will_englisch(&kopf);
     let files_root = inst.core.config.files_dir.clone();
+    // Overlays, die sich mit dem nächsten Server-Update ändern; updaten kann nur der Admin
+    let stand = if inst.user.read().admin {
+        crate::http::update_stand(&host)
+    } else {
+        Value::Null
+    };
     let list: Vec<Value> = bundled(&host)
         .into_iter()
         .map(|(name, dir)| {
             let (title, description) = readme_info(&dir, en);
+            let ziel = files_root.join(&name);
+            let installed = ziel.is_dir();
+            let im_server_update = stand["overlays"]
+                .as_array()
+                .is_some_and(|l| l.iter().any(|o| *o == name.as_str()));
+            // „overlay“: Aktualisieren genügt, „server“: neue Version kommt mit dem Server-Update
+            let update = if !installed {
+                None
+            } else if veraltet(&dir, &ziel) {
+                Some("overlay")
+            } else if im_server_update {
+                Some("server")
+            } else {
+                None
+            };
             json!({
                 "name": name,
                 "title": title,
                 "description": description,
                 "pages": html_files(&dir),
-                "installed": files_root.join(&name).is_dir(),
+                "installed": installed,
+                "update": update,
             })
         })
         .collect();
@@ -470,6 +492,27 @@ pub fn refresh_installed(host: &Host) {
             }
         }
     }
+}
+
+/// Würde „Aktualisieren“ etwas ändern? Vergleicht dieselben Dateien, die `copy_dir` ersetzt.
+fn veraltet(von: &FsPath, nach: &FsPath) -> bool {
+    let Ok(rd) = std::fs::read_dir(von) else {
+        return false;
+    };
+    rd.flatten().any(|e| {
+        let name = e.file_name();
+        let n = name.to_string_lossy();
+        let (src, dst) = (e.path(), nach.join(&name));
+        if src.is_dir() {
+            !n.starts_with('.') && veraltet(&src, &dst)
+        } else {
+            ist_programmdatei(&n) && std::fs::read(&src).ok() != std::fs::read(&dst).ok()
+        }
+    })
+}
+
+fn ist_programmdatei(name: &str) -> bool {
+    [".html", ".js", ".css"].iter().any(|e| name.ends_with(e))
 }
 
 fn copy_dir(from: &FsPath, to: &FsPath, overwrite: bool, count: &mut usize) -> std::io::Result<()> {
@@ -502,7 +545,7 @@ fn overwrite_ok(dst: &FsPath, overwrite: bool, name: &str) -> bool {
     if !dst.exists() {
         return true;
     }
-    overwrite && [".html", ".js", ".css"].iter().any(|e| name.ends_with(e))
+    overwrite && ist_programmdatei(name)
 }
 
 pub async fn install_bundled(

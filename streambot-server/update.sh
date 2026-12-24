@@ -100,6 +100,10 @@ stand_schreiben() {
     hash="${zeile%% *}"; text="${zeile#* }"
     neu="$neu${neu:+,}{\"hash\":\"$(j "$hash")\",\"text\":\"$(j "$text")\"}"
   done < <(git log --format='%h %s' 'HEAD..@{u}' 2>/dev/null | head -50)
+  # Overlays, deren Programmdateien sich dabei ändern (roter Punkt im Tab Overlays)
+  local overlays
+  overlays="$(git diff --name-only 'HEAD...@{u}' 2>/dev/null \
+    | sed -nE 's#^([a-z0-9-]+-overlay)/.*\.(html|js|css)$#"\1"#p' | sort -u | paste -sd, - || true)"
   # letztes Update aus der Weboberfläche steht in einer eigenen Datei
   if [ "$zustand" != "-" ]; then
     printf '{"zustand":"%s","meldung":"%s","vorher":"%s","nachher":"%s","zeit":"%s","dauer":%s}' \
@@ -108,9 +112,9 @@ stand_schreiben() {
   local update="null"
   [ -s "$UPD/letztes.json" ] && update="$(cat "$UPD/letztes.json")"
   local tmp="$UPD/stand.json.tmp"
-  printf '{"dienst":%s,"aktuell":"%s","aktuellText":"%s","aktuellZeit":"%s","geprueft":"%s","neu":[%s],"update":%s}\n' \
+  printf '{"dienst":%s,"aktuell":"%s","aktuellText":"%s","aktuellZeit":"%s","geprueft":"%s","neu":[%s],"overlays":[%s],"update":%s}\n' \
     "$DIENST_VERSION" "$(git rev-parse --short HEAD)" "$(j "$(git log -1 --format=%s)")" "$(git log -1 --format=%cI)" \
-    "$(jetzt)" "$neu" "$update" > "$tmp"
+    "$(jetzt)" "$neu" "$overlays" "$update" > "$tmp"
   mv "$tmp" "$UPD/stand.json"
 }
 
