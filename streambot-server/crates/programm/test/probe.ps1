@@ -104,11 +104,11 @@ try {
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string k, string t);
 [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
 '@
-  $f = [W.U]::FindWindowW('SimulatStreamer', $null)
+  $f = [W.U]::FindWindowW('SimulatStreamer', [NullString]::Value)
   Pruefe 'Fenster für das Symbol da' ($f -ne [IntPtr]::Zero)
   [W.U]::PostMessageW($f, 0x8001, [IntPtr]::Zero, [IntPtr]0x0205) | Out-Null
   Start-Sleep 2
-  Pruefe 'Menü ist offen' ([W.U]::FindWindowW('#32768', $null) -ne [IntPtr]::Zero)
+  Pruefe 'Menü ist offen' ([W.U]::FindWindowW('#32768', [NullString]::Value) -ne [IntPtr]::Zero)
   Bild menue
   Pruefe 'läuft bei offenem Menü weiter' ((Api me).openMode)
 
