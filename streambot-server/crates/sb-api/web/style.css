@@ -274,6 +274,8 @@ dialog.rl-einst { width: min(1120px, 96vw); }
 .vip-form .so-tabelle.zl-rahmen { max-height: 48vh; }
 .vip-form .zl-tabelle label { display: block; }
 .zl-tabelle .hinweis { margin: 0; }
+.mk-tabelle textarea { width: 100%; min-width: 200px; min-height: 0; box-sizing: border-box; resize: vertical; }
+.mk-tabelle th:nth-child(3) { width: 65%; }
 .zl-wert { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vip-sound-form { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 10px 0; }
 .vip-sound-form label { display: flex; flex-direction: column; gap: 4px; }
