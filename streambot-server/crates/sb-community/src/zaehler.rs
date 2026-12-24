@@ -12,7 +12,7 @@ use sb_core::util::value_to_text;
 use sb_core::{CoreRef, Event};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -25,6 +25,10 @@ const QUELLEN: [(&str, Duration); 3] = [
 ];
 /// So lange gelten alte Zahlen weiter, wenn eine Plattform nicht antwortet
 const VERALTET: Duration = Duration::from_secs(300);
+/// Ist der letzte Kontostand beim Streamstart älter (in Sekunden), zählt erst der nächste
+const ISK_VERALTET: i64 = 300;
+/// ISK pro Stunde erst nach dieser Zeit (in Sekunden), vorher schwankt der Wert zu stark
+const ISK_STUNDE_AB: i64 = 300;
 
 /// Was seit Streamstart passiert ist
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -42,6 +46,12 @@ pub struct Sitzung {
     pub nachrichten: i64,
     pub chatter: BTreeSet<String>,
     pub spitze: i64,
+    /// EVE Online: letzter Kontostand je Charakter; `None` = der nächste Wert ist der Anfang
+    pub isk_stand: BTreeMap<i64, Option<(f64, DateTime<Utc>)>>,
+    /// Summe aller Zugänge
+    pub isk_verdient: f64,
+    /// Zugänge minus Ausgaben
+    pub isk_gewinn: f64,
 }
 
 impl Sitzung {
@@ -103,11 +113,34 @@ impl Sitzung {
         {
             return false;
         }
+        let jetzt = Utc::now();
+        let mut isk_stand = std::mem::take(&mut self.isk_stand);
+        for s in isk_stand.values_mut() {
+            *s = s.filter(|(_, t)| (jetzt - *t).num_seconds() <= ISK_VERALTET);
+        }
         *self = Sitzung {
             start: Some(start),
+            isk_stand,
             ..Default::default()
         };
         true
+    }
+
+    /// Neuer Kontostand eines EVE-Charakters. ESI liefert nur alle zwei Minuten einen, mehrere
+    /// Buchungen dazwischen sind also schon verrechnet.
+    fn isk(&mut self, id: i64, stand: f64, zeit: DateTime<Utc>) {
+        if let Some(Some((alt, _))) = self.isk_stand.insert(id, Some((stand, zeit))) {
+            let diff = stand - alt;
+            self.isk_gewinn += diff;
+            self.isk_verdient += diff.max(0.0);
+        }
+    }
+
+    fn isk_stunde(&self, jetzt: DateTime<Utc>) -> Value {
+        match self.start.map(|s| (jetzt - s).num_seconds()) {
+            Some(s) if s >= ISK_STUNDE_AB => json!(self.isk_verdient * 3600.0 / s as f64),
+            _ => Value::Null,
+        }
     }
 }
 
@@ -312,6 +345,14 @@ impl Zustand {
         ];
         let s = &self.sitzung;
         let live = [t, y, k].iter().any(|q| q["live"] == json!(true));
+        // ohne angemeldeten EVE-Charakter keine Zahl, dann blendet das Overlay den Zähler aus
+        let isk = |v: Value| {
+            if s.isk_stand.is_empty() {
+                Value::Null
+            } else {
+                v
+            }
+        };
         let mut w = Map::new();
         for (name, wert) in [
             ("zuschauer", self.zuschauer()),
@@ -334,6 +375,16 @@ impl Zustand {
             ("raids", json!(s.raids)),
             ("nachrichten", json!(s.nachrichten)),
             ("chatter", json!(s.chatter.len())),
+            ("isk", isk(json!(s.isk_verdient))),
+            ("iskGewinn", isk(json!(s.isk_gewinn))),
+            (
+                "iskStunde",
+                if live {
+                    isk(s.isk_stunde(Utc::now()))
+                } else {
+                    Value::Null
+                },
+            ),
             (
                 "laufzeit",
                 match s.start.filter(|_| live) {
@@ -399,10 +450,32 @@ pub fn start(core: &CoreRef) -> Arc<Zaehler> {
                 let mut z = m.z.lock();
                 z.sitzung = Sitzung {
                     start: z.sitzung.start,
+                    isk_stand: std::mem::take(&mut z.sitzung.isk_stand),
                     ..Default::default()
                 };
                 z.offen = true;
                 m.speichern(&mut z);
+                Ok(json!({}))
+            }
+        },
+    );
+    let m = me.clone();
+    core.register_op(
+        "zaehler.isk",
+        "Neuer Kontostand eines EVE-Charakters für die ISK-Zähler. {id, stand} oder {id, weg: true}",
+        move |_, v| {
+            let m = m.clone();
+            async move {
+                let id = v["id"]
+                    .as_i64()
+                    .ok_or_else(|| anyhow!("Charakter fehlt"))?;
+                let mut z = m.z.lock();
+                if v["weg"] == json!(true) {
+                    z.sitzung.isk_stand.remove(&id);
+                } else if let Some(stand) = v["stand"].as_f64() {
+                    z.sitzung.isk(id, stand, Utc::now());
+                }
+                z.offen = true;
                 Ok(json!({}))
             }
         },
@@ -453,6 +526,32 @@ mod tests {
         assert_eq!(s.follower, 4);
         assert!(s.stream_start(t("2026-12-24T18:00:00Z")));
         assert_eq!(s.follower, 0);
+    }
+
+    #[test]
+    fn isk_seit_streamstart() {
+        let mut s = Sitzung::default();
+        let jetzt = Utc::now();
+        s.isk(1, 1000.0, jetzt); // erster Stand zählt nicht
+        assert_eq!((s.isk_verdient, s.isk_gewinn), (0.0, 0.0));
+        s.isk(1, 1500.0, jetzt);
+        s.isk(1, 1200.0, jetzt); // Ausgabe
+        s.isk(2, 9000.0, jetzt); // zweiter Charakter kommt dazu
+        s.isk(2, 9100.0, jetzt);
+        assert_eq!((s.isk_verdient, s.isk_gewinn), (600.0, 300.0));
+
+        // neuer Stream: frische Stände gelten weiter, alte nicht
+        s.isk_stand
+            .insert(2, Some((9100.0, jetzt - chrono::Duration::hours(3))));
+        s.stream_start(jetzt - chrono::Duration::hours(2));
+        s.isk(1, 1300.0, jetzt);
+        s.isk(2, 9_000_000.0, jetzt);
+        assert_eq!((s.isk_verdient, s.isk_gewinn), (100.0, 100.0));
+        assert_eq!(s.isk_stunde(jetzt), json!(50.0));
+
+        // übersteht das Speichern
+        let t = serde_json::to_string(&s).unwrap();
+        assert_eq!(serde_json::from_str::<Sitzung>(&t).unwrap(), s);
     }
 
     #[test]

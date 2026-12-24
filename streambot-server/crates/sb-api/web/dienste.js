@@ -17,7 +17,7 @@ const DN_VORLAGEN = {
 const DN_WEB = {
   twitch: 'https://dashboard.twitch.tv', youtube: 'https://studio.youtube.com', kick: 'https://kick.com',
   streamelements: 'https://streamelements.com/dashboard', streamlabs: 'https://streamlabs.com/dashboard', kofi: 'https://ko-fi.com',
-  freesound: 'https://freesound.org', klipy: 'https://klipy.com',
+  freesound: 'https://freesound.org', klipy: 'https://klipy.com', eve: 'https://developers.eveonline.com',
 };
 const dnSeite = id => `dienste/${id}.html`;
 const dnIstDienst = pfad => pfad.startsWith('dienste/');
@@ -44,6 +44,62 @@ function dnKarte(k) {
 }
 
 let dnAktionen = {};
+
+// EVE Online: eigene App eintragen und Charaktere für die ISK-Zähler anmelden
+async function dnEve() {
+  let d = await op('eve.konten');
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  document.body.appendChild(dlg);
+  const fertig = new Promise(ok => dlg.addEventListener('close', () => { dlg.remove(); ok(); }));
+  const q = s => dlg.querySelector(s);
+  let offen = false;   // Anmeldung läuft, Adresse wird erwartet
+  const zeichnen = () => {
+    dlg.innerHTML = `<h2>EVE Online</h2>
+      <p class="hinweis">Für die Zähler <i>ISK verdient</i>, <i>ISK Gewinn</i> und <i>ISK pro Stunde</i>. Der Server darf damit nur den Kontostand lesen und zeigt ihn nirgends an, nur die Veränderung seit Streamstart.</p>
+      ${d.konten.map(k => `<p class="zeile"><span><b>${esc(k.name)}</b>${k.fehler ? ` <span class="dn-warn">${esc(k.fehler)}</span>` : ''}</span><button class="klein gefahr" data-weg="${k.id}">Entfernen</button></p>`).join('')}
+      ${d.clientId ? `<div class="knoepfe"><button class="primaer" data-an>${d.konten.length ? 'Weiteren Charakter anmelden' : 'Mit EVE Online anmelden'}</button></div>` : ''}
+      ${offen ? `<p>Nach der Anmeldung landet der Browser auf einer Seite, die nicht lädt („localhost“). Das ist richtig so: <b>die ganze Adresse oben aus der Adresszeile kopieren</b> und hier einfügen.</p>
+        <div class="formular"><label>Adresse nach der Anmeldung <input data-url autocomplete="off" placeholder="${esc(d.weiterleitung)}?code=…"></label></div>
+        <div class="knoepfe"><button class="primaer" data-fertig>Anmeldung abschließen</button></div>` : ''}
+      <details ${d.clientId ? '' : 'open'}><summary>Zugang einrichten (einmalig)</summary>
+        <ol>
+          <li>Auf <a href="https://developers.eveonline.com" target="_blank" rel="noopener">developers.eveonline.com</a> mit deinem EVE-Konto anmelden und eine neue App (Application) anlegen. Name und Beschreibung sind frei wählbar.</li>
+          <li>Als Berechtigung (Scope) nur diese auswählen: <code>${esc(d.recht)}</code> <button class="klein" data-kopie="${esc(d.recht)}">kopieren</button></li>
+          <li>Als Callback URL eintragen: <code>${esc(d.weiterleitung)}</code> <button class="klein" data-kopie="${esc(d.weiterleitung)}">kopieren</button></li>
+          <li>Die Client-ID der App hier eintragen. Den Secret Key braucht der Server nicht.</li>
+        </ol>
+        <div class="formular"><label>Client-ID <input data-id value="${esc(d.clientId)}" autocomplete="off"></label></div>
+        <div class="knoepfe"><button data-speichern>Speichern</button></div>
+        <p class="hinweis">Streamen mehrere von euch, reicht eine App. Jeder trägt dieselbe Client-ID in seinem Konto ein und meldet seinen eigenen Charakter an.</p>
+      </details>
+      <div class="knoepfe" style="margin-top:12px"><button data-zu>Schließen</button></div>`;
+    q('[data-zu]').onclick = () => dlg.close();
+    dlg.querySelectorAll('[data-kopie]').forEach(b => b.onclick = versuch(async () => { await kopieren(b.dataset.kopie); toast('Kopiert'); }));
+    dlg.querySelectorAll('[data-weg]').forEach(b => b.onclick = versuch(async () => {
+      if (!confirm('Diesen Charakter entfernen?')) return;
+      d = await op('eve.abmelden', { id: Number(b.dataset.weg) }); zeichnen();
+    }));
+    q('[data-speichern]').onclick = versuch(async () => {
+      const id = q('[data-id]').value.trim();
+      if (!id) throw new Error('Bitte die Client-ID eintragen');
+      d = await op('eve.clientId', { clientId: id }); offen = false; zeichnen(); toast('Gespeichert');
+    });
+    if (q('[data-an]')) q('[data-an]').onclick = versuch(async () => {
+      const r = await op('eve.anmelden');
+      window.open(r.url, '_blank', 'noopener');
+      offen = true; zeichnen(); q('[data-url]').focus();
+    });
+    if (q('[data-fertig]')) q('[data-fertig]').onclick = versuch(async () => {
+      const r = await op('eve.anmeldungAbschliessen', { url: q('[data-url]').value.trim() });
+      offen = false; d = await op('eve.konten'); zeichnen();
+      toast(`${r.name} ist angemeldet`);
+    });
+  };
+  zeichnen();
+  dlg.showModal();
+  await fertig;
+}
 async function ladeDienste() {
   if (!ich) await ladeIch();
   await ladeStatus();
@@ -150,6 +206,15 @@ async function ladeDienste() {
     }, { einst, an: an => an && !x.hasToken ? einst() : op('donations.configure', { [id]: { enabled: an } }) });
   });
 
+  // Spiele
+  const ev = m.eve || { konten: [] }, evFehler = ev.konten.find(k => k.fehler);
+  const spiele = [karte('eve', {
+    name: 'EVE Online', web: DN_WEB.eve, knopf: ev.konten.length ? 'Einstellen' : 'Einrichten',
+    zustand: !ev.konten.length ? 'aus' : evFehler ? 'fehler' : 'an',
+    stand: !ev.konten.length ? 'nicht eingerichtet' : evFehler ? `${evFehler.name}: ${evFehler.fehler}` : 'angemeldet: ' + ev.konten.map(k => k.name).join(', '),
+    inhalt: '<p class="hinweis">Für die ISK-Zähler. Bilder und Charakter-Anzeige gehen ohne Anmeldung.</p>',
+  }, { einst: dnEve })];
+
   // Suche nach Sounds und GIFs
   const z = m.medien || {};
   const medien = [['freesound', 'Freesound', 'freien Sounds'], ['klipy', 'KLIPY', 'GIFs']].map(([id, name, was]) => karte(id, {
@@ -181,7 +246,7 @@ async function ladeDienste() {
     + `<div class="dn-fremdkopf"><h2 class="dn-titel">Weitere Dienste</h2><button class="primaer" id="dn-neu">+ Dienst hinzufügen</button></div>
       <p class="hinweis">Dienste mit eigenem Overlay, z. B. Tangia oder Sound Alerts. Hier blendest du sie ein und aus. Preise, Sounds und Ähnliches stellst du auf ihrer Webseite ein.</p>`
     + (fremd.length ? `<div class="dn-raster">${fremd.join('')}</div>` : '<p class="dn-leer">Noch kein weiterer Dienst eingetragen.</p>')
-    + gruppe('Sounds und GIFs', medien);
+    + gruppe('Spiele', spiele) + gruppe('Sounds und GIFs', medien);
   dnAktionen = akt;
   const box = $('#dn-inhalt');
   if (box.dataset.stand === html) return;   // nichts Neues: Fokus und Mausziel behalten

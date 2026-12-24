@@ -339,7 +339,7 @@ const Wiki = (() => {
       ${tipp('Test-Ereignisse zählen mit. Danach in den Einstellungen auf <b>Zähler seit Streamstart auf 0</b> klicken.')}` },
 
     { id: 'eve', gruppe: 'Overlays & Sounds', titel: 'EVE Online', text: `
-      <p>Porträts, Logos, Schiffe und Gegenstände aus EVE Online für deine Overlays. Ein Schlüssel oder eine Anmeldung ist nicht nötig.</p>
+      <p>Porträts, Logos, Schiffe und Gegenstände aus EVE Online für deine Overlays. Eine Anmeldung brauchen nur die ISK-Zähler.</p>
       <h3>Bilder übernehmen</h3>
       <ul>
         <li><b>Soundboard</b>: im Eintrag auf <b>🚀 EVE-Bilder suchen</b>.</li>
@@ -347,6 +347,12 @@ const Wiki = (() => {
         <li><b>Alerts</b>: im Baukasten bei einer Bild-Ebene auf <b>EVE-Bilder suchen</b>.</li>
       </ul>
       <p>Spieler, Corporations und Allianzen brauchen den genauen, vollständigen Namen. Bei Schiffen und Gegenständen reicht ein Teil des englischen Namens. Die Namensliste dafür lädt der Server bei der ersten Suche einmalig herunter.</p>
+      <h3>ISK seit Streamstart</h3>
+      <ol>
+        <li>Tab <i>Dienste</i> → bei <i>EVE Online</i> auf <b>Einrichten</b> und den Schritten im Fenster folgen (eine App bei CCP anlegen, dann anmelden).</li>
+        <li>Tab <i>Overlays</i> → bei <i>Zähler</i> unter <b>Einstellungen</b> die ISK-Zähler anhaken. Nur ISK als eigene Browserquelle: ${c('&nur=isk')} an die Adresse anhängen.</li>
+      </ol>
+      <p><b>ISK verdient</b> zählt alle Einnahmen, <b>ISK Gewinn</b> zieht Ausgaben ab. EVE Online liefert den Kontostand nur alle zwei Minuten neu, Kopfgelder kommen dazu gesammelt an. Auch Überweisungen von anderen Spielern oder eigenen Charakteren zählen als Einnahme. Beute und Erz zählen erst, wenn du sie verkaufst.</p>
       <h3>Charakter-Anzeige</h3>
       <p>Im Tab <i>Overlays</i> bei <i>EVE-Charakter</i> auf <b>Installieren</b>, dann unter <b>Einstellungen</b> einen oder mehrere Charaktere eintragen. Corporation, Allianz und Sicherheitsstatus bleiben von selbst aktuell. Das Schiff wählst du von Hand.</p>
       ${tipp('EVE Online und alle Bilder daraus gehören CCP hf. CCP erlaubt die Nutzung nicht-kommerziell, freiwillige Spenden sind in Ordnung.')}` },

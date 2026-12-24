@@ -2036,7 +2036,7 @@ async function zaehlerEinstellungen() {
     const n = jetzt[id];
     if (typeof n !== 'number') return '–';
     if (id === 'laufzeit') return `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')} h`;
-    return n.toLocaleString('de-DE', id === 'spenden' ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
+    return n.toLocaleString('de-DE', id === 'spenden' ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
   };
   const zeichnen = () => {
     q('#zl-liste').innerHTML = liste.map((z, i) => {
@@ -2207,6 +2207,7 @@ async function eveEinstellungen() {
   dlg.className = 'dialog so-einst';
   dlg.innerHTML = `<h2>EVE-Charakter</h2>
     <p class="hinweis">Zeigt deinen Charakter mit Porträt, Corporation und Allianz. Mehrere gehen auch, z. B. alle, die gerade mitfliegen. Das Schiff wählst du selbst, es wechselt nicht automatisch mit dem Spiel.</p>
+    <p class="hinweis">Verdiente ISK seit Streamstart zeigt das Overlay <i>Zähler</i>. Dafür meldest du dich im Tab <i>Dienste</i> bei <i>EVE Online</i> an.</p>
     <form id="ev-form" class="vip-form">
       <div class="so-tabelle vip-voll"><table class="tabelle"><thead><tr><th>Charakter</th><th>Schiff</th><th>Eigene Zeile (optional)</th><th></th></tr></thead><tbody id="ev-liste"></tbody></table></div>
       <div class="vip-voll"><button type="button" id="ev-neu">+ Charakter</button></div>

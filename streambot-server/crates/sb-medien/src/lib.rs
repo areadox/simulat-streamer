@@ -5,6 +5,7 @@
 //! aus dem Heimnetz heraus). Bilder aus EVE Online stehen in [`eve`].
 
 mod eve;
+mod eve_konto;
 
 use anyhow::{Result, anyhow, bail};
 use parking_lot::Mutex;
@@ -279,6 +280,7 @@ pub fn start(core: &CoreRef) -> Arc<Medien> {
     });
     m.publish_status();
     eve::start(core);
+    eve_konto::start(core);
 
     let me = m.clone();
     core.register_op(

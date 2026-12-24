@@ -612,3 +612,4 @@ textarea.meld-text { font-family: inherit; font-size: 14px; min-height: 0; }
 .schalter input:disabled + i { opacity: .5; }
 #si-konten-inhalt label, #si-konten-inhalt input { min-width: 0; max-width: 100%; }
 #si-konten-inhalt { overflow-wrap: anywhere; }
+.so-einst a:not(.knopf) { color: var(--accent); }
