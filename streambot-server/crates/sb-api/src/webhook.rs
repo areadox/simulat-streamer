@@ -89,8 +89,12 @@ async fn kofi(
 }
 
 /// Im Browser geöffnet: zeigt, ob die Adresse von außen erreichbar ist und stimmt.
-async fn kofi_pruefen(State(host): State<Arc<Host>>, Path(key): Path<String>) -> impl IntoResponse {
-    match find(&host, "donations", "/kofi/hookKey", &key) {
+async fn kofi_pruefen(
+    State(host): State<Arc<Host>>,
+    Path(key): Path<String>,
+    kopf: HeaderMap,
+) -> impl IntoResponse {
+    let (status, text) = match find(&host, "donations", "/kofi/hookKey", &key) {
         Some(_) => (
             StatusCode::OK,
             "Simulat-Streamer: Diese Ko-fi-Adresse stimmt und ist erreichbar.",
@@ -99,7 +103,13 @@ async fn kofi_pruefen(State(host): State<Arc<Host>>, Path(key): Path<String>) ->
             StatusCode::NOT_FOUND,
             "Simulat-Streamer ist erreichbar, aber diese Ko-fi-Adresse gibt es nicht. Bitte neu kopieren.",
         ),
-    }
+    };
+    let text = if crate::http::will_englisch(&kopf) {
+        sb_sprache::uebersetzen(text)
+    } else {
+        text.to_string()
+    };
+    (status, text)
 }
 
 pub fn router(host: Arc<Host>) -> Router {

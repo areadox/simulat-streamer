@@ -1850,7 +1850,8 @@ Ko-fi meldet Spenden per <b>Webhook</b>: Ko-fi ruft eine Adresse bei dir auf. Da
 Auf Ko-fi: <i>Settings → More → API</i> → <i>Advanced</i> öffnen und den <b>Verification Token</b> kopieren. => On Ko-fi: <i>Settings → More → API</i> → open <i>Advanced</i> and copy the <b>Verification Token</b>.
 Bei Ko-fi auf <i>Einrichten</i>, Token einfügen, speichern. Dort steht auch der geheime Pfad, z. B. {}. => At Ko-fi, click <i>Set up</i>, paste the token, save. The secret path is shown there too, e.g. {}.
 Im Tab <i>Dienste</i> die <b>Adresse für Kick und Ko-fi</b> einschalten, siehe {}. Ein Cloudflare-Tunnel oder eine Portfreigabe auf Port 8092 geht auch. => Switch on the <b>Address for Kick and Ko-fi</b> in the <i>Services</i> tab, see {}. A Cloudflare tunnel or port forwarding to port 8092 works too.
-Bei Ko-fi wieder auf <i>Einstellen</i>: Dort steht jetzt die ganze Adresse. In Ko-fi bei <i>Webhook URL</i> eintragen und <i>Send Single Donation Test</i> klicken. Im Live-Log erscheint {}. => Click <i>Set up</i> at Ko-fi again: the full address is now shown there. In Ko-fi, enter it at <i>Webhook URL</i> and click <i>Send Single Donation Test</i>. {} appears in the live log.
+Bei Ko-fi wieder auf <i>Einstellen</i>: Dort steht jetzt die ganze Adresse. In Ko-fi bei <i>Webhook URL</i> eintragen und speichern, dann <i>Send single tip test</i> klicken. Im Live-Log erscheint {}. => Click <i>Set up</i> at Ko-fi again: the full address is now shown there. In Ko-fi, enter it at <i>Webhook URL</i> and save, then click <i>Send single tip test</i>. {} appears in the live log.
+Kommt nichts an? Öffne die ganze Adresse im Browser am Handy ohne WLAN: Dort steht, ob sie stimmt. Auf der Karte <b>Ko-fi</b> im Tab <i>Dienste</i> steht, was zuletzt ankam und warum etwas abgelehnt wurde. => Nothing arrives? Open the full address in the browser on your phone without Wi-Fi: it tells you whether it is correct. The <b>Ko-fi</b> card in the <i>Services</i> tab shows what arrived last and why something was rejected.
 Trigger und Argumente => Triggers and arguments
 Zusätzlich haben <b>alle</b> Spenden dieselben Argumente: {}, {}, {}, {} (z. B. „5,00 €“), {} und {}. So reicht eine Action für alle Dienste: => In addition, <b>all</b> donations have the same arguments: {}, {}, {}, {} (e.g. “€5.00”), {} and {}. One action is therefore enough for all services:
 Private Ko-fi-Nachrichten (nicht öffentlich) werden nicht weitergegeben. Zum Testen: <i>Übersicht → Test-Ereignis</i>, unten bei „Spenden“. => Private Ko-fi messages (not public) are not passed on. For testing: <i>Overview → Test event</i>, at the bottom under “Donation”.
@@ -1953,7 +1954,7 @@ Siehe {}: Sound-Overlay als Browserquelle aktiv und „Audio über OBS steuern�
 Punkte werden nicht mehr. => Points are not increasing.
 Standardmäßig gibt es Punkte nur während des Streams. Unter <i>Community → Punkte → Einstellungen</i> lässt sich das ändern. => By default, points are only given during the stream. This can be changed under <i>Community → Points → Settings</i>.
 Spenden kommen nicht an. => Donations do not arrive.
-Im Tab <i>Dienste</i> bei „Spenden“ steht, ob StreamElements und Streamlabs verbunden sind, sonst den Token neu kopieren. Bei Ko-fi: Ist Port 8092 von außen erreichbar und stimmt der Pfad? Ko-fi zeigt beim Test einen Fehler, wenn die Adresse nicht antwortet. Siehe {}. => The <i>Services</i> tab shows under “Donations” whether StreamElements and Streamlabs are connected; if not, copy the token again. For Ko-fi: can port 8092 be reached from outside and is the path correct? Ko-fi shows an error in the test if the address does not respond. See {}.
+Im Tab <i>Dienste</i> bei „Spenden“ steht, ob StreamElements und Streamlabs verbunden sind, sonst den Token neu kopieren. Bei Ko-fi steht dort, was zuletzt ankam oder abgelehnt wurde. Kam nichts an, öffne die Webhook-Adresse im Browser: Sie sagt, ob sie stimmt. Siehe {}. => The <i>Services</i> tab shows under “Donations” whether StreamElements and Streamlabs are connected; if not, copy the token again. For Ko-fi it shows what arrived or was rejected last. If nothing arrived, open the webhook address in the browser: it tells you whether it is correct. See {}.
 Skriptfehler. => Script errors.
 Die Meldung steht im <i>Live-Log</i> mit Zeilennummer. Häufig: Tippfehler im Namen eines CPH-Befehls (Groß-/Kleinschreibung zählt). => The message is in the <i>Live log</i> with a line number. Common cause: a typo in the name of a CPH command (upper and lower case matter).
 Nachschlagen => Reference
@@ -2249,7 +2250,9 @@ Live-Meldung ist aus => Live announcement is off
 !: 'bereit', => : 'ready',
 !!bot.enabled ? 'ausgeschaltet' => !bot.enabled ? 'switched off'
 !stand: !x.enabled ? 'ausgeschaltet' => stand: !x.enabled ? 'switched off'
-!=== 'kofi' ? 'bereit' : x.connected ? 'verbunden' : x.info || 'getrennt' => === 'kofi' ? 'ready' : x.connected ? 'connected' : x.info || 'disconnected'
+!=== 'kofi' ? kofiStand : x.connected ? 'verbunden' : x.info || 'getrennt' => === 'kofi' ? kofiStand : x.connected ? 'connected' : x.info || 'disconnected'
+!Uhr ${kz.ok ? 'angekommen' : 'abgelehnt'}: => ${kz.ok ? 'received' : 'rejected'}:
+bereit, seit dem Serverstart kam noch nichts an => ready, nothing has arrived since the server started
 !stand: 'ausgeschaltet' => stand: 'switched off'
 !netz.adresse || 'verbunden' => netz.adresse || 'connected'
 !visible: 'sichtbar', enabled: 'eingeschaltet' => visible: 'visible', enabled: 'switched on'
