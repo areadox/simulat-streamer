@@ -1,6 +1,6 @@
 //! Suche nach freien Sounds (Freesound, nur CC0) und GIFs (KLIPY) für das Soundboard.
 //!
-//! Die API-Schlüssel trägt jeder Streamer in der Übersicht unter „Zugänge“ ein. Heruntergeladen
+//! Die API-Schlüssel trägt jeder Streamer im Tab „Dienste“ ein. Heruntergeladen
 //! werden nur Adressen, die eine Suche vorher geliefert hat (kein Abruf beliebiger Adressen
 //! aus dem Heimnetz heraus).
 
@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::sync::Arc;
+use std::time::Duration;
 
 const SETTINGS_KEY: &str = "medien.zugaenge";
 const MAX_DOWNLOAD: usize = 25 * 1024 * 1024;
@@ -60,6 +61,23 @@ fn klipy_url<'a>(item: &'a Value, groessen: &[&str], formate: &[&str]) -> Option
     None
 }
 
+/// Regeln wie im Browser: `frame-ancestors` hat Vorrang vor `X-Frame-Options`.
+/// Unser Rahmen liegt auf einer http-Adresse im Heimnetz, erlaubt ist er also nur bei `*` oder `http:`.
+fn rahmen_erlaubt(xfo: &[String], csp: &[String]) -> bool {
+    let regeln: Vec<&str> = csp
+        .iter()
+        .flat_map(|c| c.split([';', ',']))
+        .filter_map(|d| d.trim().strip_prefix("frame-ancestors"))
+        .collect();
+    if !regeln.is_empty() {
+        return regeln
+            .iter()
+            .all(|r| r.split_whitespace().any(|q| q == "*" || q == "http:"));
+    }
+    !xfo.iter()
+        .any(|x| x.contains("deny") || x.contains("sameorigin"))
+}
+
 impl Medien {
     pub fn zugaenge(&self) -> Zugaenge {
         self.core.store.setting(SETTINGS_KEY).unwrap_or_default()
@@ -104,6 +122,39 @@ impl Medien {
             bail!("{status}: {msg}");
         }
         Ok(serde_json::from_str(&text)?)
+    }
+
+    /// Darf die Seite in einem fremden Rahmen laufen? Liest nur die Antwort-Kopfzeilen.
+    /// Nur https, damit niemand darüber Geräte im Heimnetz abklopft.
+    pub async fn einbettbar(&self, url: &str) -> Result<Value> {
+        if !url.starts_with("https://") {
+            return Ok(json!({ "einbettbar": null }));
+        }
+        let anfrage = self.core.http.get(url).timeout(Duration::from_secs(10));
+        let r = match anfrage.send().await {
+            Ok(r) => r,
+            Err(_) => {
+                return Ok(json!({ "einbettbar": null,
+                    "hinweis": "Der Link ist vom Server aus nicht erreichbar, bitte noch einmal prüfen." }));
+            }
+        };
+        let kopf = |k: &str| {
+            r.headers()
+                .get_all(k)
+                .iter()
+                .filter_map(|v| v.to_str().ok())
+                .map(str::to_lowercase)
+                .collect::<Vec<_>>()
+        };
+        let ja = rahmen_erlaubt(&kopf("x-frame-options"), &kopf("content-security-policy"));
+        let mut v = json!({ "einbettbar": ja });
+        if !r.status().is_success() {
+            v["hinweis"] = json!(format!(
+                "Der Dienst antwortet auf den Link mit „{}“, bitte noch einmal prüfen.",
+                r.status()
+            ));
+        }
+        Ok(v)
     }
 
     /// Freesound-Suche, nur Sounds mit CC0-Lizenz (frei ohne Namensnennung).
@@ -305,12 +356,34 @@ pub fn start(core: &CoreRef) -> Arc<Medien> {
             async move { me.laden(&p(&v, "url"), &p(&v, "path")).await }
         },
     );
+    let me = m.clone();
+    core.register_op(
+        "dienste.pruefen",
+        "Prüfen, ob sich ein fremdes Overlay einbetten lässt. {url}. Ergebnis: {einbettbar: bool oder null, hinweis?}",
+        move |_, v| {
+            let me = me.clone();
+            async move { me.einbettbar(p(&v, "url").trim()).await }
+        },
+    );
     m
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rahmen() {
+        let s = |x: &str| vec![x.to_string()];
+        assert!(rahmen_erlaubt(&[], &[]));
+        assert!(!rahmen_erlaubt(&s("sameorigin"), &[]));
+        assert!(!rahmen_erlaubt(
+            &[],
+            &s("default-src *; frame-ancestors 'self' https://a.de")
+        ));
+        assert!(rahmen_erlaubt(&s("deny"), &s("frame-ancestors *")));
+        assert!(rahmen_erlaubt(&[], &s("default-src 'self'")));
+    }
 
     #[test]
     fn klipy_url_waehlt_groesse() {

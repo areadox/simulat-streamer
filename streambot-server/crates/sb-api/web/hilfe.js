@@ -47,7 +47,8 @@ const Wiki = (() => {
       ${tipp('Du kommst von Streamer.bot? Lies ' + link('umstieg', 'Von Streamer.bot umsteigen') + '. Fast alles heißt gleich.')}` },
 
     { id: 'oberflaeche', gruppe: 'Los geht’s', titel: 'Die Weboberfläche', text: () => tabelle(['Tab', 'Wofür'], [
-        ['Übersicht', 'Auf einen Blick: Kacheln für Twitch, OBS, Overlays und Spenden (mit Einstellen-Knöpfen), letzte Ereignisse, Test-Ereignis, Mein Konto, Sichern'],
+        ['Übersicht', 'Auf einen Blick: Kacheln für Twitch, OBS, Overlays und Dienste, letzte Ereignisse, Test-Ereignis, Mein Konto, Sichern'],
+        ['Dienste', 'Alle Dienste an einer Stelle: Status, an/aus, Einstellungen. ' + link('dienste', 'Mehr')],
         ['Overlays', 'Fertige Overlays installieren, eigene hochladen, Adressen für OBS kopieren. ' + link('overlays', 'Mehr')],
         ['Actions', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr')],
         ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr')],
@@ -86,13 +87,25 @@ const Wiki = (() => {
       ${tipp('Der Server verbindet sich nach einem OBS-Neustart von selbst wieder.')}` },
 
     { id: 'zugaenge', gruppe: 'Verbindungen', titel: 'Zugänge (Sounds und GIFs)', text: `
-      <p>Mit zwei kostenlosen API-Schlüsseln kannst du im Soundboard direkt nach Sounds und GIFs suchen und sie mit einem Klick übernehmen. Eingetragen werden sie in der <b>Übersicht</b> in der Kachel <b>Zugänge</b>. Beim Speichern prüft der Server den Schlüssel gleich.</p>
+      <p>Mit zwei kostenlosen API-Schlüsseln kannst du im Soundboard direkt nach Sounds und GIFs suchen und sie mit einem Klick übernehmen. Eingetragen werden sie im Tab <b>Dienste</b> unter <b>Sounds und GIFs</b>. Beim Speichern prüft der Server den Schlüssel gleich.</p>
       ${tabelle(['Dienst', 'Wofür', 'Schlüssel holen'], [
         ['Freesound', 'Sounds, nur mit CC0-Lizenz (frei nutzbar ohne Namensnennung)', 'bei freesound.org anmelden, dann <a href="https://freesound.org/docs/api/authentication.html" target="_blank" rel="noopener">API-Schlüssel beantragen</a> (freesound.org/apiv2/apply)'],
         ['KLIPY', 'GIFs', 'im <a href="https://klipy.com/blog/klipy-partner-panel" target="_blank" rel="noopener">KLIPY Partner Panel</a> registrieren und eine App anlegen'],
       ])}
       <p>Danach im Soundboard-Dialog auf <b>🔍 Freie Sounds suchen</b> oder <b>🔍 GIFs suchen</b> klicken.</p>
       ${tipp('Freesound erlaubt die kostenlose Schnittstelle für nicht-kommerzielle Nutzung. Bei GIFs gilt: Viele stammen aus Filmen oder Serien, die Rechte daran liegen nicht bei dir.')}` },
+
+    { id: 'dienste', gruppe: 'Verbindungen', titel: 'Dienste verwalten', text: `
+      <p>Im Tab <b>Dienste</b> stehen alle Dienste mit Status: grün läuft, rot hat ein Problem, grau ist aus. Der Schalter schaltet den Dienst ein oder aus, <i>Einstellen</i> öffnet seine Einstellungen.</p>
+      <h3>Tangia, Sound Alerts und andere</h3>
+      <p>Diese Dienste haben keine offene Schnittstelle. Der Server kann ihr Overlay ein- und ausblenden, Preise und Sounds stellst du weiter auf ihrer Webseite ein.</p>
+      <ol>
+        <li><i>Dienste → + Dienst hinzufügen</i> und den Dienst wählen.</li>
+        <li>Den Link eintragen, den der Dienst für die Browserquelle in OBS anzeigt, und speichern.</li>
+        <li>Die alte Browserquelle des Dienstes aus OBS entfernen, sonst kommt alles doppelt.</li>
+      </ol>
+      <p>Normalerweise läuft das Overlay in ${link('overlays', '„Alle Overlays zusammen“')} mit, dort legst du auch die Position fest. Lässt sich ein Dienst nicht einbetten, legt der Server in der gerade aktiven OBS-Szene eine eigene Browserquelle an. Für weitere Szenen kopierst du die Quelle in OBS.</p>
+      ${tipp('Der Overlay-Link ist geheim. Wer ihn kennt, kann dein Overlay öffnen.')}` },
 
     { id: 'websocket', gruppe: 'Verbindungen', titel: 'WebSocket für Overlays', text: `
       <p>Overlays verbinden sich wie bei Streamer.bot per WebSocket mit dem Server, Port <b>8080</b>. Alle Overlays und Tools, die mit Streamer.bot reden, funktionieren auch hier.</p>
@@ -429,7 +442,7 @@ const Wiki = (() => {
       <p>Nutzer aufnehmen geht auch per Action, z. B. als Kanalpunkte-Belohnung: ${c('CPH.AddUserToGroup(args.userName, "Mitspieler")')}.</p>` },
 
     { id: 'spenden', gruppe: 'Community', titel: 'Spenden', text: `
-      <p>Spenden über <b>StreamElements</b>, <b>Streamlabs</b> und <b>Ko-fi</b> lösen eigene Trigger aus und erscheinen im Alert-Overlay als Alert „Spende“. Eingerichtet wird alles unter <i>Übersicht → Spenden → Einrichten</i>.</p>
+      <p>Spenden über <b>StreamElements</b>, <b>Streamlabs</b> und <b>Ko-fi</b> lösen eigene Trigger aus und erscheinen im Alert-Overlay als Alert „Spende“. Eingerichtet wird alles unter <i>Dienste → Spenden → Einrichten</i>.</p>
       <h3>StreamElements</h3>
       <ol class="wiki-schritte">
         <li>Auf <a href="https://streamelements.com/dashboard" target="_blank" rel="noopener">streamelements.com</a> anmelden → oben rechts Profilbild → <i>Channel</i> (Kanal) → <i>Show secrets</i> → <b>JWT Token</b> kopieren.</li>
@@ -548,7 +561,7 @@ const Wiki = (() => {
         <dt>Punkte werden nicht mehr.</dt>
         <dd>Standardmäßig gibt es Punkte nur während des Streams. Unter <i>Community → Punkte → Einstellungen</i> lässt sich das ändern.</dd>
         <dt>Spenden kommen nicht an.</dt>
-        <dd>In der <i>Übersicht</i> bei „Spenden“ steht, ob StreamElements und Streamlabs verbunden sind, sonst den Token neu kopieren. Bei Ko-fi: Ist Port 8092 von außen erreichbar und stimmt der Pfad? Ko-fi zeigt beim Test einen Fehler, wenn die Adresse nicht antwortet. Siehe ${link('spenden', 'Spenden')}.</dd>
+        <dd>Im Tab <i>Dienste</i> bei „Spenden“ steht, ob StreamElements und Streamlabs verbunden sind, sonst den Token neu kopieren. Bei Ko-fi: Ist Port 8092 von außen erreichbar und stimmt der Pfad? Ko-fi zeigt beim Test einen Fehler, wenn die Adresse nicht antwortet. Siehe ${link('spenden', 'Spenden')}.</dd>
         <dt>Skriptfehler.</dt>
         <dd>Die Meldung steht im <i>Live-Log</i> mit Zeilennummer. Häufig: Tippfehler im Namen eines CPH-Befehls (Groß-/Kleinschreibung zählt).</dd>
       </dl>` },
