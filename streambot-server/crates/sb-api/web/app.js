@@ -461,10 +461,11 @@ $('#sb-import-knopf').onclick = () => {
 
 // ---------- Befehle ----------
 const RECHTE = [['everyone', 'Alle'], ['subscriber', 'Abonnenten'], ['vip', 'VIPs'], ['moderator', 'Moderatoren'], ['broadcaster', 'Nur Kanal']];
+const PLATTFORMEN = [['twitch', 'Twitch'], ['youtube', 'YouTube'], ['kick', 'Kick']];
 async function ladeBefehle() {
   const list = await api('GET', 'commands');
   $('#befehl-liste').innerHTML = list.map(c => `<tr>
-    <td>${c.enabled ? '✔' : '–'}</td><td>${esc(c.name)}</td><td>${esc(c.commands.join(', '))}</td>
+    <td>${c.enabled ? '✔' : '–'}</td><td>${esc(c.name)}</td><td>${esc(c.commands.join(', '))}${(c.plattformen || []).length ? ` <small class="hinweis">nur ${esc(PLATTFORMEN.filter(([p]) => c.plattformen.includes(p)).map(([, n]) => n).join(', '))}</small>` : ''}</td>
     <td>${esc((RECHTE.find(r => r[0] === c.permission) || [, c.permission])[1])}</td>
     <td>${c.globalCooldown}s / ${c.userCooldown}s</td>
     <td><button data-edit="${c.id}">Bearbeiten</button> <button data-del="${c.id}" class="gefahr">Löschen</button></td></tr>`).join('') || '<tr><td colspan="6" class="hinweis">Noch keine Befehle</td></tr>';
@@ -484,10 +485,15 @@ const befehlBearbeiten = versuch(async c => {
     { name: 'permission', label: 'Wer darf?', type: 'select', options: RECHTE },
     { name: 'globalCooldown', label: 'Cooldown gesamt (Sekunden)', type: 'number' },
     { name: 'userCooldown', label: 'Cooldown pro Nutzer (Sekunden)', type: 'number' },
+    ...PLATTFORMEN.map(([p, n]) => ({ name: 'pf_' + p, label: 'im Chat von ' + n, type: 'checkbox' })),
     { name: 'enabled', label: 'eingeschaltet', type: 'checkbox' },
-  ], { ...c, commands: c.commands.join(', ') });
+  ], { ...c, commands: c.commands.join(', '), ...Object.fromEntries(PLATTFORMEN.map(([p]) => ['pf_' + p, !(c.plattformen || []).length || c.plattformen.includes(p)])) });
   if (!r) return;
-  const body = { ...c, ...r, commands: r.commands.split(',').map(s => s.trim()).filter(Boolean) };
+  const an = PLATTFORMEN.map(([p]) => p).filter(p => r['pf_' + p]);
+  if (!an.length) throw new Error('Bitte mindestens eine Plattform anhaken');
+  for (const [p] of PLATTFORMEN) delete r['pf_' + p];
+  // alle drei = überall (leere Liste)
+  const body = { ...c, ...r, plattformen: an.length === PLATTFORMEN.length ? [] : an, commands: r.commands.split(',').map(s => s.trim()).filter(Boolean) };
   if (neu) await api('POST', 'commands', body); else await api('PUT', 'commands/' + c.id, body);
   ladeBefehle();
 });
@@ -1180,10 +1186,10 @@ $('#ms-speichern').onclick = versuch(async () => {
 $('#ms-neustart').onclick = versuch(async () => { await op('multistream.restart'); toast('Wird neu verbunden'); setTimeout(() => msStatus().catch(() => {}), 1000); });
 
 // ---------- Titel, Spiel, Tags (alle Plattformen) ----------
-let siDaten = null, siSuche = null, siYtTimer = null;
+let siChat = null, siDaten = null, siSuche = null, siYtTimer = null;
 const KICK_REDIRECT = 'https://localhost/streambot-kick';
 async function siLaden() {
-  siDaten = await op('streaminfo.get');
+  [siDaten, siChat] = await Promise.all([op('streaminfo.get'), op('chat.status').catch(() => null)]);
   let { titel, spiel, tags } = siDaten;
   if (!titel && !spiel) {
     const t = await op('twitch.getChannel').catch(() => null);
@@ -1202,6 +1208,23 @@ function siZieleZeigen() {
     + box('youtube', 'YouTube' + (yt.name ? ' (' + esc(yt.name) + ')' : ''), yt.verbunden, 'unten „YouTube und Kick verbinden“')
     + box('kick', 'Kick' + (k.name ? ' (' + esc(k.name) + ')' : ''), k.verbunden, 'unten „YouTube und Kick verbinden“');
 }
+// Zeile „Chat“ unter jedem Konto
+function siChatZeile(pl) {
+  const c = siChat && siChat[pl];
+  if (!c || !siDaten[pl].verbunden) return '';
+  let marke, text = '';
+  if (!c.an) marke = msMarke('aus', 'Chat aus');
+  else if (c.neuAnmelden) { marke = msMarke('fehler', 'Chat fehlt noch'); text = 'Für den Chat braucht Kick zwei neue Rechte: in der Kick-App <i>In den Chat schreiben</i> und <i>Ereignisse abonnieren</i> anhaken, dann hier <b>Neu verbinden</b>.'; }
+  else if (c.fehler) { marke = msMarke('fehler', pl === 'youtube' ? c.zustand : 'Chat-Fehler'); text = esc(c.fehler); }
+  else if (pl === 'youtube') { marke = msMarke(c.liest ? 'live' : 'wartet', c.liest ? 'Chat liest mit' : 'Chat ' + (c.zustand || 'wartet auf den Stream')); text = `Tageskontingent für den Chat: ${c.kontingent} % verbraucht.`; }
+  else { marke = msMarke(c.zuletzt ? 'live' : 'wartet', c.zuletzt ? 'Chat kommt an' : 'noch nichts angekommen'); text = c.zuletzt ? 'Zuletzt: ' + new Date(c.zuletzt).toLocaleString('de-DE') : 'Schreib etwas in deinen Kick-Chat. Kommt nichts an, stimmt die Webhook-Adresse in der Kick-App noch nicht.'; }
+  return `<p>${marke} <span class="hinweis">${text}</span></p>
+    <label class="check"><input type="checkbox" data-si-chat="${pl}" ${c.an ? 'checked' : ''}> Chat mitlesen (Befehle, Punkte, Alerts, Chat-Overlay)</label>
+    ${pl === 'kick' ? `<details ${c.zuletzt || !c.an ? '' : 'open'}><summary>Webhook einrichten, damit der Kick-Chat ankommt</summary>
+      <p>Kick schickt den Chat nur an eine Adresse, die aus dem Internet erreichbar ist. Es reicht der Webhook-Port 8092, die Weboberfläche bleibt im Heimnetz. Kostenlos und ohne eigene Domain geht das mit Tailscale Funnel: <a href="#hilfe/plattformchat">Anleitung</a>.</p>
+      <p>Danach in der Kick-App <b>Webhooks einschalten</b> und diese Adresse eintragen (vorne deine eigene einsetzen):</p>
+      <p><code>https://&lt;deine-adresse&gt;${esc(c.pfad)}</code> <button class="klein" data-si-pfad="${esc(c.pfad)}">Pfad kopieren</button></p></details>` : ''}`;
+}
 function siKontenZeigen() {
   const yt = siDaten.youtube, k = siDaten.kick;
   // Kick verlangt eine https-Adresse. Die Seite muss nicht laden: die Adresse mit dem Code wird danach hier eingefügt.
@@ -1213,6 +1236,7 @@ function siKontenZeigen() {
   $('#si-konten-inhalt').innerHTML = `
     <div class="ms-konto"><h4>YouTube ${status(yt)}</h4>
       ${yt.clientGesetzt ? `<div class="knoepfe">${yt.verbunden ? '<button data-si-ab="youtube">Trennen</button>' : ''}<button class="primaer" id="si-yt-an">${yt.verbunden ? 'Neu verbinden' : 'Mit YouTube verbinden'}</button></div>${ytAnm}` : ''}
+      ${siChatZeile('youtube')}
       <details ${yt.clientGesetzt ? '' : 'open'}><summary>Zugang einrichten (einmalig)</summary>
         <ol>
           <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a>: ein Projekt anlegen (Name egal).</li>
@@ -1228,11 +1252,12 @@ function siKontenZeigen() {
       ${k.clientGesetzt ? `<div class="knoepfe">${k.verbunden ? '<button data-si-ab="kick">Trennen</button>' : ''}<button class="primaer" id="si-kick-an">${k.verbunden ? 'Neu verbinden' : 'Mit Kick verbinden'}</button></div>
         <p class="hinweis">Nach der Anmeldung bei Kick landet der Browser auf einer Seite, die nicht lädt („localhost“). Das ist richtig so: <b>die ganze Adresse oben aus der Adresszeile kopieren</b> und hier einfügen.</p>
         <div class="sbd-zeile"><label>Adresse nach der Anmeldung <input id="si-kick-url" placeholder="${esc(redirect)}?code=…"></label></div><button id="si-kick-fertig">Anmeldung abschließen</button>` : ''}
+      ${siChatZeile('kick')}
       <details ${k.clientGesetzt ? '' : 'open'}><summary>Zugang einrichten (einmalig)</summary>
         <ol>
           <li>Auf kick.com: <b>Einstellungen → Developer → Create App</b>.</li>
           <li>Weiterleitungs-URL: <code>${esc(redirect)}</code> <button class="klein" id="si-kick-redirect">kopieren</button></li>
-          <li>Scopes: <i>Benutzerinformationen lesen</i>, <i>Kanal-Informationen lesen</i> und <i>Kanal-Informationen aktualisieren</i>. Webhooks bleiben aus.</li>
+          <li>Scopes: <i>Benutzerinformationen lesen</i>, <i>Kanal-Informationen lesen</i>, <i>Kanal-Informationen aktualisieren</i>, <i>In den Chat schreiben</i> und <i>Ereignisse abonnieren</i>. (Die Namen können leicht abweichen.)</li>
           <li>Client-ID und Client-Secret hier eintragen:</li>
         </ol>
         <div class="sbd-zeile"><label>Client-ID <input id="si-kick-id" value="${esc(k.clientId || '')}"></label><label>Client-Secret <input type="password" id="si-kick-secret" placeholder="${k.clientGesetzt ? 'gespeichert' : ''}" autocomplete="new-password"></label></div>
@@ -1245,6 +1270,10 @@ function siKontenZeigen() {
     toast('Gespeichert'); siZieleZeigen(); siKontenZeigen(); $('#si-konten').open = true;
   });
   $('#si-yt-speichern').onclick = zugang('youtube');
+  document.querySelectorAll('[data-si-chat]').forEach(c => c.onchange = versuch(async () => {
+    siChat = await op('chat.einstellen', { [c.dataset.siChat]: c.checked }); toast('Gespeichert'); siKontenZeigen();
+  }));
+  document.querySelectorAll('[data-si-pfad]').forEach(b => b.onclick = versuch(async () => { await kopieren(b.dataset.siPfad); toast('Pfad kopiert'); }));
   $('#si-kick-speichern').onclick = zugang('kick');
   $('#si-kick-redirect').onclick = versuch(async () => { await kopieren(redirect); toast('Adresse kopiert'); });
   document.querySelectorAll('[data-si-ab]').forEach(b => b.onclick = versuch(async () => { siDaten = await op('streaminfo.abmelden', { plattform: b.dataset.siAb }); siZieleZeigen(); siKontenZeigen(); }));
@@ -1588,6 +1617,7 @@ const EINSTELLUNGEN = {
   'soundboard-overlay': () => zumTab('soundboard'),
   'roulette-overlay': rouletteEinstellungen,
   'zaehler-overlay': zaehlerEinstellungen,
+  'chat-overlay': chatEinstellungen,
 };
 const EINST_TEXT = { 'subathon-overlay': '⏱ Steuerung', 'soundboard-overlay': '🔊 Einträge' };
 
@@ -1988,6 +2018,51 @@ async function zaehlerEinstellungen() {
   zahlenHolen().catch(() => {});
 }
 
+// Chat-Overlay: Position, Aussehen und was gezeigt wird (chat-overlay/einstellungen.json)
+async function chatEinstellungen() {
+  const ORDNER = 'chat-overlay/', EINST = ORDNER + 'einstellungen.json';
+  let einst = { position: 'unten-links', breite: 560, hoehe: 760, schrift: 26, farbe: '#00e5ff', hintergrund: 'karte', anzahl: 15, zeit: 0,
+    twitch: true, youtube: true, kick: true, plattform: true, abzeichen: true, emotes: true, befehle: false, verstecken: '' };
+  try { const r = await fetch(overlayBasis() + EINST + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) einst = Object.assign(einst, await r.json()); } catch {}
+  const ZAHLEN = { breite: [200, 1860], hoehe: [100, 1020], schrift: [12, 80], anzahl: [1, 100], zeit: [0, 3600] };
+  const HAKEN = { twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick', plattform: 'Plattform-Zeichen vor dem Namen', abzeichen: 'Abzeichen für Mods, VIPs und Abos',
+    emotes: 'Emotes von 7TV, BetterTTV und FrankerFaceZ', befehle: 'Befehle zeigen (Nachrichten mit ! am Anfang)' };
+  const zahl = (k, name) => `<label>${name}<input name="${k}" type="number" min="${ZAHLEN[k][0]}" max="${ZAHLEN[k][1]}"></label>`;
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog so-einst';
+  dlg.innerHTML = `<h2>Chat</h2>
+    <form id="ch-form" class="vip-form">
+      <label>Position<select name="position">${[['oben', 'Oben'], ['mitte', 'Mitte'], ['unten', 'Unten']].map(([v, n]) => [['links', 'links'], ['mitte', 'mittig'], ['rechts', 'rechts']].map(([w, m]) => `<option value="${v}-${w}">${n} ${m}</option>`).join('')).join('')}</select></label>
+      ${zahl('breite', 'Breite (Pixel)')}${zahl('hoehe', 'Höhe (Pixel)')}${zahl('schrift', 'Schriftgröße')}
+      <label>Hintergrund<select name="hintergrund"><option value="karte">dunkle Karte pro Nachricht</option><option value="ohne">ohne, Text mit Schatten</option></select></label>
+      <label>Farbe für Super Chats<input name="farbe" type="color"></label>
+      ${zahl('anzahl', 'Höchstens so viele Nachrichten')}${zahl('zeit', 'Ausblenden nach (Sek., 0 = nie)')}
+      <h3 class="vip-voll">Was wird gezeigt?</h3>
+      ${Object.entries(HAKEN).map(([k, n]) => `<label class="check"><input name="${k}" type="checkbox"> ${n}</label>`).join('')}
+      <label class="vip-voll">Diese Namen nicht zeigen (mit Komma getrennt)<input name="verstecken" placeholder="streamelements, nightbot"></label>
+      <p class="hinweis vip-voll">YouTube und Kick verbindest du im Tab Multistream.</p>
+      <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button><button type="button" id="ch-vorschau">Speichern und Vorschau</button></div>
+    </form>
+    <div class="knoepfe"><button type="button" id="ch-zu">Schließen</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  const f = dlg.querySelector('#ch-form').elements;
+  for (const k of ['position', 'hintergrund', 'farbe', 'verstecken', ...Object.keys(ZAHLEN)]) f[k].value = einst[k];
+  for (const k of Object.keys(HAKEN)) f[k].checked = !!einst[k];
+  const speichern = async () => {
+    const neu = Object.assign({}, einst);
+    for (const k of ['position', 'hintergrund', 'farbe', 'verstecken']) neu[k] = f[k].value.trim();
+    for (const [k, [min, max]] of Object.entries(ZAHLEN)) neu[k] = Math.min(max, Math.max(min, Number(f[k].value) || min));
+    for (const k of Object.keys(HAKEN)) neu[k] = f[k].checked;
+    await jsonSchreiben(EINST, neu);
+    toast('Chat gespeichert, OBS übernimmt es nach ein paar Sekunden');
+  };
+  dlg.querySelector('#ch-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); });
+  dlg.querySelector('#ch-vorschau').onclick = versuch(async () => { await speichern(); overlayVorschau(ORDNER + 'chat.html', 'Chat'); });
+  dlg.querySelector('#ch-zu').onclick = () => dlg.close();
+  dlg.showModal();
+}
+
 // Roulette: Räder mit Feldern, Zeiten, Auslösern (roulette-overlay/einstellungen.json).
 // Dazu gehören der Befehl „Roulette“ (ein Auslöser pro Rad) und je Rad ein Timer „Roulette: <Name>“.
 async function rouletteEinstellungen() {
@@ -2291,7 +2366,7 @@ async function ladeOverlays() {
   if (!ich) await ladeIch();
   if (!status.modules || !status.modules.websocket) await ladeStatus();
   const [pakete, dateien] = await Promise.all([api('GET', 'overlays'), api('GET', 'files')]);
-  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'abspann-overlay': 'Abspann', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard', 'roulette-overlay': 'Roulette', 'zaehler-overlay': 'Zähler' };
+  const NAMEN = { 'alert-overlay': 'Alerts', 'shoutout-overlay': 'Shoutout', 'sound-overlay': 'Sounds', 'werbe-overlay': 'Werbung', 'vip-overlay': 'VIP-Begrüßung', 'abspann-overlay': 'Abspann', 'subathon-overlay': 'Subathon', 'soundboard-overlay': 'Soundboard', 'roulette-overlay': 'Roulette', 'zaehler-overlay': 'Zähler', 'chat-overlay': 'Chat' };
   const istEinst = pfad => /einstellungen|-dock\.html$/i.test(pfad);
   const seitenName = pfad => pfad.split('/').pop().replace(/\.html?$/i, '');
   $('#overlay-paket-liste').innerHTML = pakete.length ? pakete.map(p => {

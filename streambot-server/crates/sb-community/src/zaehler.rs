@@ -54,17 +54,24 @@ impl Sitzung {
                 .unwrap_or(0.0)
         };
         match (ev.source.as_str(), ev.kind.as_str()) {
-            ("Twitch", "Follow") => self.follower += 1,
-            ("Twitch", "Sub") => self.subs += 1,
-            ("Twitch", "ReSub") => self.resubs += 1,
+            ("Twitch" | "Kick", "Follow") => self.follower += 1,
+            ("Twitch", "Sub") | ("YouTube", "NewSponsor") | ("Kick", "Subscription") => {
+                self.subs += 1
+            }
+            ("Twitch", "ReSub") | ("YouTube", "MemberMileStone") | ("Kick", "Resubscription") => {
+                self.resubs += 1
+            }
             // eine Gift-Bombe kommt zusätzlich als einzelne GiftSubs, darum nur die zählen
-            ("Twitch", "GiftSub") => {
+            ("Twitch", "GiftSub")
+            | ("YouTube", "GiftMembershipReceived")
+            | ("Kick", "GiftSubscription") => {
                 self.subs += 1;
                 self.geschenkt += 1;
             }
             ("Twitch", "Cheer") => self.bits += zahl("bits") as i64,
             ("Twitch", "Raid") => self.raids += 1,
-            ("Twitch", "ChatMessage") => {
+            _ if ev.is_echo() => return false,
+            _ if ev.is_chat() => {
                 self.nachrichten += 1;
                 if a.get("isBroadcaster").and_then(|x| x.as_bool()) != Some(true) {
                     let login = a.get("userName").or(a.get("user")).map(value_to_text);
@@ -73,7 +80,10 @@ impl Sitzung {
                     }
                 }
             }
-            ("StreamElements", "Tip") | ("Streamlabs", "Donation") | ("Kofi", "Donation") => {
+            ("StreamElements", "Tip")
+            | ("Streamlabs", "Donation")
+            | ("Kofi", "Donation")
+            | ("YouTube", "SuperChat" | "SuperSticker") => {
                 self.spenden += zahl("amount");
                 if let Some(w) = a.get("currency").and_then(|x| x.as_str()) {
                     self.waehrung = w.to_uppercase();

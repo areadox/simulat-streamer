@@ -1,30 +1,66 @@
-//! Eigener Port nur für eingehende Webhooks (Ko-fi).
+//! Eigener Port nur für eingehende Webhooks (Ko-fi und Kick).
 //!
 //! Dieser Port darf ins Internet freigegeben werden (z. B. über eine Portweiterleitung oder einen
-//! Cloudflare-Tunnel): Er kennt nur `POST /kofi/<schlüssel>`, die Weboberfläche ist hier nicht
-//! erreichbar. Der Schlüssel ist pro Benutzer zufällig; zusätzlich prüft Ko-fi seinen
-//! „Verification Token“.
+//! Cloudflare-Tunnel): Er kennt nur `POST /kofi/<schlüssel>` und
+//! `POST /kick/<schlüssel>`, die Weboberfläche ist hier nicht
+//! erreichbar. Der Schlüssel ist pro Benutzer zufällig; zusätzlich wird bei
+//! Ko-fi der „Verification Token“ und bei Kick die Signatur geprüft.
 
 use axum::Router;
+use axum::body::Bytes;
 use axum::extract::{Form, Path, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
+use base64::Engine as _;
 use sb_host::{Host, Instance};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-fn find(host: &Host, key: &str) -> Option<Arc<Instance>> {
+/// Benutzer zum geheimen Schlüssel in der Adresse. `feld` = Pfad in der Einstellung `name`.
+fn find(host: &Host, name: &str, feld: &str, key: &str) -> Option<Arc<Instance>> {
     if key.len() < 10 {
         return None;
     }
     host.instances().into_iter().find(|i| {
         i.core
             .store
-            .setting::<Value>("donations")
-            .is_some_and(|c| c["kofi"]["hookKey"].as_str() == Some(key))
+            .setting::<Value>(name)
+            .is_some_and(|c| c.pointer(feld).and_then(|k| k.as_str()) == Some(key))
     })
+}
+
+async fn kick(
+    State(host): State<Arc<Host>>,
+    Path(key): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let Some(inst) = find(&host, "chatPlattformen", "/kickSchluessel", &key) else {
+        return (StatusCode::NOT_FOUND, "unbekannt").into_response();
+    };
+    let kopf = |k: &str| {
+        headers
+            .get(k)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+    };
+    let daten = json!({
+        "id": kopf("kick-event-message-id"),
+        "zeit": kopf("kick-event-message-timestamp"),
+        "typ": kopf("kick-event-type"),
+        "signatur": kopf("kick-event-signature"),
+        "body": base64::engine::general_purpose::STANDARD.encode(&body),
+    });
+    match inst.core.call_op("chat.kickWebhook", daten).await {
+        Ok(_) => (StatusCode::OK, "ok").into_response(),
+        Err(e) => {
+            tracing::warn!("Kick-Webhook für {}: {e:#}", inst.name());
+            // keine Einzelheiten nach außen
+            (StatusCode::FORBIDDEN, "abgelehnt").into_response()
+        }
+    }
 }
 
 async fn kofi(
@@ -32,7 +68,7 @@ async fn kofi(
     Path(key): Path<String>,
     Form(form): Form<HashMap<String, String>>,
 ) -> impl IntoResponse {
-    let Some(inst) = find(&host, &key) else {
+    let Some(inst) = find(&host, "donations", "/kofi/hookKey", &key) else {
         return (StatusCode::NOT_FOUND, "unbekannt").into_response();
     };
     let Some(data) = form.get("data") else {
@@ -55,6 +91,7 @@ pub fn router(host: Arc<Host>) -> Router {
     Router::new()
         .route("/", get(|| async { "Streambot-Server: Webhooks" }))
         .route("/kofi/{key}", post(kofi))
+        .route("/kick/{key}", post(kick))
         .with_state(host)
 }
 
@@ -65,7 +102,7 @@ pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
     }
     let addr = std::net::SocketAddr::from(([0, 0, 0, 0], port));
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    tracing::info!("Webhooks (Ko-fi) auf http://{addr}/");
+    tracing::info!("Webhooks (Ko-fi, Kick) auf http://{addr}/");
     let app = router(host);
     tokio::spawn(async move {
         if let Err(e) = axum::serve(listener, app).await {

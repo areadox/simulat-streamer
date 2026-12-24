@@ -357,6 +357,33 @@ const Wiki = (() => {
       <p>Das eigene Plugin gibt es, weil OBS über „Stream starten“ nur eine Tonspur senden kann. Das Plugin schickt alle Tonspuren über eine Verbindung und benutzt den Video-Encoder aus <i>Einstellungen → Ausgabe → Streaming</i>.</p>
       ${tipp('Die Aufnahme bleibt frei, du kannst ganz normal aufnehmen.')}` },
 
+    { id: 'plattformchat', gruppe: 'Overlays & Sounds', titel: 'Chat von YouTube und Kick', text: `
+      <p>Der Server liest neben Twitch auch den Chat von YouTube und Kick. Befehle, Punkte, Soundboard, Alerts und das Overlay <i>Chat</i> funktionieren dann auf allen drei Plattformen. Antworten gehen automatisch in den Chat, aus dem der Befehl kam.</p>
+      <h3>YouTube</h3>
+      <ol>
+        <li>Tab <i>Multistream → YouTube und Kick verbinden</i>: YouTube verbinden. Mehr ist nicht nötig.</li>
+        <li>Läuft ein Livestream, verbindet sich der Chat von selbst, meist innerhalb von 1 bis 3 Minuten.</li>
+      </ol>
+      <p>YouTube erlaubt nur eine begrenzte Zahl Abfragen am Tag. Der Server fragt in langen Streams deshalb seltener nach: Anfangs kommen Nachrichten sofort, nach etwa 2,5 Stunden mit bis zu 10 Sekunden Verzögerung, nach 4,5 Stunden auch später. Nach ungefähr 8 Stunden ist Schluss, bis sich das Kontingent morgens gegen 9 Uhr wieder füllt.</p>
+      <h3>Kick</h3>
+      <p>Kick schickt den Chat nur an eine Adresse, die aus dem Internet erreichbar ist. Freigegeben wird dafür nur der Webhook-Port 8092, der nichts anderes kann als Ereignisse von Ko-fi und Kick annehmen. Jede Nachricht von Kick ist signiert, der Server prüft das. Kostenlos und ohne eigene Domain geht es mit Tailscale Funnel:</p>
+      <ol>
+        <li>Auf der VM <a href="https://tailscale.com/download/linux" target="_blank" rel="noopener">Tailscale installieren</a> und mit ${c('tailscale up')} anmelden (kostenloses Konto).</li>
+        <li>Auf der VM ${c('tailscale funnel --bg 8092')} ausführen und die Freigabe im angezeigten Link bestätigen. Danach steht da deine Adresse, z. B. ${c('https://streamerbot.dein-netz.ts.net')}.</li>
+        <li>Prüfen: Diese Adresse im Browser öffnen, es erscheint „Streambot-Server: Webhooks“.</li>
+        <li>Auf kick.com unter <i>Einstellungen → Developer</i> deine App bearbeiten: <b>Webhooks einschalten</b>, als Adresse deine Tailscale-Adresse plus den Pfad aus dem Tab <i>Multistream</i> (beginnt mit ${c('/kick/')}). Dazu die Rechte zum Schreiben im Chat und zum Abonnieren von Ereignissen anhaken.</li>
+        <li>Im Tab <i>Multistream</i> Kick <b>neu verbinden</b> und etwas in deinen Kick-Chat schreiben. Dort steht dann „Chat kommt an“.</li>
+      </ol>
+      <p>In den Kick-Chat <i>schreiben</i> geht auch ohne Webhook. Die Nachrichten kommen vom Bot deiner Kick-App.</p>
+      <h3>Gut zu wissen</h3>
+      ${tabelle(['Thema', ''], [
+        ['Befehle', 'gelten überall. Im Tab <i>Befehle</i> kannst du bei jedem Befehl einzelne Plattformen abhaken. In Actions steht in ' + c('%commandSource%') + ', woher er kam.'],
+        ['Punkte', 'werden pro Plattform getrennt gezählt. Namen auf YouTube und Kick bekommen in ' + c('%userName%') + ' den Zusatz ' + c('@youtube') + ' oder ' + c('@kick') + ', damit niemand mit dem Namen eines anderen dessen Punkte ausgibt. Für Texte im Chat nimmst du ' + c('%user%') + '.'],
+        ['Rechte', 'Moderatoren und Abonnenten bzw. Kanalmitglieder werden auf allen Plattformen erkannt, VIPs auf Twitch und Kick.'],
+        ['Alerts', 'Follows, Subs und Gift-Subs von Kick sowie Mitgliedschaften und Super Chats von YouTube lösen die passenden Alerts aus. Neue YouTube-Abonnenten meldet YouTube nicht.'],
+      ])}
+      <p>In Actions: ${c('youtube.sendMessage')}, ${c('kick.sendMessage')} und ${c('chat.sendMessage')} (alle Plattformen), im Skript ${c('CPH.SendMessageToAll(text)')}.</p>` },
+
     { id: 'community', gruppe: 'Community', titel: 'Punkte', text: `
       <p>Zuschauer sammeln Punkte fürs Chatten und Zuschauen. Alles im Tab <i>Community → Punkte</i>.</p>
       <ul>
@@ -559,6 +586,22 @@ const Wiki = (() => {
     'Kofi.Resubscription': { from: 'Anna', amount: 5, currency: 'EUR', tier: 'Unterstützer', user: 'Anna', formattedAmount: '5,00 €' },
     'Kofi.ShopOrder': { from: 'Anna', amount: 20, currency: 'EUR', itemCount: 1, user: 'Anna', formattedAmount: '20,00 €' },
     'Kofi.Commission': { from: 'Anna', amount: 50, currency: 'EUR', user: 'Anna', formattedAmount: '50,00 €' },
+    'YouTube.Message': { user: 'Anna', userName: 'anna@youtube', userId: 'UC…', message: 'Hallo', msgId: '…', role: 1, isModerator: false, isSubscribed: false, isBroadcaster: false },
+    'YouTube.SuperChat': { user: 'Anna', userName: 'anna@youtube', amount: 5, currency: 'EUR', formattedAmount: '5,00 €', message: 'Weiter so!' },
+    'YouTube.SuperSticker': { user: 'Anna', userName: 'anna@youtube', amount: 2, currency: 'EUR', formattedAmount: '2,00 €', message: 'Sticker-Text' },
+    'YouTube.NewSponsor': { user: 'Anna', userName: 'anna@youtube', levelName: 'Mitglied', isUpgrade: false },
+    'YouTube.MemberMileStone': { user: 'Anna', userName: 'anna@youtube', months: 6, levelName: 'Mitglied', message: 'Schon ein halbes Jahr' },
+    'YouTube.MembershipGift': { user: 'Anna', userName: 'anna@youtube', gifts: 5, levelName: 'Mitglied' },
+    'YouTube.BroadcastStarted': { broadcastId: '…', title: 'Mein Stream' },
+    'Kick.ChatMessage': { user: 'Bob', userName: 'bob@kick', userId: '123', message: 'Hallo', msgId: '…', color: '#53FC18', role: 1, isModerator: false, isVip: false, isSubscribed: false, isBroadcaster: false },
+    'Kick.Follow': { user: 'Bob', userName: 'bob@kick', userId: '123' },
+    'Kick.Subscription': { user: 'Bob', userName: 'bob@kick', months: 1 },
+    'Kick.Resubscription': { user: 'Bob', userName: 'bob@kick', cumulative: 3, months: 3 },
+    'Kick.GiftSubscription': { user: 'Bob', userName: 'bob@kick', recipientUser: 'Anna', anonymous: false, fromSubBomb: false },
+    'Kick.MassGiftSubscription': { user: 'Bob', userName: 'bob@kick', gifts: 5, anonymous: false },
+    'Kick.KicksGifted': { user: 'Bob', userName: 'bob@kick', kicks: 500, giftName: 'Rage Quit', message: 'GG' },
+    'Kick.RewardRedemption': { user: 'Bob', userName: 'bob@kick', rewardName: 'Trinken', rewardCost: 1000, rawInput: 'Prost', rewardId: '…' },
+    'Kick.StreamOnline': { title: 'Mein Stream', startedAt: '…' },
     'Discord.Message': { message: 'Hallo zusammen', user: 'Anna', userName: 'anna', userId: '123456789012345678', channelName: 'allgemein', channelId: '…', messageId: '…', isBot: false },
     'Discord.MemberJoin': { user: 'Anna', userName: 'anna', userId: '123456789012345678', userAvatar: 'https://cdn.discordapp.com/…' },
     'Discord.MemberLeave': { user: 'Anna', userName: 'anna', userId: '123456789012345678' },

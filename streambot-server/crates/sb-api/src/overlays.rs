@@ -637,6 +637,21 @@ fn refresh_actions(core: &CoreRef, overlay: &str) {
                 }
             }
         }
+        // Neue Trigger für YouTube und Kick einmalig ergänzen; wer sie entfernt, behält das
+        for t in &neu.triggers {
+            if !(t.kind.starts_with("YouTube.") || t.kind.starts_with("Kick.")) {
+                continue;
+            }
+            let merker = format!("__mitgeliefert_{}", t.id);
+            if core.store.get_global(&merker, true).is_some() {
+                continue;
+            }
+            let _ = core.store.set_global(&merker, json!(true), true);
+            if !alt.triggers.iter().any(|x| x.kind == t.kind) {
+                alt.triggers.push(t.clone());
+                geaendert = true;
+            }
+        }
         if geaendert {
             match core.store.put_action(&alt) {
                 Ok(()) => tracing::info!("Action „{name}“ auf den neuen Stand gebracht"),

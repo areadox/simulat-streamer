@@ -1,6 +1,6 @@
 # Streambot-Server – Build in zwei Stufen, am Ende ein kleines Debian-Image.
 # Build-Kontext ist das ganze Repo (siehe docker-compose.yml), damit die
-# mitgelieferten Overlays (alert-, shoutout-, werbe-, sound-, subathon-, soundboard-, roulette- und zaehler-overlay) ins Image kommen.
+# mitgelieferten Overlays (alert-, shoutout-, werbe-, sound-, subathon-, soundboard-, roulette-, zaehler- und chat-overlay) ins Image kommen.
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY streambot-server/ .
@@ -21,6 +21,7 @@ COPY subathon-overlay/ /app/overlays/subathon-overlay/
 COPY soundboard-overlay/ /app/overlays/soundboard-overlay/
 COPY roulette-overlay/ /app/overlays/roulette-overlay/
 COPY zaehler-overlay/ /app/overlays/zaehler-overlay/
+COPY chat-overlay/ /app/overlays/chat-overlay/
 ENV STREAMBOT_DATA_DIR=/data \
     STREAMBOT_FILES_DIR=/data/files \
     STREAMBOT_BUNDLED_DIR=/app/overlays \

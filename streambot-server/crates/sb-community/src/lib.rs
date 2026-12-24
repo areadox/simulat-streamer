@@ -83,13 +83,17 @@ impl Community {
         self.core.store.set_setting(SETTINGS_KEY, c)
     }
 
-    async fn say(&self, msg: &str) {
+    /// Schreibt in den Chat, aus dem der Befehl kam (`twitch`, `youtube` oder `kick`).
+    async fn say(&self, plattform: &str, msg: &str) {
         if msg.trim().is_empty() {
             return;
         }
         if let Err(e) = self
             .core
-            .call_op("twitch.sendMessage", json!({ "message": msg }))
+            .call_op(
+                &format!("{plattform}.sendMessage"),
+                json!({ "message": msg }),
+            )
             .await
         {
             tracing::warn!("Antwort im Chat nicht möglich ({msg}): {e:#}");
@@ -167,7 +171,8 @@ impl Community {
                     }
                 });
             }
-            ("Twitch", "ChatMessage") => {
+            _ if ev.is_echo() => {}
+            _ if ev.is_chat() => {
                 let (login, id, display) =
                     (norm_login(&arg("userName")), arg("userId"), arg("user"));
                 if login.is_empty() {
@@ -195,19 +200,27 @@ impl Community {
                 // Nachrichten zählen immer (auch offline), Punkte nur nach Einstellung
                 self.add_points(&login, &id, &display, pts, 1);
                 let role = a.get("role").and_then(|r| r.as_i64()).unwrap_or(1);
-                self.chat_command(&cfg, &arg("message"), &login, &display, role)
-                    .await;
+                self.chat_command(
+                    &cfg,
+                    &ev.source.to_lowercase(),
+                    &arg("message"),
+                    &login,
+                    &display,
+                    role,
+                )
+                .await;
             }
-            ("Twitch", kind) => {
+            ("Twitch" | "YouTube" | "Kick", kind) => {
                 let pc = &cfg.points;
                 if !self.points_allowed(pc) {
                     return;
                 }
                 let bonus = match kind {
                     "Follow" => pc.bonus_follow,
-                    "Sub" | "ReSub" => pc.bonus_sub,
-                    "GiftSub" => pc.bonus_gift_sub,
-                    "GiftBomb" => {
+                    "Sub" | "ReSub" | "NewSponsor" | "MemberMileStone" | "Subscription"
+                    | "Resubscription" => pc.bonus_sub,
+                    "GiftSub" | "GiftSubscription" => pc.bonus_gift_sub,
+                    "GiftBomb" | "MassGiftSubscription" | "MembershipGift" => {
                         pc.bonus_gift_sub * a.get("gifts").and_then(|g| g.as_i64()).unwrap_or(1)
                     }
                     "Cheer" => {
@@ -261,6 +274,7 @@ impl Community {
     async fn chat_command(
         &self,
         cfg: &CommunityConfig,
+        plattform: &str,
         message: &str,
         login: &str,
         display: &str,
@@ -312,7 +326,7 @@ impl Community {
                     ),
                 ],
             );
-            self.say(&msg).await;
+            self.say(plattform, &msg).await;
         } else if pc.enabled && is(&pc.command_top) {
             if !self.cooldown_ok("top", 30) {
                 return;
@@ -325,14 +339,17 @@ impl Community {
                 .map(|(i, v)| format!("{}. {} ({})", i + 1, v.display, v.points))
                 .collect::<Vec<_>>()
                 .join(", ");
-            self.say(&fill(
-                &pc.reply_top,
-                &[
-                    ("anzahl", n.to_string()),
-                    ("liste", text),
-                    ("name", pc.name.clone()),
-                ],
-            ))
+            self.say(
+                plattform,
+                &fill(
+                    &pc.reply_top,
+                    &[
+                        ("anzahl", n.to_string()),
+                        ("liste", text),
+                        ("name", pc.name.clone()),
+                    ],
+                ),
+            )
             .await;
         } else if cfg.quotes.enabled && is(&cfg.quotes.command) {
             let qc = &cfg.quotes;
@@ -357,10 +374,13 @@ impl Community {
                 let game = self.current_game().await;
                 match self.core.store.quote_add(&text, &author, &game, login) {
                     Ok(q) => {
-                        self.say(&fill(
-                            &qc.reply_added,
-                            &[("id", q.id.to_string()), ("text", q.text)],
-                        ))
+                        self.say(
+                            plattform,
+                            &fill(
+                                &qc.reply_added,
+                                &[("id", q.id.to_string()), ("text", q.text)],
+                            ),
+                        )
                         .await
                     }
                     Err(e) => tracing::warn!("Zitat speichern: {e:#}"),
@@ -373,7 +393,7 @@ impl Community {
                 if let Ok(id) = rest[1].trim_start_matches('#').parse::<i64>()
                     && self.core.store.quote_delete(id).unwrap_or(false)
                 {
-                    self.say(&format!("Zitat #{id} gelöscht.")).await;
+                    self.say(plattform, &format!("Zitat #{id} gelöscht.")).await;
                 }
             } else {
                 if !self.cooldown_ok("zitat", qc.cooldown) {
@@ -387,8 +407,8 @@ impl Community {
                     None => self.core.store.quote_random("").ok().flatten(),
                 };
                 match q {
-                    Some(q) => self.say(&quote_text(&qc.reply_quote, &q)).await,
-                    None => self.say("Kein Zitat gefunden.").await,
+                    Some(q) => self.say(plattform, &quote_text(&qc.reply_quote, &q)).await,
+                    None => self.say(plattform, "Kein Zitat gefunden.").await,
                 }
             }
         }

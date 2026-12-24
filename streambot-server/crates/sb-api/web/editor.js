@@ -41,7 +41,7 @@ const ActionEditor = (() => {
   let befehle = [], timer = [], sounds = [];
 
   const neueId = () => uuid();
-  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive(Ende)?|discordBot\..*|meldungen\.(get|ziele|planen|geplantLoeschen|vorlage.*|verlaufLeeren)|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues|codeTriggers)|tools\..*)$/.test(o.name));
+  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive(Ende)?|discordBot\..*|chat\.(status|einstellen|kickWebhook)|meldungen\.(get|ziele|planen|geplantLoeschen|vorlage.*|verlaufLeeren)|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues|codeTriggers)|tools\..*)$/.test(o.name));
 
   // Verständliche Namen: aus der Beschreibung, ein paar von Hand
   const OP_NAMEN = {
@@ -51,6 +51,7 @@ const ActionEditor = (() => {
     'obs.getCurrentScene': 'Aktuelle Szene holen', 'core.broadcastJson': 'JSON an Overlays senden', 'core.emit': 'Eigenes Ereignis auslösen',
     'multistream.stop': 'Multistream beenden', 'multistream.restart': 'Multistream neu verbinden', 'sound.play': 'Sound abspielen', 'sound.list': 'Sounds auflisten',
     'points.get': 'Punkte eines Zuschauers holen', 'quotes.format': 'Zitat als Chattext', 'discord.send': 'Discord-Nachricht senden (Webhook)',
+    'chat.sendMessage': 'Chatnachricht an alle Plattformen', 'youtube.sendMessage': 'YouTube-Chatnachricht senden', 'kick.sendMessage': 'Kick-Chatnachricht senden',
     'discord.botSend': 'Discord: als Bot schreiben', 'meldungen.senden': 'Meldung an mehrere Ziele senden', 'discord.botEdit': 'Discord: Bot-Nachricht ändern', 'discord.botDelete': 'Discord: Nachricht löschen',
     'discord.addRole': 'Discord: Rolle vergeben', 'discord.removeRole': 'Discord: Rolle wegnehmen', 'discord.react': 'Discord: Reaktion anhängen',
   };
@@ -127,6 +128,14 @@ const ActionEditor = (() => {
       'Twitch.HypeTrainEnd': 'Hype Train endet', 'Twitch.GoalBegin': 'Ziel gestartet', 'Twitch.GoalProgress': 'Ziel: Fortschritt', 'Twitch.GoalEnd': 'Ziel beendet' }],
     ['Twitch: Moderation', { 'Twitch.UserBanned': 'Nutzer gebannt', 'Twitch.UserTimedOut': 'Nutzer im Timeout', 'Twitch.UserUnbanned': 'Bann aufgehoben',
       'Twitch.ModeratorAdded': 'Moderator ernannt', 'Twitch.ModeratorRemoved': 'Moderator entfernt', 'Twitch.VipAdded': 'VIP vergeben', 'Twitch.VipRemoved': 'VIP entzogen' }],
+    ['YouTube', { 'YouTube.Message': 'YouTube: Chatnachricht', 'YouTube.SuperChat': 'YouTube: Super Chat', 'YouTube.SuperSticker': 'YouTube: Super Sticker',
+      'YouTube.NewSponsor': 'YouTube: neues Kanalmitglied', 'YouTube.MemberMileStone': 'YouTube: Mitglied seit … Monaten', 'YouTube.MembershipGift': 'YouTube: Mitgliedschaften verschenkt',
+      'YouTube.GiftMembershipReceived': 'YouTube: Mitgliedschaft geschenkt bekommen', 'YouTube.JewelsGifted': 'YouTube: Geschenk (Jewels)', 'YouTube.BroadcastStarted': 'YouTube: Stream-Chat verbunden', 'YouTube.BroadcastEnded': 'YouTube: Stream beendet',
+      'YouTube.MessageDeleted': 'YouTube: Nachricht gelöscht', 'YouTube.UserBanned': 'YouTube: Nutzer gesperrt', 'YouTube.UserTimedOut': 'YouTube: Nutzer im Timeout' }],
+    ['Kick', { 'Kick.ChatMessage': 'Kick: Chatnachricht', 'Kick.Follow': 'Kick: Follow', 'Kick.Subscription': 'Kick: Sub', 'Kick.Resubscription': 'Kick: Resub',
+      'Kick.GiftSubscription': 'Kick: Gift-Sub', 'Kick.MassGiftSubscription': 'Kick: mehrere Gift-Subs', 'Kick.KicksGifted': 'Kick: Kicks bekommen', 'Kick.RewardRedemption': 'Kick: Belohnung eingelöst',
+      'Kick.StreamOnline': 'Kick: Stream startet', 'Kick.StreamOffline': 'Kick: Stream endet', 'Kick.ChannelUpdate': 'Kick: Titel/Kategorie geändert',
+      'Kick.UserBanned': 'Kick: Nutzer gebannt', 'Kick.UserTimedOut': 'Kick: Nutzer im Timeout' }],
     ['Spenden', { 'StreamElements.Tip': 'StreamElements: Tip', 'Streamlabs.Donation': 'Streamlabs: Spende', 'Kofi.Donation': 'Ko-fi: Spende',
       'Kofi.Subscription': 'Ko-fi: neue Mitgliedschaft', 'Kofi.Resubscription': 'Ko-fi: Mitgliedschaft verlängert', 'Kofi.ShopOrder': 'Ko-fi: Shop-Bestellung', 'Kofi.Commission': 'Ko-fi: Auftrag' }],
     ['OBS', { 'Obs.Connected': 'OBS verbunden', 'Obs.Disconnected': 'OBS getrennt', 'Obs.SceneChanged': 'Szene gewechselt', 'Obs.StreamingStarted': 'Stream gestartet (OBS)',
@@ -174,10 +183,16 @@ const ActionEditor = (() => {
   const CHAT = [['message', 'Nachricht'], ...NUTZER, ['role', 'Rolle', 'rolle'], ['isVip', 'ist VIP', 'janein'], ['isModerator', 'ist Moderator', 'janein'],
     ['isSubscribed', 'ist Abonnent', 'janein'], ['isBroadcaster', 'bist du selbst', 'janein']];
   const ARGUMENTE = {
-    'Command.Triggered': [['commandName', 'Befehl', 'befehle'], ['rawInput', 'Text nach dem Befehl'], ...NUTZER, ['role', 'Rolle', 'rolle']],
+    'Command.Triggered': [['commandName', 'Befehl', 'befehle'], ['rawInput', 'Text nach dem Befehl'], ['commandSource', 'Plattform (Twitch, YouTube, Kick)'], ...NUTZER, ['role', 'Rolle', 'rolle']],
     'Timer.Elapsed': [['timerName', 'Timer', 'timer']],
     'Twitch.ChatMessage': [...CHAT, ['bits', 'Bits in der Nachricht']],
     'Twitch.FirstWord': CHAT,
+    'YouTube.Message': CHAT,
+    'Kick.ChatMessage': CHAT,
+    'YouTube.SuperChat': [['amount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],
+    'Kick.KicksGifted': [['kicks', 'Anzahl Kicks'], ['message', 'Nachricht'], ...NUTZER],
+    'Kick.RewardRedemption': [['rewardName', 'Belohnung'], ['rawInput', 'Eingabe des Zuschauers'], ['rewardCost', 'Kosten'], ...NUTZER],
+    'Kick.MassGiftSubscription': [['gifts', 'Anzahl Geschenke'], ...NUTZER],
     'Twitch.RewardRedemption': [['rewardName', 'Belohnung', 'belohnungen'], ['rewardId', 'Belohnung (genau, über die ID)', 'belohnungIds'],
       ['rawInput', 'Eingabe des Zuschauers'], ['rewardCost', 'Kosten'], ...NUTZER],
     'Twitch.Raid': [['viewers', 'Zuschauerzahl'], ...NUTZER],

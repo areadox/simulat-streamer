@@ -1,0 +1,18 @@
+{
+  "position": "unten-links",
+  "breite": 560,
+  "hoehe": 760,
+  "schrift": 26,
+  "farbe": "#00e5ff",
+  "hintergrund": "karte",
+  "anzahl": 15,
+  "zeit": 0,
+  "twitch": true,
+  "youtube": true,
+  "kick": true,
+  "plattform": true,
+  "abzeichen": true,
+  "emotes": true,
+  "befehle": false,
+  "verstecken": "streamelements, nightbot"
+}

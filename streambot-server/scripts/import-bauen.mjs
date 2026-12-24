@@ -23,6 +23,9 @@ const data = {
         // Spenden-Trigger des Streambot-Servers
         ...['StreamElements.Tip', 'Streamlabs.Donation', 'Kofi.Donation', 'Kofi.Subscription', 'Kofi.Resubscription', 'Kofi.ShopOrder']
           .map((t, i) => ({ id: `22222222-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`, type: t })),
+        ...['Kick.Follow', 'Kick.Subscription', 'Kick.Resubscription', 'Kick.GiftSubscription', 'Kick.MassGiftSubscription',
+          'YouTube.NewSponsor', 'YouTube.MemberMileStone', 'YouTube.MembershipGift', 'YouTube.SuperChat', 'YouTube.SuperSticker']
+          .map((t, i) => ({ id: `22222222-0000-4000-8000-0000000002${String(i).padStart(2, '0')}`, type: t })),
       ],
       subActions: script('000000000002', 'alerts-chat.js'),
     },
@@ -48,6 +51,8 @@ const data = {
       triggers: [
         { id: '22222222-0000-4000-8000-000000000060', type: 'Twitch.ChatMessage', filter: { message: 're:^\\s*!' } },
         { id: '22222222-0000-4000-8000-000000000061', type: 'Twitch.RewardRedemption' },
+        { id: '22222222-0000-4000-8000-000000000062', type: 'YouTube.Message', filter: { message: 're:^\\s*!' } },
+        { id: '22222222-0000-4000-8000-000000000063', type: 'Kick.ChatMessage', filter: { message: 're:^\\s*!' } },
       ],
       subActions: script('000000000006', 'soundboard.js'),
     },
@@ -57,6 +62,8 @@ const data = {
         { id: '22222222-0000-4000-8000-000000000070', type: 'Twitch.ChatMessage', filter: { message: 're:^\\s*!' } },
         { id: '22222222-0000-4000-8000-000000000071', type: 'Twitch.RewardRedemption' },
         { id: '22222222-0000-4000-8000-000000000072', type: 'Twitch.FirstWord' },
+        { id: '22222222-0000-4000-8000-000000000073', type: 'YouTube.Message', filter: { message: 're:^\\s*!' } },
+        { id: '22222222-0000-4000-8000-000000000074', type: 'Kick.ChatMessage', filter: { message: 're:^\\s*!' } },
       ],
       subActions: script('000000000007', 'alerts-eigene.js'),
     },

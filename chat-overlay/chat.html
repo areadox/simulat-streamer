@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Chat (Streambot-Server)</title>
+<!--
+  Chat von Twitch, YouTube und Kick in einem Fenster für OBS (Browserquelle).
+  Copyright (C) 2026 areadox – GPL-3.0-or-later, siehe LICENSE
+  Anleitung und URL-Parameter: README.md
+-->
+<style>
+  :root { --farbe: #00e5ff; --schrift: 26px; }
+  html, body { margin: 0; padding: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Segoe UI", "Inter", Arial, sans-serif; color: #fff; }
+  #buehne { position: absolute; inset: 0; padding: 30px; box-sizing: border-box; display: flex; }
+  /* neue Nachrichten kommen unten an, alte schieben sich oben hinaus */
+  #chat { display: flex; flex-direction: column; justify-content: flex-end; gap: .32em; overflow: hidden; max-width: 100%; max-height: 100%; font-size: var(--schrift); line-height: 1.35;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em); mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em); }
+  .m { flex: none; overflow-wrap: anywhere; animation: rein .25s ease-out; transition: opacity .6s; }
+  .karte .m { background: rgba(11, 13, 24, .84); border-radius: .4em; padding: .3em .6em .36em; }
+  .ohne .m { text-shadow: 0 0 4px #000, 0 2px 4px #000, 0 0 2px #000; }
+  @keyframes rein { from { opacity: 0; transform: translateY(.5em); } }
+  .m.weg { opacity: 0; }
+  .m .name { font-weight: 700; }
+  .m .symbol { width: .95em; height: .95em; vertical-align: -.12em; margin-right: .3em; }
+  .m img.emote { height: 1.5em; vertical-align: -.4em; margin: 0 .05em; }
+  .m.geld { background: var(--farbe); color: #06121a; border-radius: .4em; padding: .3em .6em .36em; text-shadow: none; }
+  .m.geld .name { color: inherit !important; }
+  .m .betrag { font-weight: 800; margin-left: .35em; }
+</style>
+</head>
+<body class="karte">
+<div id="buehne"><div id="chat"></div></div>
+
+<script>
+const CONFIG = { streamerbot: "ws://127.0.0.1:8080/" };
+const p = new URLSearchParams(location.search);
+if (p.get("host") || p.get("port") || p.get("endpoint"))
+  CONFIG.streamerbot = "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + (p.get("endpoint") || "/");
+if (p.get("sb")) CONFIG.streamerbot = p.get("sb");
+const PASSWORT = p.get("passwort") || p.get("password") || "";
+const debug = p.get("debug"), TEST = p.get("test") === "1";
+const chat = document.getElementById("chat"), buehne = document.getElementById("buehne");
+
+const STANDARD = { position: "unten-links", breite: 560, hoehe: 760, schrift: 26, farbe: "#00e5ff", hintergrund: "karte", anzahl: 15, zeit: 0,
+  twitch: true, youtube: true, kick: true, plattform: true, abzeichen: true, emotes: true, befehle: false, verstecken: "" };
+
+/* Eigene, einfache Zeichen: Farbe und Form je Plattform und Rolle */
+const SYMBOLE = {
+  twitch: ["Twitch", '<path fill="#9146ff" d="M3 1h20v13l-6 6h-5l-3 3H6v-3H1V5z"/><path fill="#fff" d="M10 6h2.4v6H10zM16 6h2.4v6H16z"/>'],
+  youtube: ["YouTube", '<rect x="0" y="3" width="24" height="18" rx="5" fill="#ff0033"/><path fill="#fff" d="M9.5 7.8v8.4l7-4.2z"/>'],
+  kick: ["Kick", '<rect width="24" height="24" rx="3" fill="#53fc18"/><path fill="#000" d="M6 4h4.5v5H12V7h2V4h5v5h-2v2h-2v2h2v2h2v5h-5v-3h-2v-2h-1.500v5H6z"/>'],
+  kanal: ["Streamer", '<rect width="24" height="24" rx="4" fill="#e91916"/><path fill="#fff" d="M4 7h11v10H4zM16.500 10.500L20 8v8l-3.500-2.500z"/>'],
+  mod: ["Moderator", '<rect width="24" height="24" rx="4" fill="#00ad03"/><path fill="#fff" d="M18.500 4L20 5.500 11.500 15l1.300 1.300-1.600 1.600-2-2L6 19.200 4.800 18 8.100 14.800l-2-2 1.600-1.600L9 12.500z"/>'],
+  vip: ["VIP", '<rect width="24" height="24" rx="4" fill="#e005b9"/><path fill="#fff" d="M7.500 5h9L20 10l-8 10L4 10z"/>'],
+  abo: ["Abo", '<rect width="24" height="24" rx="4" fill="#6b5cff"/><path fill="#fff" d="M12 4l2.400 5.200 5.600.7-4.100 3.900 1.100 5.700-5-2.800-5 2.800 1.100-5.700L4 9.900l5.600-.7z"/>'],
+};
+function symbol(art) {
+  const h = document.createElement("span");
+  h.innerHTML = '<svg class="symbol" viewBox="0 0 24 24" role="img" aria-label="' + SYMBOLE[art][0] + '">' + SYMBOLE[art][1] + "</svg>";
+  return h.firstChild;
+}
+
+/* ===================== Einstellungen ===================== */
+let einst = Object.assign({}, STANDARD), letzteEinst = null, versteckt = new Set();
+const klein = t => String(t || "").trim().replace(/^@/, "").toLowerCase();
+const zahl = (x, std, min, max) => Math.min(max, Math.max(min, x === "" || x == null || isNaN(Number(x)) ? std : Number(x)));
+async function ladeEinstellungen() {
+  if (!location.protocol.startsWith("http")) return;
+  try {
+    const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const text = await r.text();
+    if (text === letzteEinst) return;
+    einst = Object.assign({}, STANDARD, JSON.parse(text));
+    letzteEinst = text;
+    aussehen();
+  } catch (e) { /* ohne Server: Standardwerte */ }
+}
+function aussehen() {
+  const [hoch, quer] = String(p.get("position") || einst.position).split("-");
+  const LAGE = { oben: "flex-start", mitte: "center", unten: "flex-end", links: "flex-start", rechts: "flex-end" };
+  buehne.style.alignItems = LAGE[hoch] || "flex-end";
+  buehne.style.justifyContent = LAGE[quer] || "flex-start";
+  chat.style.width = zahl(einst.breite, 560, 200, 1860) + "px";
+  chat.style.height = zahl(einst.hoehe, 760, 100, 1020) + "px";
+  const w = document.documentElement.style;
+  w.setProperty("--schrift", zahl(einst.schrift, 26, 12, 80) + "px");
+  w.setProperty("--farbe", /^#[0-9a-f]{6}$/i.test(einst.farbe) ? einst.farbe : STANDARD.farbe);
+  document.body.className = einst.hintergrund === "ohne" ? "ohne" : "karte";
+  versteckt = new Set(String(einst.verstecken || "").split(/[,\n]/).map(klein).filter(Boolean));
+  aufraeumen();
+}
+
+/* ===================== Zusatz-Emotes (7TV, BetterTTV, FrankerFaceZ) ===================== */
+const emotes = new Map();   // Name → Bildadresse
+let emotesFuer = null;
+const hole = async url => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); };
+async function ladeEmotes(twitchId) {
+  if (!einst.emotes || emotesFuer === twitchId) return;
+  emotesFuer = twitchId;
+  const dazu = (name, url) => { if (name && /^https:\/\//.test(url || "")) emotes.set(name, url); };
+  const siebentv = l => (l || []).forEach(e => dazu(e.name, e.data && e.data.host && "https:" + e.data.host.url + "/2x.webp"));
+  const bttv = l => (l || []).forEach(e => dazu(e.code, "https://cdn.betterttv.net/emote/" + encodeURIComponent(e.id) + "/2x"));
+  const ffz = d => Object.values(d.sets || {}).forEach(set => (set.emoticons || []).forEach(e => dazu(e.name, e.urls && (e.urls[2] || e.urls[1]))));
+  const id = encodeURIComponent(twitchId || "");
+  const quellen = [
+    hole("https://7tv.io/v3/emote-sets/global").then(d => siebentv(d.emotes)),
+    hole("https://api.betterttv.net/3/cached/emotes/global").then(bttv),
+  ];
+  if (id) quellen.push(
+    hole("https://7tv.io/v3/users/twitch/" + id).then(d => siebentv(d.emote_set && d.emote_set.emotes)),
+    hole("https://api.betterttv.net/3/cached/users/twitch/" + id).then(d => { bttv(d.channelEmotes); bttv(d.sharedEmotes); }),
+    hole("https://api.frankerfacez.com/v1/room/id/" + id).then(ffz),
+  );
+  await Promise.allSettled(quellen);   // ein Dienst weniger ist kein Problem
+  if (debug) console.log("[Chat] Zusatz-Emotes:", emotes.size);
+}
+
+/* ===================== Nachrichten ===================== */
+// Farbe für Namen ohne eigene Farbe, immer gleich pro Name; dunkle Farben werden aufgehellt
+const FARBEN = ["#ff7f50", "#5cd6ff", "#9dff6b", "#ffd34d", "#ff8ad8", "#b79bff", "#5dffc3", "#ff9d9d"];
+function nameFarbe(farbe, name) {
+  if (!/^#[0-9a-f]{6}$/i.test(farbe || "")) {
+    let h = 0;
+    for (const z of String(name)) h = (h * 31 + z.codePointAt(0)) >>> 0;
+    return FARBEN[h % FARBEN.length];
+  }
+  let rgb = [1, 3, 5].map(i => parseInt(farbe.slice(i, i + 2), 16));
+  const hell = c => (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000;
+  while (hell(rgb) < 120) rgb = rgb.map(c => c + (255 - c) * 0.2);
+  return "rgb(" + rgb.map(Math.round).join(",") + ")";
+}
+function bild(url, name) {
+  const i = document.createElement("img");
+  i.className = "emote";
+  i.alt = name;
+  i.src = url;
+  i.onerror = () => i.replaceWith(document.createTextNode(name));
+  return i;
+}
+function textDazu(ziel, text) {
+  for (const wort of String(text).split(/(\s+)/)) {
+    if (einst.emotes && emotes.has(wort)) ziel.appendChild(bild(emotes.get(wort), wort));
+    else ziel.appendChild(document.createTextNode(wort));
+  }
+}
+function emoteUrl(quelle, id) {
+  id = encodeURIComponent(id);
+  return quelle === "kick" ? "https://files.kick.com/emotes/" + id + "/fullsize" : "https://static-cdn.jtvnw.net/emoticons/v2/" + id + "/default/dark/2.0";
+}
+
+function zeigen(quelle, d) {
+  const m = d.message || {};
+  if (!einst[quelle]) return;
+  const text = String(m.message || "");
+  if (!d.formattedAmount && !einst.befehle && text.trim().startsWith("!")) return;
+  if (versteckt.has(klein(m.displayName)) || versteckt.has(klein(m.username).replace(/@(youtube|kick)$/, ""))) return;
+  const el = document.createElement("div");
+  el.className = "m" + (d.formattedAmount ? " geld" : "");
+  el.dataset.id = quelle + ":" + (m.msgId || "");
+  el.dataset.nutzer = quelle + ":" + (m.userId || "");
+  if (einst.plattform) el.appendChild(symbol(quelle));
+  if (einst.abzeichen) {
+    const hat = art => Array.isArray(m.badges) && m.badges.some(b => (b.set_id || b.name) === art);
+    const art = m.role === 4 ? "kanal" : m.role === 3 ? "mod" : m.role === 2 || hat("vip") ? "vip" : null;
+    if (art) el.appendChild(symbol(art));
+    if (m.subscriber && art !== "kanal") el.appendChild(symbol("abo"));
+  }
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = m.displayName || m.username || "?";
+  name.style.color = nameFarbe(m.color, name.textContent);
+  el.appendChild(name);
+  if (d.formattedAmount) {
+    const b = document.createElement("span");
+    b.className = "betrag";
+    b.textContent = d.formattedAmount;
+    el.appendChild(b);
+  }
+  if (text) el.appendChild(document.createTextNode(": "));
+  const teile = Array.isArray(m.fragments) && m.fragments.length ? m.fragments : [{ type: "text", text }];
+  for (const t of teile) {
+    if (t.type === "emote" && t.emote && t.emote.id) el.appendChild(bild(emoteUrl(quelle, t.emote.id), t.text));
+    else textDazu(el, t.text || "");
+  }
+  chat.appendChild(el);
+  aufraeumen();
+  const s = zahl(einst.zeit, 0, 0, 3600);
+  if (s) setTimeout(() => ausblenden(el), s * 1000);
+}
+function ausblenden(el) { el.classList.add("weg"); setTimeout(() => el.remove(), 650); }
+function aufraeumen() { while (chat.children.length > zahl(einst.anzahl, 15, 1, 100)) chat.firstChild.remove(); }
+// Gelöschtes sofort ohne Übergang entfernen
+const entfernen = (feld, wert) => [...chat.children].forEach(e => { if (e.dataset[feld] === wert) e.remove(); });
+
+function ereignis(quelle, art, d) {
+  quelle = quelle.toLowerCase();
+  switch (art) {
+    case "ChatMessage": case "Message": case "SuperChat": case "SuperSticker": return zeigen(quelle, d);
+    case "ChatMessageDeleted": case "MessageDeleted": return entfernen("id", quelle + ":" + (d.msgId || d.messageId));
+    case "ChatUserCleared": case "UserBanned": case "UserTimedOut": return entfernen("nutzer", quelle + ":" + (d.userId || (d.user && d.user.id)));
+    case "ChatCleared": return [...chat.children].forEach(e => { if (e.dataset.id.startsWith(quelle + ":")) e.remove(); });
+  }
+}
+
+/* ===================== Verbindung zum Streambot-Server ===================== */
+const statusEl = document.createElement("div");
+statusEl.style.cssText = "position:absolute;top:10px;left:10px;padding:6px 12px;background:#000c;color:#fff;font:16px monospace;border-radius:6px;white-space:pre";
+if (debug) document.body.appendChild(statusEl);
+function status(text) { statusEl.textContent = text; if (debug) console.log("[Chat]", text); }
+
+// SHA-256 für die Passwort-Anmeldung (crypto.subtle fehlt in OBS über http://)
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+  return out;
+}
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = u => btoa(String.fromCharCode(...u));
+
+function verbinden() {
+  status("Verbinde mit " + CONFIG.streamerbot + " …");
+  const ws = new WebSocket(CONFIG.streamerbot);
+  let warten, bereit = false;
+  const los = () => {
+    if (bereit) return;
+    bereit = true;
+    status("Verbunden ✔");
+    ws.send(JSON.stringify({ request: "Subscribe", id: "areadox-chat", events: {
+      Twitch: ["ChatMessage", "ChatMessageDeleted", "ChatUserCleared", "ChatCleared", "UserBanned", "UserTimedOut"],
+      YouTube: ["Message", "SuperChat", "SuperSticker", "MessageDeleted", "UserBanned", "UserTimedOut"],
+      Kick: ["ChatMessage", "UserBanned", "UserTimedOut"] } }));
+    ws.send(JSON.stringify({ request: "GetBroadcaster", id: "areadox-chat-kanal" }));
+  };
+  ws.onopen = () => { warten = setTimeout(los, 1500); };
+  ws.onmessage = ev => {
+    let d;
+    try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.request === "Hello") {
+      clearTimeout(warten);
+      if (d.authentication) {
+        const secret = b64(sha256(utf8(PASSWORT + d.authentication.salt)));
+        ws.send(JSON.stringify({ request: "Authenticate", id: "areadox-chat-auth", authentication: b64(sha256(utf8(secret + d.authentication.challenge))) }));
+      } else los();
+      return;
+    }
+    if (d.id === "areadox-chat-auth") {
+      if (d.status === "ok") los();
+      else status("Passwort falsch – ?passwort=… angeben");
+      return;
+    }
+    if (d.id === "areadox-chat-kanal") {
+      const t = d.platforms && d.platforms.twitch;
+      ladeEmotes(t && t.id ? String(t.id) : "");
+      return;
+    }
+    if (d.event) ereignis(d.event.source, d.event.type, d.data || {});
+  };
+  ws.onclose = () => { clearTimeout(warten); status("Keine Verbindung ✘ – neuer Versuch in 3 s"); setTimeout(verbinden, 3000); };
+  ws.onerror = () => ws.close();
+}
+
+// Testmodus: Beispielnachrichten
+function testlauf() {
+  const L = [
+    ["twitch", { displayName: "Anna", role: 3, color: "#ff4fa3", message: "Hallo zusammen! 👋" }],
+    ["youtube", { displayName: "Tom Beispiel", role: 1, subscriber: true, message: "Grüße von YouTube" }],
+    ["kick", { displayName: "KickKarl", role: 1, color: "#53fc18", message: "Das sah knapp aus" }],
+    ["twitch", { displayName: "Der_Lange", role: 2, color: "#0000ff", subscriber: true, message: "Welches Spiel kommt danach? Ich hätte ja Lust auf etwas mit ganz vielen Rätseln" }],
+    ["youtube", { displayName: "Mia", role: 1, message: "Weiter so!" }, "5,00 €"],
+    ["kick", { displayName: "Streamerin", role: 4, color: "#00e5ff", message: "Danke dir, Mia!" }],
+    ["twitch", { displayName: "Neu_hier", role: 1, message: "Bin das erste Mal dabei" }],
+  ];
+  let i = 0;
+  const eins = () => { const [q, m, geld] = L[i++ % L.length]; zeigen(q, { message: Object.assign({ msgId: "t" + i, userId: m.displayName }, m), formattedAmount: geld }); };
+  for (let k = 0; k < L.length; k++) eins();
+  setInterval(eins, 2500);
+}
+
+aussehen();
+ladeEinstellungen().then(TEST ? testlauf : verbinden);
+setInterval(ladeEinstellungen, 5000);
+</script>
+</body>
+</html>

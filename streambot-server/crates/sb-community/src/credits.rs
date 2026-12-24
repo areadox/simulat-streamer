@@ -82,10 +82,14 @@ impl Credits {
             t("user")
         };
         match (ev.source.as_str(), ev.kind.as_str()) {
-            ("Twitch", "Follow") => self.event("follow", &wer, None),
-            ("Twitch", "Sub") => self.event("sub", &wer, None),
-            ("Twitch", "ReSub") => self.event("resub", &wer, n("cumulative").filter(|m| *m > 0)),
-            ("Twitch", "GiftSub") => {
+            ("Twitch" | "Kick", "Follow") => self.event("follow", &wer, None),
+            ("Twitch", "Sub") | ("YouTube", "NewSponsor") | ("Kick", "Subscription") => {
+                self.event("sub", &wer, None)
+            }
+            ("Twitch", "ReSub") | ("YouTube", "MemberMileStone") | ("Kick", "Resubscription") => {
+                self.event("resub", &wer, n("cumulative").filter(|m| *m > 0))
+            }
+            ("Twitch", "GiftSub") | ("Kick", "GiftSubscription") => {
                 // Gift-Subs aus einer Bombe zählen bei der Bombe
                 if a.get("fromSubBomb")
                     .and_then(|x| x.as_bool())
@@ -95,7 +99,11 @@ impl Credits {
                 }
                 self.event("giftsub", &wer, Some(1))
             }
-            ("Twitch", "GiftBomb") => self.event("giftbomb", &wer, Some(n("gifts").unwrap_or(1))),
+            ("Twitch", "GiftBomb")
+            | ("YouTube", "MembershipGift")
+            | ("Kick", "MassGiftSubscription") => {
+                self.event("giftbomb", &wer, Some(n("gifts").unwrap_or(1)))
+            }
             ("Twitch", "Cheer") => self.event("cheer", &wer, Some(n("bits").unwrap_or(0))),
             ("Twitch", "Raid") => self.event("raided", &wer, Some(n("viewers").unwrap_or(0))),
             ("Twitch", "HypeTrainEnd") => {
@@ -109,7 +117,8 @@ impl Credits {
                 }
                 geaendert
             }
-            ("Twitch", "ChatMessage") => {
+            _ if ev.is_echo() => false,
+            _ if ev.is_chat() => {
                 let name = t("user");
                 let ja = |k: &str| a.get(k).and_then(|x| x.as_bool()).unwrap_or(false);
                 if ja("isBroadcaster") {
@@ -127,7 +136,10 @@ impl Credits {
                 }
                 g
             }
-            ("StreamElements", "Tip") | ("Streamlabs", "Donation") | ("Kofi", "Donation") => {
+            ("StreamElements", "Tip")
+            | ("Streamlabs", "Donation")
+            | ("Kofi", "Donation")
+            | ("YouTube", "SuperChat" | "SuperSticker") => {
                 let betrag = a.get("amount").and_then(|x| x.as_f64()).unwrap_or(0.0);
                 self.event("donation", &t("user"), Some(betrag.round() as i64))
             }

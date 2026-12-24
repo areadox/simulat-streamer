@@ -9,6 +9,7 @@
 //! - Pro Ziel ein eigenes `ffmpeg`, das Bild + gewählte Tonspur per RTMP(S) weiterschickt.
 //!   Fällt ein Ziel aus, laufen die anderen weiter; es wird nach ein paar Sekunden neu verbunden.
 
+pub mod chat;
 mod ende;
 mod rtmp;
 mod streaminfo;
@@ -690,9 +691,11 @@ fn ohne_keys(c: &Einstellungen) -> Value {
 
 pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let (tx, _) = watch::channel(0u64);
+    let info = streaminfo::start(core);
+    chat::start(core, info.clone());
     let m = Arc::new(Multistream {
         core: core.clone(),
-        info: streaminfo::start(core),
+        info,
         zustand: Mutex::new(Zustand::default()),
         neu: tx,
         vorschau: Mutex::new(None),
