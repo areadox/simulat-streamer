@@ -4,6 +4,7 @@
 pub mod commands;
 pub mod community;
 pub mod config;
+pub mod einstellungen;
 pub mod engine;
 pub mod event;
 pub mod files;

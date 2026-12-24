@@ -1,0 +1,415 @@
+//! Updates für das Windows-Programm.
+//!
+//! Die Weboberfläche benutzt dafür dieselben Dateien in `data/update/` wie unter Linux: Sie legt
+//! `pruefen` oder `starten` ab und liest `stand.json` und `log.txt`. Statt des Systemdienstes mit
+//! `update.sh` achtet hier das Programm selbst darauf und holt den fertigen Installer von GitHub.
+
+use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+const REPO: &str = "areadox/simulat-streamer";
+const SETUP: &str = "simulat-streamer-setup.exe";
+/// So oft sieht das Programm von selbst nach. Installiert wird nur auf Knopfdruck.
+const TAKT: Duration = Duration::from_secs(12 * 3600);
+
+/// Ein Stand des Programms. `nummer` ist die Zahl der Commits und wächst mit jeder Änderung.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Stand {
+    pub nummer: u64,
+    pub commit: String,
+    pub text: String,
+    pub zeit: String,
+}
+
+/// `stand.json` im Release, vom Workflow `windows-programm.yaml` geschrieben.
+#[derive(Debug, Deserialize)]
+struct Angebot {
+    #[serde(flatten)]
+    stand: Stand,
+    sha256: String,
+}
+
+/// Der Stand, aus dem dieses Programm gebaut wurde (setzt der Workflow beim Bauen).
+fn eigener() -> Stand {
+    Stand {
+        nummer: option_env!("SIMULAT_NUMMER")
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(0),
+        commit: option_env!("SIMULAT_COMMIT").unwrap_or("lokal").into(),
+        text: option_env!("SIMULAT_TEXT")
+            .unwrap_or("selbst gebaut")
+            .into(),
+        zeit: option_env!("SIMULAT_ZEIT").unwrap_or_default().into(),
+    }
+}
+
+pub struct Updater {
+    dir: PathBuf,
+    http: reqwest::Client,
+    quelle: String,
+    github: String,
+    ich: Stand,
+    /// Zahl der Neuerungen, für das Menü am Symbol
+    pub neuerungen: AtomicUsize,
+}
+
+fn jetzt() -> String {
+    chrono::Local::now().to_rfc3339()
+}
+
+fn lese(p: &Path) -> Value {
+    std::fs::read_to_string(p)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(Value::Null)
+}
+
+/// Erst in eine Nebendatei, damit die Weboberfläche nie eine halbe Datei liest.
+fn schreibe(p: &Path, v: &Value) -> Result<()> {
+    let tmp = p.with_extension("json.tmp");
+    std::fs::write(&tmp, v.to_string())?;
+    std::fs::rename(&tmp, p)?;
+    Ok(())
+}
+
+impl Updater {
+    pub fn neu(data_dir: &Path) -> Result<Self> {
+        let env = |k: &str, std: String| std::env::var(k).unwrap_or(std);
+        let dir = data_dir.join("update");
+        std::fs::create_dir_all(&dir)?;
+        Ok(Updater {
+            dir,
+            http: reqwest::Client::builder()
+                .user_agent("simulat-streamer")
+                .connect_timeout(Duration::from_secs(15))
+                .build()?,
+            quelle: env(
+                "STREAMBOT_UPDATE_URL",
+                format!("https://github.com/{REPO}/releases/download/windows-programm"),
+            ),
+            github: env("STREAMBOT_GITHUB_API", "https://api.github.com".into()),
+            ich: eigener(),
+            neuerungen: AtomicUsize::new(0),
+        })
+    }
+
+    fn log(&self, neu: bool, text: &str) {
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .append(!neu)
+            .truncate(neu)
+            .open(self.dir.join("log.txt"));
+        if let Ok(mut f) = f {
+            let _ = writeln!(f, "{text}");
+        }
+    }
+
+    fn letztes(&self, zustand: &str, meldung: &str, nachher: &str, dauer: u64) -> Result<()> {
+        schreibe(
+            &self.dir.join("letztes.json"),
+            &json!({ "zustand": zustand, "meldung": meldung, "vorher": self.ich.commit,
+                "nachher": nachher, "zeit": jetzt(), "dauer": dauer }),
+        )
+    }
+
+    /// `stand.json` neu schreiben. Ohne `neu` bleibt die Liste der Neuerungen.
+    fn stand(&self, neu: Option<Value>) -> Result<()> {
+        let p = self.dir.join("stand.json");
+        let alt = lese(&p);
+        // nach einem Update gilt die alte Liste nicht mehr
+        let gleich = alt["aktuell"] == self.ich.commit.as_str();
+        let geprueft = match (&neu, alt["geprueft"].as_str()) {
+            (None, Some(g)) => g.to_string(),
+            _ => jetzt(),
+        };
+        let neu = neu.unwrap_or_else(|| {
+            if gleich && alt["neu"].is_array() {
+                alt["neu"].clone()
+            } else {
+                json!([])
+            }
+        });
+        self.neuerungen
+            .store(neu.as_array().map_or(0, Vec::len), Ordering::Relaxed);
+        schreibe(
+            &p,
+            &json!({ "dienst": 1, "aktuell": self.ich.commit, "aktuellText": self.ich.text,
+                "aktuellZeit": self.ich.zeit, "geprueft": geprueft, "neu": neu,
+                "update": lese(&self.dir.join("letztes.json")) }),
+        )
+    }
+
+    async fn angebot(&self) -> Result<Angebot> {
+        self.http
+            .get(format!("{}/stand.json", self.quelle))
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await
+            .context("Antwort von GitHub nicht lesbar")
+    }
+
+    /// Commits zwischen dem eigenen und dem neuen Stand, neueste zuerst.
+    async fn aenderungen(&self, neu: &Stand) -> Result<Vec<Value>> {
+        let v: Value = self
+            .http
+            .get(format!(
+                "{}/repos/{REPO}/compare/{}...{}",
+                self.github, self.ich.commit, neu.commit
+            ))
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        Ok(v["commits"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .rev()
+            .take(50)
+            .map(|c| {
+                let hash = c["sha"].as_str().unwrap_or("").chars().take(7);
+                let text = c["commit"]["message"].as_str().unwrap_or("");
+                json!({ "hash": hash.collect::<String>(), "text": text.lines().next() })
+            })
+            .collect())
+    }
+
+    async fn neues(&self) -> Result<Option<(Angebot, Vec<Value>)>> {
+        let a = self.angebot().await.context("GitHub nicht erreichbar")?;
+        if a.stand.nummer <= self.ich.nummer {
+            return Ok(None);
+        }
+        let mut l = self.aenderungen(&a.stand).await.unwrap_or_default();
+        if l.is_empty() {
+            l.push(json!({ "hash": a.stand.commit, "text": a.stand.text }));
+        }
+        Ok(Some((a, l)))
+    }
+
+    async fn pruefen(&self) -> Result<()> {
+        let neu = self.neues().await?.map(|(_, l)| l).unwrap_or_default();
+        self.stand(Some(json!(neu)))
+    }
+
+    /// Lädt den Installer und gibt seinen Pfad zurück; `None`, wenn es nichts Neues gibt.
+    async fn holen(&self) -> Result<Option<PathBuf>> {
+        let start = Instant::now();
+        self.log(true, "==> Neuen Stand holen …");
+        self.letztes("laeuft", "Update läuft …", "", 0)?;
+        self.stand(None)?;
+        let Some((a, neu)) = self.neues().await? else {
+            self.log(false, "Es gibt nichts Neues.");
+            self.letztes("aktuell", "Schon aktuell", &self.ich.commit, 0)?;
+            self.stand(Some(json!([])))?;
+            return Ok(None);
+        };
+        let daten = self
+            .http
+            .get(format!("{}/{SETUP}", self.quelle))
+            .timeout(Duration::from_secs(1800))
+            .send()
+            .await?
+            .error_for_status()?
+            .bytes()
+            .await
+            .context("Download abgebrochen")?;
+        let summe: String = Sha256::digest(&daten)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        if summe != a.sha256.to_lowercase() {
+            bail!(
+                "Die geladene Datei passt nicht zur Prüfsumme. Vielleicht wird gerade eine neue Version veröffentlicht, bitte in ein paar Minuten noch einmal versuchen."
+            );
+        }
+        let pfad = self.dir.join(SETUP);
+        tokio::fs::write(&pfad, &daten).await?;
+        // liest das neue Programm nach dem Start, siehe `abschliessen`
+        schreibe(
+            &self.dir.join("neu.json"),
+            &json!({ "nummer": a.stand.nummer, "neu": neu, "sekunden": start.elapsed().as_secs() }),
+        )?;
+        self.log(
+            false,
+            &format!("{} MB geladen\n==> Neu starten …", daten.len() >> 20),
+        );
+        self.letztes("laeuft", "Update läuft …", &a.stand.commit, 0)?;
+        self.stand(None)?;
+        Ok(Some(pfad))
+    }
+
+    fn fehler(&self, e: &anyhow::Error) {
+        tracing::warn!("Update: {e:#}");
+        self.log(false, &format!("{e:#}"));
+        let _ = self.letztes("fehler", &format!("{e:#}"), &self.ich.commit, 0);
+        let _ = self.stand(None);
+    }
+
+    /// Beim Start: Lief gerade ein Update, das Ergebnis eintragen.
+    pub fn abschliessen(&self) -> Result<()> {
+        let l = lese(&self.dir.join("letztes.json"));
+        let neu = lese(&self.dir.join("neu.json"));
+        if l["zustand"] == "laeuft" {
+            let vorher = l["vorher"].as_str().unwrap_or("").to_string();
+            if neu["nummer"].as_u64().is_some_and(|n| self.ich.nummer >= n) {
+                let mut t = format!("==> Fertig: {vorher} → {}", self.ich.commit);
+                for c in neu["neu"].as_array().into_iter().flatten() {
+                    let s = |k: &str| c[k].as_str().unwrap_or("").to_string();
+                    t.push_str(&format!("\n    {} {}", s("hash"), s("text")));
+                }
+                self.log(false, &t);
+                let dauer = l["zeit"]
+                    .as_str()
+                    .and_then(|z| chrono::DateTime::parse_from_rfc3339(z).ok())
+                    .map_or(0, |z| (chrono::Utc::now() - z.to_utc()).num_seconds())
+                    .max(0) as u64
+                    + neu["sekunden"].as_u64().unwrap_or(0);
+                self.letztes("fertig", "Update fertig", &self.ich.commit, dauer)?;
+            } else {
+                self.fehler(&anyhow::anyhow!(
+                    "Das Update wurde nicht zu Ende installiert, das Programm läuft mit dem bisherigen Stand weiter."
+                ));
+            }
+        }
+        for d in ["neu.json", SETUP] {
+            let _ = std::fs::remove_file(self.dir.join(d));
+        }
+        self.stand(None)
+    }
+
+    /// Wartet auf Aufträge der Weboberfläche. `installieren` startet den geladenen Installer.
+    pub async fn laufen(&self, installieren: impl Fn(&Path) -> Result<()>) {
+        let mut zuletzt: Option<Instant> = None;
+        loop {
+            let auftrag = |n: &str| {
+                let p = self.dir.join(n);
+                p.exists() && std::fs::remove_file(p).is_ok()
+            };
+            if auftrag("starten") {
+                let _ = auftrag("pruefen");
+                match self.holen().await {
+                    Ok(None) => {}
+                    Ok(Some(p)) => {
+                        if let Err(e) = installieren(&p) {
+                            self.fehler(&e.context("Installer startet nicht"));
+                        }
+                    }
+                    Err(e) => self.fehler(&e),
+                }
+            } else if auftrag("pruefen") || zuletzt.is_none_or(|t| t.elapsed() > TAKT) {
+                zuletzt = Some(Instant::now());
+                if let Err(e) = self.pruefen().await {
+                    tracing::warn!("Nach Updates sehen: {e:#}");
+                    let _ = self.stand(None);
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{Router, routing::get};
+
+    async fn updater(nummer: u64, sha: &str) -> Updater {
+        let sha = sha.to_string();
+        let app = Router::new()
+            .route("/dl/stand.json", get(move || {
+                let v = json!({ "nummer": nummer, "commit": "bbbbbbb", "text": "Neu", "zeit": "2026-01-02T00:00:00Z", "sha256": sha });
+                async move { axum::Json(v) }
+            }))
+            .route("/dl/simulat-streamer-setup.exe", get(|| async { "setup" }))
+            .route("/repos/areadox/simulat-streamer/compare/{x}", get(|| async {
+                axum::Json(json!({ "commits": [
+                    { "sha": "aaaaaaaaaaaa", "commit": { "message": "Erstes\n\nmehr" } },
+                    { "sha": "bbbbbbbbbbbb", "commit": { "message": "Zweites" } } ] }))
+            }));
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(l, app).await });
+        let d = std::env::temp_dir().join(format!("sb-upd-{}", uuid::Uuid::new_v4()));
+        let mut u = Updater::neu(&d).unwrap();
+        u.quelle = format!("{url}/dl");
+        u.github = url;
+        u.ich = Stand {
+            nummer: 10,
+            commit: "1234567".into(),
+            text: "Alt".into(),
+            zeit: String::new(),
+        };
+        u
+    }
+
+    // sha256("setup")
+    fn summe() -> String {
+        Sha256::digest(b"setup")
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn update_ablauf() {
+        let mut u = updater(12, &summe()).await;
+        u.pruefen().await.unwrap();
+        let s = lese(&u.dir.join("stand.json"));
+        assert_eq!(s["neu"][0], json!({ "hash": "bbbbbbb", "text": "Zweites" }));
+        assert_eq!(s["neu"][1]["text"], "Erstes");
+        assert_eq!(u.neuerungen.load(Ordering::Relaxed), 2);
+
+        let p = u.holen().await.unwrap().unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"setup");
+        assert_eq!(
+            lese(&u.dir.join("stand.json"))["update"]["zustand"],
+            "laeuft"
+        );
+
+        // Installer lief durch: das neue Programm startet
+        u.ich.nummer = 12;
+        u.ich.commit = "bbbbbbb".into();
+        u.abschliessen().unwrap();
+        let s = lese(&u.dir.join("stand.json"));
+        assert_eq!(s["update"]["zustand"], "fertig");
+        assert_eq!(s["neu"], json!([]));
+        assert!(!p.exists());
+        let log = std::fs::read_to_string(u.dir.join("log.txt")).unwrap();
+        assert!(log.contains("==> Fertig: 1234567 → bbbbbbb\n    bbbbbbb Zweites\n"));
+    }
+
+    #[tokio::test]
+    async fn abgebrochenes_update() {
+        let u = updater(12, &summe()).await;
+        u.holen().await.unwrap().unwrap();
+        u.abschliessen().unwrap();
+        let s = lese(&u.dir.join("stand.json"));
+        assert_eq!(s["update"]["zustand"], "fehler");
+    }
+
+    #[tokio::test]
+    async fn falsche_datei_und_nichts_neues() {
+        let u = updater(12, "00").await;
+        assert!(u.holen().await.is_err());
+        assert!(!u.dir.join(SETUP).exists());
+        // auch ein älterer Stand im Release ist kein Update
+        let u = updater(9, &summe()).await;
+        assert!(u.holen().await.unwrap().is_none());
+        assert_eq!(
+            lese(&u.dir.join("stand.json"))["update"]["zustand"],
+            "aktuell"
+        );
+    }
+}

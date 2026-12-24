@@ -3,8 +3,9 @@
 
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, params};
-use sb_core::tresor::{BENUTZER, EINSTELLUNGEN};
+use sb_core::tresor::{BENUTZER, EINSTELLUNGEN, KOPIE_DATEI};
 use sb_core::{Config, Tresor};
+use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 /// Legt der Admin diese (leere) Datei in den Schlüsselordner, verwirft der nächste Start alle
@@ -47,13 +48,18 @@ pub fn oeffnen(config: &Config, users: &mut Connection) -> Result<Tresor> {
     if unlesbar > 0 && !neu_anfangen.exists() {
         bail!(
             "Der Schlüssel in {dir:?} {}. Bitte die Datei streambot.key aus deiner Kopie dorthin zurücklegen \
-             oder eine heruntergeladene Schlüsseldatei mit „streambot schluessel-wiederherstellen“ einspielen. \
+             oder eine heruntergeladene Schlüsseldatei {} einspielen. \
              Gibt es keine Kopie mehr: im selben Ordner eine leere Datei „{NEU_ANFANGEN}“ anlegen und neu starten, \
              dann musst du Twitch, OBS, Stream-Keys usw. neu eintragen (Actions, Punkte und Overlays bleiben)",
             if neuer {
                 "fehlt, die gespeicherten Zugänge sind aber verschlüsselt"
             } else {
                 "passt nicht zu den gespeicherten Zugängen"
+            },
+            if config.programm {
+                "(streambot-schluessel.txt dorthin legen, dann im Startmenü „Schlüssel wiederherstellen“)"
+            } else {
+                "mit „streambot schluessel-wiederherstellen“"
             }
         );
     }
@@ -106,6 +112,60 @@ pub fn oeffnen(config: &Config, users: &mut Connection) -> Result<Tresor> {
         }
     }
     Ok(tresor)
+}
+
+/// Eingabe im Terminal anzeigen oder nicht.
+fn echo(an: bool) {
+    if !std::io::stdin().is_terminal() {
+        return;
+    }
+    #[cfg(unix)]
+    let _ = std::process::Command::new("stty")
+        .arg(if an { "echo" } else { "-echo" })
+        .status();
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Console::*;
+        let h = GetStdHandle(STD_INPUT_HANDLE);
+        let mut modus = 0;
+        if GetConsoleMode(h, &mut modus) != 0 {
+            let neu = if an {
+                modus | ENABLE_ECHO_INPUT
+            } else {
+                modus & !ENABLE_ECHO_INPUT
+            };
+            SetConsoleMode(h, neu);
+        }
+    }
+}
+
+/// Heruntergeladene Schlüsseldatei einspielen. Ohne Angabe wird sie im Schlüsselordner gesucht.
+pub fn schluessel_wiederherstellen(config: &Config, datei: Option<&Path>) -> Result<()> {
+    let dir = config.schluessel_ordner();
+    let datei = datei.map_or_else(|| dir.join(KOPIE_DATEI), Into::into);
+    let text = std::fs::read_to_string(&datei)
+        .with_context(|| format!("Schlüsseldatei {datei:?} nicht lesbar"))?;
+    print!("Passwort der Schlüsseldatei: ");
+    std::io::stdout().flush()?;
+    let mut pw = String::new();
+    echo(false);
+    let gelesen = std::io::stdin().read_line(&mut pw);
+    echo(true);
+    println!();
+    gelesen?;
+    if Tresor::aus_kopie(&text, pw.trim_end_matches(['\r', '\n']))?.einsetzen(&dir)? {
+        println!(
+            "Schlüssel wiederhergestellt. Jetzt {}",
+            if config.programm {
+                "das Programm starten."
+            } else {
+                "den Server starten: docker compose up -d"
+            }
+        );
+    } else {
+        println!("Dieser Schlüssel ist schon eingerichtet.");
+    }
+    Ok(())
 }
 
 fn benutzerordner(data: &Path) -> Vec<PathBuf> {
