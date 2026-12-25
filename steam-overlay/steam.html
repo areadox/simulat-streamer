@@ -146,6 +146,7 @@ async function abspielen() {
     $("e-prozent").textContent = `${zahl(pz, 1)} % ${t.haben}`;
     $("erfolg").classList.add("an");
     ton();
+    if (TEST && NUR === "erfolg") return;   // Vorschau dieser Ebene: stehen lassen, damit man sie verschieben kann
     await warten(grenze(einst.meldungDauer, 3, 60, 8) * 1000);
     $("erfolg").classList.remove("an");
     await warten(600);

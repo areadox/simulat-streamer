@@ -2614,3 +2614,6 @@ Raid-Fenster jetzt in OBS testen => Test the raid window in OBS now
 Raid-Fenster ist in OBS offen ({} Vorschläge live) => Raid window is open in OBS ({} suggestions live)
 – keine Szene – => – no scene –
 OBS ist nicht verbunden, deshalb fehlen die Szenen. Mit „Andere Szene eingeben …“ trägst du den Namen selbst ein. => OBS is not connected, so the scenes are missing. Use “Enter another scene …” to type the name yourself.
+Steam: Spiel => Steam: Game
+Steam: Neuer Erfolg => Steam: New achievement
+In „Alle Overlays zusammen“ hat Steam zwei Ebenen, die du getrennt verschiebst: <i>Steam: Spiel</i> und <i>Steam: Neuer Erfolg</i>. => In “All overlays together” Steam has two layers that you move separately: <i>Steam: Game</i> and <i>Steam: New achievement</i>.

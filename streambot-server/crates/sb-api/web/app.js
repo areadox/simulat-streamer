@@ -2981,12 +2981,15 @@ function zaehlerVersatz(v, alle) {
   const andere = (unten ? alle.slice(i + 1) : alle.slice(0, i)).filter(x => lage(x.gruppe) === lage(v.gruppe));
   return Math.round(andere.reduce((s, x) => s + hoehe(x.gruppe), 0)) * (unten ? -1 : 1);
 }
+// Seiten mit unabhängigen Teilen: jeder Teil ist immer eine eigene Ebene
+const SEITEN_TEILE = { 'steam-overlay/steam.html': [['Steam: Spiel', 'nur=spiel'], ['Steam: Neuer Erfolg', 'nur=erfolg']] };
 async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste = []) {
   const verfuegbar = [];
   for (const p of pakete) {
     if (!p.installed) continue;
     for (const x of (p.pages || []).filter(x => !istEinst(x)))
-      verfuegbar.push({ name: SEITEN_NAMEN[p.name + '/' + x] || NAMEN[p.name] || p.title || p.name, pfad: p.name + '/' + x, unsichtbar: p.name === 'sound-overlay' });
+      if (SEITEN_TEILE[p.name + '/' + x]) for (const [name, teil] of SEITEN_TEILE[p.name + '/' + x]) verfuegbar.push({ name, pfad: p.name + '/' + x + '?' + teil });
+      else verfuegbar.push({ name: SEITEN_NAMEN[p.name + '/' + x] || NAMEN[p.name] || p.title || p.name, pfad: p.name + '/' + x, unsichtbar: p.name === 'sound-overlay' });
   }
   const zaehler = verfuegbar.some(v => v.pfad === ZAEHLER_SEITE) ? await zaehlerEbenen() : [];
   if (zaehler.length) verfuegbar.splice(verfuegbar.findIndex(v => v.pfad === ZAEHLER_SEITE), 1, ...zaehler);
@@ -3014,6 +3017,8 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
     gespeichert = gespeichert.flatMap((e, i) => i === bisher ? zaehler.map(v => Object.assign(zaehlerLage(e, v), { pfad: v.pfad }, e.lageJeSzene && { lageJeSzene: Object.fromEntries(Object.entries(e.lageJeSzene).map(([s, o]) => [s, zaehlerLage(o, v)])) })) : [e]);
   else if (bisher >= 0 && !zaehler.length)
     gespeichert = gespeichert.flatMap((e, i) => i === bisher ? [Object.assign({}, e, { pfad: ZAEHLER_SEITE })] : istZaehler(e) ? [] : [e]);
+  // früher eine gemeinsame Ebene: jeder Teil übernimmt Lage und Aussehen, im Bild ändert sich nichts
+  gespeichert = gespeichert.flatMap(e => SEITEN_TEILE[e.pfad] ? SEITEN_TEILE[e.pfad].map(([, teil]) => Object.assign({}, e, { pfad: e.pfad + '?' + teil })) : [e]);
   const ebenen = [];
   for (const e of gespeichert) {
     const v = verfuegbar.find(x => x.pfad === e.pfad);

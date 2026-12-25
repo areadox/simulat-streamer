@@ -14,6 +14,7 @@ Zeigt das aktuelle Steam-Spiel mit Spielzeit und Erfolgen und blendet neue Erfol
 1. Im Tab **Dienste** bei *Steam* auf **Einrichten** klicken: eigenen Web-API-Schlüssel und die Adresse des Steam-Profils eintragen. Profil und Spieldetails müssen in Steam öffentlich sein.
 2. Im Tab **Overlays** bei *Steam* auf **Installieren** klicken.
 3. Unter **Einstellungen** Position, Dauer und Aussehen festlegen.
+4. In **Alle Overlays zusammen** haben das Spiel und der neue Erfolg je eine eigene Ebene und lassen sich getrennt verschieben.
 
 Der Server fragt alle 20 Sekunden nach, ein Erfolg erscheint also etwas später als im Spiel. Bei Spielen, die nicht von Steam kommen, gibt es nur den Namen.
 
