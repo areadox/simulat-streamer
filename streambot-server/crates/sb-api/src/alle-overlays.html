@@ -102,9 +102,12 @@
     }, ueb * 1000);
   }
 
+  // eigene Overlays (alles außerhalb der mitgelieferten Ordner und Dienste) liegen immer ganz hinten
+  const eigen = e => !/^([a-z]+-overlay|dienste)\//.test(e.pfad);
   let liste = [];
   async function aktualisiere() {
     liste = (await szene()).filter(e => e && typeof e.pfad === 'string' && !/\.\.|^\//.test(e.pfad));
+    liste.sort((a, b) => eigen(b) - eigen(a));
     anwenden();
   }
 
