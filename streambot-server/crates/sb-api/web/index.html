@@ -191,9 +191,34 @@
 
   <!-- Befehle -->
   <section id="befehle" class="tab">
+    <div class="unternav">
+      <button data-teil="eigene" class="aktiv">Eigene Befehle</button>
+      <button data-teil="panel">Für das Twitch-Panel</button>
+    </div>
+    <div class="teil aktiv" id="befehle-eigene">
     <button id="befehl-neu" class="primaer">+ Neuer Befehl</button>
     <table class="tabelle"><thead><tr><th>An</th><th>Name</th><th>Befehle</th><th>Rechte</th><th>Cooldown</th><th></th></tr></thead><tbody id="befehl-liste"></tbody></table>
     <p class="hinweis">Damit ein Befehl etwas tut, wähle in einer Action als Trigger „Chatbefehl“ und dort den Namen des Befehls.</p>
+    </div>
+
+    <div class="teil" id="befehle-panel">
+      <p class="hinweis">Alle Chatbefehle, die gerade eingeschaltet sind, auch die von Community, Soundboard und Overlays. Haken und Beschreibungen werden gleich gespeichert.</p>
+      <div class="bp-spalten">
+        <table class="tabelle bp-tabelle"><thead><tr><th></th><th>Befehl</th><th>Beschreibung</th></tr></thead><tbody id="bp-liste"></tbody></table>
+        <div class="karte">
+          <h3>Text für das Panel</h3>
+          <textarea id="bp-text" readonly aria-label="Text für das Panel"></textarea>
+          <p class="hinweis" id="bp-laenge"></p>
+          <label class="check"><input type="checkbox" id="bp-kurz"> Kurzfassung ohne Beschreibungen</label>
+          <div class="knoepfe"><button id="bp-kopieren" class="primaer">Text kopieren</button> <a class="knopf" id="bp-twitch" target="_blank" rel="noopener">Kanal bei Twitch öffnen</a></div>
+          <ol class="hinweis">
+            <li>Auf deiner Kanalseite bei Twitch unter „Über mich“ die Option „Panels bearbeiten“ einschalten.</li>
+            <li>Ein Text-Panel anlegen oder öffnen und den Text bei der Beschreibung einfügen.</li>
+          </ol>
+          <p class="hinweis">Twitch erlaubt Programmen nicht, Panels zu ändern. Ändern sich deine Befehle, füge den Text dort neu ein.</p>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- Kanalpunkte -->
@@ -511,6 +536,7 @@
 <script src="eve.js"></script>
 <script src="dienste.js"></script>
 <script src="auswertung.js"></script>
+<script src="befehlepanel.js"></script>
 <script src="app.js"></script>
 <script src="editor.js"></script>
 <script src="hilfe.js"></script>
