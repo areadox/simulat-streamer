@@ -14,7 +14,7 @@ const ladeAuswertung = (() => {
   const LUECKE = 180;
 
   let gewaehlt = null;     // Start des angezeigten Streams, null = der laufende oder letzte
-  let d = null, liste = { streams: [], kategorien: [] };
+  let d = null, liste = { streams: [], kategorien: [] }, weg = { liste: [] };
   let gezeigt = '';        // zuletzt gezeichneter Stand, damit nicht ohne Grund neu gezeichnet wird
   let lauf = 0;
 
@@ -59,12 +59,13 @@ const ladeAuswertung = (() => {
     }
     const frueher = mittel(liste.streams.filter(s => s.start < d.start && s.schnitt !== null).slice(0, 5).map(s => s.schnitt));
     const sek = d.ende - d.ab;
+    const entfolgt = weg.liste.filter(e => e.konto && e.t >= d.ab && e.t <= d.ende).length;
     kacheln.push(
       k('Im Durchschnitt', strich(d.schnitt, 1), frueher === null ? 'Zuschauer' : `Streams davor: ${zahl(frueher, 1)}`),
       k('Spitze', strich(d.spitze), d.spitzeUm ? `um ${esc(uhr(d.spitzeUm))}` : ''),
       k('Chatnachrichten', zahl(d.nachrichten), `${jeMinute(d.nachrichten, sek)} pro Minute`),
       k('Leute im Chat', zahl(d.chatter), `${zahl(d.neueChatter)} zum ersten Mal`),
-      k('Neue Follower', zahl(d.follower), sek >= 600 ? `${zahl(d.follower / (sek / 3600), 1)} pro Stunde` : ''),
+      k('Neue Follower', zahl(d.follower), entfolgt ? `${zahl(entfolgt)} entfolgt` : sek >= 600 ? `${zahl(d.follower / (sek / 3600), 1)} pro Stunde` : ''),
       k('Neue Subs', zahl(d.subs), d.geschenkt ? `davon ${zahl(d.geschenkt)} verschenkt` : d.resubs ? `dazu ${zahl(d.resubs)} Resubs` : ''),
     );
     if (d.bits) kacheln.push(k('Bits', zahl(d.bits)));
@@ -257,6 +258,15 @@ const ladeAuswertung = (() => {
     </div>`;
   }
 
+  // ---------- Entfolgt ----------
+  function entfolgte() {
+    const zeilen = weg.liste.slice(0, 100).map(e => `<tr><td>${esc(wann(e.t))}</td><td class="aw-text">${esc(e.name)}</td><td>${e.seit ? esc(datum(e.seit * 1000)) : '–'}</td><td>${e.konto ? 'Hat entfolgt' : '<span class="hinweis">Konto gelöscht oder gesperrt</span>'}</td></tr>`).join('');
+    const stand = weg.fehler ? `<p class="fehler">${esc(weg.fehler)}</p>` : weg.geprueft ? `<p class="hinweis">Zuletzt geprüft: ${esc(wann(weg.geprueft))}</p>` : '';
+    return `<div class="karte"><div class="karte-kopf"><h2>Entfolgt bei Twitch</h2><button class="klein" id="aw-pruefen">Jetzt prüfen</button></div>
+      <p class="hinweis">Der Server vergleicht die Followerliste im Stream alle 10 Minuten, sonst jede Stunde. Die Zeit sagt, wann es ihm aufgefallen ist. Das siehst nur du, im Stream erscheint nichts.</p>${stand}
+      <div class="aw-rollen aw-hoch"><table class="tabelle aw-zahlen"><thead><tr><th>Bemerkt</th><th class="aw-text">Name</th><th>Folgte seit</th><th>Grund</th></tr></thead><tbody>${zeilen || '<tr><td colspan="4" class="hinweis">Bisher niemand.</td></tr>'}</tbody></table></div></div>`;
+  }
+
   // ---------- Alle Streams ----------
   function alleStreams() {
     const kat = liste.kategorien.map(k => `<tr><td class="aw-text">${esc(k.kategorie)}</td><td>${zahl(k.streams)}</td><td>${zeitspanne(k.sekunden)}</td><td>${zahl(k.schnitt, 1)}</td><td>${zahl(k.spitze)}</td><td>${jeMinute(k.nachrichten, k.sekunden)}</td><td>${k.sekunden >= 600 ? zahl(k.follower / (k.sekunden / 3600), 1) : '–'}</td></tr>`).join('');
@@ -276,14 +286,23 @@ const ladeAuswertung = (() => {
     zeichneChat($('#aw-chat'));
   }
 
+  function pruefKnopf() {
+    $('#aw-pruefen').onclick = versuch(async e => {
+      e.target.disabled = true;
+      try { await op('follower.pruefen'); toast('Followerliste verglichen'); } finally { gezeigt = ''; await lade(); }
+    });
+  }
+
   function zeichne() {
     const box = $('#aw-inhalt');
     if (!d) {
-      box.innerHTML = '<div class="karte"><h2>Noch kein Stream ausgewertet</h2><p>Sobald du live gehst, erscheinen hier nach etwa einer Minute Zuschauer, Chat, Titel und Kategorie. Du musst nichts einschalten.</p><p><a class="knopf" href="#hilfe/auswertung">Hilfe</a></p></div>';
+      box.innerHTML = '<div class="karte"><h2>Noch kein Stream ausgewertet</h2><p>Sobald du live gehst, erscheinen hier nach etwa einer Minute Zuschauer, Chat, Titel und Kategorie. Du musst nichts einschalten.</p><p><a class="knopf" href="#hilfe/auswertung">Hilfe</a></p></div>' + entfolgte();
+      pruefKnopf();
       return;
     }
     const offen = $('#aw-werte') && $('#aw-werte').open;
-    box.innerHTML = kopf() + kacheln() + verlaeufe() + abschnitte() + listen() + alleStreams();
+    box.innerHTML = kopf() + kacheln() + verlaeufe() + abschnitte() + listen() + entfolgte() + alleStreams();
+    pruefKnopf();
     $('#aw-werte').open = offen;
     zeichneVerlaeufe();
     const zeige = versuch(async start => {
@@ -304,12 +323,12 @@ const ladeAuswertung = (() => {
 
   async function lade() {
     const ich = ++lauf;
-    const [stand, l] = await Promise.all([op('auswertung.stand', gewaehlt ? { start: gewaehlt } : {}), op('auswertung.liste')]);
+    const [stand, l, w] = await Promise.all([op('auswertung.stand', gewaehlt ? { start: gewaehlt } : {}), op('auswertung.liste'), op('follower.entfolgt')]);
     if (ich !== lauf) return;
-    d = stand; liste = l;
+    d = stand; liste = l; weg = w;
     // jede Minute neu wegen der Laufzeit, sonst nur bei neuen Zahlen
-    const neu = JSON.stringify([stand, l, stand && stand.live && Math.floor(Date.now() / 60000)]);
-    if (neu === gezeigt && $('#aw-stream')) return;
+    const neu = JSON.stringify([stand, l, w, stand && stand.live && Math.floor(Date.now() / 60000)]);
+    if (neu === gezeigt) return;
     // eine offene Auswahl nicht unter der Maus wegnehmen
     if (document.activeElement && document.activeElement.id === 'aw-stream' && gezeigt && d && Number($('#aw-stream').value) === d.start) return;
     gezeigt = neu;

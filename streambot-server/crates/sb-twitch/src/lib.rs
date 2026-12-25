@@ -214,6 +214,35 @@ fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
     );
     let t = tw.clone();
     core.register_op(
+        "twitch.konten",
+        "Welche dieser Twitch-Konten gibt es noch? {ids: [höchstens 100]}",
+        move |_, v| {
+            let t = t.clone();
+            async move {
+                let ids: Vec<(&str, String)> = v["ids"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|x| ("id", value_to_text(x)))
+                    .collect();
+                if ids.is_empty() {
+                    return Ok(json!([]));
+                }
+                let r = t
+                    .helix(Role::Broadcaster, Method::GET, "/users", &ids, None)
+                    .await?;
+                let da: Vec<&Value> = r["data"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|u| &u["id"])
+                    .collect();
+                Ok(json!(da))
+            }
+        },
+    );
+    let t = tw.clone();
+    core.register_op(
         "twitch.helix",
         "Beliebiger Helix-Aufruf. {method, path, query?, body?, bot?}",
         move |_, v| {

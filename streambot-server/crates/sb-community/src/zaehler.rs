@@ -305,6 +305,10 @@ impl Zaehler {
         }
     }
 
+    pub(crate) fn twitch_live(&self) -> bool {
+        self.z.lock().quellen[0].werte["live"] == json!(true)
+    }
+
     /// Fällige Abfragen starten. Liefert die, bei denen es noch gar keine Zahlen gab, und alle anderen.
     fn abfragen_starten(
         self: &Arc<Self>,
