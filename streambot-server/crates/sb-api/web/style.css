@@ -324,6 +324,12 @@ dialog.rl-einst { width: min(1120px, 96vw); }
 .ov-gesamt { margin-top: 18px; }
 .ov-gesamt-kopf { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .ov-gesamt-kopf h3 { margin: 0 0 4px; }
+.ov-szene-leiste { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.ov-szene-leiste label { display: inline-flex; align-items: center; gap: 8px; }
+.ov-szene-leiste select { width: auto; max-width: 320px; }
+.ov-szene-leiste .hinweis { margin: 0; }
+.ov-szenen > div { top: auto; bottom: calc(100% + 4px); max-height: 320px; overflow-y: auto; }
+.ov-szenen > div label { padding: 5px 8px; }
 .ov-gesamt-wahl { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
 .ov-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--rand, #333); border-radius: 999px; cursor: pointer; user-select: none; }
 .ov-chip.gewaehlt { border-color: var(--akzent, #05d9e8); background: rgba(5,217,232,0.12); }

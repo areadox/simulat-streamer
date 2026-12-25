@@ -22,6 +22,11 @@
   const STANDARD = ['alert-overlay/follow-alert.html', 'shoutout-overlay/shoutout.html', 'werbe-overlay/werbung.html', 'vip-overlay/vip.html', 'abspann-overlay/abspann.html', 'sound-overlay/sound.html', 'subathon-overlay/subathon.html', 'subathon-overlay/subathon-feuerwerk.html', 'subathon-overlay/subathon-legende.html', 'soundboard-overlay/soundboard.html', 'roulette-overlay/roulette.html', 'zaehler-overlay/zaehler.html', 'chat-overlay/chat.html', 'maskottchen-overlay/maskottchen.html', 'eve-overlay/eve.html', 'steam-overlay/steam.html'];
   const suche = location.search.replace(/^\?/, '');
   const ebenen = new Map();   // pfad → iframe
+  let obsSzene = null;        // Name der aktuellen OBS-Szene, null = unbekannt (z. B. im Browser geöffnet)
+
+  // Ebenen können auf bestimmte OBS-Szenen beschränkt sein (szenen) und je Szene anders liegen (lageJeSzene)
+  const sichtbar = e => e.an !== false && (obsSzene === null || !Array.isArray(e.szenen) || e.szenen.includes(obsSzene));
+  const inSzene = e => Object.assign({}, e, obsSzene !== null && e.lageJeSzene && e.lageJeSzene[obsSzene]);
 
   async function gibtEs(pfad) {
     try { return (await fetch(pfad, { method: 'HEAD', cache: 'no-store' })).ok; } catch { return false; }
@@ -60,15 +65,23 @@
   const deckkraft = e => e.deckkraft == null || e.deckkraft === '' ? 1 : Math.max(0, Math.min(1, Number(e.deckkraft) / 100));
 
   function lage(f, e) {
-    f.style.transform = verwandlung(e);
+    f.style.transform = verwandlung(inSzene(e));
     const ueb = Math.max(0, Math.min(10, Number(e.uebergang) || 0));
     f.style.transition = ueb ? `opacity ${ueb}s ease` : '';
     f.dataset.uebergang = ueb;
   }
 
+  // Ausgeblendete Overlays laufen weiter, sollen aber nicht zu hören sein (stummStellen fügt der Server ein)
+  function stumm(f, an) {
+    if ((f.dataset.stumm === '1') === an) return;
+    f.dataset.stumm = an ? '1' : '';
+    try { if (f.contentWindow.stummStellen) f.contentWindow.stummStellen(); } catch {}
+  }
+
   // ein- und ausblenden, mit Übergang falls eingestellt
   function zeigen(f, e) {
     clearTimeout(f._aus);
+    stumm(f, false);
     if (f.style.display === 'none') {
       f.style.opacity = '0';
       f.style.display = '';
@@ -77,6 +90,7 @@
     f.style.opacity = String(deckkraft(e));
   }
   function verstecken(f) {
+    stumm(f, true);
     if (f.style.display === 'none') return;
     const ueb = Number(f.dataset.uebergang) || 0;
     f.style.opacity = '0';
@@ -88,14 +102,23 @@
     }, ueb * 1000);
   }
 
+  let liste = [];
   async function aktualisiere() {
-    const liste = (await szene()).filter(e => e && typeof e.pfad === 'string' && !/\.\.|^\//.test(e.pfad));
+    liste = (await szene()).filter(e => e && typeof e.pfad === 'string' && !/\.\.|^\//.test(e.pfad));
+    anwenden();
+  }
+
+  function anwenden() {
     const neu = new Set(liste.map(e => e.pfad));
     for (const [pfad, f] of ebenen) if (!neu.has(pfad)) { f.remove(); ebenen.delete(pfad); }
     liste.forEach((e, i) => {
       let f = ebenen.get(e.pfad);
-      // ausgeschaltet: nur verstecken, damit das Overlay beim Wiedereinschalten seinen Stand behält
-      if (e.an === false) { if (f) { lage(f, e); verstecken(f); } return; }
+      const da = sichtbar(e);
+      // nur verstecken, damit das Overlay beim Wiedereinschalten seinen Stand behält
+      if (f && !da) { lage(f, e); verstecken(f); return; }
+      // In einer anderen Szene gebraucht: schon unsichtbar laden, dann ist es beim Szenenwechsel sofort da.
+      // Overlays fremder Dienste nicht, die wären trotzdem zu hören.
+      if (!da && (e.an === false || e.pfad.startsWith('dienste/'))) return;
       if (!f) {
         f = document.createElement('iframe');
         // Ebenen können eine Auswahl mitbringen, z. B. zaehler.html?gruppe=z2
@@ -104,13 +127,33 @@
         f.src = datei.split('/').map(encodeURIComponent).join('/') + (frage ? '?' + frage : '');
         f.allow = 'autoplay';
         f.title = e.pfad;
+        if (!da) { f.style.display = 'none'; f.dataset.stumm = '1'; }
         document.body.appendChild(f);
         ebenen.set(e.pfad, f);
       }
       f.style.zIndex = String(i + 1);
       lage(f, e);
-      zeigen(f, e);
+      if (da) zeigen(f, e);
     });
+  }
+
+  // Szenenwechsel meldet OBS der Seite direkt. Die Szene beim Laden weiß nur der Server, denn
+  // obsstudio.getCurrentScene() braucht Rechte, die eine Browserquelle normalerweise nicht hat.
+  let wechsel = 0;
+  function szeneMerken(name) {
+    if (typeof name !== 'string' || name === obsSzene) return;
+    obsSzene = name;
+    anwenden();
+  }
+  window.addEventListener('obsSceneChanged', e => { wechsel++; szeneMerken(e.detail && e.detail.name); });
+  async function szeneFragen() {
+    if (!window.obsstudio) return;
+    const vorher = wechsel;
+    try {
+      const r = await fetch('obs-szene.json', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+      const s = r.ok ? (await r.json()).szene : null;
+      if (vorher === wechsel) szeneMerken(s);   // inzwischen gewechselt: Antwort ist veraltet
+    } catch {}
   }
 
   // OBS-Ereignisse (Szene, Sichtbarkeit …) an die Overlays weiterreichen
@@ -131,8 +174,9 @@
       if (t !== zuletzt) { zuletzt = t; await aktualisiere(); }
     } catch {}
   }
-  aktualisiere();
-  setInterval(aktualisiere, 15000);
+  // erst die Szene, damit beim Laden nichts kurz aufblitzt, was hier nicht hingehört
+  szeneFragen().then(aktualisiere);
+  setInterval(() => { szeneFragen(); aktualisiere(); }, 15000);
   setInterval(geaendert, 2000);
 </script>
 </body>

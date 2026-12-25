@@ -65,6 +65,15 @@ pub async fn serve(
     let Some(inst) = host.find_by_overlay_key(&key) else {
         return (StatusCode::NOT_FOUND, "Unbekannte Overlay-Adresse").into_response();
     };
+    // Aktuelle OBS-Szene für alle-overlays.html, leer = unbekannt
+    if path == OBS_SZENE {
+        let szene = inst.core.status()["obs"]["scene"].clone();
+        return (
+            [(header::CACHE_CONTROL, "no-store")],
+            Json(json!({ "szene": szene })),
+        )
+            .into_response();
+    }
     let file = match inst.core.file_path(&path) {
         Ok(f) => f,
         Err(_) => return (StatusCode::BAD_REQUEST, "Pfad nicht erlaubt").into_response(),
@@ -166,6 +175,7 @@ fn stand_von(data: &[u8]) -> String {
 /// der sichtbare Text angepasst. `window.STREAMBOT_SERVER` erlaubt Overlays, das zu erkennen.
 /// Eine Browserquelle für alle Overlays: `/o/<schlüssel>/alle-overlays.html`
 pub const ALLE_SEITE: &str = "alle-overlays.html";
+const OBS_SZENE: &str = "obs-szene.json";
 const ALLE_HTML: &str = include_str!("alle-overlays.html");
 /// OBS-Dock für den Multistream (Zustand + Start/Stopp): `/o/<schlüssel>/multistream-dock.html`
 pub const MULTISTREAM_DOCK: &str = "multistream-dock.html";
@@ -177,6 +187,43 @@ window.STREAMBOT_SERVER = true;
 if (location.protocol === 'https:') window.WebSocket = class extends WebSocket { constructor(u, p) { super(String(u).replace(/^ws:/i, 'wss:'), p); } };
 // In der gemeinsamen Seite (alle-overlays.html) laufen die Overlays in iframes: OBS-Funktionen vom Elternfenster nehmen
 if (!window.obsstudio && window.parent !== window) { try { if (window.parent.obsstudio) window.obsstudio = window.parent.obsstudio; } catch (e) {} }
+// Ebene in der gemeinsamen Seite ausgeblendet (ausgeschaltet oder andere OBS-Szene): Töne stummschalten
+(function () {
+  let rahmen = null;
+  try { rahmen = window.frameElement; } catch (e) {}
+  if (!rahmen) return;
+  const still = () => rahmen.dataset.stumm === '1';
+  const medien = new Set(), regler = new Set();
+  const stellen = m => {
+    if (still()) { if (!m.muted) { m.muted = true; m._stumm = true; } }
+    else if (m._stumm) { m.muted = false; m._stumm = false; }
+  };
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    for (const m of medien) if (m.paused) medien.delete(m);
+    medien.add(this);
+    stellen(this);
+    return play.call(this);
+  };
+  const verbinden = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (ziel, ...rest) {
+    if (!(ziel instanceof AudioDestinationNode)) return verbinden.call(this, ziel, ...rest);
+    const c = ziel.context;
+    if (!c._regler) {
+      c._regler = c.createGain();
+      c._regler.gain.value = still() ? 0 : 1;
+      regler.add(c._regler);
+      verbinden.call(c._regler, ziel);
+    }
+    verbinden.call(this, c._regler, ...rest);
+    return ziel;
+  };
+  // ruft alle-overlays.html auf, wenn sich data-stumm ändert
+  window.stummStellen = () => {
+    for (const m of new Set([...medien, ...document.querySelectorAll('audio, video')])) stellen(m);
+    for (const r of regler) r.gain.value = still() ? 0 : 1;
+  };
+})();
 (function () {
   const ersetze = t => t.replace(/Streamer\.bot-WebSocket/g, 'Simulat-Streamer').replace(/Streamer\.bot/g, 'Simulat-Streamer').replace(/STREAMER\.BOT/g, 'SIMULAT-STREAMER');
   const knoten = root => {
