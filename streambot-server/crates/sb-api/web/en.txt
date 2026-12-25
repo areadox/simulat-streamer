@@ -2609,3 +2609,6 @@ Kopiert, jetzt bei Twitch einfügen => Copied, now paste it on Twitch
 Liste für das Twitch-Panel => List for the Twitch panel
 Unter <i>Befehle → Für das Twitch-Panel</i> stehen alle eingeschalteten Chatbefehle, auch die aus Community, Soundboard und Overlays. Haken setzen, Beschreibungen anpassen, <b>Text kopieren</b> und bei Twitch in ein Text-Panel einfügen. Befehle für Moderatoren sind erst einmal abgewählt. => <i>Commands → For the Twitch panel</i> lists all chat commands that are switched on, including those from Community, soundboard and overlays. Tick the ones you want, adjust the descriptions, click <b>Copy text</b> and paste it into a text panel on Twitch. Commands for moderators are unticked at first.
 Selbst ins Panel schreiben kann der Server nicht, weil Twitch das Programmen nicht erlaubt. => The server cannot write to the panel itself because Twitch does not allow programs to do that.
+Raid-Fenster jetzt in OBS testen => Test the raid window in OBS now
+öffnet das Fenster sofort, ohne zu raiden => opens the window right away without raiding
+Raid-Fenster ist in OBS offen ({} Vorschläge live) => Raid window is open in OBS ({} suggestions live)

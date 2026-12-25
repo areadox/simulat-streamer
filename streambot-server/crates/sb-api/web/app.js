@@ -1712,6 +1712,7 @@ async function abspannEinstellungen() {
       <label class="check"><input name="wiederholen" type="checkbox"> endlos wiederholen</label>
       <div class="vip-voll ab-ende"><b>Stream-Ende</b> <span class="hinweis">gilt, wenn du in die OBS-Szene oben wechselst</span></div>
       <label class="check vip-voll"><input name="raidFenster" type="checkbox"> Raid-Fenster in OBS öffnen <span class="hinweis">(zeigt deine bekannten Streamer aus der Shoutout-Liste, die gerade live sind; Name auch frei eingeben)</span></label>
+      <div class="vip-voll"><button type="button" id="ab-raidtest" class="klein">Raid-Fenster jetzt in OBS testen</button> <span class="hinweis">öffnet das Fenster sofort, ohne zu raiden</span></div>
       <label>Stream beenden<select name="beenden">
         <option value="nie">nicht automatisch</option>
         <option value="raid">nach dem Raid (ohne Raid: nach dem Abspann)</option>
@@ -1733,6 +1734,10 @@ async function abspannEinstellungen() {
   f.elements.beenden.value = einst.beenden || 'nie';
   f.elements.nachlauf.value = einst.nachlauf ?? 10;
   const szeneAn = () => { f.elements.szene.disabled = f.elements.start.value !== 'szene' && !f.elements.raidFenster.checked && f.elements.beenden.value === 'nie'; };
+  q('#ab-raidtest').onclick = versuch(async () => {
+    const r = await op('streamende.raidFensterTest');
+    toast(`Raid-Fenster ist in OBS offen (${r.vorschlaege} Vorschläge live)`);
+  });
   f.elements.start.onchange = szeneAn; f.elements.raidFenster.onchange = szeneAn; f.elements.beenden.onchange = szeneAn; szeneAn();
   op('obs.request', { requestType: 'GetSceneList' }).then(r => {
     const szenen = ((r && (r.scenes || (r.responseData || {}).scenes)) || []).map(x => x.sceneName).filter(Boolean);

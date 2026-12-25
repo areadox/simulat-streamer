@@ -690,3 +690,4 @@ Wer bei Twitch entfolgt hat, das Neueste zuerst. => Who unfollowed on Twitch, ne
 Followerliste von Twitch sofort mit der letzten vergleichen. => Compare the Twitch follower list with the previous one right away.
 Welche dieser Twitch-Konten gibt es noch? {ids: [höchstens 100]} => Which of these Twitch accounts still exist? {ids: [100 at most]}
 Kein Chat verbunden => No chat connected
+Nur ein Test: Es wird nicht geraidet. => Just a test: no raid will be started.
