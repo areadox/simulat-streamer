@@ -59,6 +59,8 @@ pub fn ebenen_name(pfad: &str) -> String {
         ("chat-overlay", _) => "Chat".into(),
         ("maskottchen-overlay", _) => "Maskottchen".into(),
         ("eve-overlay", _) => "EVE-Charakter".into(),
+        ("steam-overlay", "steam.html?nur=spiel") => "Steam: Spiel".into(),
+        ("steam-overlay", "steam.html?nur=erfolg") => "Steam: Neuer Erfolg".into(),
         ("steam-overlay", _) => "Steam".into(),
         _ => pfad.to_string(),
     }
@@ -412,6 +414,11 @@ mod tests {
         assert_eq!(
             ebenen_name("subathon-overlay/subathon-legende.html"),
             "Subathon-Legende"
+        );
+        assert_eq!(ebenen_name("steam-overlay/steam.html"), "Steam");
+        assert_eq!(
+            ebenen_name("steam-overlay/steam.html?nur=erfolg"),
+            "Steam: Neuer Erfolg"
         );
         assert_eq!(ebenen_name("eigene/szene.html"), "eigene/szene.html");
     }

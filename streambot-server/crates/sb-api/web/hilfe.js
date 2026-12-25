@@ -372,6 +372,7 @@ const Wiki = (() => {
         <li>Tab <i>Overlays</i> → bei <i>Steam</i> auf <b>Installieren</b>. Wer „Alle Overlays zusammen“ nutzt, hat es damit schon in OBS.</li>
         <li>Unter <b>Einstellungen</b> legst du fest, wo und wie lange etwas zu sehen ist.</li>
       </ol>
+      <p>In „Alle Overlays zusammen“ hat Steam zwei Ebenen, die du getrennt verschiebst: <i>Steam: Spiel</i> und <i>Steam: Neuer Erfolg</i>.</p>
       <p>Der Server fragt alle 20 Sekunden bei Steam nach, ein Erfolg erscheint also etwas später als im Spiel. Bei Spielen, die nicht von Steam kommen, gibt es nur den Namen.</p>
       <h3>Kategorie automatisch setzen</h3>
       <p>Im Tab <i>Multistream</i> unter „Kategorie automatisch setzen“ einschalten. Startest du ein Spiel, stellt der Server die Kategorie bei Twitch und Kick um. YouTube kennt über die Schnittstelle nur „Gaming“, nicht das einzelne Spiel. Heißt ein Spiel auf der Plattform anders als bei Steam, trägst du es dort unter „Ausnahmen“ ein. Eine von Hand gesetzte Kategorie bleibt, bis du ein anderes Spiel startest. Hakst du dort OBS-Szenen an, gilt in ihnen „Just Chatting“ (oder was du einträgst), und beim Verlassen kommt das Spiel zurück.</p>
