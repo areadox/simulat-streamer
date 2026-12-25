@@ -17,7 +17,7 @@ Not affiliated with the official Streamer.bot project.
 | Actions | triggers, sub-actions, queues (pause, resume, discard waiting ones), action history with duration and failed step, placeholders `%argument%` and `~globalVariable~` |
 | Sub-actions | wait, log, set argument, global variables, start action, if/else (with real regex), loop, one of these at random, abort, random number, fetch URL, read/write file, JSON to overlays, play sound, script, every module function via `call` |
 | Scripts | JavaScript instead of C#, with a `CPH` object (`SendMessage`, `WebsocketBroadcastJson`, `GetGlobalVar`, `PlaySound`, `TwitchPollCreate`, `TwitchTimeoutUser` …) |
-| Commands | `!command` with aliases, permissions (everyone up to channel only) and cooldowns |
+| Commands | `!command` with aliases, permissions (everyone up to channel only) and cooldowns; list of all active chat commands as text for a Twitch panel |
 | Timers | interval in seconds or cron expression |
 | Twitch | sign-in by code (without a browser on the server), channel and bot account, reading and writing chat, follow, sub, resub, gift sub, gift bomb, bits, raid, channel points, stream online/offline, first words, channel update, polls, predictions, Hype Train (with level-ups), ad breaks, goals, ban/timeout, mods and VIPs, shoutouts (given/received), deleted messages. Actions: chat, shoutout, announcement, title/game, start/end poll and prediction, ban/timeout/unban, delete message, clear chat, chat modes, grant VIP/mod, ads, clip, marker, raid, any Helix calls |
 | Community | viewer points (chat, watch time, bonuses for follow/sub/bits/raid) with leaderboard and `!punkte`/`!top`, quotes with `!zitat` (search, `add`, `del`), user groups, Discord webhooks and automatic live message |

@@ -222,7 +222,10 @@ const Wiki = (() => {
       <p><i>Alle</i>, <i>Abonnenten</i>, <i>VIPs</i>, <i>Moderatoren</i>, <i>Nur Kanal</i>. Höhere Rollen dürfen immer auch das, was niedrigere dürfen.</p>
       <h3>Cooldown</h3>
       <p>Gesamt (für alle) und pro Nutzer, jeweils in Sekunden.</p>
-      ${tipp('Eingebaute Befehle wie !punkte, !top und !zitat kommen aus dem Tab <i>Community</i> und müssen nicht angelegt werden. Siehe ' + link('community', 'Community') + '.')}` },
+      ${tipp('Eingebaute Befehle wie !punkte, !top und !zitat kommen aus dem Tab <i>Community</i> und müssen nicht angelegt werden. Siehe ' + link('community', 'Community') + '.')}
+      <h3>Liste für das Twitch-Panel</h3>
+      <p>Unter <i>Befehle → Für das Twitch-Panel</i> stehen alle eingeschalteten Chatbefehle, auch die aus Community, Soundboard und Overlays. Haken setzen, Beschreibungen anpassen, <b>Text kopieren</b> und bei Twitch in ein Text-Panel einfügen. Befehle für Moderatoren sind erst einmal abgewählt.</p>
+      <p>Selbst ins Panel schreiben kann der Server nicht, weil Twitch das Programmen nicht erlaubt.</p>` },
 
     { id: 'kanalpunkte', gruppe: 'Actions bauen', titel: 'Kanalpunkte', text: `
       <p>Im Tab <i>Kanalpunkte</i> siehst du alle Belohnungen deines Kanals.</p>

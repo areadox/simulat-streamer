@@ -686,3 +686,14 @@ aside input { width: 100%; }
 .ms-ziele td:nth-child(3) { min-width: 125px; }
 .ms-ziele td, #befehl-liste td, #timer-liste td, #global-liste td { vertical-align: middle; }
 @media (max-width: 800px) { #befehl-liste td, #timer-liste td { white-space: nowrap; } }
+.bp-spalten { display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 20px; align-items: start; }
+.bp-spalten .karte { position: sticky; top: 16px; }
+.bp-spalten .karte h3 { margin: 0 0 8px; }
+.bp-spalten textarea { min-height: 260px; box-sizing: border-box; }
+.bp-tabelle { margin-top: 0; }
+.bp-tabelle td { vertical-align: middle; }
+.bp-tabelle td:first-child { width: 28px; }
+.bp-tabelle td:last-child { width: 55%; }
+.bp-tabelle td:last-child input { width: 100%; box-sizing: border-box; }
+.bp-gruppe th { padding-top: 16px; }
+@media (max-width: 1100px) { .bp-spalten { grid-template-columns: minmax(0, 1fr); } .bp-spalten .karte { position: static; } }

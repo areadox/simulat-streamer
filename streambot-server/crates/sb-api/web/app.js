@@ -2283,18 +2283,22 @@ async function chatEinstellungen() {
   dlg.showModal();
 }
 
-// Maskottchen: Platz, Größe, Reaktionen und Texte (maskottchen-overlay/einstellungen.json).
-// Welche Reaktionen es gibt, steht in maskottchen-overlay/reaktionen.js.
-async function maskottchenEinstellungen() {
-  const ORDNER = 'maskottchen-overlay/', EINST = ORDNER + 'einstellungen.json';
+// Befehle und Reaktionen des installierten Maskottchens (maskottchen-overlay/reaktionen.js)
+async function maskottchenListe() {
   if (!window.MASKOTTCHEN) await new Promise((ok, f) => {
     const s = document.createElement('script');
-    s.src = overlayBasis() + ORDNER + 'reaktionen.js?v=' + Date.now();
+    s.src = overlayBasis() + 'maskottchen-overlay/reaktionen.js?v=' + Date.now();
     s.onload = ok;
     s.onerror = () => f(new Error('Liste der Reaktionen nicht gefunden, bitte bei Maskottchen im Menü ⋯ auf „Aktualisieren“ klicken'));
     document.head.appendChild(s);
   });
-  const { befehle, reaktionen } = window.MASKOTTCHEN;
+  return window.MASKOTTCHEN;
+}
+// Maskottchen: Platz, Größe, Reaktionen und Texte (maskottchen-overlay/einstellungen.json).
+// Welche Reaktionen es gibt, steht in maskottchen-overlay/reaktionen.js.
+async function maskottchenEinstellungen() {
+  const ORDNER = 'maskottchen-overlay/', EINST = ORDNER + 'einstellungen.json';
+  const { befehle, reaktionen } = await maskottchenListe();
   const EREIGNISSE = { follow: 'Neuer Follower', sub: 'Neues Abo', resub: 'Wieder-Abo', giftsub: 'Verschenktes Abo', giftbomb: 'Mehrere verschenkte Abos', cheer: 'Bits', spende: 'Spende', raid: 'Raid' };
   const zeilen = Object.entries(EREIGNISSE).map(([id, name]) => ({ id, name }));
   for (const id of new Set(Object.values(befehle))) zeilen.push({ id, name: Object.keys(befehle).filter(b => befehle[b] === id).join(', ') });
@@ -3987,8 +3991,9 @@ $('#gruppe-neu').onclick = versuch(async () => {
   aktuelleGruppe = r.name.trim(); ladeGruppen();
 });
 
-const teilLaden = { log: ladeLog, community: ladeCommunity };
-const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dienste: () => ladeDienste(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
+const befehleTeil = () => teilVon('befehle') === 'panel' ? ladeBefehlePanel() : ladeBefehle();
+const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
+const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dienste: () => ladeDienste(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
 const start = location.hash.slice(1).split('/')[0];
