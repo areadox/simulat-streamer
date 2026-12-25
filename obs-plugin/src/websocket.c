@@ -71,7 +71,7 @@ static void ws_raid_fenster(obs_data_t *req, obs_data_t *res, void *p)
 	obs_data_set_bool(res, "ok", true);
 }
 
-/* Chat vom Server: {lauf, von, bis, liste, kanaele}. Der Server schickt alles nach Nummer `von`;
+/* Chat vom Server: {lauf, von, bis, liste, kanaele, bilder}. Der Server schickt alles nach Nummer `von`;
    die Antwort sagt ihm, bis wohin das Dock nun alles hat. */
 static void chat_ui(void *p)
 {
@@ -110,6 +110,8 @@ static void ws_chat(obs_data_t *req, obs_data_t *res, void *p)
 	obs_data_set_bool(res, "an", an);
 	obs_data_set_int(res, "stand", stand);
 	obs_data_set_string(res, "sprache", TXT("de", "en"));
+	/* das Dock kann Emotes zeichnen (`teile` und `bilder`) */
+	obs_data_set_bool(res, "emotes", true);
 }
 
 static void ws_start(obs_data_t *req, obs_data_t *res, void *p)

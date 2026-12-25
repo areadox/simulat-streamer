@@ -22,6 +22,7 @@ base64.workspace = true
 tokio-rustls = "0.26"
 rustls-native-certs = "0.8"
 rsa = { version = "0.10", features = ["pkcs1v15"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "gif", "webp", "jpeg"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }

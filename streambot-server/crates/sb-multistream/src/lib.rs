@@ -11,6 +11,7 @@
 
 pub mod chat;
 mod dockchat;
+mod emotes;
 mod ende;
 mod ffmpeg;
 mod rtmp;

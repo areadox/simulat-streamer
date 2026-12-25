@@ -36,7 +36,8 @@ Requirement: OBS 31 or newer, obs-websocket switched on and connected to the ser
 - **Dock:** OBS → Docks → "Simulat-Streamer Multistream". Shows live time, bitrate, audio tracks and the
   state of every target (reported by the server every 2 seconds) and has a start/stop button.
 - **Chat:** The “Chat” tab in the dock shows the chat of Twitch, YouTube and Kick together. At the
-  bottom you write to all of them or to one platform. Emotes appear as text. Switch it on and off:
+  bottom you write to all of them or to one platform. Emotes from Twitch, Kick, 7TV, BetterTTV
+  and FrankerFaceZ appear as images, custom emojis of YouTube channels as text. Switch it on and off:
   “Settings” tab → “Show the chat tab”. It also works while the multistream is off.
 - **Test:** "Test: send only to the server" in the dock. The server then passes nothing on and
   reports video and level of every audio track back. For each audio track, the dock also shows which sources
@@ -59,7 +60,7 @@ Vendor `streambot`, called with `CallVendorRequest`:
 | `stop` | – | `{ok}` |
 | `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
 | `melden` (report) | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok, sprache}` (for the dock; `sprache` is `de` or `en`, the server sends its messages accordingly) |
-| `chat` | `{lauf, von, bis, liste, kanaele}` | `{an, stand, sprache}` (chat tab; `an` = switched on, `stand` = last number in the dock) |
+| `chat` | `{lauf, von, bis, liste, kanaele, bilder, bilderVergessen}` | `{an, stand, sprache, emotes}` (chat tab; `an` = switched on, `stand` = last number in the dock) |
 
 ## Building
 
