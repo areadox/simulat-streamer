@@ -10,7 +10,7 @@
 //! `userName` bekommt den Zusatz `@youtube` bzw. `@kick`: Namen sind nur pro Plattform eindeutig,
 //! sonst könnte jemand mit dem Namen eines Twitch-Zuschauers dessen Punkte ausgeben.
 
-use crate::streaminfo::StreamInfo;
+use crate::streaminfo::{HttpFehler, StreamInfo};
 use anyhow::{Result, anyhow, bail};
 use base64::Engine as _;
 use chrono::{DateTime, Utc};
@@ -81,6 +81,8 @@ struct Zustand {
     /// schon verarbeitete Webhook-IDs (Kick schickt bei Fehlern noch einmal)
     gesehen: VecDeque<String>,
     kick_pem: Option<(Instant, String)>,
+    /// Die Kick-App hat keinen Bot: seit wann und mit welcher Benutzer-ID stattdessen geschrieben wird
+    kick_ich: Option<(Instant, i64)>,
 }
 
 pub struct Chat {
@@ -776,10 +778,54 @@ impl Chat {
         Ok(())
     }
 
+    /// Schreibt als Bot der Kick-App. Hat die App keinen Bot, lehnt Kick mit 404 oder 500 ab,
+    /// dann schreibt der Server mit dem angemeldeten Konto.
     async fn kick_senden(&self, text: &str) -> Result<()> {
         self.kick_recht("chat:write")?;
+        let ich = {
+            let z = self.z.lock();
+            z.kick_ich
+                .filter(|(seit, _)| seit.elapsed() < Duration::from_secs(3600))
+        };
+        if let Some((_, id)) = ich {
+            return self.kick_post(text, Some(id)).await;
+        }
+        let Err(e) = self.kick_post(text, None).await else {
+            self.z.lock().kick_ich = None;
+            return Ok(());
+        };
+        if !e
+            .downcast_ref::<HttpFehler>()
+            .is_some_and(|h| matches!(h.status, 404 | 500))
+        {
+            return Err(e);
+        }
+        tracing::info!("{e:#}: Kick-App ohne Bot, schreibe mit dem eigenen Konto");
         let token = self.info.kick_token().await?;
-        // „bot“ schreibt als Bot der eigenen Kick-App in den Kanal, der angemeldet ist
+        let v = self
+            .info
+            .json(
+                self.info
+                    .http
+                    .get(format!("{}/v1/users", self.info.kick_api))
+                    .bearer_auth(token),
+                "Kick-Benutzer",
+            )
+            .await?;
+        let id = v["data"][0]["user_id"].as_i64().ok_or(e)?;
+        self.kick_post(text, Some(id)).await?;
+        self.z.lock().kick_ich = Some((Instant::now(), id));
+        Ok(())
+    }
+
+    /// `ich`: mit dem eigenen Konto (dessen ID) statt als Bot schreiben
+    async fn kick_post(&self, text: &str, ich: Option<i64>) -> Result<()> {
+        let token = self.info.kick_token().await?;
+        let body = match ich {
+            Some(id) => json!({ "content": text, "type": "user", "broadcaster_user_id": id }),
+            // der Kanal ergibt sich beim Bot aus der Anmeldung
+            None => json!({ "content": text, "type": "bot" }),
+        };
         let v = self
             .info
             .json(
@@ -787,7 +833,7 @@ impl Chat {
                     .http
                     .post(format!("{}/v1/chat", self.info.kick_api))
                     .bearer_auth(token)
-                    .json(&json!({ "content": text, "type": "bot" })),
+                    .json(&body),
                 "Kick-Chat",
             )
             .await?;
@@ -1380,6 +1426,7 @@ impl Chat {
     /// Nach dem Anmelden, Trennen oder Umstellen gleich neu nachsehen
     fn neu_verbunden(&self) {
         self.yt_wecken.notify_one();
+        self.z.lock().kick_ich = None;
         self.kick_wecken.notify_one();
     }
 }

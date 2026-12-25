@@ -447,7 +447,7 @@ const Wiki = (() => {
         <li>Auf kick.com unter <i>Einstellungen → Developer</i> deine App bearbeiten: <b>Webhooks einschalten</b>, als Adresse die eintragen, die im Tab <i>Multistream</i> bei Kick steht (mit ${c('/kick/')} in der Mitte). Dazu die Rechte zum Schreiben im Chat und zum Abonnieren von Ereignissen anhaken.</li>
         <li>Im Tab <i>Multistream</i> Kick <b>neu verbinden</b> und etwas in deinen Kick-Chat schreiben. Dort steht dann „Chat kommt an“.</li>
       </ol>
-      <p>In den Kick-Chat <i>schreiben</i> geht auch ohne Webhook. Die Nachrichten kommen vom Bot deiner Kick-App.</p>
+      <p>In den Kick-Chat <i>schreiben</i> geht auch ohne Webhook. Die Nachrichten kommen vom Bot deiner Kick-App. Hat die App keinen Bot, schreibt der Server mit deinem eigenen Kick-Konto. Einen Bot legst du auf kick.com unter <i>Einstellungen → Developer</i> beim Bearbeiten der App an.</p>
       <h3>Gut zu wissen</h3>
       ${tabelle(['Thema', ''], [
         ['Befehle', 'gelten überall. Im Tab <i>Befehle</i> kannst du bei jedem Befehl einzelne Plattformen abhaken. In Actions steht in ' + c('%commandSource%') + ', woher er kam.'],

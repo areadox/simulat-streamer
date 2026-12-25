@@ -53,6 +53,21 @@ pub struct Daten {
     pub kick: Konto,
 }
 
+/// Ablehnung einer Plattform, damit Aufrufer auf den Status reagieren können
+#[derive(Debug)]
+pub(crate) struct HttpFehler {
+    pub(crate) status: u16,
+    text: String,
+}
+
+impl std::fmt::Display for HttpFehler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+impl std::error::Error for HttpFehler {}
+
 pub struct StreamInfo {
     pub(crate) core: CoreRef,
     pub(crate) http: reqwest::Client,
@@ -193,7 +208,11 @@ impl StreamInfo {
                 .or_else(|| v["error"].as_str())
                 .map(String::from)
                 .unwrap_or_else(|| text.chars().take(200).collect());
-            bail!("{was}: {msg} (HTTP {})", status.as_u16());
+            return Err(HttpFehler {
+                status: status.as_u16(),
+                text: format!("{was}: {msg} (HTTP {})", status.as_u16()),
+            }
+            .into());
         }
         Ok(v)
     }
