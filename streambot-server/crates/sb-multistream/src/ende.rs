@@ -116,7 +116,33 @@ impl Multistream {
         json!(liste)
     }
 
+    /// Raid-Fenster zum Ausprobieren öffnen (Knopf in der Weboberfläche). Eine Auswahl im
+    /// Fenster startet keinen Raid. Fehler gehen an die Weboberfläche zurück.
+    pub async fn raid_fenster_test(self: &Arc<Self>) -> anyhow::Result<Value> {
+        let vorschlaege = self.raid_vorschlaege().await;
+        let n = vorschlaege.as_array().map_or(0, |l| l.len());
+        let mut hinweis = json!("Nur ein Test: Es wird nicht geraidet.");
+        if self.dock_englisch() {
+            crate::dock_text(&mut hinweis);
+        }
+        self.plugin(
+            "raidFenster",
+            json!({ "vorschlaege": vorschlaege, "hinweis": hinweis }),
+        )
+        .await?;
+        self.ende_setzen("test", Some(""), "");
+        Ok(json!({ "vorschlaege": n }))
+    }
+
     async fn abspann_beginnt(self: &Arc<Self>, c: &Cfg) {
+        tracing::info!(
+            "Abspann-Szene aktiv{}",
+            if c.raid_fenster {
+                ", öffne Raid-Fenster in OBS"
+            } else {
+                ""
+            }
+        );
         self.ende_setzen("abspann", Some(""), "");
         if !c.raid_fenster {
             return;
@@ -234,6 +260,11 @@ impl Multistream {
                             if ziel.is_empty() {
                                 continue;
                             }
+                            if self.ende.zustand.lock().phase == "test" {
+                                tracing::info!("Raid-Fenster-Test: {ziel} gewählt, kein Raid");
+                                self.ende_setzen("keiner", Some(""), "");
+                                continue;
+                            }
                             match self
                                 .core
                                 .call_op("twitch.raid", json!({ "user": ziel }))
@@ -252,6 +283,11 @@ impl Multistream {
                                     );
                                 }
                             }
+                        }
+                        "keinRaid" | "raidAbbrechen"
+                            if self.ende.zustand.lock().phase == "test" =>
+                        {
+                            self.ende_setzen("keiner", Some(""), "");
                         }
                         "keinRaid" => {
                             self.ende_setzen("abspann", Some(""), "Kein Raid");

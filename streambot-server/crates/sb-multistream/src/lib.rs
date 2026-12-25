@@ -739,6 +739,16 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     core.spawn_task(m.clone().dockchat_melden());
     let me = m.clone();
     core.register_op(
+        "streamende.raidFensterTest",
+        "Raid-Fenster in OBS zum Ausprobieren öffnen (ohne echten Raid).",
+        move |_, _| {
+            let me = me.clone();
+            async move { me.raid_fenster_test().await }
+        },
+    );
+
+    let me = m.clone();
+    core.register_op(
         "streamende.abspannFertig",
         "Abspann-Overlay meldet: Rolltext ist durch (für „Stream nach dem Abspann beenden“).",
         move |_, _| {
