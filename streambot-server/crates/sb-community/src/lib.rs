@@ -3,6 +3,7 @@
 pub mod auswertung;
 mod config;
 mod credits;
+pub mod follower;
 pub mod meldungen;
 pub mod zaehler;
 
@@ -846,7 +847,9 @@ pub fn start(core: &CoreRef) -> Arc<Community> {
     });
     register_ops(core, &c);
     meldungen::start(core);
-    auswertung::start(core, zaehler::start(core));
+    let zaehler = zaehler::start(core);
+    follower::start(core, zaehler.clone());
+    auswertung::start(core, zaehler);
     c
 }
 

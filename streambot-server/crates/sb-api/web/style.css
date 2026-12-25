@@ -649,6 +649,7 @@ textarea.meld-text { font-family: inherit; font-size: 14px; min-height: 0; }
 .aw-tipp div { display: flex; justify-content: space-between; gap: 18px; }
 .aw-tipp p { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
 .aw-rollen { overflow-x: auto; }
+.aw-hoch { max-height: 340px; overflow-y: auto; }
 .aw-zahlen { font-variant-numeric: tabular-nums; }
 .aw-zahlen th:not(.aw-text), .aw-zahlen td:not(.aw-text) { white-space: nowrap; }
 .aw-zahlen .aw-text { min-width: 200px; overflow-wrap: anywhere; }

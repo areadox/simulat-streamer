@@ -72,7 +72,12 @@ impl Store {
              CREATE TABLE IF NOT EXISTS user_groups (
                 name TEXT NOT NULL, login TEXT NOT NULL, PRIMARY KEY (name, login));
              CREATE TABLE IF NOT EXISTS auswertung (
-                start INTEGER PRIMARY KEY, kopf TEXT NOT NULL, daten TEXT NOT NULL);",
+                start INTEGER PRIMARY KEY, kopf TEXT NOT NULL, daten TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS follower (
+                id TEXT PRIMARY KEY, name TEXT NOT NULL, seit INTEGER NOT NULL);
+             CREATE TABLE IF NOT EXISTS entfolgt (
+                nr INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, id TEXT NOT NULL,
+                name TEXT NOT NULL, seit INTEGER NOT NULL, konto INTEGER NOT NULL);",
         )?;
         let store = Store {
             db: Mutex::new(conn),

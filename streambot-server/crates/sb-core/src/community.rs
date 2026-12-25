@@ -4,6 +4,7 @@ use crate::store::Store;
 use anyhow::Result;
 use rusqlite::{OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -75,7 +76,100 @@ pub fn norm_login(s: &str) -> String {
         .replace(' ', "")
 }
 
+/// Follower bei Twitch
+#[derive(Debug, Clone, PartialEq)]
+pub struct Follower {
+    pub id: String,
+    pub name: String,
+    /// folgt seit (Unix-Sekunden)
+    pub seit: i64,
+}
+
+const FOLLOWER_KANAL: &str = "follower.kanal";
+/// So viele Einträge bleiben in der Liste der Entfolgten
+const MAX_ENTFOLGT: i64 = 500;
+
 impl Store {
+    // ---------- Follower ----------
+    /// Zuletzt gespeicherte Follower eines Kanals; `None` = für diesen Kanal noch keine Liste.
+    pub fn follower(&self, kanal: &str) -> Result<Option<Vec<Follower>>> {
+        if self.setting::<String>(FOLLOWER_KANAL).as_deref() != Some(kanal) {
+            return Ok(None);
+        }
+        let db = self.db.lock();
+        let mut stmt = db.prepare("SELECT id, name, seit FROM follower")?;
+        let l = stmt
+            .query_map([], |r| {
+                Ok(Follower {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    seit: r.get(2)?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(Some(l))
+    }
+
+    /// Ersetzt die Followerliste und merkt, wer seit dem letzten Mal weg ist
+    /// (`true` = das Konto gibt es noch, die Person hat also entfolgt).
+    pub fn follower_speichern(
+        &self,
+        kanal: &str,
+        jetzt: &HashMap<String, Follower>,
+        weg: &[(Follower, bool)],
+        t: i64,
+    ) -> Result<()> {
+        let neuer_kanal = self.setting::<String>(FOLLOWER_KANAL).as_deref() != Some(kanal);
+        {
+            let mut db = self.db.lock();
+            let tx = db.transaction()?;
+            if neuer_kanal {
+                tx.execute("DELETE FROM entfolgt", [])?;
+            }
+            tx.execute("DELETE FROM follower", [])?;
+            {
+                let mut neu =
+                    tx.prepare("INSERT INTO follower (id, name, seit) VALUES (?1, ?2, ?3)")?;
+                for f in jetzt.values() {
+                    neu.execute(params![f.id, f.name, f.seit])?;
+                }
+            }
+            for (f, konto) in weg {
+                tx.execute(
+                    "INSERT INTO entfolgt (t, id, name, seit, konto) VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![t, f.id, f.name, f.seit, konto],
+                )?;
+            }
+            tx.execute(
+                "DELETE FROM entfolgt WHERE nr NOT IN
+                    (SELECT nr FROM entfolgt ORDER BY nr DESC LIMIT ?1)",
+                [MAX_ENTFOLGT],
+            )?;
+            tx.commit()?;
+        }
+        if neuer_kanal {
+            self.set_setting(FOLLOWER_KANAL, &kanal)?;
+        }
+        Ok(())
+    }
+
+    /// Wer entfolgt hat, das Neueste zuerst: `{t, name, seit, konto}`
+    pub fn entfolgt(&self) -> Result<Vec<serde_json::Value>> {
+        let db = self.db.lock();
+        let mut stmt = db.prepare("SELECT t, name, seit, konto FROM entfolgt ORDER BY nr DESC")?;
+        let l = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "t": r.get::<_, i64>(0)?,
+                    "name": r.get::<_, String>(1)?,
+                    "seit": r.get::<_, i64>(2)?,
+                    "konto": r.get::<_, bool>(3)?,
+                }))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(l)
+    }
+
     // ---------- Zuschauer ----------
     pub fn viewer(&self, login: &str) -> Result<Option<Viewer>> {
         let login = norm_login(login);

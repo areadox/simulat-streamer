@@ -463,6 +463,7 @@ const Wiki = (() => {
         <li><b>Titel und Kategorie:</b> Bei jedem Wechsel beginnt ein neuer Abschnitt. Die Tabelle zeigt für jeden, wie viele zugeschaut haben, wie viel im Chat los war und wie viele Follower und Subs dazukamen.</li>
         <li><b>Verläufe:</b> Zuschauer und Chat Minute für Minute. Fahr mit der Maus darüber, um die Werte zu sehen.</li>
         <li><b>Kategorien im Vergleich:</b> welche Kategorie über alle gespeicherten Streams wie gut lief.</li>
+        <li><b>Entfolgt:</b> wer dir bei Twitch nicht mehr folgt und seit wann die Person dabei war. Beim ersten Vergleich merkt sich der Server nur deine Follower, ab dann fällt auf, wer fehlt. Das geht nur bei Twitch: YouTube zeigt nur Abonnenten, die ihr Abo öffentlich machen, und Kick gibt keine Liste heraus.</li>
         <li><b>Gespeicherte Streams:</b> Die letzten 100 bleiben gespeichert. Du kannst sie ansehen und löschen.</li>
       </ul>
       <p>Twitch und Kick werden jede Minute gefragt, YouTube alle drei Minuten, weil Google die Abfragen begrenzt. YouTube und Kick zählen mit, wenn sie im Tab <i>Multistream</i> verbunden sind. Titel und Kategorie kommen von Twitch, ohne Twitch von Kick oder YouTube.</p>
