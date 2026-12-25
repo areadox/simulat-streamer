@@ -24,6 +24,7 @@
     <button data-tab="timer">Timer</button>
     <button data-tab="globals">Variablen</button>
     <h2>Zuschauer</h2>
+    <button data-tab="auswertung">Auswertung</button>
     <button data-tab="community">Community</button>
     <h2>Server</h2>
     <button data-tab="log">Live-Log</button>
@@ -276,6 +277,11 @@
     <p class="hinweis">Trigger in der Action: <code>{"type": "Timer.Elapsed", "filter": {"timerName": "Name des Timers"}}</code></p>
   </section>
 
+  <!-- Auswertung -->
+  <section id="auswertung" class="tab">
+    <div id="aw-inhalt"><p class="hinweis">Wird geladen …</p></div>
+  </section>
+
   <!-- Community: Punkte, Zitate, Discord, Nutzergruppen -->
   <section id="community" class="tab">
     <div class="unternav">
@@ -466,6 +472,7 @@
 <div id="toast" popover="manual"></div>
 <script src="eve.js"></script>
 <script src="dienste.js"></script>
+<script src="auswertung.js"></script>
 <script src="app.js"></script>
 <script src="editor.js"></script>
 <script src="hilfe.js"></script>

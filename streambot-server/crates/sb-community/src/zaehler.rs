@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tokio::task::JoinHandle;
 
 const SETTINGS_KEY: &str = "zaehler";
 /// (Plattform, Abstand der Abfragen)
@@ -56,7 +57,7 @@ pub struct Sitzung {
 
 impl Sitzung {
     /// Zählt ein Ereignis mit. `true` = etwas hat sich geändert.
-    fn on_event(&mut self, ev: &Event) -> bool {
+    pub(crate) fn on_event(&mut self, ev: &Event) -> bool {
         let a = &ev.args;
         let zahl = |k: &str| {
             a.get(k)
@@ -165,20 +166,29 @@ pub struct Zaehler {
     z: Mutex<Zustand>,
 }
 
-fn zeit(v: &Value) -> Option<DateTime<Utc>> {
+pub(crate) fn zeit(v: &Value) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(v.as_str()?)
         .ok()
         .map(|t| t.with_timezone(&Utc))
 }
 
 /// Summe über alle Plattformen, die eine Zahl liefern (keine = keine Zahl)
-fn summe(werte: &[&Value]) -> Value {
+pub(crate) fn summe(werte: &[&Value]) -> Value {
     let l: Vec<i64> = werte.iter().filter_map(|v| v.as_i64()).collect();
     if l.is_empty() {
         Value::Null
     } else {
         json!(l.iter().sum::<i64>())
     }
+}
+
+async fn warten(abfragen: Vec<JoinHandle<()>>, hoechstens: Duration) {
+    let _ = tokio::time::timeout(hoechstens, async {
+        for t in abfragen {
+            let _ = t.await;
+        }
+    })
+    .await;
 }
 
 impl Zaehler {
@@ -244,6 +254,8 @@ impl Zaehler {
             "live": stream.is_object(),
             "start": stream["started_at"],
             "zuschauer": stream["viewer_count"].as_i64().unwrap_or(0),
+            "titel": stream["title"],
+            "kategorie": stream["game_name"],
             "follower": follower["total"],
             // Twitch zählt den Streamer selbst als Sub mit
             "subs": subs["total"].as_i64().map(|n| (n - 1).max(0)),
@@ -293,10 +305,14 @@ impl Zaehler {
         }
     }
 
-    /// Fällige Abfragen starten. Beim allerersten Mal kurz auf die Zahlen warten.
-    async fn aktualisieren(self: &Arc<Self>) {
-        let mut warten = Vec::new();
-        for (i, (_, abstand)) in QUELLEN.iter().enumerate() {
+    /// Fällige Abfragen starten. Liefert die, bei denen es noch gar keine Zahlen gab, und alle anderen.
+    fn abfragen_starten(
+        self: &Arc<Self>,
+        abstaende: [Option<Duration>; 3],
+    ) -> (Vec<JoinHandle<()>>, Vec<JoinHandle<()>>) {
+        let (mut neu, mut weitere) = (Vec::new(), Vec::new());
+        for (i, abstand) in abstaende.iter().enumerate() {
+            let Some(abstand) = abstand else { continue };
             let erstes_mal = {
                 let q = &mut self.z.lock().quellen[i];
                 if q.laeuft || q.gefragt.is_some_and(|t| t.elapsed() < *abstand) {
@@ -308,15 +324,27 @@ impl Zaehler {
             };
             let t = tokio::spawn(self.clone().abfragen(i));
             if erstes_mal {
-                warten.push(t);
+                neu.push(t);
+            } else {
+                weitere.push(t);
             }
         }
-        let _ = tokio::time::timeout(Duration::from_secs(4), async {
-            for t in warten {
-                let _ = t.await;
-            }
-        })
-        .await;
+        (neu, weitere)
+    }
+
+    /// Beim allerersten Mal kurz auf die Zahlen warten, sonst gelten die letzten.
+    async fn aktualisieren(self: &Arc<Self>) {
+        let (neu, _) = self.abfragen_starten(QUELLEN.map(|(_, a)| Some(a)));
+        warten(neu, Duration::from_secs(4)).await;
+    }
+
+    /// Für die Auswertung: Plattformen im angegebenen Abstand fragen (`None` = gar nicht), die
+    /// Antworten abwarten und die Zahlen von Twitch, YouTube und Kick zurückgeben.
+    pub(crate) async fn messen(self: &Arc<Self>, abstaende: [Option<Duration>; 3]) -> [Value; 3] {
+        let (mut alle, weitere) = self.abfragen_starten(abstaende);
+        alle.extend(weitere);
+        warten(alle, Duration::from_secs(20)).await;
+        self.z.lock().quellen.each_ref().map(|q| q.werte.clone())
     }
 
     pub async fn get(self: &Arc<Self>) -> Value {

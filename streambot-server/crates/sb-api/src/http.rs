@@ -46,6 +46,7 @@ static EDITOR_JS: Seite = seite!("editor.js");
 static HILFE_JS: Seite = seite!("hilfe.js");
 static DIENSTE_JS: Seite = seite!("dienste.js");
 static EVE_JS: Seite = seite!("eve.js");
+static AUSWERTUNG_JS: Seite = seite!("auswertung.js");
 
 fn englische_seite(name: &str, de: &str) -> String {
     Uebersetzer::neu(&WEB_TABELLE).datei(name, de)
@@ -170,6 +171,12 @@ pub fn router(host: Arc<Host>) -> Router {
             "/eve.js",
             get(|h: HeaderMap| async move {
                 EVE_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/auswertung.js",
+            get(|h: HeaderMap| async move {
+                AUSWERTUNG_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
@@ -1181,6 +1188,7 @@ mod tests {
             ("hilfe.js", &HILFE_JS),
             ("dienste.js", &DIENSTE_JS),
             ("eve.js", &EVE_JS),
+            ("auswertung.js", &AUSWERTUNG_JS),
         ] {
             let mut u = Uebersetzer::neu(&WEB_TABELLE);
             assert_ne!(u.datei(name, s.de), s.de);

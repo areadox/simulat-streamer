@@ -675,3 +675,9 @@ Steam-Profil verbinden. {schluessel (leer = gespeicherten behalten), profil (Adr
 Steam-Profil und Schlüssel entfernen. => Remove the Steam profile and key.
 Kategorie „{}“ nicht gefunden => Category “{}” not found
 Kategorie automatisch nach dem Steam-Spiel setzen. {an, szenen (Liste der OBS-Szenen mit fester Kategorie), szenenKategorie, danach (Kategorie nach dem Spiel, leer = lassen), zuordnung (eine Zeile je Spiel: Steam-Name = Kategorie)} => Set the category automatically from the Steam game. {an (on), szenen (list of OBS scenes with a fixed category), szenenKategorie (that category), danach (category after the game, empty = keep), zuordnung (one line per game: Steam name = category)}
+Auswertung des laufenden oder letzten Streams mit allen Messwerten. {start? (aus auswertung.liste)} => Analysis of the current or last stream with all measurements. {start? (from auswertung.liste)}
+Kurzfassung der gespeicherten Streams und Vergleich der Kategorien. => Summary of the saved streams and comparison of the categories.
+Auswertung eines vergangenen Streams löschen. {start} => Delete the analysis of a past stream. {start}
+Stream nicht gefunden => Stream not found
+Dieser Stream läuft noch => This stream is still running
+Start fehlt => Start is missing
