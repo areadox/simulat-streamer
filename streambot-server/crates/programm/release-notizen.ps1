@@ -1,0 +1,43 @@
+﻿# Schreibt den Text der Release-Seite „windows-programm“ und gibt den Titel zurück.
+# Die Seite bleibt immer dieselbe; GitHub zeigt dort nur das Datum der ersten Veröffentlichung,
+# deshalb stehen Version, Datum und Neuerungen im Titel und im Text.
+param([Parameter(Mandatory)][string]$Stand, [Parameter(Mandatory)][string]$Ziel)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+function Berlin($iso) {
+  [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTimeOffset]::Parse($iso, [cultureinfo]::InvariantCulture), 'W. Europe Standard Time')
+}
+
+# -DateKind gibt es erst in neueren PowerShells: den Zeitpunkt lieber direkt aus Git holen
+$s = Get-Content $Stand -Raw | ConvertFrom-Json
+$zeit = Berlin (git log -1 --format=%cI $s.commit)
+$version = "0.1.$($s.nummer)"
+$url = 'https://github.com/areadox/simulat-streamer'
+
+$t = @"
+**[Installer herunterladen]($url/releases/download/windows-programm/simulat-streamer-setup.exe)** für Windows 10 und 11 · Version $version vom $($zeit.ToString('dd.MM.yyyy, HH:mm')) Uhr
+
+Datei ausführen, fertig. Windows warnt beim ersten Mal, weil der Installer nicht signiert ist: *Weitere Informationen → Trotzdem ausführen*. Ist das Programm schon installiert, reicht der Knopf *Jetzt updaten* unter *Benutzer & Update*. [Anleitung]($url/tree/main/streambot-server/crates/programm)
+
+*English: download and run the installer above. The interface is available in German and English. Changes are listed in German.*
+
+## Neuerungen
+
+"@
+
+# nur was im Programm landet, die letzten 40 Änderungen seit der ersten Ausgabe
+$tag = ''
+git log --no-merges -40 --format='%cI|%s' "3b6d35e..$($s.commit)" -- ':/streambot-server' ':(top,glob)*-overlay/**' ':(top,exclude,glob)**/*.md' | ForEach-Object {
+  $wann, $text = $_ -split '\|', 2
+  $d = (Berlin $wann).ToString('dd.MM.yyyy')
+  if ($d -ne $tag) { $t += "`n**$d**`n"; $tag = $d }
+  # sonst würde GitHub aus @name eine Erwähnung und aus <…> HTML machen
+  $t += '- ' + $text.Replace('&', '&amp;').Replace('<', '&lt;').Replace('@', '&#64;') + "`n"
+}
+if ($LASTEXITCODE) { throw 'git log fehlgeschlagen' }
+if (-not $tag) { throw 'Keine Neuerungen gefunden' }
+
+$t += "`n---`n[Quellcode dieser Version]($url/tree/$($s.commit)) · SHA-256 des Installers: ``$($s.sha256)```n"
+Set-Content $Ziel $t -Encoding utf8NoBOM
+"Simulat-Streamer für Windows $version ($($zeit.ToString('dd.MM.yyyy')))"
