@@ -2927,8 +2927,10 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
     if (v) ebenen.push(Object.assign({}, v, { an: e.an !== false, x: Number(e.x) || 0, y: Number(e.y) || 0, groesse: Number(e.groesse) || 100 }, ovExtras(e), { name: v.name }));
   }
   for (const v of verfuegbar) if (!ebenen.some(e => e.pfad === v.pfad)) ebenen.push(Object.assign({}, v, { an: !v.eigen, x: 0, y: v.gruppe && !gespeichert.some(istZaehler) ? zaehlerVersatz(v, zaehler) : 0, groesse: 100 }));
-  // neu dazugekommen oder gelöscht: gespeicherte Szene gleich anpassen
-  const neuDazu = ebenen.some(e => !alteSzene.some(g => g.pfad === e.pfad && (!e.gruppe || g.name === e.name))) || alteSzene.some(g => !ebenen.some(e => e.pfad === g.pfad));
+  // eigene Overlays (oft Szenen mit Hintergrund) liegen immer hinter allen anderen; genauso in alle-overlays.html
+  ebenen.sort((a, b) => !!b.eigen - !!a.eigen);
+  // neu dazugekommen, gelöscht oder umsortiert: gespeicherte Szene gleich anpassen
+  const neuDazu = ebenen.some(e => !alteSzene.some(g => g.pfad === e.pfad && (!e.gruppe || g.name === e.name))) || alteSzene.some((g, i) => !ebenen[i] || ebenen[i].pfad !== g.pfad);
 
   const buehne = $('#ov-buehne');
   const wahl = $('#ov-gesamt-wahl');
@@ -3101,6 +3103,8 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
       g.style.top = Math.max(8, Math.min(buehne.clientHeight - 8, (o.y + 1080 * o.groesse / 100) * k())) + 'px';
     }
   };
+  // eigene Overlays bleiben hinter den anderen, getauscht wird nur innerhalb der Gruppe
+  const tauschbar = d => { const n = ebenen[gewaehlt + d]; return !!n && !!n.eigen === !!ebenen[gewaehlt].eigen; };
   const zeichneWahl = () => {
     wahl.innerHTML = ebenen.map((e, i) => `<div class="ov-chip ${i === gewaehlt ? 'gewaehlt' : ''}" data-wahl="${i}">
         <input type="checkbox" data-an="${i}" ${zeigt(e) ? 'checked' : ''} title="anzeigen">
@@ -3117,8 +3121,8 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
       <label>Drehung ° <input type="number" min="-180" max="180" step="1" data-feld="drehung" value="${e.drehung || 0}"></label>
       <label title="Weiches Ein- und Ausblenden, z. B. per Stream Deck">Überblenden s <input type="number" min="0" max="10" step="0.5" data-feld="uebergang" value="${e.uebergang || 0}"></label>
       <label><input type="checkbox" id="ov-spiegeln" ${e.spiegeln ? 'checked' : ''}> spiegeln</label>
-      <button class="klein" id="ov-vor" title="Vor die anderen Overlays legen" ${gewaehlt >= ebenen.length - 1 ? 'disabled' : ''}>▲ nach vorn</button>
-      <button class="klein" id="ov-hinter" title="Hinter die anderen Overlays legen" ${gewaehlt <= 0 ? 'disabled' : ''}>▼ nach hinten</button>
+      <button class="klein" id="ov-vor" title="Vor die anderen Overlays legen" ${tauschbar(1) ? '' : 'disabled'}>▲ nach vorn</button>
+      <button class="klein" id="ov-hinter" title="Hinter die anderen Overlays legen" ${tauschbar(-1) ? '' : 'disabled'}>▼ nach hinten</button>
       <button class="klein" id="ov-zurueck">Zurücksetzen</button>`}
       ${OV_TEST[e.pfad.split('/')[0]] ? '<button class="klein" id="ov-test-obs" title="Zeigt in OBS ein Beispiel, ohne Chat-Nachricht oder andere Actions">▶ In OBS testen</button>' : ''}
       <span class="hinweis">In der Vorschau ziehen = verschieben, Ecke unten rechts ziehen = Größe</span>` : '';
@@ -3162,7 +3166,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
     // Reihenfolge: weiter hinten in der Liste = weiter vorn im Bild
     const tauschen = d => {
       const j = gewaehlt + d;
-      if (j < 0 || j >= ebenen.length) return;
+      if (!tauschbar(d)) return;
       [ebenen[gewaehlt], ebenen[j]] = [ebenen[j], ebenen[gewaehlt]];
       const a = buehne.querySelector(`iframe[data-ov="${gewaehlt}"]`), b = buehne.querySelector(`iframe[data-ov="${j}"]`);
       if (a) a.dataset.ov = j;

@@ -296,6 +296,7 @@ const Wiki = (() => {
         <li>Mit <b>Vorschau starten</b> siehst du alle Overlays im Testmodus übereinander.</li>
         <li>Oben ein Overlay anklicken, dann in der Vorschau mit der Maus <b>verschieben</b>, an der <b>Ecke unten rechts ziehen</b>, um die Größe zu ändern, oder X, Y und Größe eintippen. Mit <b>Raster</b> blendest du Hilfslinien ein (rosa = Bildmitte); bei <i>Einrasten</i> springen Position und Ecke auf die Linien, mit gedrückter Alt-Taste nicht. Die Bildmitte zieht immer an, und <b>↔ mittig</b> / <b>↕ mittig</b> setzen den sichtbaren Inhalt des Overlays genau in die Mitte.</li>
         <li>Mit dem Häkchen schaltest du ein Overlay ganz aus.</li>
+        <li>Deine eigenen Overlays liegen immer hinter allen anderen, damit ein Hintergrund nichts verdeckt.</li>
         <li>Nach OBS-Szene unterscheiden: bei <b>Bearbeiten für</b> eine Szene wählen. Häkchen, Position und Größe gelten dann nur dort, zum Beispiel der Chat beim Spielen klein in der Ecke und bei „Just Chatting“ groß. Bei „Alle Szenen“ siehst du unter <b>Erscheint in</b>, wo ein Overlay gezeigt wird. Ausgeblendete Overlays sind auch nicht zu hören.</li>
         <li>Damit das klappt, muss die Browserquelle mit der gemeinsamen Adresse in jeder dieser Szenen liegen (in OBS kopieren und als Referenz einfügen). Benennst du eine Szene in OBS um, wähle sie hier neu aus.</li>
         <li>Alles wird sofort gespeichert. OBS übernimmt es nach ein paar Sekunden von selbst.</li>
