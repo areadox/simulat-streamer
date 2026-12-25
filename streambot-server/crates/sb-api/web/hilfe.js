@@ -49,7 +49,7 @@ const Wiki = (() => {
     { id: 'oberflaeche', gruppe: 'Los geht’s', titel: 'Die Weboberfläche', text: () => tabelle(['Tab', 'Wofür'], [
         ['Übersicht', 'Auf einen Blick: Kacheln für Twitch, OBS, Overlays und Dienste, letzte Ereignisse, Test-Ereignis, Mein Konto, Sichern'],
         ['Dienste', 'Alle Dienste an einer Stelle: Status, an/aus, Einstellungen. ' + link('dienste', 'Mehr')],
-        ['Overlays', 'Fertige Overlays installieren, eigene hochladen, Adressen für OBS kopieren. ' + link('overlays', 'Mehr')],
+        ['Overlays', 'Fertige Overlays installieren, alle zusammen im Bild anordnen, eigene hochladen. ' + link('overlays', 'Mehr')],
         ['Actions', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr')],
         ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr')],
         ['Kanalpunkte', 'Kanalpunkte-Belohnungen anlegen und mit einer Action verknüpfen. ' + link('kanalpunkte', 'Mehr')],
@@ -88,7 +88,7 @@ const Wiki = (() => {
       ${tipp('Der Server verbindet sich nach einem OBS-Neustart von selbst wieder.')}` },
 
     { id: 'zugaenge', gruppe: 'Verbindungen', titel: 'Zugänge (Sounds und GIFs)', text: `
-      <p>Mit zwei kostenlosen API-Schlüsseln kannst du im Soundboard direkt nach Sounds und GIFs suchen und sie mit einem Klick übernehmen. Eingetragen werden sie im Tab <b>Dienste</b> unter <b>Sounds und GIFs</b>. Beim Speichern prüft der Server den Schlüssel gleich.</p>
+      <p>Mit zwei kostenlosen API-Schlüsseln kannst du im Soundboard direkt nach Sounds und GIFs suchen und sie mit einem Klick übernehmen. Eingetragen werden sie im Tab <b>Dienste</b> unter <b>Spiele, Sounds und GIFs</b>. Beim Speichern prüft der Server den Schlüssel gleich.</p>
       ${tabelle(['Dienst', 'Wofür', 'Schlüssel holen'], [
         ['Freesound', 'Sounds, nur mit CC0-Lizenz (frei nutzbar ohne Namensnennung)', 'bei freesound.org anmelden, dann <a href="https://freesound.org/docs/api/authentication.html" target="_blank" rel="noopener">API-Schlüssel beantragen</a> (freesound.org/apiv2/apply)'],
         ['KLIPY', 'GIFs', 'im <a href="https://klipy.com/blog/klipy-partner-panel" target="_blank" rel="noopener">KLIPY Partner Panel</a> registrieren und eine App anlegen'],
@@ -292,10 +292,10 @@ const Wiki = (() => {
         <li>Testen: <i>Übersicht → Test-Ereignis → Follow</i>.</li>
       </ol>
       <h3>Ein Link für alle Overlays</h3>
-      <p>Unter den Karten liegt <b>Alle Overlays zusammen</b>. Dort klickst du auf <b>Adresse für OBS kopieren</b> und fügst sie in OBS als <i>eine</i> Browserquelle mit 1920 × 1080 ein. Darin laufen alle Overlays gleichzeitig, die einzelnen Overlay-Quellen brauchst du dann nicht mehr.</p>
+      <p>Im Tab <i>Overlays</i> gibt es oben den Reiter <b>Alle Overlays zusammen</b>. Dort klickst du auf <b>Adresse für OBS kopieren</b> und fügst sie in OBS als <i>eine</i> Browserquelle mit 1920 × 1080 ein. Darin laufen alle Overlays gleichzeitig, die einzelnen Overlay-Quellen brauchst du dann nicht mehr.</p>
       <ul>
         <li>Mit <b>Vorschau starten</b> siehst du alle Overlays im Testmodus übereinander.</li>
-        <li>Oben ein Overlay anklicken, dann in der Vorschau mit der Maus <b>verschieben</b>, an der <b>Ecke unten rechts ziehen</b>, um die Größe zu ändern, oder X, Y und Größe eintippen. Mit <b>Raster</b> blendest du Hilfslinien ein (rosa = Bildmitte); bei <i>Einrasten</i> springen Position und Ecke auf die Linien, mit gedrückter Alt-Taste nicht. Die Bildmitte zieht immer an, und <b>↔ mittig</b> / <b>↕ mittig</b> setzen den sichtbaren Inhalt des Overlays genau in die Mitte.</li>
+        <li>In der Liste ein Overlay anklicken, dann in der Vorschau mit der Maus <b>verschieben</b>, an der <b>Ecke unten rechts ziehen</b>, um die Größe zu ändern, oder X, Y und Größe eintippen. Mit <b>Raster</b> blendest du Hilfslinien ein (rosa = Bildmitte); bei <i>Einrasten</i> springen Position und Ecke auf die Linien, mit gedrückter Alt-Taste nicht. Die Bildmitte zieht immer an, und <b>↔ mittig</b> / <b>↕ mittig</b> setzen den sichtbaren Inhalt des Overlays genau in die Mitte.</li>
         <li>Mit dem Häkchen schaltest du ein Overlay ganz aus.</li>
         <li>Deine eigenen Overlays liegen immer hinter allen anderen, damit ein Hintergrund nichts verdeckt.</li>
         <li>Nach OBS-Szene unterscheiden: bei <b>Bearbeiten für</b> eine Szene wählen. Häkchen, Position und Größe gelten dann nur dort, zum Beispiel der Chat beim Spielen klein in der Ecke und bei „Just Chatting“ groß. Bei „Alle Szenen“ siehst du unter <b>Erscheint in</b>, wo ein Overlay gezeigt wird. Ausgeblendete Overlays sind auch nicht zu hören.</li>
@@ -412,12 +412,12 @@ const Wiki = (() => {
     { id: 'multistream', gruppe: 'Overlays & Sounds', titel: 'Multistream', text: `
       <p>OBS schickt <b>einen</b> Stream mit mehreren Tonspuren an den Server. Der leitet ihn ohne neu zu kodieren an Twitch, YouTube, Kick oder andere Ziele weiter, und pro Ziel wählst du die Tonspur. Typisch: YouTube bekommt Spur 2 ohne Musik, damit das VOD keine Urheberrechts-Probleme hat.</p>
       <ol>
-        <li>Tab <i>Multistream</i>: bei jedem Ziel den <b>Stream-Key</b> eintragen und die <b>Tonspur</b> wählen. Twitch, YouTube und Kick sind vorbereitet. Prüfe bei Kick die Server-Adresse im Kick-Dashboard.</li>
+        <li>Tab <i>Multistream → Ziele</i>: bei jedem Ziel den <b>Stream-Key</b> eintragen und die <b>Tonspur</b> wählen. Twitch, YouTube und Kick sind vorbereitet. Prüfe bei Kick die Server-Adresse im Kick-Dashboard.</li>
         <li><b>Multistream eingeschaltet</b> anhaken und speichern.</li>
-        <li>Unten im Tab das <b>OBS-Plugin herunterladen</b> (Installer), bei geschlossenem OBS ausführen und OBS neu starten. Wenn OBS mit dem Server verbunden ist, im Tab noch einmal speichern: das Plugin bekommt Adresse und Tonspuren vom Server. In OBS unter <i>Bearbeiten → Erweiterte Audioeigenschaften</i> festlegen, welche Quelle auf welcher Spur liegt.</li>
+        <li>Unter <i>OBS einrichten</i> das <b>OBS-Plugin herunterladen</b> (Installer), bei geschlossenem OBS ausführen und OBS neu starten. Wenn OBS mit dem Server verbunden ist, unter <i>Ziele</i> noch einmal speichern: das Plugin bekommt Adresse und Tonspuren vom Server. In OBS unter <i>Bearbeiten → Erweiterte Audioeigenschaften</i> festlegen, welche Quelle auf welcher Spur liegt.</li>
         <li>Oben im Tab <b>Multistream starten</b> (oder in OBS: <i>Werkzeuge → Simulat-Streamer Multistream starten/stoppen</i>, Hotkey, oder zusammen mit „Stream starten“, wenn angehakt). Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
         <li><b>Testen:</b> im Dock in OBS „Test: nur bis zum Server senden“ (oder im Tab „Test“). Der Server zeigt dann, welches Bild ankommt und wie laut jede Tonspur ist, und sendet nichts an die Plattformen.</li>
-        <li><b>Titel, Spiel und Tags</b> oben im Tab eintragen und „Für alle übernehmen“. Twitch geht über die normale Twitch-Anmeldung, YouTube und Kick verbindest du einmalig unter „YouTube und Kick verbinden“ (mit Schritt-für-Schritt-Anleitung).</li>
+        <li><b>Titel, Spiel und Tags</b> unter <i>Titel und Spiel</i> eintragen und „Für alle übernehmen“. Twitch geht über die normale Twitch-Anmeldung, YouTube und Kick verbindest du einmalig unter „YouTube und Kick verbinden“ (mit Schritt-für-Schritt-Anleitung).</li>
         <li><b>Dock in OBS:</b> unter <i>Docks → Simulat-Streamer Multistream</i> einschalten. Dort siehst du Live-Zeit, Bitrate, Tonspuren und die Ziele und hast einen Start/Stopp-Knopf.</li>
         <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> (bzw. <i>Multistream beenden</i>) anlegen.</li>
       </ol>
@@ -666,7 +666,7 @@ const Wiki = (() => {
         <dt>Punkte werden nicht mehr.</dt>
         <dd>Standardmäßig gibt es Punkte nur während des Streams. Unter <i>Community → Punkte → Einstellungen</i> lässt sich das ändern.</dd>
         <dt>Spenden kommen nicht an.</dt>
-        <dd>Im Tab <i>Dienste</i> bei „Spenden“ steht, ob StreamElements und Streamlabs verbunden sind, sonst den Token neu kopieren. Bei Ko-fi steht dort, was zuletzt ankam oder abgelehnt wurde. Kam nichts an, öffne die Webhook-Adresse im Browser: Sie sagt, ob sie stimmt. Siehe ${link('spenden', 'Spenden')}.</dd>
+        <dd>Im Tab <i>Dienste</i> bei „Discord und Spenden“ steht, ob StreamElements und Streamlabs verbunden sind, sonst den Token neu kopieren. Bei Ko-fi steht dort, was zuletzt ankam oder abgelehnt wurde. Kam nichts an, öffne die Webhook-Adresse im Browser: Sie sagt, ob sie stimmt. Siehe ${link('spenden', 'Spenden')}.</dd>
         <dt>Skriptfehler.</dt>
         <dd>Die Meldung steht im <i>Live-Log</i> mit Zeilennummer. Häufig: Tippfehler im Namen eines CPH-Befehls (Groß-/Kleinschreibung zählt).</dd>
       </dl>` },

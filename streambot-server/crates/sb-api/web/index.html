@@ -30,8 +30,9 @@
     <button data-tab="log">Live-Log</button>
     <button data-tab="tools">Tools</button>
     <button data-tab="benutzer" id="tab-benutzer" hidden>Benutzer</button>
+    <hr>
     <button data-tab="hilfe">Hilfe</button>
-    <span id="ich" class="hinweis"></span>
+    <button id="ich" class="hinweis" title="Mein Konto" hidden></button>
     <label class="sprachwahl">Sprache / Language
       <select id="sprachwahl"><option value="">automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select>
     </label>
@@ -39,6 +40,12 @@
 </header>
 
 <main>
+  <div class="seitenkopf">
+    <h1 id="seite-titel">Übersicht</h1>
+    <a id="seite-hilfe" href="#hilfe/start">Hilfe zu dieser Seite</a>
+    <p id="seite-text" class="hinweis"></p>
+  </div>
+
   <!-- Übersicht -->
   <section id="uebersicht" class="tab aktiv">
     <div id="ue-hinweise"></div>
@@ -97,7 +104,12 @@
 
   <!-- Overlays -->
   <section id="overlays" class="tab">
-    <h2 class="ov-titel">Fertige Overlays</h2>
+    <div class="unternav">
+      <button data-teil="fertig" class="aktiv">Fertige Overlays</button>
+      <button data-teil="zusammen">Alle Overlays zusammen</button>
+      <button data-teil="eigene">Eigene Overlays</button>
+    </div>
+    <div class="teil aktiv" id="overlays-fertig">
     <details id="ov-anleitung"><summary>So kommt ein Overlay in OBS</summary>
     <ol class="ov-schritte">
       <li><b>Installieren</b>: ein Klick richtet Overlay und passende Actions ein.</li>
@@ -107,30 +119,35 @@
     </details>
     <div id="overlay-paket-liste">…</div>
 
-    <div id="ov-gesamt" class="karte ov-gesamt" hidden>
-      <div class="ov-gesamt-kopf">
-        <div><h3>Alle Overlays zusammen</h3>
-          <p class="hinweis">Hier ordnest du deine Overlays im Bild (1920 × 1080) an und holst dir einen einzigen Link für OBS. In der Vorschau laufen sie im Testmodus ohne Ton.</p></div>
-        <button id="ov-gesamt-los">▶ Vorschau starten</button>
-      </div>
-      <div id="ov-gesamt-link" class="ov-gesamt-link"></div>
-      <div class="ov-szene-leiste">
-        <label>Bearbeiten für <select id="ov-szene"></select></label>
-        <span class="hinweis" id="ov-szene-info"></span>
-      </div>
-      <div id="ov-gesamt-wahl" class="ov-gesamt-wahl"></div>
-      <div class="ov-raster-leiste">
-        <label><input type="checkbox" id="ov-raster-an"> Raster</label>
-        <label>Abstand <select id="ov-raster-abstand"><option value="10">10 px</option><option value="20">20 px</option><option value="40" selected>40 px</option><option value="60">60 px</option><option value="80">80 px</option><option value="120">120 px</option></select></label>
-        <label><input type="checkbox" id="ov-raster-snap" checked> Einrasten</label>
-        <span class="hinweis">Mit gedrückter Alt-Taste ziehen = ohne Einrasten</span>
-      </div>
-      <div class="ov-buehne" id="ov-buehne"><p class="hinweis">Auf „Vorschau starten“ klicken.</p></div>
-      <div id="ov-gesamt-felder" class="ov-gesamt-felder"></div>
-      <p class="hinweis" id="ov-gesamt-stand"></p>
     </div>
 
-    <h2 class="ov-titel">Eigene Overlays</h2>
+    <div class="teil" id="overlays-zusammen">
+    <p class="hinweis" id="ov-gesamt-leer">Noch kein Overlay installiert. Das geht unter „Fertige Overlays“.</p>
+    <div id="ov-gesamt" hidden>
+      <p class="hinweis">Hier ordnest du deine Overlays im Bild (1920 × 1080) an und holst dir einen einzigen Link für OBS. In der Vorschau laufen sie im Testmodus ohne Ton.</p>
+      <div id="ov-gesamt-link" class="ov-gesamt-link"></div>
+      <div class="ov-anordnen">
+        <div class="ov-ebenen">
+          <label class="ov-szene-wahl">Bearbeiten für <select id="ov-szene"></select></label>
+          <p class="hinweis" id="ov-szene-info"></p>
+          <div id="ov-gesamt-wahl" class="ov-gesamt-wahl"></div>
+        </div>
+        <div class="ov-bild">
+          <div class="ov-raster-leiste">
+            <button id="ov-gesamt-los">▶ Vorschau starten</button>
+            <label><input type="checkbox" id="ov-raster-an"> Raster</label>
+            <label>Abstand <select id="ov-raster-abstand"><option value="10">10 px</option><option value="20">20 px</option><option value="40" selected>40 px</option><option value="60">60 px</option><option value="80">80 px</option><option value="120">120 px</option></select></label>
+            <label title="Mit gedrückter Alt-Taste ziehen = ohne Einrasten"><input type="checkbox" id="ov-raster-snap" checked> Einrasten</label>
+            <span class="hinweis" id="ov-gesamt-stand"></span>
+          </div>
+          <div class="ov-buehne" id="ov-buehne"><p class="hinweis">Auf „Vorschau starten“ klicken.</p></div>
+          <div id="ov-gesamt-felder" class="ov-gesamt-felder"></div>
+        </div>
+      </div>
+    </div>
+    </div>
+
+    <div class="teil" id="overlays-eigene">
     <div class="karte">
       <table class="tabelle ov-eigene"><thead><tr><th>Seite</th><th></th></tr></thead><tbody id="overlay-seiten"></tbody></table>
       <details class="ov-upload">
@@ -154,13 +171,14 @@
       <summary>Alle Dateien im Dateiordner</summary>
       <table class="tabelle"><thead><tr><th>Datei</th><th>Größe</th><th></th></tr></thead><tbody id="datei-liste"></tbody></table>
     </details>
+    </div>
   </section>
 
   <!-- Actions -->
   <section id="actions" class="tab">
     <div class="spalten">
       <aside>
-        <button id="action-neu">+ Neue Action</button>
+        <button id="action-neu" class="primaer">+ Neue Action</button>
         <button id="sb-import-knopf" title="Import-Text aus Streamer.bot einfügen">Aus Streamer.bot importieren</button>
         <input id="action-suche" placeholder="Suchen …">
         <ul id="action-liste" class="liste"></ul>
@@ -173,9 +191,9 @@
 
   <!-- Befehle -->
   <section id="befehle" class="tab">
-    <button id="befehl-neu">+ Neuer Befehl</button>
+    <button id="befehl-neu" class="primaer">+ Neuer Befehl</button>
     <table class="tabelle"><thead><tr><th>An</th><th>Name</th><th>Befehle</th><th>Rechte</th><th>Cooldown</th><th></th></tr></thead><tbody id="befehl-liste"></tbody></table>
-    <p class="hinweis">Ein Befehl löst den Trigger <code>Command.Triggered</code> aus. In der Action als Trigger eintragen: <code>{"type": "Command.Triggered", "filter": {"commandName": "Name des Befehls"}}</code></p>
+    <p class="hinweis">Damit ein Befehl etwas tut, wähle in einer Action als Trigger „Chatbefehl“ und dort den Namen des Befehls.</p>
   </section>
 
   <!-- Kanalpunkte -->
@@ -207,7 +225,13 @@
   <section id="multistream" class="tab">
     <div id="ms-status" class="ms-status"></div>
     <img id="ms-vorschau" class="ms-vorschau" alt="Vorschau vom Eingang" hidden>
-    <h3>Titel, Spiel und Tags</h3>
+    <div class="unternav">
+      <button data-teil="titel" class="aktiv">Titel und Spiel</button>
+      <button data-teil="ziele">Ziele</button>
+      <button data-teil="uebertragung">Übertragung</button>
+      <button data-teil="obs">OBS einrichten</button>
+    </div>
+    <div class="teil aktiv" id="multistream-titel">
     <div class="formular ms-info">
       <label>Titel <input id="si-titel" maxlength="140" placeholder="Worum geht es heute?"></label>
       <div class="sbd-zeile">
@@ -234,14 +258,19 @@
       <div id="si-steam-letzte"></div>
     </details>
     <details class="ms-konten" id="si-konten"><summary>YouTube und Kick verbinden</summary><div id="si-konten-inhalt"></div></details>
-    <h3>Ziele</h3>
+    </div>
+    <div class="teil" id="multistream-ziele">
+    <div class="formular">
+      <label><input type="checkbox" id="ms-an"> Multistream eingeschaltet</label>
+      <label><input type="checkbox" id="ms-mitstream"> Zusammen mit „Stream starten“ in OBS starten und stoppen</label>
+    </div>
     <p class="hinweis">Pro Plattform Server-Adresse und Stream-Key eintragen und wählen, welche OBS-Tonspur dort ankommt, z. B. YouTube Spur 2 ohne Musik.</p>
     <table class="tabelle ms-ziele"><thead><tr><th>An</th><th>Name</th><th>Plattform</th><th>Server</th><th>Stream-Key</th><th>Tonspur</th><th>VOD-Spur</th><th></th></tr></thead><tbody id="ms-ziele"></tbody></table>
     <div class="knoepfe"><button id="ms-ziel-neu">+ Ziel</button></div>
+    </div>
+    <div class="teil" id="multistream-uebertragung">
     <h3>Eingang (von OBS)</h3>
     <div class="formular ms-eingang">
-      <label><input type="checkbox" id="ms-an"> Multistream eingeschaltet</label>
-      <label><input type="checkbox" id="ms-mitstream"> Zusammen mit „Stream starten“ in OBS starten und stoppen</label>
       <div class="sbd-zeile">
         <label>Server-Adresse für OBS <input id="ms-host" placeholder="z. B. 192.168.0.20"></label>
         <label>SRT-Port (UDP, 9000–9009) <input type="number" id="ms-port" min="1024" max="65530"></label>
@@ -249,7 +278,7 @@
         <label>Latenz in ms <input type="number" id="ms-latenz" min="20" max="8000" step="10"></label>
       </div>
     </div>
-    <h3>Übertragung (Bild und Ton)</h3>
+    <h3>Bild und Ton</h3>
     <p class="hinweis">OBS kodiert einmal, der Server kopiert das Bild unverändert an alle Ziele. Diese Werte gelten deshalb für alle Plattformen.</p>
     <div class="formular ms-video">
       <div class="ms-modus">
@@ -266,15 +295,17 @@
       </div>
       <div id="ms-vinfo" class="ms-vinfo"></div>
     </div>
-    <div class="knoepfe"><button id="ms-speichern" class="primaer">Speichern</button><button id="ms-neustart">Neu verbinden</button></div>
-    <div id="ms-obs" class="ms-obs"></div>
+    </div>
+    <div class="teil" id="multistream-obs"><div id="ms-obs"></div></div>
+    <div class="ms-sichern knoepfe" id="ms-sichern" hidden><button id="ms-speichern" class="primaer">Speichern</button><button id="ms-neustart">Neu verbinden</button>
+      <span class="hinweis">Speichert Ziele und Übertragung zusammen.</span></div>
   </section>
 
   <!-- Timer -->
   <section id="timer" class="tab">
-    <button id="timer-neu">+ Neuer Timer</button>
-    <table class="tabelle"><thead><tr><th>An</th><th>Name</th><th>Abstand</th><th>Cron</th><th></th></tr></thead><tbody id="timer-liste"></tbody></table>
-    <p class="hinweis">Trigger in der Action: <code>{"type": "Timer.Elapsed", "filter": {"timerName": "Name des Timers"}}</code></p>
+    <button id="timer-neu" class="primaer">+ Neuer Timer</button>
+    <table class="tabelle"><thead><tr><th>An</th><th>Name</th><th>Läuft</th><th></th></tr></thead><tbody id="timer-liste"></tbody></table>
+    <p class="hinweis">Damit ein Timer etwas tut, wähle in einer Action als Trigger „Timer abgelaufen“ und dort seinen Namen.</p>
   </section>
 
   <!-- Auswertung -->
@@ -285,24 +316,24 @@
   <!-- Community: Punkte, Zitate, Discord, Nutzergruppen -->
   <section id="community" class="tab">
     <div class="unternav">
-      <button data-cteil="punkte" class="aktiv">Punkte</button>
-      <button data-cteil="zitate">Zitate</button>
-      <button data-cteil="discord">Discord</button>
-      <button data-cteil="meldungen">Meldungen</button>
-      <button data-cteil="gruppen">Nutzergruppen</button>
+      <button data-teil="punkte" class="aktiv">Punkte</button>
+      <button data-teil="zitate">Zitate</button>
+      <button data-teil="discord">Discord</button>
+      <button data-teil="meldungen">Meldungen</button>
+      <button data-teil="gruppen">Nutzergruppen</button>
     </div>
-    <div class="cteil aktiv" id="cteil-punkte">
+    <div class="teil aktiv" id="community-punkte">
       <div class="knoepfe">
         <button id="punkte-einst" class="primaer">Einstellungen</button>
         <button id="punkte-geben">Punkte geben …</button>
         <input id="punkte-suche" placeholder="Zuschauer suchen …">
         <select id="punkte-sort"><option value="points">nach Punkten</option><option value="minutes">nach Zuschauzeit</option><option value="messages">nach Nachrichten</option><option value="last_seen">zuletzt gesehen</option></select>
-        <button id="punkte-reset" class="gefahr">Alle auf 0</button>
+        <button id="punkte-reset" class="gefahr rechts">Alle auf 0</button>
       </div>
       <p id="punkte-info" class="hinweis"></p>
       <table class="tabelle"><thead><tr><th>#</th><th>Zuschauer</th><th>Punkte</th><th>Zuschauzeit</th><th>Nachrichten</th><th>Zuletzt</th><th></th></tr></thead><tbody id="punkte-liste"></tbody></table>
     </div>
-    <div class="cteil" id="cteil-zitate">
+    <div class="teil" id="community-zitate">
       <div class="knoepfe">
         <button id="zitat-neu" class="primaer">+ Neues Zitat</button>
         <button id="zitat-einst">Einstellungen</button>
@@ -311,11 +342,14 @@
       <p id="zitat-info" class="hinweis"></p>
       <table class="tabelle"><thead><tr><th>#</th><th>Zitat</th><th>Von</th><th>Spiel</th><th>Datum</th><th></th></tr></thead><tbody id="zitat-liste"></tbody></table>
     </div>
-    <div class="cteil" id="cteil-discord">
+    <div class="teil" id="community-discord">
+      <div class="karte">
       <h3>Webhooks</h3>
       <p class="hinweis">In Discord: Kanal-Einstellungen → Integrationen → Webhooks → Neuer Webhook → „Webhook-URL kopieren“. Den Namen hier kannst du in Actions verwenden (<code>discord.send</code> mit <code>webhook</code> = Name).</p>
       <div class="knoepfe"><button id="hook-neu">+ Webhook hinzufügen</button></div>
       <table class="tabelle"><thead><tr><th>Name</th><th>URL</th><th></th></tr></thead><tbody id="hook-liste"></tbody></table>
+      </div>
+      <div class="karte">
       <h3>Live-Meldung</h3>
       <form id="live-form" class="formular">
         <label><input type="checkbox" name="enabled"> Beim Streamstart automatisch in Discord melden</label>
@@ -326,6 +360,8 @@
         <label>Text danach <small>({name} {titel} {spiel} {url} {login} {dauer})</small><input name="endeText"></label>
         <div class="knoepfe"><button class="primaer">Speichern</button><button type="button" id="live-test">Test senden</button><button type="button" id="live-ende-test">Test: auf „vorbei“ ändern</button></div>
       </form>
+      </div>
+      <div class="karte">
       <h3>Discord-Bot</h3>
       <p class="hinweis">Mit einem eigenen Bot kann der Server auch Nachrichten aus Discord als Auslöser nutzen, neue Mitglieder begrüßen, Rollen vergeben und eigene Slash-Befehle wie <code>/clip</code> anbieten. Der Bot verbindet sich nach draußen, du musst keinen Port öffnen.</p>
       <details id="bot-anleitung"><summary>So legst du den Bot an</summary>
@@ -349,8 +385,9 @@
       <p class="hinweis">Jeder Befehl löst den Auslöser <i>Discord: Slash-Befehl</i> aus. In der Action fragst du mit der Bedingung „Befehl“ ab, welcher es war. Die Antwort sieht nur, wer den Befehl benutzt hat.</p>
       <div class="knoepfe"><button id="bot-befehl-neu">+ Slash-Befehl</button></div>
       <table class="tabelle"><thead><tr><th>Befehl</th><th>Beschreibung</th><th>Antwort</th><th></th></tr></thead><tbody id="bot-befehle"></tbody></table>
+      </div>
     </div>
-    <div class="cteil" id="cteil-meldungen">
+    <div class="teil" id="community-meldungen">
       <p class="hinweis">Eine Nachricht an mehrere Ziele auf einmal schicken, sofort oder zu einer bestimmten Uhrzeit. Ziele sind deine Discord-Webhooks und, wenn der Bot verbunden ist, die Kanäle deines Discord-Servers. Weitere Plattformen wie Instagram kommen später als weitere Ziele hier dazu.</p>
       <div class="meld-raster">
         <form id="meld-form" class="formular">
@@ -384,10 +421,10 @@
       <div class="knoepfe"><button id="meld-verlauf-leeren">Verlauf leeren</button></div>
       <table class="tabelle"><thead><tr><th>Wann</th><th>Meldung</th><th>Ergebnis</th><th></th></tr></thead><tbody id="meld-verlauf"></tbody></table>
     </div>
-    <div class="cteil" id="cteil-gruppen">
+    <div class="teil" id="community-gruppen">
       <div class="spalten">
         <aside>
-          <button id="gruppe-neu">+ Neue Gruppe</button>
+          <button id="gruppe-neu" class="primaer">+ Neue Gruppe</button>
           <ul id="gruppe-liste" class="liste"></ul>
         </aside>
         <div id="gruppe-inhalt" class="editor leer"><p>Links eine Gruppe auswählen oder eine neue anlegen.</p></div>
@@ -399,20 +436,21 @@
   <!-- Variablen -->
   <section id="globals" class="tab">
     <div class="knoepfe">
-      <button id="global-neu">+ Neue Variable</button>
+      <button id="global-neu" class="primaer">+ Neue Variable</button>
       <label><input type="checkbox" id="global-temp"> nur flüchtige (nicht gespeicherte) zeigen</label>
+      <label><input type="checkbox" id="global-intern"> interne des Servers zeigen</label>
     </div>
     <table class="tabelle"><thead><tr><th>Name</th><th>Wert</th><th></th></tr></thead><tbody id="global-liste"></tbody></table>
   </section>
 
   <!-- Live-Log -->
   <section id="log" class="tab">
-    <div class="unter-tabs" id="log-tabs">
-      <button data-ltab="log-ereignisse" class="aktiv">Ereignisse</button>
-      <button data-ltab="log-verlauf">Action-Verlauf <span class="zaehler" id="verlauf-fehler"></span></button>
-      <button data-ltab="log-queues">Warteschlangen</button>
+    <div class="unternav">
+      <button data-teil="ereignisse" class="aktiv">Ereignisse</button>
+      <button data-teil="verlauf">Action-Verlauf <span class="zaehler" id="verlauf-fehler"></span></button>
+      <button data-teil="queues">Warteschlangen</button>
     </div>
-    <div class="unter-tab aktiv" id="log-ereignisse">
+    <div class="teil aktiv" id="log-ereignisse">
       <div class="knoepfe">
         <button id="log-leeren">Leeren</button>
         <label><input type="checkbox" id="log-chat" checked> Chatnachrichten zeigen</label>
@@ -420,7 +458,7 @@
       </div>
       <ul id="log-liste" class="log"></ul>
     </div>
-    <div class="unter-tab" id="log-verlauf">
+    <div class="teil" id="log-verlauf">
       <div class="knoepfe">
         <button id="verlauf-neu">Aktualisieren</button>
         <button id="verlauf-leeren">Leeren</button>
@@ -430,7 +468,7 @@
       <table class="tabelle verlauf"><thead><tr><th>Zeit</th><th>Action</th><th>Ausgelöst von</th><th>Dauer</th><th>Ergebnis</th></tr></thead><tbody id="verlauf-liste"></tbody></table>
       <p class="hinweis">Die letzten 300 Läufe seit dem Start des Servers. Bei Fehlern steht dabei, in welchem Schritt es passiert ist.</p>
     </div>
-    <div class="unter-tab" id="log-queues">
+    <div class="teil" id="log-queues">
       <div class="knoepfe">
         <button id="queues-neu">Aktualisieren</button>
         <button id="queues-alle-pause">Alle anhalten</button>

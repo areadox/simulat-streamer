@@ -71,15 +71,67 @@ function menueZeigen(auf) {
   $('#menue-knopf').setAttribute('aria-expanded', String(auf));
 }
 $('#menue-knopf').onclick = () => menueZeigen(!$('header').classList.contains('offen'));
-document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+// Kopf jeder Seite: ein Satz, wofür sie da ist, und die passende Hilfeseite
+const SEITEN = {
+  uebersicht: ['Was verbunden ist und was gerade passiert.', 'start'],
+  dienste: ['Alle Dienste verbinden, ein- und ausschalten.', 'dienste'],
+  overlays: ['Was im Stream eingeblendet wird.', 'overlays'],
+  soundboard: ['Sounds, Bilder und GIFs auf Knopfdruck.', 'soundboard'],
+  multistream: ['Titel ändern und gleichzeitig auf mehreren Plattformen streamen.', 'multistream'],
+  actions: ['Was passieren soll, wenn etwas passiert.', 'actions'],
+  befehle: ['Worauf der Bot im Chat hört.', 'befehle'],
+  kanalpunkte: ['Belohnungen anlegen und festlegen, was sie auslösen.', 'kanalpunkte'],
+  timer: ['Actions regelmäßig oder zu festen Zeiten starten.', 'timer'],
+  globals: ['Werte, die sich deine Actions merken.', 'variablen'],
+  auswertung: ['Wie dein Stream läuft und gelaufen ist.', 'auswertung'],
+  community: ['Punkte, Zitate, Discord und Nutzergruppen.', 'community'],
+  log: ['Was der Server gerade macht und wo es hakt.', 'warteschlangen'],
+  tools: ['', ''],
+  benutzer: ['Server aktualisieren und weitere Streamer anlegen.', 'benutzer'],
+  hilfe: ['', ''],
+};
+const tabKnopf = tab => document.querySelector(`#tabs button[data-tab="${CSS.escape(tab)}"]`);
+document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.onclick = () => {
+  const tab = b.dataset.tab;
   document.querySelectorAll('#tabs button, .tab').forEach(x => x.classList.remove('aktiv'));
   b.classList.add('aktiv');
   b.scrollIntoView({ block: 'nearest' });
-  $('#menue-titel').textContent = b.textContent;
+  $('#menue-titel').textContent = $('#seite-titel').textContent = b.textContent;
+  const [text, hilfe] = SEITEN[tab];
+  $('#seite-text').textContent = text;
+  $('#seite-hilfe').hidden = !hilfe;
+  $('#seite-hilfe').href = '#hilfe/' + hilfe;
   menueZeigen(false);
-  $('#' + b.dataset.tab).classList.add('aktiv');
-  const f = laden[b.dataset.tab]; if (f) versuch(f)();
-  if (!location.hash.startsWith('#' + b.dataset.tab + '/')) location.hash = b.dataset.tab;
+  $('#' + tab).classList.add('aktiv');
+  if (adresse()[0] !== tab) { location.hash = tab; scrollTo(0, 0); }
+  // Adresse mit Unterreiter (#community/discord) gleich dort öffnen
+  const teil = adresse()[1];
+  if (teil && teilKnopf(tab, teil)) teilMarkieren(tab, teil);
+  const f = laden[tab]; if (f) versuch(f)();
+});
+
+// Unterreiter: Knöpfe mit data-teil in .unternav, dazu die Bereiche #<tab>-<teil>
+const adresse = () => location.hash.slice(1).split('/');
+const teilKnopf = (tab, teil) => document.querySelector(`#${tab} > .unternav [data-teil="${CSS.escape(teil)}"]`);
+const teilVon = tab => document.querySelector(`#${tab} > .unternav .aktiv`).dataset.teil;
+function teilMarkieren(tab, teil) {
+  document.querySelectorAll(`#${tab} > .unternav button`).forEach(b => b.classList.toggle('aktiv', b.dataset.teil === teil));
+  document.querySelectorAll(`#${tab} > .teil`).forEach(t => t.classList.toggle('aktiv', t.id === `${tab}-${teil}`));
+  if (tab === 'multistream') $('#ms-sichern').hidden = !['ziele', 'uebertragung'].includes(teil);
+}
+function zeigeTeil(tab, teil) {
+  teilMarkieren(tab, teil);
+  location.hash = tab + '/' + teil;
+  if (teilLaden[tab]) versuch(teilLaden[tab])();
+}
+document.querySelectorAll('.unternav [data-teil]').forEach(b => b.onclick = () => zeigeTeil(b.closest('.tab').id, b.dataset.teil));
+
+// Links wie #dienste und die Zurück-Taste des Browsers (#hilfe/… macht hilfe.js)
+window.addEventListener('hashchange', () => {
+  const [tab, teil] = adresse(), b = tab && tabKnopf(tab);
+  if (!b || b.hidden || tab === 'hilfe' && teil) return;
+  if (!$('#' + tab).classList.contains('aktiv')) b.click();
+  else if (teil && teilKnopf(tab, teil) && teilVon(tab) !== teil) zeigeTeil(tab, teil);
 });
 
 let status = { modules: {}, ops: [], events: {} };
@@ -91,7 +143,8 @@ const WS_ART = location.protocol === 'https:' ? 'wss' : 'ws';
 
 async function ladeIch() {
   [ich] = await Promise.all([api('GET', 'me'), ladeNetz()]);
-  $('#ich').textContent = ich.openMode ? '' : `angemeldet als ${ich.display} (${ich.name})`;
+  $('#ich').hidden = ich.openMode;
+  $('#ich').textContent = ich.display === ich.name ? `angemeldet als ${ich.name}` : `angemeldet als ${ich.display} (${ich.name})`;
   $('#tab-benutzer').hidden = !ich.admin;
   $('#tab-benutzer').textContent = ich.admin ? 'Benutzer & Update' : 'Benutzer';
   updateHinweis();
@@ -115,9 +168,11 @@ $('#konto-knopf').onclick = versuch(async () => {
   setTimeout(ladeStatus, 1200);
 });
 
+$('#ich').onclick = () => $('#konto-knopf').click();
+
 // ---------- Übersicht ----------
 const punkt = an => `<span class="punkt ${an ? 'an' : ''}"></span>`;
-const zumTab = tab => document.querySelector(`#tabs button[data-tab="${tab}"]`).click();
+const zumTab = tab => tabKnopf(tab).click();
 
 function kachel(id, titel, an, zeilen, knoepfe) {
   $(id).className = 'kachel ' + (an === null ? '' : an ? 'gut' : 'schlecht');
@@ -199,8 +254,8 @@ async function ladeZahlen() {
   $('#ue-zahlen').innerHTML = z(a.filter(x => x.enabled).length, 'Actions', 'actions') + z(c.filter(x => x.enabled).length, 'Befehle', 'befehle')
     + z(t.filter(x => x.enabled).length, 'Timer', 'timer') + z(top.length, 'Zuschauer', 'community')
     + z(hist.length, 'Läufe', 'log') + (hist.some(r => !r.ok) ? `<a href="#log" data-zfehler="1" class="fehler"><b>${hist.filter(r => !r.ok).length}</b> Fehler</a>` : '');
-  $('#ue-zahlen').querySelectorAll('[data-ztab]').forEach(x => x.onclick = e => { e.preventDefault(); zumTab(x.dataset.ztab); if (x.dataset.ztab === 'log') zeigeLogTab('log-verlauf'); });
-  $('#ue-zahlen').querySelectorAll('[data-zfehler]').forEach(x => x.onclick = e => { e.preventDefault(); zumTab('log'); $('#verlauf-nur-fehler').checked = true; zeigeLogTab('log-verlauf'); });
+  $('#ue-zahlen').querySelectorAll('[data-ztab]').forEach(x => x.onclick = e => { e.preventDefault(); zumTab(x.dataset.ztab); if (x.dataset.ztab === 'log') zeigeTeil('log', 'verlauf'); });
+  $('#ue-zahlen').querySelectorAll('[data-zfehler]').forEach(x => x.onclick = e => { e.preventDefault(); zumTab('log'); $('#verlauf-nur-fehler').checked = true; zeigeTeil('log', 'verlauf'); });
   zeigeFehlerZahl(hist);
 }
 
@@ -489,13 +544,26 @@ $('#sb-import-knopf').onclick = () => {
 // ---------- Befehle ----------
 const RECHTE = [['everyone', 'Alle'], ['subscriber', 'Abonnenten'], ['vip', 'VIPs'], ['moderator', 'Moderatoren'], ['broadcaster', 'Nur Kanal']];
 const PLATTFORMEN = [['twitch', 'Twitch'], ['youtube', 'YouTube'], ['kick', 'Kick']];
+// Schalter in einer Tabelle: schaltet einen Befehl oder Timer direkt um
+const listenSchalter = x => `<label class="schalter" title="${x.enabled ? 'ausschalten' : 'einschalten'}"><input type="checkbox" data-an="${x.id}" aria-label="${esc(x.name)} an oder aus" ${x.enabled ? 'checked' : ''}><i></i></label>`;
+function listenSchalten(box, pfad, list, neu) {
+  $(box).querySelectorAll('[data-an]').forEach(c => c.onchange = versuch(async () => {
+    c.disabled = true;
+    try { await api('PUT', pfad + '/' + c.dataset.an, { ...list.find(x => x.id === c.dataset.an), enabled: c.checked }); } finally { neu(); }
+  }));
+}
+function sekunden(s) {
+  if (s >= 3600 && s % 3600 === 0) return s / 3600 + ' Std.';
+  return s >= 60 && s % 60 === 0 ? s / 60 + ' Min.' : s + ' s';
+}
 async function ladeBefehle() {
   const list = await api('GET', 'commands');
   $('#befehl-liste').innerHTML = list.map(c => `<tr>
-    <td>${c.enabled ? '✔' : '–'}</td><td>${esc(c.name)}</td><td>${esc(c.commands.join(', '))}${(c.plattformen || []).length ? ` <small class="hinweis">nur ${esc(PLATTFORMEN.filter(([p]) => c.plattformen.includes(p)).map(([, n]) => n).join(', '))}</small>` : ''}</td>
+    <td>${listenSchalter(c)}</td><td>${esc(c.name)}</td><td>${esc(c.commands.join(', '))}${(c.plattformen || []).length ? ` <small class="hinweis">nur ${esc(PLATTFORMEN.filter(([p]) => c.plattformen.includes(p)).map(([, n]) => n).join(', '))}</small>` : ''}</td>
     <td>${esc((RECHTE.find(r => r[0] === c.permission) || [, c.permission])[1])}</td>
-    <td>${c.globalCooldown}s / ${c.userCooldown}s</td>
-    <td><button data-edit="${c.id}">Bearbeiten</button> <button data-del="${c.id}" class="gefahr">Löschen</button></td></tr>`).join('') || '<tr><td colspan="6" class="hinweis">Noch keine Befehle</td></tr>';
+    <td>${[c.globalCooldown ? `${sekunden(c.globalCooldown)} für alle` : '', c.userCooldown ? `${sekunden(c.userCooldown)} je Zuschauer` : ''].filter(Boolean).join(', ') || '–'}</td>
+    <td class="aktionen"><button class="klein" data-edit="${c.id}">Bearbeiten</button> <button data-del="${c.id}" class="klein gefahr">Löschen</button></td></tr>`).join('') || '<tr><td colspan="6" class="hinweis">Noch keine Befehle</td></tr>';
+  listenSchalten('#befehl-liste', 'commands', list, ladeBefehle);
   $('#befehl-liste').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => befehlBearbeiten(list.find(c => c.id === b.dataset.edit)));
   $('#befehl-liste').querySelectorAll('[data-del]').forEach(b => b.onclick = versuch(async () => {
     if (!confirm('Befehl löschen?')) return;
@@ -1050,10 +1118,10 @@ function msObs() {
     <div id="ms-plugin" class="ms-zeile"></div>
     <ol>
       <li><a class="knopf primaer" href="${MS_PLUGIN_URL}" target="_blank" rel="noopener">OBS-Plugin herunterladen</a> (Windows-Installer). OBS schließen, die Datei ausführen und OBS wieder starten. Windows fragt beim ersten Mal evtl. nach („Weitere Informationen → Trotzdem ausführen“), weil der Installer nicht signiert ist.</li>
-      <li>OBS muss mit dem Server verbunden sein (Übersicht → OBS). Dann hier oben <b>Speichern</b>: der Server schickt dem Plugin Adresse, Passwort und die Anzahl der Tonspuren. In OBS musst du am Plugin nichts einstellen.</li>
+      <li>OBS muss mit dem Server verbunden sein (Übersicht → OBS). Dann unter <b>Ziele</b> einmal <b>Speichern</b>: der Server schickt dem Plugin Adresse, Passwort und die Anzahl der Tonspuren. In OBS musst du am Plugin nichts einstellen.</li>
       <li><b>Tonspuren:</b> im Dock unter Einstellungen (oder in OBS unter Bearbeiten → Erweiterte Audioeigenschaften) bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
-      <li>Mit welchen Werten das Bild gesendet wird, stellst du oben unter <b>Übertragung</b> ein: wie „Stream“ in OBS, automatisch nach Plattform oder eigene Werte.</li>
-      <li>Starten und stoppen: oben mit <b>Multistream starten</b>, in OBS im Menü <b>Werkzeuge → Simulat-Streamer Multistream starten/stoppen</b>, per Hotkey (OBS-Einstellungen → Hotkeys) oder per Stream Deck (Action mit <i>Funktion aufrufen → Multistream starten</i>). Mit dem Haken oben startet es auch zusammen mit „Stream starten“.</li>
+      <li>Mit welchen Werten das Bild gesendet wird, stellst du unter <b>Übertragung</b> ein: wie „Stream“ in OBS, automatisch nach Plattform oder eigene Werte.</li>
+      <li>Starten und stoppen: oben mit <b>Multistream starten</b>, in OBS im Menü <b>Werkzeuge → Simulat-Streamer Multistream starten/stoppen</b>, per Hotkey (OBS-Einstellungen → Hotkeys) oder per Stream Deck (Action mit <i>Funktion aufrufen → Multistream starten</i>). Mit dem Haken unter <b>Ziele</b> startet es auch zusammen mit „Stream starten“.</li>
     </ol>
     <h3>Stream Deck</h3>
     <p><a class="knopf" href="https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin" target="_blank" rel="noopener">Stream-Deck-Plugin herunterladen</a> Doppelklicken installiert es. Tasten: Multistream starten/stoppen (mit LIVE-Zeit), Test, Action ausführen, Titel/Spiel/Tags. In einer Taste unten Adresse <code>${esc(location.origin)}</code>, Benutzer und Passwort der Weboberfläche eintragen.</p>
@@ -1064,7 +1132,7 @@ function msObs() {
     </details>
     <details><summary>Adresse zum Nachschauen</summary>
       <p>Das Plugin verbindet sich mit <code class="ms-url">${esc(url)}</code> <button class="klein" id="ms-url-kopie">kopieren</button></p>
-      <p class="hinweis">Die Adresse stellst du oben bei „Server-Adresse für OBS“ ein (${netz.programm ? '127.0.0.1, wenn OBS auf diesem PC läuft' : 'IP der VM, so wie der OBS-PC sie erreicht'}).</p>
+      <p class="hinweis">Die Adresse stellst du unter <b>Übertragung</b> bei „Server-Adresse für OBS“ ein (${netz.programm ? '127.0.0.1, wenn OBS auf diesem PC läuft' : 'IP der VM, so wie der OBS-PC sie erreicht'}).</p>
     </details>
     <p class="hinweis">Die Aufnahme bleibt frei und du kannst wie gewohnt aufnehmen.</p>
     <p class="hinweis">Läuft der Server bei dir zu Hause, geht jeder Stream einzeln über deine Leitung raus. Rechne mit Bitrate × Anzahl der Ziele an Upload.${netz.programm ? '' : ' Der SRT-Port (UDP) muss in Docker freigegeben sein (siehe Hilfe).'}</p>`;
@@ -1081,7 +1149,7 @@ async function msPluginZeigen() {
   if (p.installiert) {
     const zustand = p.aktiv ? (p.verbindet ? msMarke('verbindet', 'verbindet neu') : msMarke('live', 'sendet')) : msMarke('wartet', 'bereit');
     text = `<span><b>OBS-Plugin:</b> ${zustand} Version ${esc(p.version || '?')} · ${p.spuren} Tonspur${p.spuren === 1 ? '' : 'en'}`
-      + (!p.urlGesetzt ? ' · <b>noch nicht eingestellt, bitte oben speichern</b>' : p.spurenNoetig > p.spuren ? ' · <b>braucht mehr Tonspuren, bitte oben speichern</b>' : '')
+      + (!p.urlGesetzt ? ' · <b>noch nicht eingestellt, bitte unter Ziele speichern</b>' : p.spurenNoetig > p.spuren ? ' · <b>braucht mehr Tonspuren, bitte unter Ziele speichern</b>' : '')
       + (p.fehler ? ` · <small class="hinweis">${esc(p.fehler)}</small>` : '') + '</span>';
   } else {
     text = `<span><b>OBS-Plugin:</b> ${msMarke('aus', 'nicht gefunden')} <small class="hinweis">${esc(p.fehler || '')}</small></span>`;
@@ -1192,7 +1260,7 @@ async function msStatus() {
   else if (st.eingang === 'live') text = msMarke('live') + ` OBS sendet seit ${esc(seit)} · ${esc(st.video || '')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}`;
   else text = msMarke('fehler') + ' ' + esc(st.fehler);
   const warn = st.eingang === 'live' && msCfg && msCfg.ziele.some(z => z.an && Math.max(z.tonspur, z.plattform === 'twitch' ? z.vodspur || 0 : 0) > st.tonspuren)
-    ? `<p class="ms-warn">OBS schickt nur ${st.tonspuren} Tonspur(en), ein Ziel will eine höhere. Bitte unten speichern, während OBS verbunden ist, und den Multistream neu starten.</p>` : '';
+    ? `<p class="ms-warn">OBS schickt nur ${st.tonspuren} Tonspur(en), ein Ziel will eine höhere. Bitte unter Ziele speichern, während OBS verbunden ist, und den Multistream neu starten.</p>` : '';
   const knopf = st.eingang === 'live' ? '<button id="ms-stopp" class="gefahr">■ Multistream stoppen</button>'
     : st.eingang === 'test' ? '<button id="ms-stopp">■ Test beenden</button>'
     : st.eingang === 'wartet' ? '<span><button id="ms-test" title="Bild und Ton nur bis zum Server schicken, nicht an die Plattformen">Test</button> <button id="ms-start" class="primaer">▶ Multistream starten</button></span>' : '';
@@ -1420,8 +1488,9 @@ $('#si-setzen').onclick = versuch(async () => {
 async function ladeTimer() {
   const list = await api('GET', 'timers');
   $('#timer-liste').innerHTML = list.map(t => `<tr>
-    <td>${t.enabled ? '✔' : '–'}</td><td>${esc(t.name)}</td><td>${t.interval ? t.interval + ' s' : '–'}</td><td>${esc(t.cron || '–')}</td>
-    <td><button data-edit="${t.id}">Bearbeiten</button> <button data-del="${t.id}" class="gefahr">Löschen</button></td></tr>`).join('') || '<tr><td colspan="5" class="hinweis">Noch keine Timer</td></tr>';
+    <td>${listenSchalter(t)}</td><td>${esc(t.name)}</td><td>${[t.interval ? `alle ${sekunden(t.interval)}` : '', t.cron ? `Cron <code>${esc(t.cron)}</code>` : ''].filter(Boolean).join(', ') || '–'}</td>
+    <td class="aktionen"><button class="klein" data-edit="${t.id}">Bearbeiten</button> <button data-del="${t.id}" class="klein gefahr">Löschen</button></td></tr>`).join('') || '<tr><td colspan="4" class="hinweis">Noch keine Timer</td></tr>';
+  listenSchalten('#timer-liste', 'timers', list, ladeTimer);
   $('#timer-liste').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => timerBearbeiten(list.find(t => t.id === b.dataset.edit)));
   $('#timer-liste').querySelectorAll('[data-del]').forEach(b => b.onclick = versuch(async () => {
     if (!confirm('Timer löschen?')) return;
@@ -1448,9 +1517,10 @@ $('#timer-neu').onclick = () => timerBearbeiten(null);
 async function ladeGlobals() {
   const persisted = !$('#global-temp').checked;
   const g = await api('GET', 'globals?persisted=' + persisted);
-  const keys = Object.keys(g);
+  // Namen mit __ am Anfang legt der Server selbst an
+  const keys = Object.keys(g).filter(k => $('#global-intern').checked || !k.startsWith('__'));
   $('#global-liste').innerHTML = keys.map(k => `<tr><td>${esc(k)}</td><td class="wert">${esc(JSON.stringify(g[k]))}</td>
-    <td><button data-edit="${esc(k)}">Bearbeiten</button> <button data-del="${esc(k)}" class="gefahr">Löschen</button></td></tr>`).join('') || '<tr><td colspan="3" class="hinweis">Keine Variablen</td></tr>';
+    <td class="aktionen"><button class="klein" data-edit="${esc(k)}">Bearbeiten</button> <button data-del="${esc(k)}" class="klein gefahr">Löschen</button></td></tr>`).join('') || '<tr><td colspan="3" class="hinweis">Keine Variablen</td></tr>';
   $('#global-liste').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => globalBearbeiten(b.dataset.edit, g[b.dataset.edit]));
   $('#global-liste').querySelectorAll('[data-del]').forEach(b => b.onclick = versuch(async () => {
     if (!confirm('Variable löschen?')) return;
@@ -1468,7 +1538,7 @@ const globalBearbeiten = versuch(async (name, wert) => {
   ladeGlobals();
 });
 $('#global-neu').onclick = () => globalBearbeiten(null);
-$('#global-temp').onchange = ladeGlobals;
+$('#global-temp').onchange = $('#global-intern').onchange = versuch(ladeGlobals);
 
 // ---------- Live-Log ----------
 function startLog() {
@@ -1492,14 +1562,7 @@ function startLog() {
 }
 $('#log-leeren').onclick = () => $('#log-liste').innerHTML = '';
 
-// Unter-Tabs im Live-Log
-function zeigeLogTab(id) {
-  document.querySelectorAll('#log-tabs button').forEach(b => b.classList.toggle('aktiv', b.dataset.ltab === id));
-  document.querySelectorAll('#log .unter-tab').forEach(t => t.classList.toggle('aktiv', t.id === id));
-  if (id === 'log-verlauf') ladeVerlauf();
-  if (id === 'log-queues') ladeQueues();
-}
-document.querySelectorAll('#log-tabs button').forEach(b => b.onclick = () => zeigeLogTab(b.dataset.ltab));
+const ladeLog = () => ({ verlauf: ladeVerlauf, queues: ladeQueues })[teilVon('log')]?.();
 
 // ---------- Action-Verlauf ----------
 const laufDauer = ms => ms < 1000 ? ms + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : Math.floor(ms / 60000) + ' min ' + Math.round(ms % 60000 / 1000) + ' s';
@@ -2904,6 +2967,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
   verfuegbar.push(...dienste);
   const box = $('#ov-gesamt');
   box.hidden = !verfuegbar.length;
+  $('#ov-gesamt-leer').hidden = !box.hidden;
   if (!verfuegbar.length) return;
 
   // gespeicherte Szene laden, neue Overlays hinten anhängen
@@ -3012,10 +3076,10 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
   const groesseSetzen = () => {
     const eltern = buehne.parentElement, cs = getComputedStyle(eltern);
     const platz = eltern.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
-    // auf großen Bildschirmen nicht höher als das Fenster (minus Kopfzeile), damit alles sichtbar bleibt
+    // auf großen Bildschirmen nur so hoch, dass auch Reiter und Felder ins Fenster passen
     const leiste = document.querySelector('header');
     const kopf = leiste.offsetWidth >= innerWidth - 20 ? leiste.offsetHeight : 0; // nur wenn sie oben liegt
-    const maxB = (innerHeight - kopf - 40) / 9 * 16;
+    const maxB = Math.max(360, innerHeight - kopf - 330) / 9 * 16;
     const b = Math.max(240, Math.floor(Math.min(platz, maxB) / 16) * 16);
     if (buehne.clientWidth !== b) { buehne.style.width = b + 'px'; buehne.style.height = (b / 16 * 9) + 'px'; }
   };
@@ -3505,19 +3569,9 @@ let community = null;
 const ROLLEN = [[1, 'Alle'], [2, 'VIPs'], [3, 'Moderatoren'], [4, 'Nur Kanal']];
 const datum = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('de-DE'); };
 const dauer = min => min >= 60 ? `${Math.floor(min / 60)} Std. ${min % 60} Min.` : `${min} Min.`;
-let cteil = 'punkte';
-
-document.querySelectorAll('[data-cteil]').forEach(b => b.onclick = () => {
-  cteil = b.dataset.cteil;
-  document.querySelectorAll('[data-cteil], .cteil').forEach(x => x.classList.remove('aktiv'));
-  b.classList.add('aktiv');
-  $('#cteil-' + cteil).classList.add('aktiv');
-  versuch(ladeCommunity)();
-});
-
 async function ladeCommunity() {
   community = await op('community.config');
-  ({ punkte: ladePunkte, zitate: ladeZitate, discord: ladeDiscord, meldungen: ladeMeldungen, gruppen: ladeGruppen })[cteil]();
+  ({ punkte: ladePunkte, zitate: ladeZitate, discord: ladeDiscord, meldungen: ladeMeldungen, gruppen: ladeGruppen })[teilVon('community')]();
 }
 async function communitySpeichern(teil, werte) {
   community = await op('community.setConfig', { [teil]: werte });
@@ -3933,12 +3987,14 @@ $('#gruppe-neu').onclick = versuch(async () => {
   aktuelleGruppe = r.name.trim(); ladeGruppen();
 });
 
-const laden = { tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dienste: () => ladeDienste(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
+const teilLaden = { log: ladeLog, community: ladeCommunity };
+const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dienste: () => ladeDienste(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
 const start = location.hash.slice(1).split('/')[0];
 versuch(async () => { await ladeIch(); await ladeStatus(); })().then(() => {
-  if (start && laden[start]) document.querySelector(`#tabs button[data-tab="${start}"]`)?.click();
+  const b = tabKnopf(start || 'uebersicht') || tabKnopf('uebersicht');
+  (b.hidden ? tabKnopf('uebersicht') : b).click();
 });
 startLog();
 setInterval(() => { if ($('#uebersicht').classList.contains('aktiv')) ladeStatus().catch(() => {}); }, 15000);
