@@ -619,3 +619,45 @@ textarea.meld-text { font-family: inherit; font-size: 14px; min-height: 0; }
 #si-konten-inhalt label, #si-konten-inhalt input { min-width: 0; max-width: 100%; }
 #si-konten-inhalt { overflow-wrap: anywhere; }
 .so-einst a:not(.knopf) { color: var(--accent); }
+
+/* Auswertung */
+#aw-inhalt { display: grid; gap: 14px; }
+#aw-inhalt > * { min-width: 0; }
+.aw-lage { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; color: var(--muted); }
+.aw-live { color: var(--ok); font-weight: 700; }
+.aw-wahl { margin-left: auto; display: flex; gap: 8px; align-items: center; min-width: 0; }
+.aw-wahl select { max-width: min(340px, 60vw); }
+.aw-info { display: flex; flex-wrap: wrap; gap: 10px 40px; margin: 14px 0 0; }
+.aw-info dt { color: var(--muted); font-size: 13px; }
+.aw-info dd { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.aw-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.aw-kachel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; align-content: start; }
+.aw-kachel span, .aw-kachel small { color: var(--muted); font-size: 13px; }
+.aw-kachel b { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.aw-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 13px; }
+.aw-legende i, .aw-tipp i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.aw-legende i.aw-raid-punkt { border-radius: 50%; background: var(--text); }
+.aw-bild { position: relative; margin-bottom: 14px; min-height: 170px; }
+.aw-bild svg { display: block; touch-action: pan-y; }
+.aw-bild svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.aw-bild text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.aw-gitter { stroke: var(--border); }
+.aw-wechsel { stroke: var(--muted); stroke-opacity: .6; }
+.aw-faden { stroke: var(--text); stroke-opacity: .7; pointer-events: none; }
+.aw-raid { fill: var(--text); stroke: var(--panel); stroke-width: 2; }
+.aw-tipp { position: absolute; top: 24px; z-index: 5; pointer-events: none; width: max-content; max-width: 260px; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; box-shadow: 0 8px 24px #0008; }
+.aw-tipp div { display: flex; justify-content: space-between; gap: 18px; }
+.aw-tipp p { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.aw-rollen { overflow-x: auto; }
+.aw-zahlen { font-variant-numeric: tabular-nums; }
+.aw-zahlen th:not(.aw-text), .aw-zahlen td:not(.aw-text) { white-space: nowrap; }
+.aw-zahlen .aw-text { min-width: 200px; overflow-wrap: anywhere; }
+.aw-zahlen tr.aktiv td { background: rgba(0, 229, 255, .08); }
+.aw-beste { color: var(--ok); font-size: 12px; margin-left: 4px; }
+.aw-spalten { display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px; }
+.aw-chatter, .aw-ereignisse { margin: 0; padding: 0; list-style: none; max-height: 340px; overflow: auto; }
+.aw-chatter li, .aw-ereignisse li { display: flex; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.aw-chatter li { justify-content: space-between; }
+.aw-ereignisse .zeit { color: var(--muted); font-variant-numeric: tabular-nums; }
+.aw-neu { color: var(--accent); }
+@media (max-width: 900px) { .aw-spalten { grid-template-columns: minmax(0, 1fr); } }

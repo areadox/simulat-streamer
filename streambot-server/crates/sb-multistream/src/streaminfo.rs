@@ -680,7 +680,7 @@ impl StreamInfo {
                 self.http
                     .get(format!("{}/liveBroadcasts", self.yt_api))
                     .query(&[
-                        ("part", "id"),
+                        ("part", "id,snippet"),
                         ("broadcastStatus", "active"),
                         ("broadcastType", "all"),
                     ])
@@ -716,6 +716,7 @@ impl StreamInfo {
         Ok(json!({
             "live": !ids.is_empty(),
             "zuschauer": zuschauer,
+            "titel": aktiv["items"][0]["snippet"]["title"],
             "abonnenten": zahl(&kanal["items"][0]["statistics"]["subscriberCount"]),
         }))
     }
@@ -736,6 +737,8 @@ impl StreamInfo {
         Ok(json!({
             "live": live,
             "zuschauer": if live { zahl(&k["stream"]["viewer_count"]).unwrap_or(0) } else { 0 },
+            "titel": k["stream_title"],
+            "kategorie": k["category"]["name"],
             "subs": zahl(&k["active_subscribers_count"]),
         }))
     }

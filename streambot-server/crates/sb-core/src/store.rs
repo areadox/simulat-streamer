@@ -70,7 +70,9 @@ impl Store {
                 id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, author TEXT NOT NULL DEFAULT '',
                 game TEXT NOT NULL DEFAULT '', added_by TEXT NOT NULL DEFAULT '', created TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS user_groups (
-                name TEXT NOT NULL, login TEXT NOT NULL, PRIMARY KEY (name, login));",
+                name TEXT NOT NULL, login TEXT NOT NULL, PRIMARY KEY (name, login));
+             CREATE TABLE IF NOT EXISTS auswertung (
+                start INTEGER PRIMARY KEY, kopf TEXT NOT NULL, daten TEXT NOT NULL);",
         )?;
         let store = Store {
             db: Mutex::new(conn),
@@ -245,6 +247,64 @@ impl Store {
         } else {
             c.temp_globals.clone()
         }
+    }
+
+    // ---------- Auswertung vergangener Streams ----------
+    /// Speichert einen Stream (Start in Unix-Sekunden) und behält nur die letzten `behalten`.
+    pub fn auswertung_speichern(
+        &self,
+        start: i64,
+        kopf: &Value,
+        daten: &str,
+        behalten: usize,
+    ) -> Result<()> {
+        let db = self.db.lock();
+        db.execute(
+            "INSERT INTO auswertung (start, kopf, daten) VALUES (?1, ?2, ?3)
+             ON CONFLICT(start) DO UPDATE SET kopf = excluded.kopf, daten = excluded.daten",
+            params![start, kopf.to_string(), daten],
+        )?;
+        db.execute(
+            "DELETE FROM auswertung WHERE start NOT IN
+                (SELECT start FROM auswertung ORDER BY start DESC LIMIT ?1)",
+            [behalten as i64],
+        )?;
+        Ok(())
+    }
+
+    /// Kurzfassungen aller gespeicherten Streams, der neueste zuerst.
+    pub fn auswertungen(&self) -> Result<Vec<Value>> {
+        let db = self.db.lock();
+        let mut stmt = db.prepare("SELECT kopf FROM auswertung ORDER BY start DESC")?;
+        let koepfe = stmt
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(koepfe
+            .iter()
+            .filter_map(|k| serde_json::from_str(k).ok())
+            .collect())
+    }
+
+    /// Alle Daten eines Streams; ohne Start die des letzten.
+    pub fn auswertung(&self, start: Option<i64>) -> Result<Option<String>> {
+        Ok(self
+            .db
+            .lock()
+            .query_row(
+                "SELECT daten FROM auswertung WHERE ?1 IS NULL OR start = ?1
+                 ORDER BY start DESC LIMIT 1",
+                [start],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    pub fn auswertung_loeschen(&self, start: i64) -> Result<bool> {
+        let n = self
+            .db
+            .lock()
+            .execute("DELETE FROM auswertung WHERE start = ?1", [start])?;
+        Ok(n > 0)
     }
 
     // ---------- Einstellungen (Tokens, OBS-Verbindung …), verschlüsselt ----------

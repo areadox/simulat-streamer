@@ -56,6 +56,7 @@ const Wiki = (() => {
         ['Soundboard', 'Sounds mit GIFs per Knopf, Chatbefehl oder Kanalpunkte. ' + link('soundboard', 'Mehr')],
         ['Multistream', 'Gleichzeitig auf Twitch, YouTube und Kick, mit eigener Tonspur pro Plattform. ' + link('multistream', 'Mehr')],
         ['Timer', 'Actions regelmäßig auslösen. ' + link('timer', 'Mehr')],
+        ['Auswertung', 'Wie läuft der Stream? Zuschauer, Chat, Titel und Kategorie im Verlauf. ' + link('auswertung', 'Mehr')],
         ['Community', 'Punkte, Zitate, Discord, Nutzergruppen. ' + link('community', 'Mehr')],
         ['Variablen', 'Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
         ['Live-Log', 'Alles, was gerade passiert: Ereignisse, ausgeführte Actions, Fehler'],
@@ -455,6 +456,18 @@ const Wiki = (() => {
         ['Alerts', 'Follows, Subs und Gift-Subs von Kick sowie Mitgliedschaften und Super Chats von YouTube lösen die passenden Alerts aus. Neue YouTube-Abonnenten meldet YouTube nicht.'],
       ])}
       <p>In Actions: ${c('youtube.sendMessage')}, ${c('kick.sendMessage')} und ${c('chat.sendMessage')} (alle Plattformen), im Skript ${c('CPH.SendMessageToAll(text)')}.</p>` },
+
+    { id: 'auswertung', gruppe: 'Community', titel: 'Auswertung', text: `
+      <p>Der Tab <i>Auswertung</i> zeigt, wie dein Stream gerade läuft, zusammengezählt über Twitch, YouTube und Kick. Er startet und endet von selbst mit dem Stream und aktualisiert sich laufend.</p>
+      <ul>
+        <li><b>Titel und Kategorie:</b> Bei jedem Wechsel beginnt ein neuer Abschnitt. Die Tabelle zeigt für jeden, wie viele zugeschaut haben, wie viel im Chat los war und wie viele Follower und Subs dazukamen.</li>
+        <li><b>Verläufe:</b> Zuschauer und Chat Minute für Minute. Fahr mit der Maus darüber, um die Werte zu sehen.</li>
+        <li><b>Kategorien im Vergleich:</b> welche Kategorie über alle gespeicherten Streams wie gut lief.</li>
+        <li><b>Gespeicherte Streams:</b> Die letzten 100 bleiben gespeichert. Du kannst sie ansehen und löschen.</li>
+      </ul>
+      <p>Twitch und Kick werden jede Minute gefragt, YouTube alle drei Minuten, weil Google die Abfragen begrenzt. YouTube und Kick zählen mit, wenn sie im Tab <i>Multistream</i> verbunden sind. Titel und Kategorie kommen von Twitch, ohne Twitch von Kick oder YouTube.</p>
+      <p>„Zum ersten Mal im Chat“ heißt: Der Server hat den Namen vorher noch nie gesehen.</p>
+      ${tipp('Test-Ereignisse zählen während des Streams mit.')}` },
 
     { id: 'community', gruppe: 'Community', titel: 'Punkte', text: `
       <p>Zuschauer sammeln Punkte fürs Chatten und Zuschauen. Alles im Tab <i>Community → Punkte</i>.</p>
