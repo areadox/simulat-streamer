@@ -2870,8 +2870,9 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
   const istZaehler = e => e.pfad.split('?')[0] === ZAEHLER_SEITE;
   const alteSzene = gespeichert;
   const bisher = gespeichert.findIndex(istZaehler);
+  const zaehlerLage = (o, v) => Object.assign({}, o, { y: (Number(o.y) || 0) + zaehlerVersatz(v, zaehler) * (Number(o.groesse) || 100) / 100 });
   if (bisher >= 0 && zaehler.length && gespeichert[bisher].pfad === ZAEHLER_SEITE)
-    gespeichert = gespeichert.flatMap((e, i) => i === bisher ? zaehler.map(v => Object.assign({}, e, { pfad: v.pfad, y: (Number(e.y) || 0) + zaehlerVersatz(v, zaehler) * (Number(e.groesse) || 100) / 100 })) : [e]);
+    gespeichert = gespeichert.flatMap((e, i) => i === bisher ? zaehler.map(v => Object.assign(zaehlerLage(e, v), { pfad: v.pfad }, e.lageJeSzene && { lageJeSzene: Object.fromEntries(Object.entries(e.lageJeSzene).map(([s, o]) => [s, zaehlerLage(o, v)])) })) : [e]);
   else if (bisher >= 0 && !zaehler.length)
     gespeichert = gespeichert.flatMap((e, i) => i === bisher ? [Object.assign({}, e, { pfad: ZAEHLER_SEITE })] : istZaehler(e) ? [] : [e]);
   const ebenen = [];
@@ -2908,6 +2909,54 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
     }), 500);
     $('#ov-gesamt-stand').textContent = 'wird gespeichert …';
   };
+  // ---- OBS-Szenen: „Alle Szenen“ bearbeitet den Standard, eine einzelne Szene nur Sichtbarkeit und Lage dort ----
+  const Z = zeigeGesamtvorschau;
+  Z.szenen = Z.szenen || null;   // Szenen aus OBS, null = nicht bekannt
+  Z.szene = Z.szene || '';       // '' = alle Szenen
+  const szenenNamen = () => [...new Set([...(Z.szenen || []), ...ebenen.flatMap(e => [...(e.szenen || []), ...Object.keys(e.lageJeSzene || {})])])];
+  const inSzene = (e, s) => !e.szenen || e.szenen.includes(s);
+  const zeigt = e => e.an && (!Z.szene || inSzene(e, Z.szene));
+  const eigeneLage = e => Z.szene && e.lageJeSzene && e.lageJeSzene[Z.szene];
+  const ort = e => eigeneLage(e) || e;
+  const ortAendern = (e, neu) => {
+    if (Z.szene && !eigeneLage(e)) e.lageJeSzene = Object.assign({}, e.lageJeSzene, { [Z.szene]: { x: e.x, y: e.y, groesse: e.groesse } });
+    Object.assign(ort(e), neu);
+  };
+  const obsFehlt = () => toast('OBS ist nicht verbunden, deshalb sind deine Szenen nicht bekannt.', true);
+  // Overlay in einer Szene zeigen oder nicht; keine Szene übrig = ausgeschaltet, alle Szenen = keine Beschränkung
+  const szeneSetzen = (e, s, an) => {
+    if (!e.szenen && !Z.szenen) return obsFehlt();
+    const l = (e.szenen || Z.szenen).filter(x => x !== s).concat(an ? [s] : []);
+    if (!l.length) e.an = false;
+    if (!l.length || (Z.szenen && Z.szenen.every(x => l.includes(x)))) delete e.szenen;
+    else e.szenen = l;
+  };
+  const anSetzen = (e, an) => {
+    if (!Z.szene) e.an = an;
+    else if (an && !e.an) { e.an = true; e.szenen = [Z.szene]; }   // war überall aus: nur hier an
+    else szeneSetzen(e, Z.szene, an);
+  };
+  const nichtInObs = s => Z.szenen && !Z.szenen.includes(s) ? ' (nicht in OBS gefunden)' : '';
+  const zeichneSzenen = () => {
+    const namen = szenenNamen(), w = $('#ov-szene');
+    if (!namen.includes(Z.szene)) Z.szene = '';
+    w.innerHTML = '<option value="">Alle Szenen</option>' + namen.map(s => `<option value="${esc(s)}">${esc(s)}${nichtInObs(s)}</option>`).join('');
+    w.value = Z.szene;
+    w.disabled = !namen.length;
+    $('#ov-szene-info').textContent = Z.szene ? 'Häkchen, Position und Größe gelten jetzt nur für diese Szene.'
+      : Z.szenen ? 'Wähle eine OBS-Szene, um dort andere Overlays zu zeigen oder sie anders anzuordnen.'
+      : 'Um nach Szenen zu unterscheiden, muss OBS verbunden sein.';
+  };
+  $('#ov-szene').onchange = () => { Z.szene = $('#ov-szene').value; zeichneSzenen(); zeichneWahl(); zeichneLage(); };
+  // Auswahl „Erscheint in“ für das gewählte Overlay
+  const szenenMenue = e => {
+    const namen = szenenNamen();
+    if (!namen.length) return '';
+    return `<details class="ov-menue ov-szenen"><summary class="knopf klein">${e.szenen ? `Erscheint in: ${esc(e.szenen.join(', '))}` : 'Erscheint in: allen Szenen'} ▾</summary><div>
+      ${namen.map(s => `<label><input type="checkbox" data-szene="${esc(s)}" ${inSzene(e, s) ? 'checked' : ''}> ${esc(s)}${nichtInObs(s)}</label>`).join('')}
+      ${e.szenen ? '<button class="klein" id="ov-szenen-alle">In allen Szenen zeigen</button>' : ''}</div></details>`;
+  };
+
   // neu installierte Overlays gleich in overlay-szene.json eintragen, damit OBS sie auch zeigt
   if (neuDazu && alteSzene.length) speichern();
 
@@ -2979,13 +3028,13 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
     return Math.round(kandidaten.reduce((best, c) => Math.abs(c - roh) < Math.abs(best - roh) ? c : best));
   };
   const mittig = achse => {
-    const e = ebenen[gewaehlt], q = inhaltBox(gewaehlt), g = e.groesse / 100;
-    if (achse === 'x') e.x = Math.round(960 - (q.l + q.r) / 2 * g);
-    else e.y = Math.round(540 - (q.t + q.b) / 2 * g);
+    const e = ebenen[gewaehlt], q = inhaltBox(gewaehlt), g = ort(e).groesse / 100;
+    ortAendern(e, achse === 'x' ? { x: Math.round(960 - (q.l + q.r) / 2 * g) } : { y: Math.round(540 - (q.t + q.b) / 2 * g) });
     zeichneLage(); felderAktualisieren(); speichern();
   };
   const lage = (f, e) => {
-    f.style.transform = `scale(${k()}) ` + ovVerwandlung(e);
+    f.style.transform = `scale(${k()}) ` + ovVerwandlung(e, ort(e));
+    f.hidden = !zeigt(e);
     f.style.opacity = String(ovDeckkraft(e));
     f.style.zIndex = String(Number(f.dataset.ov) + 1);
   };
@@ -2994,35 +3043,37 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
     buehne.querySelectorAll('iframe').forEach(f => lage(f, ebenen[Number(f.dataset.ov)]));
     const r = $('#ov-auswahl'), e = ebenen[gewaehlt];
     if (r && e) {
-      r.hidden = !e.an || e.unsichtbar;
-      r.style.transform = `scale(${k()}) ` + ovVerwandlung(e);
+      r.hidden = !zeigt(e) || e.unsichtbar;
+      r.style.transform = `scale(${k()}) ` + ovVerwandlung(e, ort(e));
     }
     const g = $('#ov-ecke');
     if (g && e) {
-      g.hidden = !e.an || e.unsichtbar;
+      const o = ort(e);
+      g.hidden = !zeigt(e) || e.unsichtbar;
       // Liegt die Ecke außerhalb der Vorschau, bleibt der Anfasser am Rand greifbar.
-      g.style.left = Math.max(8, Math.min(buehne.clientWidth - 8, (e.x + 1920 * e.groesse / 100) * k())) + 'px';
-      g.style.top = Math.max(8, Math.min(buehne.clientHeight - 8, (e.y + 1080 * e.groesse / 100) * k())) + 'px';
+      g.style.left = Math.max(8, Math.min(buehne.clientWidth - 8, (o.x + 1920 * o.groesse / 100) * k())) + 'px';
+      g.style.top = Math.max(8, Math.min(buehne.clientHeight - 8, (o.y + 1080 * o.groesse / 100) * k())) + 'px';
     }
   };
   const zeichneWahl = () => {
     wahl.innerHTML = ebenen.map((e, i) => `<div class="ov-chip ${i === gewaehlt ? 'gewaehlt' : ''}" data-wahl="${i}">
-        <input type="checkbox" data-an="${i}" ${e.an ? 'checked' : ''} title="anzeigen">
-        <span>${esc(e.name)}${e.eigen ? " <small>(eigene)</small>" : ""}${e.unsichtbar ? ' <small>(nur Ton)</small>' : ''}</span></div>`).join('');
-    const e = ebenen[gewaehlt];
+        <input type="checkbox" data-an="${i}" ${zeigt(e) ? 'checked' : ''} title="anzeigen">
+        <span>${esc(e.name)}${!Z.szene && e.szenen ? ` <small title="${esc(e.szenen.join(', '))}">🎬 ${e.szenen.length}</small>` : ''}${e.eigen ? " <small>(eigene)</small>" : ""}${e.unsichtbar ? ' <small>(nur Ton)</small>' : ''}</span></div>`).join('');
+    const e = ebenen[gewaehlt], o = e && ort(e);
     $('#ov-gesamt-felder').innerHTML = e && !e.unsichtbar ? `<b>${esc(e.name)}</b>
-      <label>X <input type="number" step="10" data-feld="x" value="${e.x}"></label>
-      <label>Y <input type="number" step="10" data-feld="y" value="${e.y}"></label>
-      <label>Größe % <input type="number" min="20" max="300" step="1" data-feld="groesse" value="${e.groesse}"></label>
+      <label>X <input type="number" step="10" data-feld="x" value="${o.x}"></label>
+      <label>Y <input type="number" step="10" data-feld="y" value="${o.y}"></label>
+      <label>Größe % <input type="number" min="20" max="300" step="1" data-feld="groesse" value="${o.groesse}"></label>
       <button class="klein" id="ov-mitte-x" title="Sichtbaren Inhalt waagerecht in die Bildmitte">↔ mittig</button>
       <button class="klein" id="ov-mitte-y" title="Sichtbaren Inhalt senkrecht in die Bildmitte">↕ mittig</button>
+      ${Z.szene ? (eigeneLage(e) ? '<button class="klein" id="ov-lage-weg">Position wie in allen Szenen</button>' : '') : `${szenenMenue(e)}
       <label>Deckkraft % <input type="number" min="0" max="100" step="5" data-feld="deckkraft" value="${e.deckkraft ?? 100}"></label>
       <label>Drehung ° <input type="number" min="-180" max="180" step="1" data-feld="drehung" value="${e.drehung || 0}"></label>
       <label title="Weiches Ein- und Ausblenden, z. B. per Stream Deck">Überblenden s <input type="number" min="0" max="10" step="0.5" data-feld="uebergang" value="${e.uebergang || 0}"></label>
       <label><input type="checkbox" id="ov-spiegeln" ${e.spiegeln ? 'checked' : ''}> spiegeln</label>
       <button class="klein" id="ov-vor" title="Vor die anderen Overlays legen" ${gewaehlt >= ebenen.length - 1 ? 'disabled' : ''}>▲ nach vorn</button>
       <button class="klein" id="ov-hinter" title="Hinter die anderen Overlays legen" ${gewaehlt <= 0 ? 'disabled' : ''}>▼ nach hinten</button>
-      <button class="klein" id="ov-zurueck">Zurücksetzen</button>
+      <button class="klein" id="ov-zurueck">Zurücksetzen</button>`}
       ${OV_TEST[e.pfad.split('/')[0]] ? '<button class="klein" id="ov-test-obs" title="Zeigt in OBS ein Beispiel, ohne Chat-Nachricht oder andere Actions">▶ In OBS testen</button>' : ''}
       <span class="hinweis">In der Vorschau ziehen = verschieben, Ecke unten rechts ziehen = Größe</span>` : '';
     wahl.querySelectorAll('[data-wahl]').forEach(c => c.onclick = ev => {
@@ -3031,18 +3082,28 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
       gewaehlt = Number(c.dataset.wahl); zeichneWahl(); zeichneLage();
     });
     wahl.querySelectorAll('[data-an]').forEach(c => c.onchange = () => {
-      const i = Number(c.dataset.an);
-      ebenen[i].an = c.checked;
-      const f = buehne.querySelector(`iframe[data-ov="${i}"]`);
-      if (f) f.hidden = !c.checked;
-      zeichneLage(); speichern();
+      anSetzen(ebenen[Number(c.dataset.an)], c.checked);
+      zeichneSzenen(); zeichneWahl(); zeichneLage(); speichern();
     });
+    const szenenGeaendert = () => {
+      const offen = $('.ov-szenen[open]');
+      zeichneSzenen(); zeichneWahl(); zeichneLage(); speichern();
+      if (offen && $('.ov-szenen')) $('.ov-szenen').open = true;
+    };
+    $('#ov-gesamt-felder').querySelectorAll('[data-szene]').forEach(c => c.onchange = () => { szeneSetzen(ebenen[gewaehlt], c.dataset.szene, c.checked); szenenGeaendert(); });
+    if ($('#ov-szenen-alle')) $('#ov-szenen-alle').onclick = () => { delete ebenen[gewaehlt].szenen; szenenGeaendert(); };
+    if ($('#ov-lage-weg')) $('#ov-lage-weg').onclick = () => {
+      const e = ebenen[gewaehlt];
+      delete e.lageJeSzene[Z.szene];
+      zeichneSzenen(); zeichneWahl(); zeichneLage(); speichern();
+    };
     $('#ov-gesamt-felder').querySelectorAll('[data-feld]').forEach(inp => inp.oninput = () => {
       const v = Number(inp.value);
       if (inp.value === '' || isNaN(v)) return;
       const feld = inp.dataset.feld, e = ebenen[gewaehlt];
       const grenzen = { groesse: [20, 300], deckkraft: [0, 100], drehung: [-180, 180], uebergang: [0, 10] }[feld];
-      e[feld] = grenzen ? Math.max(grenzen[0], Math.min(grenzen[1], v)) : Math.round(v);
+      const wert = grenzen ? Math.max(grenzen[0], Math.min(grenzen[1], v)) : Math.round(v);
+      if (['x', 'y', 'groesse'].includes(feld)) ortAendern(e, { [feld]: wert }); else e[feld] = wert;
       if (feld === 'drehung') ovMitteMerken(e, inhaltBox(gewaehlt));
       zeichneLage(); speichern();
     });
@@ -3076,7 +3137,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
   };
   const felderAktualisieren = () => {
     const e = ebenen[gewaehlt];
-    for (const f of ['x', 'y', 'groesse']) { const inp = $(`#ov-gesamt-felder [data-feld="${f}"]`); if (inp) inp.value = e[f]; }
+    for (const f of ['x', 'y', 'groesse']) { const inp = $(`#ov-gesamt-felder [data-feld="${f}"]`); if (inp) inp.value = ort(e)[f]; }
   };
 
   const starten = () => {
@@ -3088,7 +3149,7 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
       f.src = overlayUrl(e.pfad) + '&test=1&sound=0';
       f.title = e.name;
       f.dataset.ov = i;
-      f.hidden = !e.an;
+      f.hidden = !zeigt(e);
       buehne.appendChild(f);
     });
     const r = document.createElement('div');
@@ -3108,34 +3169,36 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
   buehne.onpointerdown = ev => {
     const e = ebenen[gewaehlt];
     if (!e || !buehne.querySelector('iframe')) return;
-    zug = { x0: ev.clientX, y0: ev.clientY, x: e.x, y: e.y, ecke: ev.target.id === 'ov-ecke', box: inhaltBox(gewaehlt) };
+    zug = { x0: ev.clientX, y0: ev.clientY, x: ort(e).x, y: ort(e).y, ecke: ev.target.id === 'ov-ecke', box: inhaltBox(gewaehlt) };
     buehne.setPointerCapture(ev.pointerId);
     ev.preventDefault();
   };
   buehne.onpointermove = ev => {
     if (!zug) return;
-    const e = ebenen[gewaehlt];
+    const e = ebenen[gewaehlt], o = ort(e);
     if (zug.ecke) {
       // Größe so, dass die Ecke unter der Maus liegt (Seitenverhältnis bleibt)
       const r = buehne.getBoundingClientRect();
-      const bx = (ev.clientX - r.left - buehne.clientLeft) / k() - e.x;
-      const by = (ev.clientY - r.top - buehne.clientTop) / k() - e.y;
+      const bx = (ev.clientX - r.left - buehne.clientLeft) / k() - o.x;
+      const by = (ev.clientY - r.top - buehne.clientTop) / k() - o.y;
       let g = Math.max(bx / 1920, by / 1080) * 100;
       if (raster.an && raster.snap && !ev.altKey) {
         // Rechte bzw. untere Kante aufs Raster legen, je nachdem welche bestimmt
         g = bx / 1920 >= by / 1080
-          ? (einrasten(e.x + bx, ev) - e.x) / 1920 * 100
-          : (einrasten(e.y + by, ev) - e.y) / 1080 * 100;
+          ? (einrasten(o.x + bx, ev) - o.x) / 1920 * 100
+          : (einrasten(o.y + by, ev) - o.y) / 1080 * 100;
       }
-      e.groesse = Math.round(Math.max(20, Math.min(300, g)) * 100) / 100;
+      ortAendern(e, { groesse: Math.round(Math.max(20, Math.min(300, g)) * 100) / 100 });
     } else {
-      const g = e.groesse / 100, q = zug.box;
-      e.x = ausrichten(zug.x + (ev.clientX - zug.x0) / k(), q.l, q.r, g, 960, ev);
-      e.y = ausrichten(zug.y + (ev.clientY - zug.y0) / k(), q.t, q.b, g, 540, ev);
+      const g = o.groesse / 100, q = zug.box;
+      ortAendern(e, {
+        x: ausrichten(zug.x + (ev.clientX - zug.x0) / k(), q.l, q.r, g, 960, ev),
+        y: ausrichten(zug.y + (ev.clientY - zug.y0) / k(), q.t, q.b, g, 540, ev),
+      });
     }
     zeichneLage(); felderAktualisieren();
   };
-  buehne.onpointerup = buehne.onpointercancel = () => { if (zug) { zug = null; speichern(); } };
+  buehne.onpointerup = buehne.onpointercancel = () => { if (zug) { zug = null; if (Z.szene) zeichneWahl(); speichern(); } };
 
   if (!zeigeGesamtvorschau.beobachter) {
     zeigeGesamtvorschau.beobachter = new ResizeObserver(() => zeigeGesamtvorschau.neu && zeigeGesamtvorschau.neu());
@@ -3144,7 +3207,17 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
   }
   zeigeGesamtvorschau.neu = () => { groesseSetzen(); zeichneLage(); };
   $('#ov-gesamt-los').onclick = starten;
+  zeichneSzenen();
   zeichneWahl();
+  zeichneLage();
+  const lauf = Z.lauf = (Z.lauf || 0) + 1;
+  op('obs.request', { requestType: 'GetSceneList' })
+    .then(r => (r.scenes || []).map(x => x.sceneName).filter(Boolean).reverse(), () => null)   // OBS liefert sie von unten nach oben
+    .then(l => {
+      if (lauf !== Z.lauf || JSON.stringify(l) === JSON.stringify(Z.szenen)) return;   // Editor inzwischen neu aufgebaut oder nichts neu
+      Z.szenen = l;
+      zeichneSzenen(); zeichneWahl(); zeichneLage();
+    });
 }
 
 // Zusatz-Einstellungen einer Ebene in „Alle Overlays zusammen“ (nur was vom Standard abweicht).
@@ -3156,12 +3229,14 @@ function ovExtras(e) {
   if (Number(e.drehung)) x.drehung = Number(e.drehung);
   if (e.spiegeln) x.spiegeln = true;
   if (Number(e.uebergang)) x.uebergang = Number(e.uebergang);
+  if (Array.isArray(e.szenen)) x.szenen = e.szenen;                                          // nur in diesen OBS-Szenen
+  if (e.lageJeSzene && Object.keys(e.lageJeSzene).length) x.lageJeSzene = e.lageJeSzene;   // {Szene: {x, y, groesse}}
   if ((x.drehung || x.spiegeln) && Array.isArray(e.mitte)) x.mitte = e.mitte.map(Number);
   return x;
 }
 const ovDeckkraft = e => e.deckkraft == null ? 1 : Math.max(0, Math.min(1, Number(e.deckkraft) / 100));
-function ovVerwandlung(e) {
-  let t = `translate(${e.x}px, ${e.y}px) scale(${e.groesse / 100})`;
+function ovVerwandlung(e, o = e) {
+  let t = `translate(${o.x}px, ${o.y}px) scale(${o.groesse / 100})`;
   const dreh = Number(e.drehung) || 0;
   if (dreh || e.spiegeln) {
     const [mx, my] = Array.isArray(e.mitte) ? e.mitte : [960, 540];

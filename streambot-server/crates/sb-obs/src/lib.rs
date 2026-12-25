@@ -56,6 +56,8 @@ pub struct Obs {
     pending: Mutex<HashMap<String, oneshot::Sender<Value>>>,
     restart: tokio::sync::Notify,
     state: Mutex<(bool, String)>,
+    /// Aktuelle Programmszene, `None` = unbekannt
+    scene: Mutex<Option<String>>,
 }
 
 impl Obs {
@@ -71,9 +73,11 @@ impl Obs {
     fn publish_status(&self) {
         let cfg = self.config();
         let (connected, info) = self.state.lock().clone();
+        // aktuelle Szene für „Alle Overlays zusammen“ (Ebenen je Szene)
+        let scene = self.scene.lock().clone().filter(|_| connected);
         self.core.set_status(
             "obs",
-            json!({ "enabled": cfg.enabled, "host": cfg.host, "port": cfg.port, "hasPassword": !cfg.password.is_empty(), "connected": connected, "info": info }),
+            json!({ "enabled": cfg.enabled, "host": cfg.host, "port": cfg.port, "hasPassword": !cfg.password.is_empty(), "connected": connected, "info": info, "scene": scene }),
         );
     }
 
@@ -132,6 +136,7 @@ impl Obs {
                     _ = me.restart.notified() => { backoff = 0; }
                 }
                 *me.tx.lock() = None;
+                *me.scene.lock() = None;
                 me.pending.lock().clear();
                 me.core
                     .bus
@@ -193,6 +198,12 @@ impl Obs {
         self.core
             .bus
             .publish(Event::new("Obs", "Connected", args! { "host" => cfg.host }));
+        let me = self.clone();
+        tokio::spawn(async move {
+            if let Ok(r) = me.request("GetCurrentProgramScene", json!({})).await {
+                me.szene_merken(&r["currentProgramSceneName"]);
+            }
+        });
 
         loop {
             tokio::select! {
@@ -224,6 +235,13 @@ impl Obs {
         }
     }
 
+    fn szene_merken(&self, name: &Value) {
+        if let Some(n) = name.as_str() {
+            *self.scene.lock() = Some(n.to_string());
+            self.publish_status();
+        }
+    }
+
     fn handle_event(&self, d: &Value) {
         let typ = d["eventType"].as_str().unwrap_or("").to_string();
         let data = d["eventData"].clone();
@@ -231,7 +249,13 @@ impl Obs {
         a.insert("eventType".into(), json!(typ));
         let bus = &self.core.bus;
         match typ.as_str() {
+            "SceneNameChanged" => {
+                if self.scene.lock().as_deref() == data["oldSceneName"].as_str() {
+                    self.szene_merken(&data["sceneName"]);
+                }
+            }
             "CurrentProgramSceneChanged" => {
+                self.szene_merken(&data["sceneName"]);
                 bus.publish(Event::new(
                     "Obs",
                     "SceneChanged",
@@ -365,6 +389,7 @@ pub fn start(core: &CoreRef) -> Arc<Obs> {
         pending: Mutex::new(HashMap::new()),
         restart: tokio::sync::Notify::new(),
         state: Mutex::new((false, String::new())),
+        scene: Mutex::new(None),
     });
     obs.publish_status();
     register_ops(core, &obs);
@@ -545,6 +570,13 @@ mod tests {
             .unwrap();
             while let Some(Ok(m)) = ws.next().await {
                 let req: Value = serde_json::from_str(m.to_text().unwrap()).unwrap();
+                if req["d"]["requestType"] == "GetCurrentProgramScene" {
+                    let resp = json!({ "op": 7, "d": { "requestType": "GetCurrentProgramScene", "requestId": req["d"]["requestId"], "requestStatus": { "result": true, "code": 100 }, "responseData": { "currentProgramSceneName": "Start" } } });
+                    ws.send(Message::Text(resp.to_string().into()))
+                        .await
+                        .unwrap();
+                    continue;
+                }
                 assert_eq!(req["d"]["requestType"], json!("SetCurrentProgramScene"));
                 let resp = json!({ "op": 7, "d": { "requestType": "SetCurrentProgramScene", "requestId": req["d"]["requestId"], "requestStatus": { "result": true, "code": 100 } } });
                 ws.send(Message::Text(resp.to_string().into()))
@@ -585,6 +617,7 @@ mod tests {
                 .unwrap();
             if ev.name() == "Obs.SceneChanged" {
                 assert_eq!(ev.args["sceneName"], json!("Pause"));
+                assert_eq!(core.status()["obs"]["scene"], json!("Pause"));
                 break;
             }
         }
