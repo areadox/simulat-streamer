@@ -288,11 +288,11 @@ async function ladeDienste() {
   }));
 
   const gruppe = (titel, karten) => `<h2 class="dn-titel">${titel}</h2><div class="dn-raster">${karten.join('')}</div>`;
-  const html = gruppe('Plattformen', plattformen) + gruppe('OBS und Übertragung', stream) + gruppe('Zugang aus dem Internet', zugang) + gruppe('Discord', community) + gruppe('Spenden', spenden)
+  const html = gruppe('Plattformen', plattformen) + gruppe('OBS und Internet', [...stream, ...zugang]) + gruppe('Discord und Spenden', [...community, ...spenden])
+    + gruppe('Spiele, Sounds und GIFs', [...spiele, ...medien])
     + `<div class="dn-fremdkopf"><h2 class="dn-titel">Weitere Dienste</h2><button class="primaer" id="dn-neu">+ Dienst hinzufügen</button></div>
       <p class="hinweis">Dienste mit eigenem Overlay, z. B. Tangia oder Sound Alerts. Hier blendest du sie ein und aus. Preise, Sounds und Ähnliches stellst du auf ihrer Webseite ein.</p>`
-    + (fremd.length ? `<div class="dn-raster">${fremd.join('')}</div>` : '<p class="dn-leer">Noch kein weiterer Dienst eingetragen.</p>')
-    + gruppe('Spiele', spiele) + gruppe('Sounds und GIFs', medien);
+    + (fremd.length ? `<div class="dn-raster">${fremd.join('')}</div>` : '<p class="dn-leer">Noch kein weiterer Dienst eingetragen.</p>');
   dnAktionen = akt;
   const box = $('#dn-inhalt');
   if (box.dataset.stand === html) return;   // nichts Neues: Fokus und Mausziel behalten
@@ -374,7 +374,7 @@ async function dnKonten() {
 async function dnDiscord() {
   community = await op('community.config');
   ladeDiscord();
-  const el = $('#cteil-discord'), war = el.classList.contains('aktiv');
+  const el = $('#community-discord'), war = el.classList.contains('aktiv');
   el.classList.add('aktiv');
   await dnImDialog('Discord', el);
   el.classList.toggle('aktiv', war);
