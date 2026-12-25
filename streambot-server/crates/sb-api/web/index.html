@@ -213,6 +213,21 @@
       <div class="knoepfe"><button id="si-setzen" class="primaer">Für alle übernehmen</button><button id="si-twitch">Von Twitch holen</button></div>
       <div id="si-ergebnis"></div>
     </div>
+    <details class="ms-konten" id="si-steam"><summary>Kategorie automatisch setzen <span id="si-steam-marke"></span></summary>
+      <p class="hinweis">Startest du in Steam ein Spiel, setzt der Server die Kategorie auf allen verbundenen Plattformen. Titel und Tags bleiben. Findet er das Spiel nicht genau, ändert er nichts.</p>
+      <p class="dn-warn" id="si-steam-fehlt" hidden>Steam ist noch nicht verbunden. Das machst du im Tab <a href="#dienste">Dienste</a>.</p>
+      <div class="formular">
+        <label><input type="checkbox" id="si-steam-an"> Automatik eingeschaltet</label>
+        <div><b>Szenen mit fester Kategorie</b>
+          <p class="hinweis">In den angehakten OBS-Szenen gilt diese Kategorie, auch wenn nebenbei ein Spiel läuft. Verlässt du die Szene, kommt das Spiel zurück.</p>
+          <label>Kategorie in diesen Szenen <input id="si-steam-szkat" placeholder="z. B. Just Chatting" autocomplete="off"></label>
+          <div class="ms-info-ziele" id="si-steam-szenen"></div></div>
+        <label>Kategorie nach dem Spiel (leer = nichts ändern) <input id="si-steam-danach" placeholder="z. B. Just Chatting" autocomplete="off"></label>
+        <label>Ausnahmen, eine Zeile je Spiel: Name bei Steam = Kategorie (rechts leer = bei diesem Spiel nichts ändern) <textarea id="si-steam-zuordnung" rows="3" placeholder="Wallpaper Engine ="></textarea></label>
+        <div class="knoepfe"><button id="si-steam-speichern">Speichern</button></div>
+      </div>
+      <div id="si-steam-letzte"></div>
+    </details>
     <details class="ms-konten" id="si-konten"><summary>YouTube und Kick verbinden</summary><div id="si-konten-inhalt"></div></details>
     <h3>Ziele</h3>
     <p class="hinweis">Pro Plattform Server-Adresse und Stream-Key eintragen und wählen, welche OBS-Tonspur dort ankommt, z. B. YouTube Spur 2 ohne Musik.</p>

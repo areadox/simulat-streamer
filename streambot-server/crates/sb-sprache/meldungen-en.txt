@@ -673,3 +673,5 @@ Dieses Steam-Profil gibt es nicht => This Steam profile does not exist
 Aktuelles Steam-Spiel mit Spielzeit und Erfolgen. => Current Steam game with playtime and achievements.
 Steam-Profil verbinden. {schluessel (leer = gespeicherten behalten), profil (Adresse, Name oder Steam-ID), englisch (Namen der Erfolge)} => Connect a Steam profile. {schluessel (empty = keep the saved key), profil (address, name or Steam ID), englisch (achievement names in English)}
 Steam-Profil und Schlüssel entfernen. => Remove the Steam profile and key.
+Kategorie „{}“ nicht gefunden => Category “{}” not found
+Kategorie automatisch nach dem Steam-Spiel setzen. {an, szenen (Liste der OBS-Szenen mit fester Kategorie), szenenKategorie, danach (Kategorie nach dem Spiel, leer = lassen), zuordnung (eine Zeile je Spiel: Steam-Name = Kategorie)} => Set the category automatically from the Steam game. {an (on), szenen (list of OBS scenes with a fixed category), szenenKategorie (that category), danach (category after the game, empty = keep), zuordnung (one line per game: Steam name = category)}
