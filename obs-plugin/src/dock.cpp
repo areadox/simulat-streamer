@@ -12,6 +12,7 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 
 #include <algorithm>
 #include <deque>
+#include <map>
 #include <vector>
 
 #include <QCheckBox>
@@ -20,6 +21,7 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <QDateTime>
 #include <QDialog>
 #include <QHBoxLayout>
+#include <QImage>
 #include <QListWidget>
 #include <QPointer>
 #include <QFrame>
@@ -28,7 +30,9 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QTabWidget>
@@ -37,6 +41,7 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -44,8 +49,18 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 
 namespace {
 
+/* In html steht für jedes Emote EMOTE_AN Kennung EMOTE_NAME Name EMOTE_AUS. Erst beim Zeichnen
+   wird daraus das Bild oder, solange es fehlt, der Name. */
 struct ChatZeile {
 	QString plattform, id, nutzer, html;
+};
+const QChar EMOTE_AN(1), EMOTE_NAME(2), EMOTE_AUS(3);
+
+struct Emote {
+	/* mehrere Bilder = animiert, bis[i] = Ende von Bild i in ms */
+	std::vector<QPixmap> bilder;
+	std::vector<int> bis;
+	size_t zeigt = 0;
 };
 
 struct Dock {
@@ -85,6 +100,7 @@ struct Dock {
 	std::deque<ChatZeile> chat_zeilen;
 	QString chat_kanaele;
 	uint64_t chat_zeit = 0;
+	std::map<QString, Emote> emotes;
 	/* neue Nachrichten ins Bild rollen, bis man selbst nach oben rollt */
 	bool chat_folgen = true;
 	uint64_t letzte_bytes = 0;
@@ -534,6 +550,24 @@ QString namensfarbe(const QString &wunsch, const QString &name, const QColor &gr
 	return c.name();
 }
 
+/* Text mit Emotes: teile = [{t: Text}, {t: Name, k: Kennung}] */
+QString chat_teile(obs_data_t *e)
+{
+	QString html;
+	obs_data_array_t *teile = obs_data_get_array(e, "teile");
+	const size_t n = teile ? obs_data_array_count(teile) : 0;
+	for (size_t i = 0; i < n; i++) {
+		obs_data_t *t = obs_data_array_item(teile, i);
+		QString text = QString::fromUtf8(obs_data_get_string(t, "t")).toHtmlEscaped();
+		text.remove(EMOTE_AN).remove(EMOTE_NAME).remove(EMOTE_AUS);
+		const QString k = QString::fromUtf8(obs_data_get_string(t, "k"));
+		obs_data_release(t);
+		html += k.isEmpty() ? text : EMOTE_AN + k + EMOTE_NAME + text + EMOTE_AUS;
+	}
+	obs_data_array_release(teile);
+	return html;
+}
+
 QString chat_html(Dock *d, obs_data_t *e)
 {
 	auto feld = [e](const char *k) {
@@ -546,6 +580,7 @@ QString chat_html(Dock *d, obs_data_t *e)
 		return html + QString("<span style='color:%1'>%2</span>")
 				      .arg(obs_data_get_bool(e, "fehler") ? "#ff5c5c" : "#8d93a5", text);
 	html += plattform_marke(QString::fromUtf8(obs_data_get_string(e, "p"))) + " ";
+	const QString teile = chat_teile(e);
 	const long long rolle = obs_data_get_int(e, "rolle");
 	if (rolle == 2 || rolle == 3)
 		html += QString("<span style='color:%1; font-size:small'><b>%2</b></span> ")
@@ -557,20 +592,114 @@ QString chat_html(Dock *d, obs_data_t *e)
 	if (!betrag.isEmpty())
 		html += " <span style='background-color:#f1c40f; color:#000000'><b>&nbsp;" + betrag +
 			"&nbsp;</b></span>";
-	if (!text.isEmpty())
+	if (!teile.isEmpty())
+		html += ": " + teile;
+	else if (!text.isEmpty())
 		html += ": " + text;
 	return html;
 }
 
-/* Alles neu zeichnen (nach dem Löschen von Nachrichten), ohne die Stelle zu verlieren */
+QUrl emote_url(const QString &kennung)
+{
+	return QUrl("emote:" + kennung);
+}
+
+/* Platzhalter durch Bilder ersetzen, soweit sie schon da sind */
+QString mit_emotes(Dock *d, const QString &html)
+{
+	static const QRegularExpression muster("\x01([^\x02]*)\x02([^\x03]*)\x03");
+	QString raus;
+	qsizetype ab = 0;
+	auto treffer = muster.globalMatch(html);
+	while (treffer.hasNext()) {
+		const auto t = treffer.next();
+		raus += html.mid(ab, t.capturedStart() - ab);
+		ab = t.capturedEnd();
+		const auto e = d->emotes.find(t.captured(1));
+		if (e == d->emotes.end()) {
+			raus += t.captured(2);
+			continue;
+		}
+		const QSizeF g = e->second.bilder[0].deviceIndependentSize();
+		raus += QString("<img src='%1' width='%2' height='%3' title='%4' style='vertical-align:middle'>")
+				.arg(emote_url(t.captured(1)).toString())
+				.arg(qRound(g.width()))
+				.arg(qRound(g.height()))
+				.arg(t.captured(2));
+	}
+	return raus + html.mid(ab);
+}
+
+void emote_zeigen(Dock *d, const QString &kennung, const Emote &e)
+{
+	d->chat->document()->addResource(QTextDocument::ImageResource, emote_url(kennung), e.bilder[e.zeigt]);
+}
+
+/* {k: Kennung, png: alle Einzelbilder untereinander, ms: [{ms}] Dauer je Bild} */
+bool emote_lesen(Dock *d, obs_data_t *b)
+{
+	const QString kennung = QString::fromUtf8(obs_data_get_string(b, "k"));
+	const QImage streifen =
+		QImage::fromData(QByteArray::fromBase64(QByteArray(obs_data_get_string(b, "png"))), "PNG");
+	obs_data_array_t *ms = obs_data_get_array(b, "ms");
+	const int n = ms ? (int)obs_data_array_count(ms) : 0;
+	Emote e;
+	if (!kennung.isEmpty() && !streifen.isNull() && n > 0 && streifen.height() >= n) {
+		const int h = streifen.height() / n;
+		const qreal dichte = d->chat->devicePixelRatioF();
+		const int ziel = qRound(d->chat->fontMetrics().height() * 1.6 * dichte);
+		int zeit = 0;
+		for (int i = 0; i < n; i++) {
+			QImage bild = streifen.copy(0, i * h, streifen.width(), h)
+					      .scaledToHeight(ziel, Qt::SmoothTransformation);
+			bild.setDevicePixelRatio(dichte);
+			obs_data_t *x = obs_data_array_item(ms, i);
+			zeit += std::max(20, (int)obs_data_get_int(x, "ms"));
+			obs_data_release(x);
+			e.bilder.push_back(QPixmap::fromImage(bild));
+			e.bis.push_back(zeit);
+		}
+		emote_zeigen(d, kennung, e);
+		d->emotes[kennung] = std::move(e);
+	}
+	obs_data_array_release(ms);
+	return d->emotes.count(kennung) > 0;
+}
+
+/* Animierte Emotes weiterschalten, nur solange man den Chat sieht */
+void emotes_bewegen(Dock *d)
+{
+	if (!d->chat->isVisible())
+		return;
+	const uint64_t jetzt = os_gettime_ns() / 1000000ULL;
+	bool neu = false;
+	for (auto &[kennung, e] : d->emotes) {
+		if (e.bilder.size() < 2)
+			continue;
+		const int stelle = (int)(jetzt % (uint64_t)e.bis.back());
+		const size_t nr = std::upper_bound(e.bis.begin(), e.bis.end(), stelle) - e.bis.begin();
+		if (nr == e.zeigt)
+			continue;
+		e.zeigt = nr;
+		emote_zeigen(d, kennung, e);
+		neu = true;
+	}
+	if (neu)
+		d->chat->viewport()->update();
+}
+
+/* Alles neu zeichnen (nach dem Löschen von Nachrichten oder mit neuen Emotes), ohne die Stelle zu verlieren */
 void chat_zeichnen(Dock *d)
 {
 	const bool folgen = d->chat_folgen;
 	QScrollBar *rolle = d->chat->verticalScrollBar();
 	const int stelle = rolle->value();
 	d->chat->clear();
+	/* clear() vergisst auch die Bilder */
+	for (const auto &[kennung, e] : d->emotes)
+		emote_zeigen(d, kennung, e);
 	for (const auto &z : d->chat_zeilen)
-		d->chat->append(z.html);
+		d->chat->append(mit_emotes(d, z.html));
 	d->chat_folgen = folgen;
 	rolle->setValue(folgen ? rolle->maximum() : stelle);
 }
@@ -622,6 +751,36 @@ void chat_leeren(Dock *d)
 	d->chat_zeilen.clear();
 	d->chat_folgen = true;
 	d->chat->clear();
+	d->emotes.clear();
+}
+
+/* Neue Emote-Bilder; true, wenn eine gezeigte Nachricht darauf gewartet hat */
+bool emotes_uebernehmen(Dock *d, obs_data_t *daten)
+{
+	if (obs_data_get_bool(daten, "bilderVergessen")) {
+		for (auto e = d->emotes.begin(); e != d->emotes.end();) {
+			const QString marke = EMOTE_AN + e->first + EMOTE_NAME;
+			const bool da = std::any_of(d->chat_zeilen.begin(), d->chat_zeilen.end(),
+						    [&](const ChatZeile &z) { return z.html.contains(marke); });
+			e = da ? std::next(e) : d->emotes.erase(e);
+		}
+	}
+	bool gewartet = false;
+	obs_data_array_t *liste = obs_data_get_array(daten, "bilder");
+	const size_t n = liste ? obs_data_array_count(liste) : 0;
+	for (size_t i = 0; i < n; i++) {
+		obs_data_t *b = obs_data_array_item(liste, i);
+		const QString kennung = QString::fromUtf8(obs_data_get_string(b, "k"));
+		const bool neu = d->emotes.count(kennung) == 0;
+		if (emote_lesen(d, b) && neu) {
+			const QString marke = EMOTE_AN + kennung + EMOTE_NAME;
+			for (const auto &z : d->chat_zeilen)
+				gewartet = gewartet || z.html.contains(marke);
+		}
+		obs_data_release(b);
+	}
+	obs_data_array_release(liste);
+	return gewartet;
 }
 
 void chat_uebernehmen(Dock *d, obs_data_t *daten)
@@ -631,7 +790,8 @@ void chat_uebernehmen(Dock *d, obs_data_t *daten)
 	if (obs_data_get_bool(daten, "neu"))
 		chat_leeren(d);
 	const long long ab = obs_data_get_int(daten, "ab");
-	bool geloescht = false;
+	/* nach Löschungen und wenn ein Emote-Bild nachkommt */
+	bool neu_zeichnen = emotes_uebernehmen(d, daten);
 	std::vector<QString> neue;
 	obs_data_array_t *liste = obs_data_get_array(daten, "liste");
 	const size_t n = liste ? obs_data_array_count(liste) : 0;
@@ -654,7 +814,7 @@ void chat_uebernehmen(Dock *d, obs_data_t *daten)
 							       (!nutzer.isEmpty() && x.nutzer == nutzer));
 					       }),
 				z.end());
-			geloescht = geloescht || z.size() != vorher;
+			neu_zeichnen = neu_zeichnen || z.size() != vorher;
 		} else {
 			d->chat_zeilen.push_back({feld("p"), feld("id"), feld("nutzer"), chat_html(d, e)});
 			neue.push_back(d->chat_zeilen.back().html);
@@ -664,12 +824,12 @@ void chat_uebernehmen(Dock *d, obs_data_t *daten)
 	obs_data_array_release(liste);
 	while (d->chat_zeilen.size() > CHAT_MAX)
 		d->chat_zeilen.pop_front();
-	if (geloescht) {
+	if (neu_zeichnen) {
 		chat_zeichnen(d);
 		return;
 	}
 	for (const auto &html : neue)
-		d->chat->append(html);
+		d->chat->append(mit_emotes(d, html));
 }
 
 void chat_senden(Dock *d)
@@ -940,6 +1100,9 @@ extern "C" void sb_dock_anlegen(void)
 	auto *timer = new QTimer(d->w);
 	QObject::connect(timer, &QTimer::timeout, d->w, [d]() { aktualisieren(d); });
 	timer->start(1000);
+	auto *emoteTimer = new QTimer(d->w);
+	QObject::connect(emoteTimer, &QTimer::timeout, d->w, [d]() { emotes_bewegen(d); });
+	emoteTimer->start(50);
 	QObject::connect(d->w, &QObject::destroyed, [d]() {
 		chat_dock = nullptr;
 		delete d;

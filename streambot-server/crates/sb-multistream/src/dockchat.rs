@@ -5,12 +5,15 @@
 //! Jeder Eintrag hat eine laufende Nummer. Das Plugin antwortet mit der letzten, die es hat
 //! (`stand`), und ob der Reiter überhaupt eingeschaltet ist (`an`). So kommt nach einem Neustart
 //! von OBS der bisherige Chat noch einmal, und ausgeschaltet geht kein Chat über die Leitung.
+//!
+//! Nachrichten mit Emotes haben zusätzlich `teile`, die Bilder dazu kommen in `bilder` (emotes.rs),
+//! jedes nur einmal. Ist ein Bild noch nicht da, zeigt das Dock solange den Namen.
 
-use super::{Multistream, dock_text};
+use super::{Multistream, dock_text, emotes::Emotes};
 use parking_lot::Mutex;
 use sb_core::event::Event;
 use serde_json::{Value, json};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -24,6 +27,10 @@ const SAMMELN: Duration = Duration::from_millis(250);
 const RUHE: Duration = Duration::from_secs(5);
 /// OBS nicht verbunden oder Plugin ohne Chat-Reiter
 const FEHLT: Duration = Duration::from_secs(15);
+/// So viel Bilddaten gehen höchstens in eine Anfrage, der Rest folgt in der nächsten
+const BILDER_MAX: usize = 1_000_000;
+/// Danach vergisst das Dock die Bilder, die es nicht mehr zeigt
+const BILDER_GESCHICKT: usize = 300;
 
 #[derive(Default)]
 struct Verlauf {
@@ -59,6 +66,7 @@ impl Verlauf {
                     "id": arg("msgId"), "nutzer": arg("userId"), "name": arg("user"),
                     "farbe": arg("color"), "betrag": betrag, "text": arg("message"),
                     "rolle": ev.args.get("role").and_then(Value::as_i64).unwrap_or(1),
+                    "fragmente": ev.data["message"]["fragments"],
                 }));
             }
             (_, "ChatMessageDeleted" | "MessageDeleted") => {
@@ -101,7 +109,26 @@ impl Verlauf {
 #[derive(Default)]
 pub struct DockChat {
     verlauf: Mutex<Verlauf>,
-    wecken: Notify,
+    wecken: Arc<Notify>,
+    emotes: Arc<Emotes>,
+}
+
+/// Fragmente der Plattform durch `teile` für das Dock ersetzen, gibt die Emotes darin zurück
+fn mit_teilen(emotes: &Emotes, e: &mut Value) -> Vec<String> {
+    let Some(f) = e.as_object_mut().and_then(|o| o.remove("fragmente")) else {
+        return Vec::new();
+    };
+    let Some(teile) = emotes.teile(&text(&e["p"]), &text(&e["text"]), &f) else {
+        return Vec::new();
+    };
+    let namen = teile
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["k"].as_str().map(String::from))
+        .collect();
+    e["teile"] = teile;
+    namen
 }
 
 fn text(v: &Value) -> String {
@@ -160,25 +187,75 @@ impl Multistream {
         let lauf = uuid::Uuid::new_v4().to_string();
         let mut stand = 0;
         let mut an = false;
+        // Plugin ab 1.10 zeigt Emotes; welche Bilder es schon hat
+        let mut mit_bildern = false;
+        let mut geschickt: HashSet<String> = HashSet::new();
         loop {
-            let (liste, bis) = {
+            if an && mit_bildern {
+                let tw = self.core.status().get("twitch").cloned();
+                let id = text(&tw.unwrap_or_default()["broadcaster"]["id"]);
+                self.dockchat.emotes.listen_laden(&id).await;
+            }
+            let (mut liste, bis) = {
                 let v = self.dockchat.verlauf.lock();
-                (if an { v.ab(stand) } else { Vec::new() }, v.nummer)
+                (if an { v.ab(0) } else { Vec::new() }, v.nummer)
             };
+            // Bilder für den ganzen Verlauf, denn sie kommen oft erst nach der Nachricht
+            let mut gebraucht: Vec<String> = Vec::new();
+            for e in &mut liste {
+                for k in mit_teilen(&self.dockchat.emotes, e) {
+                    if !gebraucht.contains(&k) {
+                        gebraucht.push(k);
+                    }
+                }
+            }
+            liste.retain(|e| e["n"].as_u64() > Some(stand));
+            let vergessen = geschickt.len() > BILDER_GESCHICKT;
+            if vergessen {
+                geschickt.clear();
+            }
+            let (mut bilder, mut namen, mut bytes) = (Vec::new(), Vec::new(), 0);
+            let mut bilder_offen = false;
+            if mit_bildern {
+                for k in gebraucht.iter().filter(|k| !geschickt.contains(*k)) {
+                    let Some(b) = self.dockchat.emotes.bild(k, &self.dockchat.wecken) else {
+                        continue;
+                    };
+                    if bytes > BILDER_MAX {
+                        bilder_offen = true;
+                        break;
+                    }
+                    bytes += b["png"].as_str().map_or(0, str::len);
+                    bilder.push((*b).clone());
+                    namen.push(k.clone());
+                }
+                self.dockchat
+                    .emotes
+                    .aufraeumen(&gebraucht.into_iter().collect());
+            }
             let daten = json!({
                 "lauf": lauf, "von": stand, "bis": if an { bis } else { stand },
                 "liste": liste, "kanaele": self.dockchat_kanaele().await,
+                "bilder": bilder, "bilderVergessen": vergessen,
             });
             let pause = match self.plugin("chat", daten).await {
                 Ok(r) => {
                     let war_an = std::mem::replace(&mut an, r["an"].as_bool().unwrap_or(false));
-                    stand = r["stand"].as_u64().unwrap_or(0);
+                    let neuer_stand = r["stand"].as_u64().unwrap_or(0);
+                    mit_bildern = r["emotes"] == true;
+                    if an && mit_bildern && neuer_stand >= stand {
+                        geschickt.extend(namen);
+                    } else {
+                        // ausgeschaltet oder OBS neu gestartet: das Dock ist wieder leer
+                        geschickt.clear();
+                    }
+                    stand = neuer_stand;
                     self.dock_englisch.store(
                         r["sprache"].as_str() == Some("en"),
                         std::sync::atomic::Ordering::Relaxed,
                     );
                     // gleich weiter, wenn dem Plugin noch etwas fehlt
-                    if an && (!war_an || stand < bis) {
+                    if an && (!war_an || stand < bis || bilder_offen) {
                         SAMMELN
                     } else {
                         RUHE
@@ -186,6 +263,7 @@ impl Multistream {
                 }
                 Err(_) => {
                     (stand, an) = (0, false);
+                    geschickt.clear();
                     FEHLT
                 }
             };

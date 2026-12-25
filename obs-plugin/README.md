@@ -36,7 +36,8 @@ Voraussetzung: OBS 31 oder neuer, obs-websocket eingeschaltet und mit dem Server
 - **Dock:** OBS → Docks → „Simulat-Streamer Multistream“. Zeigt Live-Zeit, Bitrate, Tonspuren und den
   Zustand jedes Ziels (meldet der Server alle 2 Sekunden) und hat einen Start/Stopp-Knopf.
 - **Chat:** Der Reiter „Chat“ im Dock zeigt den Chat von Twitch, YouTube und Kick zusammen. Unten
-  schreibst du an alle oder an eine Plattform. Emotes erscheinen als Text. Ein- und ausschalten:
+  schreibst du an alle oder an eine Plattform. Emotes von Twitch, Kick, 7TV, BetterTTV und
+  FrankerFaceZ erscheinen als Bilder, eigene Emojis von YouTube-Kanälen als Text. Ein- und ausschalten:
   Reiter „Einstellungen“ → „Chat-Reiter anzeigen“. Er geht auch, wenn der Multistream aus ist.
 - **Test:** „Test: nur bis zum Server senden“ im Dock. Der Server leitet dann nichts weiter und
   meldet Bild und Pegel jeder Tonspur zurück. Im Dock steht außerdem pro Tonspur, welche Quellen
@@ -59,7 +60,7 @@ Vendor `streambot`, Aufruf mit `CallVendorRequest`:
 | `stop` | – | `{ok}` |
 | `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
 | `melden` | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok, sprache}` (für das Dock; `sprache` ist `de` oder `en`, der Server schickt seine Meldungen passend) |
-| `chat` | `{lauf, von, bis, liste, kanaele}` | `{an, stand, sprache}` (Chat-Reiter; `an` = eingeschaltet, `stand` = letzte Nummer im Dock) |
+| `chat` | `{lauf, von, bis, liste, kanaele, bilder, bilderVergessen}` | `{an, stand, sprache, emotes}` (Chat-Reiter; `an` = eingeschaltet, `stand` = letzte Nummer im Dock) |
 
 ## Bauen
 
