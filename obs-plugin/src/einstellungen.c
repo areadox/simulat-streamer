@@ -12,6 +12,7 @@ struct sb_einstellungen cfg = {
 	.url = NULL,
 	.spuren = 1,
 	.abitrate = 160,
+	.mit_chat = true,
 	.video = {.modus = "obs", .bitrate = 6000, .encoder = "auto"},
 };
 pthread_mutex_t sb_sperre;
@@ -108,6 +109,8 @@ void einstellungen_laden(void)
 	cfg.abitrate = begrenzen(obs_data_get_int(d, "abitrate"), 64, 320);
 	cfg.mit_stream = obs_data_get_bool(d, "mitStream");
 	cfg.mit_aufnahme = obs_data_get_bool(d, "mitAufnahme");
+	obs_data_set_default_bool(d, "mitChat", true);
+	cfg.mit_chat = obs_data_get_bool(d, "mitChat");
 	obs_data_t *v = obs_data_get_obj(d, "video");
 	video_lesen(v);
 	obs_data_release(v);
@@ -128,6 +131,7 @@ void einstellungen_speichern(void)
 	obs_data_set_int(d, "abitrate", cfg.abitrate);
 	obs_data_set_bool(d, "mitStream", cfg.mit_stream);
 	obs_data_set_bool(d, "mitAufnahme", cfg.mit_aufnahme);
+	obs_data_set_bool(d, "mitChat", cfg.mit_chat);
 	obs_data_t *v = video_schreiben();
 	obs_data_set_obj(d, "video", v);
 	obs_data_release(v);
@@ -219,6 +223,18 @@ void sb_ms_mit_aufnahme_setzen(bool an)
 {
 	cfg.mit_aufnahme = an;
 	einstellungen_speichern();
+}
+
+bool sb_ms_mit_chat(void)
+{
+	return cfg.mit_chat;
+}
+
+void sb_ms_mit_chat_setzen(bool an)
+{
+	cfg.mit_chat = an;
+	einstellungen_speichern();
+	websocket_chat_neu();
 }
 
 void sb_ms_video_text(char *puffer, size_t laenge)

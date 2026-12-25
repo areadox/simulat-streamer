@@ -11,9 +11,13 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <util/config-file.h>
 
 #include <algorithm>
+#include <deque>
 #include <vector>
 
 #include <QCheckBox>
+#include <QColor>
+#include <QComboBox>
+#include <QDateTime>
 #include <QDialog>
 #include <QHBoxLayout>
 #include <QListWidget>
@@ -26,7 +30,10 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QTabWidget>
+#include <QTextDocument>
+#include <QTextEdit>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -36,6 +43,10 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include "streambot.h"
 
 namespace {
+
+struct ChatZeile {
+	QString plattform, id, nutzer, html;
+};
 
 struct Dock {
 	QWidget *w = nullptr;
@@ -65,6 +76,17 @@ struct Dock {
 	std::vector<QString> haken_quellen;
 	std::vector<QLabel *> ziel_labels;
 	QLabel *verbindung = nullptr;
+	/* Reiter „Chat“ */
+	QTextEdit *chat = nullptr;
+	QLabel *chatStand = nullptr;
+	QComboBox *chatZiel = nullptr;
+	QLineEdit *chatText = nullptr;
+	QPushButton *chatKnopf = nullptr;
+	std::deque<ChatZeile> chat_zeilen;
+	QString chat_kanaele;
+	uint64_t chat_zeit = 0;
+	/* neue Nachrichten ins Bild rollen, bis man selbst nach oben rollt */
+	bool chat_folgen = true;
 	uint64_t letzte_bytes = 0;
 	uint64_t letzte_zeit = 0;
 	double kbps = 0.0;
@@ -471,8 +493,258 @@ void streaminfo_senden(Dock *d)
 	d->infoErgebnis->setVisible(true);
 }
 
+/* ---------- Chat ---------- */
+
+const size_t CHAT_MAX = 200;
+/* fürs Einsortieren neuer Nachrichten (sb_dock_chat) */
+Dock *chat_dock = nullptr;
+
+const char *plattform_name(const QString &p)
+{
+	return p == "twitch" ? "Twitch" : p == "youtube" ? "YouTube" : "Kick";
+}
+
+QString plattform_marke(const QString &p)
+{
+	const char *grund = p == "twitch" ? "#9146ff" : p == "youtube" ? "#d3002b" : "#53fc18";
+	const char *schrift = p == "kick" ? "#000000" : "#ffffff";
+	const char *kurz = p == "twitch" ? "TW" : p == "youtube" ? "YT" : "KI";
+	return QString("<span style='background-color:%1; color:%2; font-size:small'><b>&nbsp;%3&nbsp;</b></span>")
+		.arg(grund, schrift, kurz);
+}
+
+/* Namensfarbe wie im Chat, aber auf dem Hintergrund des OBS-Designs lesbar */
+QString namensfarbe(const QString &wunsch, const QString &name, const QColor &grund)
+{
+	static const char *ersatz[] = {"#ff7f50", "#5cd6ff", "#9dff6b", "#ffd34d",
+				       "#ff8ad8", "#b79bff", "#5dffc3", "#ff9d9d"};
+	QColor c(wunsch);
+	if (wunsch.isEmpty() || !c.isValid()) {
+		uint32_t h = 0;
+		for (const QChar z : name)
+			h = h * 31 + z.unicode();
+		c = QColor(ersatz[h % 8]);
+	}
+	const bool dunkel = qGray(grund.rgb()) < 128;
+	for (int i = 0; i < 20 && (dunkel ? qGray(c.rgb()) < 130 : qGray(c.rgb()) > 110); i++) {
+		const int ziel = dunkel ? 255 : 0;
+		c = QColor(c.red() + (ziel - c.red()) / 5, c.green() + (ziel - c.green()) / 5,
+			   c.blue() + (ziel - c.blue()) / 5);
+	}
+	return c.name();
+}
+
+QString chat_html(Dock *d, obs_data_t *e)
+{
+	auto feld = [e](const char *k) {
+		return QString::fromUtf8(obs_data_get_string(e, k)).simplified().toHtmlEscaped();
+	};
+	const QString zeit = QDateTime::fromSecsSinceEpoch(obs_data_get_int(e, "zeit")).toString("HH:mm");
+	QString html = QString("<span style='color:#8d93a5; font-size:small'>%1</span> ").arg(zeit);
+	const QString text = feld("text");
+	if (QString::fromUtf8(obs_data_get_string(e, "art")) == "hinweis")
+		return html + QString("<span style='color:%1'>%2</span>")
+				      .arg(obs_data_get_bool(e, "fehler") ? "#ff5c5c" : "#8d93a5", text);
+	html += plattform_marke(QString::fromUtf8(obs_data_get_string(e, "p"))) + " ";
+	const long long rolle = obs_data_get_int(e, "rolle");
+	if (rolle == 2 || rolle == 3)
+		html += QString("<span style='color:%1; font-size:small'><b>%2</b></span> ")
+				.arg(rolle == 3 ? "#2ecc71" : "#e056c1", rolle == 3 ? "MOD" : "VIP");
+	const QString name = feld("name");
+	html += QString("<span style='color:%1'><b>%2</b></span>")
+			.arg(namensfarbe(feld("farbe"), name, d->chat->palette().color(QPalette::Base)), name);
+	const QString betrag = feld("betrag");
+	if (!betrag.isEmpty())
+		html += " <span style='background-color:#f1c40f; color:#000000'><b>&nbsp;" + betrag +
+			"&nbsp;</b></span>";
+	if (!text.isEmpty())
+		html += ": " + text;
+	return html;
+}
+
+/* Alles neu zeichnen (nach dem Löschen von Nachrichten), ohne die Stelle zu verlieren */
+void chat_zeichnen(Dock *d)
+{
+	const bool folgen = d->chat_folgen;
+	QScrollBar *rolle = d->chat->verticalScrollBar();
+	const int stelle = rolle->value();
+	d->chat->clear();
+	for (const auto &z : d->chat_zeilen)
+		d->chat->append(z.html);
+	d->chat_folgen = folgen;
+	rolle->setValue(folgen ? rolle->maximum() : stelle);
+}
+
+void chat_kanaele_zeigen(Dock *d, obs_data_t *daten)
+{
+	QStringList teile;
+	QStringList schreibbar;
+	obs_data_array_t *liste = obs_data_get_array(daten, "kanaele");
+	const size_t n = liste ? obs_data_array_count(liste) : 0;
+	for (size_t i = 0; i < n; i++) {
+		obs_data_t *k = obs_data_array_item(liste, i);
+		const QString id = QString::fromUtf8(obs_data_get_string(k, "id"));
+		const bool liest = obs_data_get_bool(k, "liest");
+		const bool schreibt = obs_data_get_bool(k, "schreibt");
+		obs_data_release(k);
+		if (schreibt)
+			schreibbar << id;
+		QString text = plattform_marke(id) + " " + plattform_name(id);
+		if (!liest)
+			text += id == "youtube"  ? TXT(": kein Chat offen", ": no chat open")
+				: id == "twitch" ? TXT(": keine Verbindung", ": no connection")
+				: schreibt       ? TXT(": nur schreiben", ": write only")
+					   : TXT(": neu verbinden (Tab Multistream)", ": reconnect (Multistream tab)");
+		teile << text;
+	}
+	obs_data_array_release(liste);
+	d->chatStand->setText(teile.isEmpty() ? QString(TXT("Im Simulat-Streamer ist noch keine Plattform verbunden.",
+							    "No platform is connected in Simulat-Streamer yet."))
+					      : teile.join(" &nbsp; "));
+
+	const QString kennung = schreibbar.join(",");
+	if (kennung == d->chat_kanaele)
+		return;
+	d->chat_kanaele = kennung;
+	const QString vorher = d->chatZiel->currentData().toString();
+	d->chatZiel->clear();
+	d->chatZiel->addItem(TXT("Alle", "All"), "alle");
+	for (const auto &id : schreibbar)
+		d->chatZiel->addItem(plattform_name(id), id);
+	d->chatZiel->setCurrentIndex(std::max(0, d->chatZiel->findData(vorher)));
+	d->chatZiel->setVisible(schreibbar.size() > 1);
+	d->chatText->setEnabled(!schreibbar.isEmpty());
+	d->chatKnopf->setEnabled(!schreibbar.isEmpty());
+}
+
+void chat_leeren(Dock *d)
+{
+	d->chat_zeilen.clear();
+	d->chat_folgen = true;
+	d->chat->clear();
+}
+
+void chat_uebernehmen(Dock *d, obs_data_t *daten)
+{
+	d->chat_zeit = os_gettime_ns();
+	chat_kanaele_zeigen(d, daten);
+	if (obs_data_get_bool(daten, "neu"))
+		chat_leeren(d);
+	const long long ab = obs_data_get_int(daten, "ab");
+	bool geloescht = false;
+	std::vector<QString> neue;
+	obs_data_array_t *liste = obs_data_get_array(daten, "liste");
+	const size_t n = liste ? obs_data_array_count(liste) : 0;
+	for (size_t i = 0; i < n; i++) {
+		obs_data_t *e = obs_data_array_item(liste, i);
+		auto feld = [e](const char *k) {
+			return QString::fromUtf8(obs_data_get_string(e, k));
+		};
+		if (obs_data_get_int(e, "n") <= ab) {
+			/* hat das Dock schon */
+		} else if (feld("art") == "weg") {
+			const QString p = feld("p"), id = feld("id"), nutzer = feld("nutzer");
+			const bool alle = obs_data_get_bool(e, "alle");
+			auto &z = d->chat_zeilen;
+			const size_t vorher = z.size();
+			z.erase(std::remove_if(z.begin(), z.end(),
+					       [&](const ChatZeile &x) {
+						       return x.plattform == p &&
+							      (alle || (!id.isEmpty() && x.id == id) ||
+							       (!nutzer.isEmpty() && x.nutzer == nutzer));
+					       }),
+				z.end());
+			geloescht = geloescht || z.size() != vorher;
+		} else {
+			d->chat_zeilen.push_back({feld("p"), feld("id"), feld("nutzer"), chat_html(d, e)});
+			neue.push_back(d->chat_zeilen.back().html);
+		}
+		obs_data_release(e);
+	}
+	obs_data_array_release(liste);
+	while (d->chat_zeilen.size() > CHAT_MAX)
+		d->chat_zeilen.pop_front();
+	if (geloescht) {
+		chat_zeichnen(d);
+		return;
+	}
+	for (const auto &html : neue)
+		d->chat->append(html);
+}
+
+void chat_senden(Dock *d)
+{
+	const QByteArray text = d->chatText->text().trimmed().toUtf8();
+	if (text.isEmpty())
+		return;
+	const QByteArray ziel = d->chatZiel->currentData().toString().toUtf8();
+	if (!sb_ms_chat_senden(ziel.constData(), text.constData())) {
+		d->chatStand->setText(TXT("<span style='color:#ff5c5c'>Nicht gesendet: obs-websocket fehlt.</span>",
+					  "<span style='color:#ff5c5c'>Not sent: obs-websocket is missing.</span>"));
+		return;
+	}
+	d->chatText->clear();
+	d->chat_folgen = true;
+	d->chat->verticalScrollBar()->setValue(d->chat->verticalScrollBar()->maximum());
+}
+
+/* Ohne Meldung vom Server ginge Geschriebenes verloren, darum das Feld dann sperren */
+void chat_verbindung_pruefen(Dock *d)
+{
+	if (d->chat_zeit && os_gettime_ns() - d->chat_zeit < 20000000000ULL)
+		return;
+	d->chat_zeit = 0;
+	d->chat_kanaele = "-";
+	d->chatText->setEnabled(false);
+	d->chatKnopf->setEnabled(false);
+	d->chatStand->setText(TXT("Keine Meldung vom Simulat-Streamer. Ist OBS dort verbunden (Übersicht → OBS) "
+				  "und der Server aktuell?",
+				  "No report from Simulat-Streamer. Is OBS connected there (Overview → OBS) and the "
+				  "server up to date?"));
+}
+
+QWidget *chat_reiter(Dock *d)
+{
+	auto *seite = new QWidget();
+	auto *lay = new QVBoxLayout(seite);
+	d->chatStand = new QLabel(seite);
+	d->chatStand->setTextFormat(Qt::RichText);
+	d->chatStand->setWordWrap(true);
+	d->chat = new QTextEdit(seite);
+	d->chat->setReadOnly(true);
+	d->chat->setUndoRedoEnabled(false);
+	d->chat->setPlaceholderText(TXT("Noch keine Nachrichten", "No messages yet"));
+	d->chat->document()->setMaximumBlockCount((int)CHAT_MAX);
+	QScrollBar *rolle = d->chat->verticalScrollBar();
+	QObject::connect(rolle, &QScrollBar::valueChanged, seite,
+			 [d, rolle](int wert) { d->chat_folgen = wert >= rolle->maximum() - 4; });
+	QObject::connect(rolle, &QScrollBar::rangeChanged, seite, [d, rolle](int, int max) {
+		if (d->chat_folgen)
+			rolle->setValue(max);
+	});
+	auto *zeile = new QHBoxLayout();
+	d->chatZiel = new QComboBox(seite);
+	d->chatZiel->setToolTip(TXT("Wohin die Nachricht geht", "Where the message goes"));
+	d->chatZiel->setVisible(false);
+	d->chatText = new QLineEdit(seite);
+	d->chatText->setMaxLength(500);
+	d->chatText->setPlaceholderText(TXT("Nachricht schreiben …", "Write a message …"));
+	d->chatKnopf = new QPushButton(TXT("Senden", "Send"), seite);
+	QObject::connect(d->chatText, &QLineEdit::returnPressed, seite, [d]() { chat_senden(d); });
+	QObject::connect(d->chatKnopf, &QPushButton::clicked, seite, [d]() { chat_senden(d); });
+	zeile->addWidget(d->chatZiel);
+	zeile->addWidget(d->chatText, 1);
+	zeile->addWidget(d->chatKnopf);
+	lay->addWidget(d->chatStand);
+	lay->addWidget(d->chat, 1);
+	lay->addLayout(zeile);
+	chat_dock = d;
+	return seite;
+}
+
 void aktualisieren(Dock *d)
 {
+	chat_verbindung_pruefen(d);
 	const bool an = sb_ms_aktiv();
 	const bool neu = sb_ms_verbindet();
 	const uint64_t jetzt = os_gettime_ns();
@@ -668,7 +940,10 @@ extern "C" void sb_dock_anlegen(void)
 	auto *timer = new QTimer(d->w);
 	QObject::connect(timer, &QTimer::timeout, d->w, [d]() { aktualisieren(d); });
 	timer->start(1000);
-	QObject::connect(d->w, &QObject::destroyed, [d]() { delete d; });
+	QObject::connect(d->w, &QObject::destroyed, [d]() {
+		chat_dock = nullptr;
+		delete d;
+	});
 
 	/* Reiter „Einstellungen“: Verbindung (vom Server) und Tonspuren verteilen */
 	auto *einst = new QWidget();
@@ -692,6 +967,10 @@ extern "C" void sb_dock_anlegen(void)
 		"Starts the OBS recording with the multistream and stops it again together with it. Tests are not recorded. Tracks and quality: OBS settings → Output → Recording."));
 	aufnahme->setChecked(sb_ms_mit_aufnahme());
 	QObject::connect(aufnahme, &QCheckBox::toggled, einst, [](bool an) { sb_ms_mit_aufnahme_setzen(an); });
+	auto *chatAn = new QCheckBox(TXT("Chat-Reiter anzeigen", "Show the chat tab"), einst);
+	chatAn->setToolTip(TXT("Zeigt den Chat von Twitch, YouTube und Kick als eigenen Reiter in diesem Dock.",
+			       "Shows the chat of Twitch, YouTube and Kick as a separate tab in this dock."));
+	chatAn->setChecked(sb_ms_mit_chat());
 	auto *linie3 = new QFrame(einst);
 	linie3->setFrameShape(QFrame::HLine);
 	auto *vTitel = new QLabel(TXT("<b>Tonspuren verteilen</b>", "<b>Assign audio tracks</b>"), einst);
@@ -710,6 +989,7 @@ extern "C" void sb_dock_anlegen(void)
 	el->addWidget(d->verbindung);
 	el->addWidget(vbInfo);
 	el->addWidget(aufnahme);
+	el->addWidget(chatAn);
 	el->addWidget(linie3);
 	el->addWidget(vTitel);
 	el->addWidget(vInfo);
@@ -726,10 +1006,29 @@ extern "C" void sb_dock_anlegen(void)
 	auto *reiter = new QTabWidget();
 	reiter->setObjectName("streambotMultistreamDockReiter");
 	reiter->addTab(rollbar(d->w), "Info");
+	const int chatNr = reiter->addTab(chat_reiter(d), "Chat");
+	reiter->setTabVisible(chatNr, sb_ms_mit_chat());
 	reiter->addTab(rollbar(einst), TXT("Einstellungen", "Settings"));
+	QObject::connect(chatAn, &QCheckBox::toggled, reiter, [d, reiter, chatNr](bool an) {
+		reiter->setTabVisible(chatNr, an);
+		chat_leeren(d);
+		sb_ms_mit_chat_setzen(an);
+	});
 	aktualisieren(d);
 	if (!obs_frontend_add_dock_by_id("streambot_multistream", "Simulat-Streamer Multistream", reiter))
 		blog(LOG_WARNING, "[streambot-multistream] Dock konnte nicht angelegt werden");
+}
+
+extern "C" void sb_dock_chat(const char *json)
+{
+	/* gerade ausgeschaltet: was noch unterwegs war, nicht mehr zeigen */
+	if (!chat_dock || !sb_ms_mit_chat())
+		return;
+	obs_data_t *daten = obs_data_create_from_json(json ? json : "{}");
+	if (!daten)
+		return;
+	chat_uebernehmen(chat_dock, daten);
+	obs_data_release(daten);
 }
 
 /* ---------- Raid-Fenster (beim Wechsel in die Abspann-Szene, vom Server angestoßen) ---------- */

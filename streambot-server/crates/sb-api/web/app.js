@@ -1058,7 +1058,7 @@ function msObs() {
     <h3>Stream Deck</h3>
     <p><a class="knopf" href="https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin" target="_blank" rel="noopener">Stream-Deck-Plugin herunterladen</a> Doppelklicken installiert es. Tasten: Multistream starten/stoppen (mit LIVE-Zeit), Test, Action ausführen, Titel/Spiel/Tags. In einer Taste unten Adresse <code>${esc(location.origin)}</code>, Benutzer und Passwort der Weboberfläche eintragen.</p>
     <h3>Dock in OBS</h3>
-    <p>Das Plugin bringt ein eigenes Dock mit: in OBS <b>Docks → Simulat-Streamer Multistream</b> anhaken. Reiter <b>Info</b>: Live-Zeit, Bitrate, jedes Ziel mit Zustand, Start/Stopp- und Test-Knopf. Reiter <b>Einstellungen</b>: Verbindung, Bildwerte, „auch aufnehmen“ und die Häkchen-Tabelle, welche Quelle auf welcher Tonspur liegt.</p>
+    <p>Das Plugin bringt ein eigenes Dock mit: in OBS <b>Docks → Simulat-Streamer Multistream</b> anhaken. Reiter <b>Info</b>: Live-Zeit, Bitrate, jedes Ziel mit Zustand, Start/Stopp- und Test-Knopf. Reiter <b>Chat</b>: Twitch, YouTube und Kick zusammen lesen und schreiben (in den Einstellungen abschaltbar). Reiter <b>Einstellungen</b>: Verbindung, Bildwerte, „auch aufnehmen“ und die Häkchen-Tabelle, welche Quelle auf welcher Tonspur liegt.</p>
     <details><summary>Dasselbe als Browser-Dock (z. B. für einen zweiten Rechner)</summary>
       <p>In OBS: <b>Docks → Benutzerdefinierte Browser-Docks</b> und diese Adresse eintragen: <code class="ms-url">${esc(dockUrl)}</code> <button class="klein" id="ms-dock-kopie">kopieren</button></p>
     </details>

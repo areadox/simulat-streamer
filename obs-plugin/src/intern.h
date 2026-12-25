@@ -24,6 +24,7 @@ struct sb_einstellungen {
 	int abitrate;
 	bool mit_stream;
 	bool mit_aufnahme; /* nur im Plugin eingestellt */
+	bool mit_chat;     /* nur im Plugin eingestellt */
 	struct sb_video video;
 	obs_data_array_t *hotkey_start;
 	obs_data_array_t *hotkey_stop;
@@ -48,6 +49,8 @@ void aufnahme_vergessen(void);
 /* websocket.c – Vendor „streambot“ für den Server */
 void websocket_anmelden(void);
 void websocket_freigeben(void);
+/* Chat-Reiter ein-/ausgeschaltet: der Server soll von vorn schicken */
+void websocket_chat_neu(void);
 
 /* plugin-main.c – Start/Stopp im UI-Thread von OBS */
 bool im_ui(bool start, bool test, bool warten);
