@@ -1034,16 +1034,21 @@ impl Chat {
 
     async fn kick_laufen(self: Arc<Self>) {
         loop {
+            // Kick bestellt ab, wenn der Webhook einen Tag lang nicht erreichbar war
+            let mut warten = 3 * 3600;
             if self.einst().kick && self.info.kick_verbunden() {
                 let r = self.kick_abonnieren().await;
+                if r.is_err() {
+                    // Webhook in der Kick-App eingeschaltet: von selbst bemerken
+                    warten = 120;
+                }
                 if let Err(e) = &r {
                     tracing::warn!("Kick-Chat: {e:#}");
                 }
                 self.z.lock().kick_fehler = r.err().map(|e| format!("{e:#}")).unwrap_or_default();
             }
-            // Kick bestellt ab, wenn der Webhook einen Tag lang nicht erreichbar war
             tokio::select! {
-                _ = tokio::time::sleep(Duration::from_secs(3 * 3600)) => {}
+                _ = tokio::time::sleep(Duration::from_secs(warten)) => {}
                 _ = self.kick_wecken.notified() => {}
             }
         }
@@ -1057,7 +1062,7 @@ impl Chat {
             .info
             .json(
                 self.info.http.get(&url).bearer_auth(&token),
-                "Kick-Ereignisse",
+                "Kick-Abos lesen",
             )
             .await?;
         let da: HashSet<String> = v["data"]
@@ -1072,35 +1077,71 @@ impl Chat {
             .map(|e| json!({ "name": e, "version": 1 }))
             .collect();
         let mut abos = da;
+        let mut grund = String::new();
         if !fehlt.is_empty() {
-            let v = self
-                .info
-                .json(
-                    self.info
-                        .http
-                        .post(&url)
-                        .bearer_auth(&token)
-                        .json(&json!({ "events": fehlt, "method": "webhook" })),
-                    "Kick-Ereignisse",
-                )
-                .await?;
-            for x in v["data"].as_array().into_iter().flatten() {
-                let (name, fehler) = (s(&x["name"]), s(&x["error"]));
-                if fehler.is_empty() {
-                    abos.insert(name);
-                } else {
-                    tracing::warn!("Kick: „{name}“ nicht abonniert: {fehler}");
+            match self.kick_bestellen(&url, &token, &fehlt).await {
+                Ok(neu) => abos.extend(neu),
+                // Lehnt Kick die ganze Liste ab, soll nicht ein einzelnes Ereignis den Chat verhindern
+                Err(_) => {
+                    for x in &fehlt {
+                        match self
+                            .kick_bestellen(&url, &token, std::slice::from_ref(x))
+                            .await
+                        {
+                            Ok(neu) => abos.extend(neu),
+                            Err(e) => {
+                                tracing::warn!("Kick: {} nicht abonniert: {e:#}", x["name"]);
+                                if x["name"] == "chat.message.sent" {
+                                    grund = format!("{e:#}");
+                                    // ohne Chat scheitert auch der Rest
+                                    break;
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
         let chat = abos.contains("chat.message.sent");
         self.z.lock().kick_abos = abos;
-        if !chat {
+        if !chat && grund.is_empty() {
             bail!(
                 "Kick hat den Chat nicht freigegeben. Sind in der Kick-App die Webhooks eingeschaltet?"
             );
         }
+        if !chat {
+            bail!(
+                "Kick hat den Chat nicht freigegeben. Prüfe in der Kick-App, ob die Webhooks eingeschaltet sind und die hier angezeigte Webhook-Adresse eingetragen ist. Antwort von Kick: {grund}"
+            );
+        }
         Ok(())
+    }
+
+    /// Bestellt Ereignisse bei Kick und gibt die Namen zurück, die geklappt haben
+    async fn kick_bestellen(&self, url: &str, token: &str, was: &[Value]) -> Result<Vec<String>> {
+        let v = self
+            .info
+            .json(
+                self.info
+                    .http
+                    .post(url)
+                    .bearer_auth(token)
+                    .json(&json!({ "events": was, "method": "webhook" })),
+                "Kick-Ereignisse",
+            )
+            .await?;
+        let mut da = Vec::new();
+        for x in v["data"].as_array().into_iter().flatten() {
+            let (name, fehler) = (s(&x["name"]), s(&x["error"]));
+            if fehler.is_empty() {
+                da.push(name);
+            } else if name == "chat.message.sent" {
+                bail!("{fehler}");
+            } else {
+                tracing::warn!("Kick: „{name}“ nicht abonniert: {fehler}");
+            }
+        }
+        Ok(da)
     }
 
     async fn kick_pem(&self, neu: bool) -> Result<String> {
