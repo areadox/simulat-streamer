@@ -187,6 +187,8 @@ impl StreamInfo {
             let msg = v["error"]["message"]
                 .as_str()
                 .or_else(|| v["error_description"].as_str())
+                // Kick nennt den Grund in „data“, in „message“ steht nur „Bad request“
+                .or_else(|| v["data"].as_str().filter(|x| !x.trim().is_empty()))
                 .or_else(|| v["message"].as_str())
                 .or_else(|| v["error"].as_str())
                 .map(String::from)
