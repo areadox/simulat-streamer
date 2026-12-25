@@ -103,6 +103,15 @@ jobs:
         working-directory: streambot-server
         run: ./crates/programm/test/probe.ps1 -Alt alt/simulat-streamer-setup.exe -Neu fertig
 
+      - name: Text der Release-Seite
+        id: notizen
+        working-directory: streambot-server
+        run: |
+          $titel = ./crates/programm/release-notizen.ps1 -Stand fertig/stand.json -Ziel probe/release.md
+          "titel=$titel" >> $env:GITHUB_OUTPUT
+          $titel
+          Get-Content probe/release.md
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -116,10 +125,11 @@ jobs:
         working-directory: streambot-server/fertig
         env:
           GH_TOKEN: ${{ github.token }}
+          TITEL: ${{ steps.notizen.outputs.titel }}
         run: |
           gh release view windows-programm *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create windows-programm --target $env:GITHUB_SHA --title "Simulat-Streamer für Windows" --notes "Der Simulat-Streamer als Programm für Windows 10 und 11, ohne eigenen Server. Installation: simulat-streamer-setup.exe ausführen. Anleitung: streambot-server/crates/programm/README.md"
+            gh release create windows-programm --target $env:GITHUB_SHA --title $env:TITEL --notes-file ../probe/release.md
             if ($LASTEXITCODE) { throw 'Release nicht angelegt' }
           }
           # erst der Installer, dann stand.json: Programme prüfen damit die Prüfsumme
@@ -127,3 +137,5 @@ jobs:
           if ($LASTEXITCODE) { throw 'Installer nicht hochgeladen' }
           gh release upload windows-programm stand.json --clobber
           if ($LASTEXITCODE) { throw 'stand.json nicht hochgeladen' }
+          gh release edit windows-programm --title $env:TITEL --notes-file ../probe/release.md
+          if ($LASTEXITCODE) { throw 'Release-Seite nicht geändert' }
