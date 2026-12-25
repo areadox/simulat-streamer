@@ -689,3 +689,4 @@ Der Kanal hat zu viele Follower für den Vergleich => The channel has too many f
 Wer bei Twitch entfolgt hat, das Neueste zuerst. => Who unfollowed on Twitch, newest first.
 Followerliste von Twitch sofort mit der letzten vergleichen. => Compare the Twitch follower list with the previous one right away.
 Welche dieser Twitch-Konten gibt es noch? {ids: [höchstens 100]} => Which of these Twitch accounts still exist? {ids: [100 at most]}
+Kein Chat verbunden => No chat connected

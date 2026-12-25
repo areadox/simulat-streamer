@@ -418,7 +418,7 @@ const Wiki = (() => {
         <li>Oben im Tab <b>Multistream starten</b> (oder in OBS: <i>Werkzeuge → Simulat-Streamer Multistream starten/stoppen</i>, Hotkey, oder zusammen mit „Stream starten“, wenn angehakt). Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
         <li><b>Testen:</b> im Dock in OBS „Test: nur bis zum Server senden“ (oder im Tab „Test“). Der Server zeigt dann, welches Bild ankommt und wie laut jede Tonspur ist, und sendet nichts an die Plattformen.</li>
         <li><b>Titel, Spiel und Tags</b> unter <i>Titel und Spiel</i> eintragen und „Für alle übernehmen“. Twitch geht über die normale Twitch-Anmeldung, YouTube und Kick verbindest du einmalig unter „YouTube und Kick verbinden“ (mit Schritt-für-Schritt-Anleitung).</li>
-        <li><b>Dock in OBS:</b> unter <i>Docks → Simulat-Streamer Multistream</i> einschalten. Dort siehst du Live-Zeit, Bitrate, Tonspuren und die Ziele und hast einen Start/Stopp-Knopf.</li>
+        <li><b>Dock in OBS:</b> unter <i>Docks → Simulat-Streamer Multistream</i> einschalten. Dort siehst du Live-Zeit, Bitrate, Tonspuren und die Ziele und hast einen Start/Stopp-Knopf. Im Reiter <i>Chat</i> liest du Twitch, YouTube und Kick zusammen und schreibst zurück. Brauchst du ihn nicht, schalte ihn im Reiter <i>Einstellungen</i> aus.</li>
         <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> (bzw. <i>Multistream beenden</i>) anlegen.</li>
       </ol>
       ${tabelle(['Wichtig', ''], [

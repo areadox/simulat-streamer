@@ -10,6 +10,7 @@
 //!   Fällt ein Ziel aus, laufen die anderen weiter; es wird nach ein paar Sekunden neu verbunden.
 
 pub mod chat;
+mod dockchat;
 mod ende;
 mod ffmpeg;
 mod rtmp;
@@ -231,6 +232,7 @@ pub struct Multistream {
     /// Testmodus: Datei mit dem letzten Standbild vom Eingang
     vorschau: Mutex<Option<std::path::PathBuf>>,
     ende: ende::Ende,
+    dockchat: dockchat::DockChat,
     /// OBS läuft nicht auf Deutsch (meldet das Plugin): Meldungen für das Dock auf Englisch schicken
     dock_englisch: std::sync::atomic::AtomicBool,
 }
@@ -723,6 +725,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         neu: tx,
         vorschau: Mutex::new(None),
         ende: ende::Ende::neu(),
+        dockchat: Default::default(),
         dock_englisch: Default::default(),
     });
     if core.config.internet {
@@ -732,6 +735,8 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     core.spawn_task(m.clone().laufen());
     core.spawn_task(m.clone().melden());
     core.spawn_task(m.clone().ende_laufen());
+    core.spawn_task(m.clone().dockchat_sammeln());
+    core.spawn_task(m.clone().dockchat_melden());
     let me = m.clone();
     core.register_op(
         "streamende.abspannFertig",

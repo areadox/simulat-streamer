@@ -24,6 +24,9 @@ bool sb_ms_mit_stream(void);
 /* Beim Multistream-Start (nicht im Test) auch die OBS-Aufnahme starten/stoppen */
 bool sb_ms_mit_aufnahme(void);
 void sb_ms_mit_aufnahme_setzen(bool an);
+/* Chat-Reiter im Dock; ausgeschaltet schickt der Server keinen Chat */
+bool sb_ms_mit_chat(void);
+void sb_ms_mit_chat_setzen(bool an);
 uint64_t sb_ms_bytes(void);
 /* Zeitpunkt des Starts (os_gettime_ns), 0 = läuft nicht */
 uint64_t sb_ms_seit(void);
@@ -46,6 +49,11 @@ void sb_ms_stoppen(void);
 bool sb_ms_raid_senden(const char *art, const char *ziel);
 /* Raid-Fenster öffnen (UI-Thread), json = {vorschlaege:[{login,name,spiel,zuschauer,titel}], hinweis} */
 void sb_raid_fenster_zeigen(const char *json);
+
+/* Chat: ziel = "alle", "twitch", "youtube" oder "kick" */
+bool sb_ms_chat_senden(const char *ziel, const char *text);
+/* Neues für den Chat-Reiter (UI-Thread), json = {neu, ab, kanaele:[{id,liest,schreibt}], liste:[{n,art,…}]} */
+void sb_dock_chat(const char *json);
 
 void sb_dock_anlegen(void);
 
