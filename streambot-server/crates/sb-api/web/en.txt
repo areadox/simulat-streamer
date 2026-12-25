@@ -2612,3 +2612,5 @@ Selbst ins Panel schreiben kann der Server nicht, weil Twitch das Programmen nic
 Raid-Fenster jetzt in OBS testen => Test the raid window in OBS now
 öffnet das Fenster sofort, ohne zu raiden => opens the window right away without raiding
 Raid-Fenster ist in OBS offen ({} Vorschläge live) => Raid window is open in OBS ({} suggestions live)
+– keine Szene – => – no scene –
+OBS ist nicht verbunden, deshalb fehlen die Szenen. Mit „Andere Szene eingeben …“ trägst du den Namen selbst ein. => OBS is not connected, so the scenes are missing. Use “Enter another scene …” to type the name yourself.

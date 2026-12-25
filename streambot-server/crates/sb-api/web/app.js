@@ -1702,7 +1702,7 @@ async function abspannEinstellungen() {
         <option value="szene">Wenn die OBS-Szene aktiv wird</option>
         <option value="laden">Sofort beim Laden der Browserquelle</option>
         <option value="knopf">Nur per Test-Knopf oder Action</option></select></label>
-      <label>OBS-Szene<input name="szene" list="ab-szenen" autocomplete="off"><datalist id="ab-szenen"></datalist></label>
+      <label>OBS-Szene<select name="szene"></select><input name="szeneFrei" placeholder="Szenenname genau wie in OBS" autocomplete="off" hidden><span class="hinweis" id="ab-szenen-info"></span></label>
       <label>Tempo (Pixel pro Sekunde)<input name="tempo" type="number" min="10" max="400" step="5"></label>
       <label>Schriftgröße (px)<input name="groesse" type="number" min="14" max="80"></label>
       <label>Breite (px)<input name="breite" type="number" min="400" max="1900" step="10"></label>
@@ -1727,13 +1727,31 @@ async function abspannEinstellungen() {
   dlg.addEventListener('close', () => dlg.remove());
   const q = sel => dlg.querySelector(sel);
   const f = q('#ab-form');
-  for (const k of ['titel', 'untertitel', 'schluss', 'start', 'szene', 'tempo', 'groesse', 'breite', 'farbe', 'farbe2']) f.elements[k].value = einst[k] ?? '';
+  for (const k of ['titel', 'untertitel', 'schluss', 'start', 'tempo', 'groesse', 'breite', 'farbe', 'farbe2']) f.elements[k].value = einst[k] ?? '';
   f.elements.zahlen.checked = einst.zahlen !== false;
   f.elements.wiederholen.checked = !!einst.wiederholen;
   f.elements.raidFenster.checked = !!einst.raidFenster;
   f.elements.beenden.value = einst.beenden || 'nie';
   f.elements.nachlauf.value = einst.nachlauf ?? 10;
-  const szeneAn = () => { f.elements.szene.disabled = f.elements.start.value !== 'szene' && !f.elements.raidFenster.checked && f.elements.beenden.value === 'nie'; };
+  // Szene als Auswahlliste: Szenen aus OBS, die gespeicherte Szene und eigene Eingabe
+  const FREI = '\u0001frei';
+  const szenenListe = (szenen, gewaehlt) => {
+    const namen = [...szenen];
+    if (gewaehlt && !namen.includes(gewaehlt)) namen.unshift(gewaehlt);
+    f.elements.szene.innerHTML = (namen.length ? '' : '<option value="">– keine Szene –</option>')
+      + namen.map(n => `<option value="${esc(n)}">${esc(n)}${szenen.includes(n) || !szenen.length ? '' : ' (nicht in OBS gefunden)'}</option>`).join('')
+      + `<option value="${FREI}">Andere Szene eingeben …</option>`;
+    f.elements.szene.value = gewaehlt || (namen.length ? namen[0] : '');
+    f.elements.szeneFrei.hidden = true;
+  };
+  szenenListe([], einst.szene || 'Abspann');
+  f.elements.szene.addEventListener('change', () => {
+    const frei = f.elements.szene.value === FREI;
+    f.elements.szeneFrei.hidden = !frei;
+    if (frei) f.elements.szeneFrei.focus();
+  });
+  const gewaehlteSzene = () => (f.elements.szene.value === FREI ? f.elements.szeneFrei.value : f.elements.szene.value).trim();
+  const szeneAn = () => { f.elements.szene.disabled = f.elements.szeneFrei.disabled = f.elements.start.value !== 'szene' && !f.elements.raidFenster.checked && f.elements.beenden.value === 'nie'; };
   q('#ab-raidtest').onclick = versuch(async () => {
     const r = await op('streamende.raidFensterTest');
     toast(`Raid-Fenster ist in OBS offen (${r.vorschlaege} Vorschläge live)`);
@@ -1741,8 +1759,10 @@ async function abspannEinstellungen() {
   f.elements.start.onchange = szeneAn; f.elements.raidFenster.onchange = szeneAn; f.elements.beenden.onchange = szeneAn; szeneAn();
   op('obs.request', { requestType: 'GetSceneList' }).then(r => {
     const szenen = ((r && (r.scenes || (r.responseData || {}).scenes)) || []).map(x => x.sceneName).filter(Boolean);
-    q('#ab-szenen').innerHTML = szenen.map(n => `<option value="${esc(n)}">`).join('');
-  }).catch(() => {});
+    const jetzt = f.elements.szene.value === FREI ? '' : f.elements.szene.value;
+    szenenListe(szenen, jetzt || einst.szene || '');
+    q('#ab-szenen-info').textContent = szenen.length ? '' : 'OBS meldet keine Szenen.';
+  }).catch(() => { q('#ab-szenen-info').textContent = 'OBS ist nicht verbunden, deshalb fehlen die Szenen. Mit „Andere Szene eingeben …“ trägst du den Namen selbst ein.'; });
 
   const liste = () => {
     q('#ab-liste').innerHTML = abschnitte.map((a, i) => `<div class="ab-zeile">
@@ -1762,7 +1782,7 @@ async function abspannEinstellungen() {
   const speichern = async () => {
     await jsonSchreiben(EINST, {
       titel: f.elements.titel.value.trim(), untertitel: f.elements.untertitel.value.trim(), schluss: f.elements.schluss.value.trim(),
-      start: f.elements.start.value, szene: f.elements.szene.value.trim(),
+      start: f.elements.start.value, szene: gewaehlteSzene(),
       tempo: zahl('tempo', 10, 400, 70), groesse: zahl('groesse', 14, 80, 34), breite: zahl('breite', 400, 1900, 1200),
       farbe: f.elements.farbe.value, farbe2: f.elements.farbe2.value,
       zahlen: f.elements.zahlen.checked, wiederholen: f.elements.wiederholen.checked,
