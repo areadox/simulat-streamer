@@ -13,6 +13,7 @@ pub mod chat;
 mod ende;
 mod ffmpeg;
 mod rtmp;
+mod steamkategorie;
 mod streaminfo;
 mod vod;
 

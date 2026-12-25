@@ -366,6 +366,8 @@ const Wiki = (() => {
         <li>Unter <b>Einstellungen</b> legst du fest, wo und wie lange etwas zu sehen ist.</li>
       </ol>
       <p>Der Server fragt alle 20 Sekunden bei Steam nach, ein Erfolg erscheint also etwas später als im Spiel. Bei Spielen, die nicht von Steam kommen, gibt es nur den Namen.</p>
+      <h3>Kategorie automatisch setzen</h3>
+      <p>Im Tab <i>Multistream</i> unter „Kategorie automatisch setzen“ einschalten. Startest du ein Spiel, stellt der Server die Kategorie bei Twitch und Kick um. YouTube kennt über die Schnittstelle nur „Gaming“, nicht das einzelne Spiel. Heißt ein Spiel auf der Plattform anders als bei Steam, trägst du es dort unter „Ausnahmen“ ein. Eine von Hand gesetzte Kategorie bleibt, bis du ein anderes Spiel startest. Hakst du dort OBS-Szenen an, gilt in ihnen „Just Chatting“ (oder was du einträgst), und beim Verlassen kommt das Spiel zurück.</p>
       <h3>Eigene Actions</h3>
       <p>Als Trigger gibt es ${c('Steam.GameStarted')}, ${c('Steam.GameStopped')} und ${c('Steam.Achievement')}. Damit schreibst du z. B. neue Erfolge in den Chat: ${c('Neuer Erfolg: %achievement% (%achievementsUnlocked%/%achievementsTotal%)')}</p>
       ${tipp('Steam zeigt Erfolge und Spielzeit nur, wenn im Profil unter „Privatsphäre-Einstellungen“ die Spieldetails auf „Öffentlich“ stehen.')}` },

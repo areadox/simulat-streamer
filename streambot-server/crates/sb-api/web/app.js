@@ -1227,15 +1227,61 @@ async function siLaden() {
   await ladeNetz();
   [siDaten, siChat] = await Promise.all([op('streaminfo.get'), op('chat.status').catch(() => null)]);
   let { titel, spiel, tags } = siDaten;
-  if (!titel && !spiel) {
+  if (!titel) { // noch nie von hier gesetzt; das Spiel kann schon von Steam kommen
     const t = await op('twitch.getChannel').catch(() => null);
-    if (t) { titel = t.title || ''; spiel = t.game || ''; tags = t.tags || []; }
+    if (t) { titel = t.title || ''; spiel = spiel || t.game || ''; if (!(tags || []).length) tags = t.tags || []; }
   }
   $('#si-titel').value = titel || '';
   $('#si-spiel').value = spiel || '';
   $('#si-tags').value = (tags || []).join(', ');
   siZieleZeigen();
   siKontenZeigen();
+  siSteamZeigen();
+}
+const siErgebnis = r => {
+  const namen = { twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick' };
+  return '<div class="ms-ergebnis">' + Object.entries(r).map(([k, v]) => `<div>${msMarke(String(v).startsWith('ok') ? 'live' : /beim Start|when the stream starts/.test(v) ? 'wartet' : 'fehler', namen[k] || k)} ${esc(v === 'ok' ? 'übernommen' : String(v).replace(/^ok/, 'übernommen'))}</div>`).join('') + '</div>';
+};
+// Kategorie automatisch nach dem Steam-Spiel
+function siSteamZeigen() {
+  const s = siDaten.steam;
+  $('#si-steam-an').checked = s.an;
+  $('#si-steam-danach').value = s.danach;
+  $('#si-steam-zuordnung').value = s.zuordnung;
+  $('#si-steam-szkat').value = s.szenenKategorie;
+  siSzenen(null);
+  op('obs.request', { requestType: 'GetSceneList' }).then(r => siSzenen((r.scenes || []).map(x => x.sceneName).reverse())).catch(() => siSzenen([]));
+  siSteamStand();
+}
+// Häkchen je OBS-Szene; gespeicherte bleiben stehen, auch wenn OBS aus ist. null = Liste kommt noch
+function siSzenen(inObs) {
+  const an = siDaten.steam.szenen, alle = [...new Set([...(inObs || []), ...an])];
+  $('#si-steam-szenen').innerHTML = alle.map(n => `<label><input type="checkbox" value="${esc(n)}" ${an.includes(n) ? 'checked' : ''}> ${esc(n)}</label>`).join('')
+    + (inObs && !inObs.length ? '<span class="hinweis">OBS ist nicht verbunden, darum fehlen hier Szenen.</span>' : '');
+}
+function siSteamStand() {
+  const s = siDaten.steam, l = s.letzte;
+  $('#si-steam-marke').innerHTML = s.an ? msMarke('live', 'ist an') : msMarke('aus', 'ist aus');
+  $('#si-steam-fehlt').hidden = !!((status.modules || {}).steam || {}).verbunden;
+  $('#si-steam-letzte').innerHTML = l ? `<p class="hinweis">Zuletzt um ${esc(new Date(l.zeit * 1000).toLocaleTimeString('de-DE'))}: <b>${esc(l.spiel)}</b></p>${siErgebnis(l.ergebnis)}` : '';
+}
+$('#si-steam-speichern').onclick = versuch(async () => {
+  siDaten.steam = await op('streaminfo.steam', { an: $('#si-steam-an').checked, szenenKategorie: $('#si-steam-szkat').value.trim(), szenen: [...document.querySelectorAll('#si-steam-szenen :checked')].map(x => x.value), danach: $('#si-steam-danach').value.trim(), zuordnung: $('#si-steam-zuordnung').value });
+  siDaten.spiel = (await op('streaminfo.get')).spiel;
+  if (siDaten.spiel) $('#si-spiel').value = siDaten.spiel;
+  siSteamZeigen();
+  toast('Gespeichert');
+});
+// Nach einem Spielwechsel nachladen, solange der Tab offen ist. Was gerade eingetippt wird, bleibt.
+function siSteamWechsel() {
+  setTimeout(async () => {
+    if (!siDaten || !siDaten.steam.an || !$('#multistream').classList.contains('aktiv')) return;
+    const d = await op('streaminfo.get').catch(() => null);
+    if (!d) return;
+    if (d.spiel !== siDaten.spiel && document.activeElement !== $('#si-spiel')) $('#si-spiel').value = d.spiel;
+    siDaten.spiel = d.spiel; siDaten.steam = d.steam;
+    siSteamStand();
+  }, 3000);
 }
 function siZieleZeigen() {
   const yt = siDaten.youtube, k = siDaten.kick;
@@ -1357,8 +1403,7 @@ $('#si-setzen').onclick = versuch(async () => {
   if (!plattformen.length) return toast('Keine Plattform ausgewählt', true);
   $('#si-ergebnis').innerHTML = '<p class="hinweis">Wird übernommen …</p>';
   const r = await op('streaminfo.setzen', { titel: $('#si-titel').value.trim(), spiel: $('#si-spiel').value.trim(), tags: $('#si-tags').value, plattformen });
-  const namen = { twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick' };
-  $('#si-ergebnis').innerHTML = '<div class="ms-ergebnis">' + Object.entries(r).map(([k, v]) => `<div>${msMarke(String(v).startsWith('ok') ? 'live' : /beim Start|when the stream starts/.test(v) ? 'wartet' : 'fehler', namen[k] || k)} ${esc(v === 'ok' ? 'übernommen' : String(v).replace(/^ok/, 'übernommen'))}</div>`).join('') + '</div>';
+  $('#si-ergebnis').innerHTML = siErgebnis(r);
 });
 // Rückkehr von der Kick-Anmeldung (?code=…&state=…)
 (async () => {
@@ -1441,6 +1486,7 @@ function startLog() {
     list.prepend(li);
     while (list.children.length > 300) list.lastChild.remove();
     if (/^(Twitch|Obs)\.(Connected|Disconnected)/.test(e.event)) ladeStatus();
+    if (/^Steam\.Game(Started|Stopped)$/.test(e.event) || e.event === 'Obs.SceneChanged') siSteamWechsel();
   };
   es.onerror = () => setTimeout(() => { es.close(); startLog(); }, 5000);
 }
@@ -3810,8 +3856,10 @@ $('#gruppe-neu').onclick = versuch(async () => {
 
 const laden = { tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dienste: () => ladeDienste(), actions: ladeActions, befehle: ladeBefehle, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
 
-versuch(async () => { await ladeIch(); await ladeStatus(); })();
+// Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
+const start = location.hash.slice(1).split('/')[0];
+versuch(async () => { await ladeIch(); await ladeStatus(); })().then(() => {
+  if (start && laden[start]) document.querySelector(`#tabs button[data-tab="${start}"]`)?.click();
+});
 startLog();
 setInterval(() => { if ($('#uebersicht').classList.contains('aktiv')) ladeStatus().catch(() => {}); }, 15000);
-const start = location.hash.slice(1).split('/')[0];
-if (start && laden[start]) document.querySelector(`#tabs button[data-tab="${start}"]`)?.click();

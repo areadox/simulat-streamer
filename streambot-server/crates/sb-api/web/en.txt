@@ -2440,3 +2440,18 @@ Gespeichert und Adresse kopiert => Saved and address copied
 „{}“ löschen? Endgültig weg ist er erst mit „Speichern“. => Delete “{}”? It is only gone for good once you click “Save”.
 Mehrere Zähler: in den Einstellungen oben auf <b>+ Zähler</b>. Jeder hat eine eigene Auswahl, Position und ein eigenes Aussehen. In „Alle Overlays zusammen“ hat jeder seine eigene Ebene, die du in der Vorschau an die richtige Stelle ziehst. Mit <b>Adresse nur für diesen Zähler</b> bekommst du stattdessen eine eigene Browserquelle für OBS. => Several counters: click <b>+ Counter</b> at the top of the settings. Each has its own selection, position and appearance. In “All overlays together” each one has its own layer that you drag into place in the preview. <b>Address for this counter only</b> gives you a separate browser source for OBS instead.
 Zähler: {} => Counter: {}
+Startest du in Steam ein Spiel, setzt der Server die Kategorie auf allen verbundenen Plattformen. Titel und Tags bleiben. Findet er das Spiel nicht genau, ändert er nichts. => When you start a game in Steam, the server sets the category on all connected platforms. Title and tags stay as they are. If it finds no exact match for the game, it changes nothing.
+Steam ist noch nicht verbunden. Das machst du im Tab <a>Dienste</a>. => Steam is not connected yet. You do that in the <a>Services</a> tab.
+Automatik eingeschaltet => Automatic mode on
+Kategorie nach dem Spiel (leer = nichts ändern) => Category after the game (empty = change nothing)
+z. B. Just Chatting => e.g. Just Chatting
+Ausnahmen, eine Zeile je Spiel: Name bei Steam = Kategorie (rechts leer = bei diesem Spiel nichts ändern) => Exceptions, one line per game: name on Steam = category (empty on the right = change nothing for this game)
+Szenen mit fester Kategorie => Scenes with a fixed category
+In den angehakten OBS-Szenen gilt diese Kategorie, auch wenn nebenbei ein Spiel läuft. Verlässt du die Szene, kommt das Spiel zurück. => This category applies in the ticked OBS scenes, even if a game is running in the background. When you leave the scene, the game comes back.
+Kategorie in diesen Szenen => Category in these scenes
+OBS ist nicht verbunden, darum fehlen hier Szenen. => OBS is not connected, so scenes are missing here.
+Zuletzt um {}: => Last at {}:
+Kategorie automatisch setzen => Set the category automatically
+Im Tab <i>Multistream</i> unter „Kategorie automatisch setzen“ einschalten. Startest du ein Spiel, stellt der Server die Kategorie bei Twitch und Kick um. YouTube kennt über die Schnittstelle nur „Gaming“, nicht das einzelne Spiel. Heißt ein Spiel auf der Plattform anders als bei Steam, trägst du es dort unter „Ausnahmen“ ein. Eine von Hand gesetzte Kategorie bleibt, bis du ein anderes Spiel startest. Hakst du dort OBS-Szenen an, gilt in ihnen „Just Chatting“ (oder was du einträgst), und beim Verlassen kommt das Spiel zurück. => Switch it on in the <i>Multistream</i> tab under “Set the category automatically”. When you start a game, the server changes the category on Twitch and Kick. Through its interface YouTube only knows “Gaming”, not the individual game. If a game has a different name on the platform than on Steam, enter it there under “Exceptions”. A category you set by hand stays until you start a different game. If you tick OBS scenes there, “Just Chatting” (or whatever you enter) applies in them, and the game comes back when you leave the scene.
+ist an => is on
+ist aus => is off

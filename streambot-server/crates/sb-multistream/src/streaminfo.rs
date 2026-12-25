@@ -6,6 +6,7 @@
 //!   der laufende oder nächste geplante Livestream (Titel, Tags, Kategorie Gaming/People).
 //! - Kick über die Kick Public API (OAuth 2.1 mit PKCE, Scope `channel:write`).
 
+use crate::steamkategorie::gleich;
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine as _;
 use parking_lot::Mutex;
@@ -46,12 +47,14 @@ pub struct Daten {
     pub tags: Vec<String>,
     /// YouTube hatte beim letzten Setzen keinen Stream: beim nächsten Start nachholen
     pub youtube_offen: bool,
+    /// Dasselbe, aber nur die Kategorie (steamkategorie.rs)
+    pub youtube_offen_spiel: bool,
     pub youtube: Konto,
     pub kick: Konto,
 }
 
 pub struct StreamInfo {
-    core: CoreRef,
+    pub(crate) core: CoreRef,
     pub(crate) http: reqwest::Client,
     /// Adressen der Dienste (für Tests über Umgebungsvariablen änderbar)
     pub(crate) yt_api: String,
@@ -64,9 +67,13 @@ pub struct StreamInfo {
     yt_anmeldung: Mutex<Option<Value>>,
     /// Ergebnis des letzten Setzens aus dem OBS-Dock (geht mit „melden“ zurück)
     pub dock_ergebnis: Mutex<Option<Value>>,
+    /// Was zuletzt wegen eines Steam-Spiels gesetzt wurde (steamkategorie.rs)
+    pub(crate) steam_ergebnis: Mutex<Option<Value>>,
+    /// Gerade in einer OBS-Szene mit fester Kategorie (steamkategorie.rs)
+    pub(crate) szene: Mutex<Option<crate::steamkategorie::Szene>>,
 }
 
-fn jetzt() -> i64 {
+pub(crate) fn jetzt() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
@@ -75,7 +82,7 @@ fn zufall(n: usize) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
 }
 
-fn p(v: &Value, k: &str) -> String {
+pub(crate) fn p(v: &Value, k: &str) -> String {
     v.get(k)
         .and_then(|x| x.as_str())
         .unwrap_or("")
@@ -161,7 +168,7 @@ impl StreamInfo {
         self.core.store.set_setting(KEY, d)
     }
 
-    fn aendern<F: FnOnce(&mut Daten)>(&self, f: F) -> Result<Daten> {
+    pub(crate) fn aendern<F: FnOnce(&mut Daten)>(&self, f: F) -> Result<Daten> {
         let mut d = self.daten();
         f(&mut d);
         self.speichern(&d)?;
@@ -350,10 +357,29 @@ impl StreamInfo {
     }
 
     async fn yt_setzen(&self, d: &Daten) -> Result<String> {
+        self.yt_schreiben(d, false).await
+    }
+
+    /// Nur die Kategorie, Titel und Tags bleiben wie bei YouTube.
+    pub(crate) async fn yt_kategorie_setzen(&self, spiel: &str) -> Result<String> {
+        let d = Daten {
+            spiel: spiel.into(),
+            ..Default::default()
+        };
+        self.yt_schreiben(&d, true).await
+    }
+
+    async fn yt_schreiben(&self, d: &Daten, nur_spiel: bool) -> Result<String> {
         let token = self.yt_token().await?;
         let ids = self.yt_streams(&token).await?;
         if ids.is_empty() {
-            self.aendern(|x| x.youtube_offen = true)?;
+            self.aendern(|x| {
+                if nur_spiel {
+                    x.youtube_offen_spiel = true;
+                } else {
+                    x.youtube_offen = true;
+                }
+            })?;
             return Ok("noch kein YouTube-Stream da, wird beim Start übernommen".into());
         }
         for id in &ids {
@@ -371,7 +397,7 @@ impl StreamInfo {
                 "title": if d.titel.is_empty() { alt["title"].clone() } else { json!(d.titel.chars().take(100).collect::<String>()) },
                 "description": alt["description"],
                 "categoryId": if d.spiel.is_empty() { alt["categoryId"].clone() } else { json!(youtube_kategorie(&d.spiel)) },
-                "tags": d.tags,
+                "tags": if nur_spiel { alt.get("tags").cloned().unwrap_or(json!([])) } else { json!(d.tags) },
             });
             if let Some(l) = alt.get("defaultLanguage") {
                 snippet["defaultLanguage"] = l.clone();
@@ -386,7 +412,12 @@ impl StreamInfo {
             )
             .await?;
         }
-        self.aendern(|x| x.youtube_offen = false)?;
+        self.aendern(|x| {
+            x.youtube_offen_spiel = false;
+            if !nur_spiel {
+                x.youtube_offen = false;
+            }
+        })?;
         Ok("ok".into())
     }
 
@@ -598,6 +629,38 @@ impl StreamInfo {
         Ok(format!("ok{hinweis}"))
     }
 
+    /// Nur die Kategorie setzen, bei genauem Treffer. `None` = Kick kennt keinen der Namen.
+    pub(crate) async fn kick_kategorie_setzen(&self, namen: &[String]) -> Result<Option<String>> {
+        let token = self.kick_token().await?;
+        for name in namen {
+            let v = self
+                .json(
+                    self.http
+                        .get(format!("{}/v2/categories", self.kick_api))
+                        .query(&[("name", name.as_str())])
+                        .bearer_auth(&token),
+                    "Kick-Kategorie",
+                )
+                .await?;
+            let treffer = v["data"].as_array().into_iter().flatten().find_map(|c| {
+                let n = c["name"].as_str().filter(|n| gleich(n, name))?;
+                Some((c["id"].as_u64()?, n.to_string()))
+            });
+            if let Some((id, n)) = treffer {
+                self.json(
+                    self.http
+                        .patch(format!("{}/v1/channels", self.kick_api))
+                        .bearer_auth(&token)
+                        .json(&json!({ "category_id": id })),
+                    "Kick speichern",
+                )
+                .await?;
+                return Ok(Some(n));
+            }
+        }
+        Ok(None)
+    }
+
     // ---------- Zahlen fürs Zähler-Overlay ----------
 
     /// Zuschauer und Abonnenten bei YouTube: {live, zuschauer, abonnenten}
@@ -730,10 +793,15 @@ impl StreamInfo {
         for warten in [20u64, 60, 120] {
             tokio::time::sleep(Duration::from_secs(warten)).await;
             let d = self.daten();
-            if !d.youtube_offen || d.youtube.refresh_token.is_empty() {
+            if !(d.youtube_offen || d.youtube_offen_spiel) || d.youtube.refresh_token.is_empty() {
                 return;
             }
-            match self.yt_setzen(&d).await {
+            let r = if d.youtube_offen {
+                self.yt_setzen(&d).await
+            } else {
+                self.yt_kategorie_setzen(&d.spiel).await
+            };
+            match r {
                 Ok(t) if t == "ok" => {
                     tracing::info!("YouTube: Titel/Tags nach dem Start übernommen");
                     return;
@@ -763,6 +831,7 @@ impl StreamInfo {
             "tags": d.tags,
             "youtube": yt,
             "kick": konto(&d.kick),
+            "steam": self.steam_json(),
         })
     }
 }
@@ -782,6 +851,8 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
         kick_pkce: Mutex::new(None),
         yt_anmeldung: Mutex::new(None),
         dock_ergebnis: Mutex::new(None),
+        steam_ergebnis: Mutex::new(None),
+        szene: Mutex::new(None),
     });
 
     // Titel/Spiel/Tags aus dem OBS-Dock (Vendor-Event „streaminfo“ des Plugins)
@@ -963,6 +1034,7 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
             }
         },
     );
+    crate::steamkategorie::start(core, &s);
     s
 }
 
