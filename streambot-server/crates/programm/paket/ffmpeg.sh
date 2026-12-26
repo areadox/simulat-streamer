@@ -25,18 +25,19 @@ holen ffmpeg "${FFMPEG[@]}"
 holen srt "${SRT[@]}"
 holen openssl "${OPENSSL[@]}"
 
-# bauen <Prozessor> <OpenSSL-Name> <Schalter für den Compiler>
+# bauen <Prozessor> <OpenSSL-Name>
 bauen() {
-  local p=$bau/fertig-$1 flags=$3 mac=() ffmac=()
+  local p=$bau/fertig-$1 ossl=() mac=() ffmac=()
   if [ "$(uname)" = Darwin ]; then
     mac=(-DCMAKE_OSX_ARCHITECTURES="$1" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0)
-    ffmac=(--enable-cross-compile --target-os=darwin --arch="$1" --cc="clang $flags" --extra-ldflags="$flags")
+    # den Prozessor setzt OpenSSL schon über seinen Namen
+    ossl=(-mmacosx-version-min=12.0)
+    ffmac=(--enable-cross-compile --target-os=darwin --arch="$1" --cc="clang -arch $1 -mmacosx-version-min=12.0")
   fi
   mkdir -p "$bau/$1"/{openssl,srt,ffmpeg}
 
   cd "$bau/$1/openssl"
-  # shellcheck disable=SC2086
-  "$bau/openssl/Configure" "$2" --prefix="$p" --libdir=lib no-shared no-tests no-apps no-docs no-module $flags >/dev/null
+  "$bau/openssl/Configure" "$2" --prefix="$p" --libdir=lib no-shared no-tests no-apps no-docs no-module ${ossl[@]+"${ossl[@]}"} >/dev/null
   make -j"$kerne" >/dev/null
   make install_dev >/dev/null
 
@@ -55,12 +56,12 @@ bauen() {
 }
 
 if [ "$(uname)" = Darwin ]; then
-  bauen arm64 darwin64-arm64-cc '-arch arm64 -mmacosx-version-min=12.0'
-  bauen x86_64 darwin64-x86_64-cc '-arch x86_64 -mmacosx-version-min=12.0'
+  bauen arm64 darwin64-arm64-cc
+  bauen x86_64 darwin64-x86_64-cc
   lipo -create "$bau"/{arm64,x86_64}/ffmpeg/ffmpeg -output "$ziel/ffmpeg"
   strip "$ziel/ffmpeg"
 else
-  bauen x86_64 linux-x86_64 ''
+  bauen x86_64 linux-x86_64
   strip -o "$ziel/ffmpeg" "$bau/x86_64/ffmpeg/ffmpeg"
 fi
 
