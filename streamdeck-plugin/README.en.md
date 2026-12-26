@@ -2,13 +2,13 @@
 
 [🇩🇪 Deutsch](README.md) · 🇬🇧 English
 
-Plugin for the Elgato Stream Deck that controls Simulat-Streamer.
+Plugin for the Elgato Stream Deck that controls Simulat-Streamer. The same file is for Windows 10 and newer and for macOS 12 and newer. Elgato offers no Stream Deck app for Linux.
 
 ## Installing
 
 1. Download [de.areadox.streambot.streamDeckPlugin](https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) and double-click it. The Stream Deck app installs it.
 2. In the Stream Deck app, drag a Simulat-Streamer key onto the deck, click it and enter the following at the bottom under "Simulat-Streamer":
-   - Address: `http://<IP of the VM>:8091` (as for the web interface)
+   - Address: `http://<IP of the VM>:8091` (as for the web interface), for the program on the same PC `http://127.0.0.1:8091`
    - User and password: as in the web interface
    - "Save and check" shows "Connected as …". This then applies to all keys.
 

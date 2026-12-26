@@ -6,11 +6,15 @@ Dein eigener Streaming-Server von [Areadox Gaming](https://areadox.de): Er reagi
 
 Nicht verbunden mit dem offiziellen Streamer.bot-Projekt. Actions aus Streamer.bot lassen sich importieren.
 
-> Weboberfläche, Einstellseiten der Overlays, Windows-Programm und Plugins gibt es auf Deutsch und Englisch. Die Sprache wird automatisch gewählt und lässt sich im Menü unter *Sprache / Language* umstellen. Die Overlays im Stream bleiben deutsch, außer ihre Adresse enthält `sprache=en`; kopierst du die Adresse aus der englischen Weboberfläche, ist das schon drin.
+> Weboberfläche, Einstellseiten der Overlays, Programm und Plugins gibt es auf Deutsch und Englisch. Die Sprache wird automatisch gewählt und lässt sich im Menü unter *Sprache / Language* umstellen. Die Overlays im Stream bleiben deutsch, außer ihre Adresse enthält `sprache=en`; kopierst du die Adresse aus der englischen Weboberfläche, ist das schon drin.
 
 ## Installieren
 
-**Windows, ohne eigenen Server:** [simulat-streamer-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-setup.exe) herunterladen und ausführen ([Anleitung](streambot-server/crates/programm)).
+**Als Programm auf deinem PC, ohne eigenen Server** ([Anleitung](streambot-server/crates/programm)):
+
+- Windows 10 und 11: [simulat-streamer-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-setup.exe)
+- Mac ab macOS 12, Apple-Chip und Intel: [simulat-streamer-mac.dmg](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-mac.dmg)
+- Linux (x86_64): [simulat-streamer-linux.AppImage](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-linux.AppImage)
 
 **Als Server** auf einem Linux-System mit [Docker](https://docs.docker.com/engine/install/):
 
@@ -22,8 +26,8 @@ sudo ./install.sh
 
 Die ausführliche Anleitung steht bei [`streambot-server`](streambot-server). Für den Streaming-PC gibt es dazu:
 
-- [OBS-Plugin für den Multistream](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe) (Windows, [Anleitung](obs-plugin))
-- [Stream-Deck-Plugin](https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) ([Anleitung](streamdeck-plugin))
+- OBS-Plugin für den Multistream: [Windows](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe), [Mac](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-mac.pkg), [Linux](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-linux.tar.gz) ([Anleitung](obs-plugin))
+- [Stream-Deck-Plugin](https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) für Windows und Mac ([Anleitung](streamdeck-plugin))
 
 ## Was wo liegt
 

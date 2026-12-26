@@ -23,7 +23,35 @@ Uninstall it via Windows → Settings → Apps.
 It also works by hand: unpack the [ZIP](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-windows.zip)
 to `C:\ProgramData\obs-studio\plugins\`.
 
-Requirement: OBS 31 or newer, obs-websocket switched on and connected to the server
+## Installation (Mac)
+
+For macOS 12 or newer, Apple chip and Intel.
+
+1. Download [streambot-multistream-mac.pkg](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-mac.pkg) and quit OBS.
+2. Double-click the file. It is not registered with Apple, so macOS blocks it at first:
+   click "Done", then System Settings → Privacy & Security → "Open Anyway".
+3. Click through the installer and start OBS.
+
+To uninstall, delete the folder `streambot-multistream.plugin` in
+`~/Library/Application Support/obs-studio/plugins`.
+
+## Installation (Linux)
+
+For x86_64, OBS from the package sources or as a Flatpak.
+
+1. Download [streambot-multistream-linux.tar.gz](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-linux.tar.gz) and quit OBS.
+2. In the folder with the download:
+   ```bash
+   tar -xzf streambot-multistream-linux.tar.gz
+   ./streambot-multistream/installieren.sh
+   ```
+3. Start OBS.
+
+To uninstall: `./streambot-multistream/installieren.sh --entfernen`
+
+## Requirement
+
+OBS 31 or newer (Linux: 30 or newer), obs-websocket switched on and connected to the server
 (Simulat-Streamer → Overview → OBS).
 
 ## Usage
@@ -75,6 +103,8 @@ Built by GitHub Actions on every change in this folder
 cmake --preset windows-x64
 cmake --build --preset windows-x64 --config RelWithDebInfo
 ```
+
+On a Mac the preset is `macos` (Xcode 16), on Linux `ubuntu-x86_64` (see the workflow for the packages).
 
 Structure based on the official [obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate)
 (GPL-2.0). `src/obs-websocket-api.h` comes from [obs-websocket](https://github.com/obsproject/obs-websocket) (GPL-2.0).
