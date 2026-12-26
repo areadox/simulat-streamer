@@ -1,8 +1,8 @@
-//! Updates für das Windows-Programm.
+//! Updates für das Programm.
 //!
 //! Die Weboberfläche benutzt dafür dieselben Dateien in `data/update/` wie unter Linux: Sie legt
 //! `pruefen` oder `starten` ab und liest `stand.json` und `log.txt`. Statt des Systemdienstes mit
-//! `update.sh` achtet hier das Programm selbst darauf und holt den fertigen Installer von GitHub.
+//! `update.sh` achtet hier das Programm selbst darauf und holt die fertige Ausgabe für sein System von GitHub.
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 const REPO: &str = "areadox/simulat-streamer";
-const SETUP: &str = "simulat-streamer-setup.exe";
+/// Datei im Release und die Angaben dazu, für jedes System eigene.
+#[cfg(windows)]
+const DATEIEN: (&str, &str) = ("simulat-streamer-setup.exe", "stand.json");
+#[cfg(target_os = "macos")]
+const DATEIEN: (&str, &str) = ("simulat-streamer-mac.dmg", "stand-mac.json");
+#[cfg(target_os = "linux")]
+const DATEIEN: (&str, &str) = ("simulat-streamer-linux.AppImage", "stand-linux.json");
+const SETUP: &str = DATEIEN.0;
 /// So oft sieht das Programm von selbst nach. Installiert wird nur auf Knopfdruck.
 const TAKT: Duration = Duration::from_secs(12 * 3600);
 
@@ -27,7 +34,8 @@ pub struct Stand {
     pub zeit: String,
 }
 
-/// `stand.json` im Release, vom Workflow `windows-programm.yaml` geschrieben.
+/// `stand*.json` im Release, von den Workflows `windows-programm.yaml` und
+/// `mac-linux-programm.yaml` geschrieben.
 #[derive(Debug, Deserialize)]
 struct Angebot {
     #[serde(flatten)]
@@ -178,7 +186,7 @@ impl Updater {
 
     async fn angebot(&self) -> Result<Angebot> {
         self.http
-            .get(format!("{}/stand.json", self.quelle))
+            .get(format!("{}/{}", self.quelle, DATEIEN.1))
             .timeout(Duration::from_secs(30))
             .send()
             .await?
@@ -238,7 +246,7 @@ impl Updater {
         self.stand(Some(neu))
     }
 
-    /// Lädt den Installer und gibt seinen Pfad zurück; `None`, wenn es nichts Neues gibt.
+    /// Lädt die neue Ausgabe und gibt seinen Pfad zurück; `None`, wenn es nichts Neues gibt.
     async fn holen(&self) -> Result<Option<PathBuf>> {
         let start = Instant::now();
         self.log(true, "==> Neuen Stand holen …");
@@ -338,7 +346,7 @@ impl Updater {
                     Ok(None) => {}
                     Ok(Some(p)) => {
                         if let Err(e) = installieren(&p) {
-                            self.fehler(&e.context("Installer startet nicht"));
+                            self.fehler(&e.context("Update nicht installiert"));
                         }
                     }
                     Err(e) => self.fehler(&e),
@@ -363,11 +371,11 @@ mod tests {
     async fn updater(nummer: u64, sha: &str) -> Updater {
         let sha = sha.to_string();
         let app = Router::new()
-            .route("/dl/stand.json", get(move || {
+            .route(&format!("/dl/{}", DATEIEN.1), get(move || {
                 let v = json!({ "nummer": nummer, "commit": "bbbbbbb", "text": "Neu", "zeit": "2026-01-02T00:00:00Z", "sha256": sha });
                 async move { axum::Json(v) }
             }))
-            .route("/dl/simulat-streamer-setup.exe", get(|| async { "setup" }))
+            .route(&format!("/dl/{SETUP}"), get(|| async { "setup" }))
             .route("/repos/areadox/simulat-streamer/compare/{x}", get(|| async {
                 axum::Json(json!({ "commits": [
                     { "sha": "aaaaaaaaaaaa", "commit": { "message": "Erstes\n\nmehr" } },

@@ -1,0 +1,124 @@
+# Baut den Simulat-Streamer als Programm für Mac (DMG, Apple- und Intel-Prozessoren) und Linux
+# (AppImage), probiert beides vom ersten Start bis zum Update aus und legt es zum Windows-Programm in
+# das Release „windows-programm“. Installierte Programme lesen dort stand-mac.json und
+# stand-linux.json. Titel und Text der Release-Seite schreibt windows-programm.yaml.
+name: Mac- und Linux-Programm bauen
+
+on:
+  push:
+    paths:
+      - 'streambot-server/**'
+      - '*-overlay/**'
+      - '!**/*.md'
+      - '.github/workflows/mac-linux-programm.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-linux-programm-${{ github.ref }}
+
+env:
+  # wie in windows-programm.yaml
+  SIMULAT_TWITCH_CLIENT_ID: ${{ vars.TWITCH_CLIENT_ID || '14ziccgjjbgwakna1sn5e4nj7kx23g' }}
+
+jobs:
+  bauen:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Mac
+            runner: macos-15
+            datei: simulat-streamer-mac.dmg
+            stand: stand-mac.json
+          # die älteste Ausgabe, damit das Programm auch auf älteren Distributionen läuft
+          - name: Linux x64
+            runner: ubuntu-22.04
+            datei: simulat-streamer-linux.AppImage
+            stand: stand-linux.json
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: streambot-server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Werkzeuge
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            brew install --quiet nasm pkgconf
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          else
+            sudo apt-get update -q
+            sudo apt-get install -y -q nasm pkg-config jq squashfs-tools fuse3 desktop-file-utils dbus libglib2.0-bin
+          fi
+
+      - uses: actions/cache@v4
+        id: ffmpeg
+        with:
+          path: streambot-server/ffmpeg-fertig
+          key: ffmpeg-${{ matrix.runner }}-${{ hashFiles('streambot-server/crates/programm/paket/ffmpeg.sh') }}
+
+      - name: FFmpeg bauen
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        run: crates/programm/paket/ffmpeg.sh ffmpeg-fertig
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            streambot-server/target
+          key: ${{ matrix.runner }}-${{ hashFiles('streambot-server/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: ${{ matrix.runner }}-${{ hashFiles('streambot-server/Cargo.lock') }}-
+
+      - name: Tests
+        run: cargo test --workspace --locked
+
+      # „alt“ ist eine ältere Ausgabe, von der aus der Test unten das Update ausprobiert
+      - name: Bauen
+        run: |
+          crates/programm/paket/bauen.sh ffmpeg-fertig alt 1 0000001
+          crates/programm/paket/bauen.sh ffmpeg-fertig fertig
+          ls -l alt fertig
+
+      # vor dem Ausprobieren, damit auch ein Lauf mit Fehlern den nächsten beschleunigt
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            streambot-server/target
+          key: ${{ matrix.runner }}-${{ hashFiles('streambot-server/Cargo.lock') }}-${{ github.sha }}
+
+      - name: Ausprobieren
+        timeout-minutes: 15
+        run: |
+          bus=()
+          if [ "$RUNNER_OS" = Linux ]; then bus=(dbus-run-session --); fi
+          ${bus[@]+"${bus[@]}"} crates/programm/test/probe.sh "alt/${{ matrix.datei }}" fertig
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: programm-${{ matrix.runner }}
+          path: |
+            streambot-server/fertig
+            streambot-server/probe/*.png
+            streambot-server/probe/*.log
+            streambot-server/probe/*.txt
+
+      - name: Als Release bereitstellen
+        if: github.ref == 'refs/heads/main'
+        working-directory: streambot-server/fertig
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # erst das Programm, dann die Angaben: installierte Programme prüfen damit die Prüfsumme
+          gh release upload windows-programm "${{ matrix.datei }}" --clobber
+          gh release upload windows-programm "${{ matrix.stand }}" --clobber

@@ -23,6 +23,8 @@ mod vod;
 
 use anyhow::{Result, bail};
 use chrono::{DateTime, Utc};
+#[cfg(unix)]
+pub use ffmpeg::PROZESSGRUPPE;
 use ffmpeg::{Beendet, einspeisen, ffmpeg, starten};
 use parking_lot::Mutex;
 use sb_core::CoreRef;

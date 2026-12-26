@@ -57,8 +57,10 @@ pub fn oeffnen(config: &Config, users: &mut Connection) -> Result<Tresor> {
             } else {
                 "passt nicht zu den gespeicherten Zugängen"
             },
-            if config.programm {
+            if config.programm && cfg!(windows) {
                 "(streambot-schluessel.txt dorthin legen, dann im Startmenü „Schlüssel wiederherstellen“)"
+            } else if config.programm {
+                "(streambot-schluessel.txt dorthin legen, dann das Programm im Terminal mit --schluessel-wiederherstellen starten)"
             } else {
                 "mit „streambot schluessel-wiederherstellen“"
             }

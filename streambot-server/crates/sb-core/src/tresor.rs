@@ -104,7 +104,7 @@ impl Tresor {
             "Schlüssel deines Simulat-Streamer-Servers, mit deinem Passwort geschützt.\n\
              Getrennt von den Sicherungen aufbewahren. Zurückspielen: Datei in den Ordner schluessel/ legen, dann im\n\
              Ordner streambot-server: docker compose run --rm streambot streambot schluessel-wiederherstellen\n\
-             (beim Windows-Programm: im Startmenü „Schlüssel wiederherstellen“)\n\n\
+             (beim Programm unter Windows: im Startmenü „Schlüssel wiederherstellen“; Mac und Linux: siehe Hilfe)\n\n\
              {KOPIE}{}:{geheim}\n",
             B64.encode(salz)
         ))

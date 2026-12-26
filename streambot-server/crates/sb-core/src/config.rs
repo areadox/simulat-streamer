@@ -36,7 +36,7 @@ pub struct Config {
     pub domain: String,
     /// SOCKS5-Proxy des Tailscale-Containers (`tailscale:1055`), damit der Server ein OBS zu Hause erreicht.
     pub tailscale_proxy: String,
-    /// Läuft als Windows-Programm (`crates/programm`) statt als Dienst: Weboberfläche und Texte
+    /// Läuft als Programm auf dem PC (`crates/programm`) statt als Dienst: Weboberfläche und Texte
     /// richten sich danach, Update und Tailscale übernimmt das Programm.
     pub programm: bool,
     /// Nur auf diesem Rechner erreichbar (127.0.0.1), nicht im Heimnetz.
@@ -59,7 +59,7 @@ impl Config {
             .unwrap_or_else(|| self.data_dir.join("schluessel"))
     }
 
-    /// Einstellungsdatei des Windows-Programms, liegt neben dem Datenordner.
+    /// Einstellungsdatei des Programms, liegt neben dem Datenordner.
     pub fn einstellungen_datei(&self) -> PathBuf {
         self.data_dir.with_file_name("einstellungen.env")
     }

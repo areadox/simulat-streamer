@@ -167,7 +167,7 @@ pub fn uebersetzen(s: &str) -> String {
 }
 
 /// Texte des Programms selbst (Menü, Fenster, Konsole): englisch bei `STREAMBOT_SPRACHE=en`. Das
-/// Windows-Programm setzt die Variable nach der Sprache von Windows, wenn sie fehlt.
+/// Programm setzt die Variable nach der Sprache des Systems, wenn sie fehlt.
 pub fn lokal(s: &str) -> String {
     if lokal_englisch() {
         uebersetzen(s)
