@@ -1562,7 +1562,7 @@ function startLog() {
 }
 $('#log-leeren').onclick = () => $('#log-liste').innerHTML = '';
 
-const ladeLog = () => ({ verlauf: ladeVerlauf, queues: ladeQueues })[teilVon('log')]?.();
+const ladeLog = () => ({ verlauf: ladeVerlauf, queues: ladeQueues, doppelt: ladeDoppelt })[teilVon('log')]?.();
 
 // ---------- Action-Verlauf ----------
 const laufDauer = ms => ms < 1000 ? ms + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1).replace('.', ',') + ' s' : Math.floor(ms / 60000) + ' min ' + Math.round(ms % 60000 / 1000) + ' s';
@@ -1616,6 +1616,45 @@ setInterval(() => {
   if ($('#log-queues').classList.contains('aktiv')) ladeQueues().catch(() => {});
   if ($('#log-verlauf').classList.contains('aktiv')) ladeVerlauf().catch(() => {});
 }, 3000);
+
+// ---------- Doppelte Meldungen ----------
+async function ladeDoppelt() {
+  const r = await op('chat.doppelt', {});
+  const ereignis = e => esc(/^[A-Za-z]+\.[A-Za-z]+$/.test(e) ? ActionEditor.triggerName(e) : e);
+  const knopf = a => `<button class="klein" data-daction="${esc(a.id)}">${esc(a.name)}</button>`;
+  const zeit = t => new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+  const kasten = (titel, inhalt) => `<div class="karte doppelt"><b>${titel}</b>${inhalt}</div>`;
+  const leer = text => `<p class="hinweis">${text}</p>`;
+  const wer = m => m.fremd ? `<b>${esc(m.fremd)}</b> <span class="fehler">nicht von diesem Server</span>`
+    : m.actionId ? knopf({ id: m.actionId, name: m.action }) : esc(m.action || 'Von Hand oder aus dem Dock');
+
+  const rat = v => v.meldungen.some(m => m.fremd)
+    ? 'Ein anderes Programm schreibt mit, zum Beispiel ein noch laufendes Streamer.bot, ein zweiter Server oder ein Bot wie Nightbot oder StreamElements. Schalte die Meldung dort aus.'
+    : new Set(v.meldungen.map(m => m.actionId)).size > 1 ? 'Mehrere Actions antworten auf dasselbe Ereignis. Lass die Meldung nur in einer davon.'
+    : 'Dieselbe Action hat mehrmals geschrieben. Schau nach, ob der Schritt doppelt vorkommt oder die Action mehrfach gestartet wird.';
+  $('#doppelt-vorfaelle').innerHTML = r.vorfaelle.map(v => kasten(
+    `${v.ereignis ? ereignis(v.ereignis) : 'Gleiche Nachricht'}${v.user ? ': ' + esc(v.user) : ''} <span class="hinweis">${zeit(v.zeit)}${v.anzahl > 1 ? ` · ${v.anzahl}-mal passiert` : ''}</span>`,
+    `<ul>${v.meldungen.map(m => `<li>${wer(m)} ${esc(m.text)}</li>`).join('')}</ul><p class="hinweis">${rat(v)}</p>`)).join('')
+    + (r.vorfaelle.length ? '' : leer('Seit dem Start des Servers kam nichts doppelt. Am besten nach dem nächsten Stream noch einmal nachsehen.'))
+    + r.verhindert.map(x => leer(`${x.art === 'werbung' ? 'Werbung' : 'Shoutout'}: ${x.anzahl} doppelte Meldungen verhindert, zuletzt ${zeit(x.zeit)}. Das Overlay ist mehrfach offen, zum Beispiel in mehreren OBS-Quellen oder als Vorschau im Browser.`)).join('');
+
+  $('#doppelt-actions').innerHTML = r.actions.map(f => kasten(f.ereignisse.map(ereignis).join(', '),
+    `<div class="knoepfe">${f.actions.map(knopf).join('')}</div>${f.sicher ? '' : leer('Nur vielleicht doppelt: Mindestens eine dieser Actions schreibt nur unter einer Bedingung.')}`)).join('')
+    || leer('Keine Überschneidungen gefunden.');
+
+  $('#doppelt-befehle').innerHTML = r.befehle.map(f => kasten(esc(f.wort),
+    `<div>Befehle: ${f.befehle.map(esc).join(', ')}${f.eingebaut ? ` und der eingebaute Befehl unter Community → ${f.eingebaut === 'Zitate' ? 'Zitate' : 'Punkte'}` : ''}</div><div class="knoepfe">${f.actions.map(knopf).join('')}</div>`)).join('')
+    || leer('Keine Überschneidungen gefunden.');
+
+  $('#log-doppelt').querySelectorAll('[data-daction]').forEach(b => b.onclick = versuch(async () => {
+    zumTab('actions');
+    await ladeActions();
+    const a = actions.find(x => x.id === b.dataset.daction);
+    if (!a) throw new Error('Diese Action gibt es nicht mehr');
+    zeigeAction(a);
+  }));
+}
+$('#doppelt-neu').onclick = versuch(async () => { await ladeDoppelt(); toast('Geprüft'); });
 
 // ---------- Schlüssel für die gespeicherten Zugänge ----------
 async function schluesselLaden() {

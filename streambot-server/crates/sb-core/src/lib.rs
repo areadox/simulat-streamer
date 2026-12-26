@@ -4,6 +4,7 @@
 pub mod commands;
 pub mod community;
 pub mod config;
+pub mod doppelt;
 pub mod einstellungen;
 pub mod engine;
 pub mod event;
@@ -83,6 +84,8 @@ pub struct Core {
     queues: Mutex<HashMap<String, engine::QueueHandle>>,
     /// letzte Action-Läufe (für den Verlauf in der Oberfläche)
     history: Mutex<std::collections::VecDeque<engine::RunRecord>>,
+    /// gesendete Chatnachrichten und Schutz vor doppelten Meldungen
+    pub doppelt: doppelt::Doppelt,
     cooldowns: Mutex<HashMap<(uuid::Uuid, Option<String>), std::time::Instant>>,
     status: RwLock<BTreeMap<String, Value>>,
     stop: tokio::sync::watch::Sender<bool>,
@@ -107,6 +110,7 @@ impl Core {
             script: OnceLock::new(),
             queues: Mutex::new(HashMap::new()),
             history: Mutex::new(std::collections::VecDeque::new()),
+            doppelt: Default::default(),
             cooldowns: Mutex::new(HashMap::new()),
             status: RwLock::new(BTreeMap::new()),
             stop: tokio::sync::watch::channel(false).0,
@@ -150,14 +154,30 @@ impl Core {
             .insert(name.to_string(), (f, description.to_string()));
     }
 
-    pub async fn call_op(self: &Arc<Self>, name: &str, params: Value) -> Result<Value> {
+    pub async fn call_op(self: &Arc<Self>, name: &str, mut params: Value) -> Result<Value> {
         let f = self
             .ops
             .read()
             .get(name)
             .map(|(f, _)| f.clone())
             .ok_or_else(|| anyhow!("Unbekannte Funktion: {name}"))?;
-        f(self.clone(), params).await
+        // Chatnachrichten mitschreiben, um doppelte zu finden (`__von` = welche Action schreibt)
+        let von = params
+            .as_object_mut()
+            .filter(|_| name != "chat.sendMessage")
+            .and_then(|m| m.remove("__von"))
+            .unwrap_or(Value::Null);
+        let gesendet = match name {
+            "twitch.sendMessage" | "twitch.announce" => "twitch",
+            "youtube.sendMessage" => "youtube",
+            "kick.sendMessage" => "kick",
+            _ => return f(self.clone(), params).await,
+        };
+        let text = params["message"].clone();
+        let r = f(self.clone(), params).await?;
+        self.doppelt
+            .gesendet(gesendet, &util::value_to_text(&text), &von);
+        Ok(r)
     }
 
     pub fn list_ops(&self) -> Vec<OpInfo> {

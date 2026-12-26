@@ -94,7 +94,7 @@ impl Community {
             .core
             .call_op(
                 &format!("{plattform}.sendMessage"),
-                json!({ "message": msg }),
+                json!({ "message": msg, "__von": { "action": "Community-Befehle" } }),
             )
             .await
         {

@@ -550,7 +550,7 @@
       if (!w) { busy = false; if (DEBUG) console.log('[Werbung] keine passende Werbung', id); return; }
       letzteId = w.id;
       if (quelle === 'Chat') letzteChat[w.id] = Date.now();
-      if (w.chat && !VORSCHAU && quelle !== 'Test' && (CFG.chatbei !== 'befehl' || quelle === 'Chat')) sendeChat(w.chat);
+      if (w.chat && !VORSCHAU && quelle !== 'Test' && (CFG.chatbei !== 'befehl' || quelle === 'Chat')) sendeChat(w.chat, quelle);
       autoZaehler = 0;
       if (DEBUG) console.log('[Werbung]', w.id, 'durch', quelle);
 
@@ -752,12 +752,14 @@
   }
   // Chatnachricht über die Action „Werbung speichern“ in den Chat schreiben lassen
   let sbWs = null;
-  function sendeChat(text) {
+  function sendeChat(text, quelle) {
     if (!sbWs || sbWs.readyState !== 1) { if (DEBUG) console.log('[Werbung] Chat nicht gesendet – keine Verbindung'); return; }
     sbWs.send(JSON.stringify({
       request: 'DoAction', id: 'areadox-werbung-chat-' + Date.now(),
       action: { name: AKTION },
-      args: { werbungModus: 'chat', werbungAnfrage: 'chat-' + Date.now(), werbungText: String(text) }
+      args: { werbungModus: 'chat', werbungAnfrage: 'chat-' + Date.now(), werbungText: String(text),
+        // Ist das Overlay mehrfach offen, nimmt der Server je Intervall nur eine Nachricht an
+        werbungQuelle: quelle, werbungIntervall: CFG.intervall || 0 }
     }));
   }
 

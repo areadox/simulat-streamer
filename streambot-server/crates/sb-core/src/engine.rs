@@ -91,6 +91,7 @@ pub fn spawn(core: CoreRef) {
                 Ok(ev) => {
                     if ev.is_chat() {
                         core.check_commands(&ev);
+                        core.chat_vergleichen(&ev);
                     }
                     core.handle_event(&ev);
                 }
@@ -103,7 +104,7 @@ pub fn spawn(core: CoreRef) {
     });
 }
 
-fn trigger_matches(t: &Trigger, ev: &Event) -> bool {
+pub(crate) fn trigger_matches(t: &Trigger, ev: &Event) -> bool {
     if !t.enabled {
         return false;
     }
@@ -115,26 +116,30 @@ fn trigger_matches(t: &Trigger, ev: &Event) -> bool {
     }
     t.filter.iter().all(|(k, want)| {
         let have = ev.args.get(k).map(value_to_text).unwrap_or_default();
-        let want = value_to_text(want);
-        // „re:…“ = regulärer Ausdruck (ohne Groß-/Kleinschreibung), z. B. „re:^!“ für Befehle
-        if let Some(muster) = want.strip_prefix("re:") {
-            return regex::RegexBuilder::new(muster)
-                .case_insensitive(true)
-                .build()
-                .is_ok_and(|r| r.is_match(&have));
-        }
-        // „zahl:5-100“, „zahl:5-“ oder „zahl:-100“ = Zahlenbereich (Grenzen eingeschlossen)
-        if let Some(bereich) = want.strip_prefix("zahl:") {
-            let (von, bis) = bereich.split_once('-').unwrap_or((bereich, bereich));
-            let Ok(x) = have.trim().parse::<f64>() else {
-                return false;
-            };
-            let ok_von = von.trim().parse::<f64>().map_or(true, |v| x >= v);
-            let ok_bis = bis.trim().parse::<f64>().map_or(true, |b| x <= b);
-            return ok_von && ok_bis;
-        }
-        want.eq_ignore_ascii_case(&have)
+        filter_passt(&value_to_text(want), &have)
     })
+}
+
+/// Passt ein Wert zur Bedingung eines Triggers?
+pub(crate) fn filter_passt(want: &str, have: &str) -> bool {
+    // „re:…“ = regulärer Ausdruck (ohne Groß-/Kleinschreibung), z. B. „re:^!“ für Befehle
+    if let Some(muster) = want.strip_prefix("re:") {
+        return regex::RegexBuilder::new(muster)
+            .case_insensitive(true)
+            .build()
+            .is_ok_and(|r| r.is_match(have));
+    }
+    // „zahl:5-100“, „zahl:5-“ oder „zahl:-100“ = Zahlenbereich (Grenzen eingeschlossen)
+    if let Some(bereich) = want.strip_prefix("zahl:") {
+        let (von, bis) = bereich.split_once('-').unwrap_or((bereich, bereich));
+        let Ok(x) = have.trim().parse::<f64>() else {
+            return false;
+        };
+        let ok_von = von.trim().parse::<f64>().map_or(true, |v| x >= v);
+        let ok_bis = bis.trim().parse::<f64>().map_or(true, |b| x <= b);
+        return ok_von && ok_bis;
+    }
+    want.eq_ignore_ascii_case(have)
 }
 
 impl crate::Core {
@@ -145,10 +150,12 @@ impl crate::Core {
             return;
         }
         let actions = self.store.actions();
+        let ereignis = self.doppelt.ereignis(ev);
         for action in actions.iter().filter(|a| a.enabled) {
             if let Some(t) = action.triggers.iter().find(|t| trigger_matches(t, ev)) {
                 let mut args = ev.args.clone();
                 args.insert("__source".into(), json!(ev.name()));
+                args.insert("__ereignis".into(), json!(ereignis));
                 args.insert("triggerType".into(), json!(t.kind));
                 args.insert("eventSource".into(), json!(ev.source));
                 self.enqueue(action.clone(), args, 0, None);
@@ -640,8 +647,11 @@ impl crate::Core {
                 }
             }
             SubAction::Call { op, params, into } => {
-                let p = substitute_value(params, &ctx.args, &self.store);
+                let mut p = substitute_value(params, &ctx.args, &self.store);
                 let op = antwort_op(op, &ctx.args);
+                if op.ends_with(".sendMessage") || op == "twitch.announce" {
+                    p["__von"] = crate::doppelt::von(&ctx.args);
+                }
                 let res = self.call_op(op, p).await?;
                 if let Some(into) = into {
                     ctx.args.insert(into.clone(), res);
@@ -751,6 +761,7 @@ pub(crate) fn register_core_ops(core: &CoreRef) {
     crate::sound::register_sound_ops(core);
     crate::overlay_ops::register(core);
     crate::module_ops::register(core);
+    crate::doppelt::register(core);
     core.register_op(
         "core.setActionEnabled",
         "Action ein- oder ausschalten. {action, enabled}",

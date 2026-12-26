@@ -64,6 +64,9 @@ function execute() {
     avatar: info.ProfileImageUrl,
     spiel: info.Game || '',
     notiz: key ? BEKANNTE[key] : '',
+    // Das Overlay schickt beides zurück: So zählt eine Karte nur einmal, auch wenn es mehrfach offen ist
+    nr: Date.now() + '-' + Math.random().toString(36).slice(2),
+    ereignis: arg('__ereignis'),
   }));
   return true;
 }

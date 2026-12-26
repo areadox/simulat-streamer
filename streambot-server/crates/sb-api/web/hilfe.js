@@ -581,6 +581,16 @@ const Wiki = (() => {
       <h3>Actions, Befehle und Timer schalten</h3>
       <p>Mit den Funktionen ${c('core.setActionEnabled')}, ${c('core.setCommandEnabled')} und ${c('core.setTimerEnabled')} (oder ${c('CPH.DisableCommand("!so")')} usw.) schaltest du Dinge per Action an und aus, z. B. Befehle nur während einer Spielrunde.</p>` },
 
+    { id: 'doppelt', gruppe: 'Server', titel: 'Doppelte Meldungen im Chat', text: `
+      <p>Unter <i>Live-Log → Doppelte Meldungen</i> prüft der Server, warum etwas mehrmals im Chat steht.</p>
+      <ul>
+        <li><b>Im Chat doppelt gesehen:</b> Meldungen zum selben Ereignis, z. B. zu einem Raid, und welche Action sie geschrieben hat. Steht dort <i>nicht von diesem Server</i>, schreibt ein anderes Programm mit. Die Liste beginnt nach einem Neustart leer.</li>
+        <li><b>Actions, die auf dasselbe Ereignis schreiben:</b> kommt aus deinen Einstellungen, auch wenn noch nichts passiert ist.</li>
+        <li><b>Befehle mit demselben Wort:</b> Ein Chatbefehl startet dann mehrere Antworten.</li>
+      </ul>
+      <p>Der Server schaltet nichts von selbst aus. Beim Raid schreiben oft zwei mitgelieferte Actions: <i>Alerts Chat</i> bedankt sich und <i>Shoutout</i> schickt den Link zum Kanal. Willst du nur eine davon, leere den Raid-Text in den Einstellungen des Alert-Overlays oder schalte bei <i>Shoutout</i> den Raid-Trigger aus.</p>
+      ${tipp('Mit <i>Übersicht → Test-Ereignis → Raid</i> siehst du sofort, wer alles antwortet. Achtung: Die Meldungen erscheinen dabei wirklich im Chat.')}` },
+
     { id: 'benutzer', gruppe: 'Server', titel: 'Mehrere Benutzer', text: `
       <p>Ein Server kann mehrere Streamer bedienen. Jeder hat eigene Actions, Befehle, Timer, Variablen, Punkte, Overlays und eigene Verbindungen zu Twitch und OBS.</p>
       <ol class="wiki-schritte">

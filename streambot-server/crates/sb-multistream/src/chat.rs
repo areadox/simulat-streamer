@@ -1393,22 +1393,20 @@ pub fn start(core: &CoreRef, info: Arc<StreamInfo>) -> Arc<Chat> {
             let me = me.clone();
             async move {
                 let text = s(&v["message"]);
+                let nachricht = json!({ "message": text, "__von": v["__von"] });
                 let mut fehler = Vec::new();
-                if let Err(e) = core
-                    .call_op("twitch.sendMessage", json!({ "message": text }))
-                    .await
-                {
+                if let Err(e) = core.call_op("twitch.sendMessage", nachricht.clone()).await {
                     fehler.push(format!("Twitch: {e:#}"));
                 }
                 // YouTube nur, wenn dort gerade ein Chat offen ist
                 if me.z.lock().yt_chat.is_some()
-                    && let Err(e) = me.senden("youtube", &text).await
+                    && let Err(e) = core.call_op("youtube.sendMessage", nachricht.clone()).await
                 {
                     fehler.push(format!("{e:#}"));
                 }
                 if me.info.kick_verbunden()
                     && me.info.kick_hat_recht("chat:write")
-                    && let Err(e) = me.senden("kick", &text).await
+                    && let Err(e) = core.call_op("kick.sendMessage", nachricht).await
                 {
                     fehler.push(format!("{e:#}"));
                 }
