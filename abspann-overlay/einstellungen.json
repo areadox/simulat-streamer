@@ -14,6 +14,8 @@
   "raidFenster": false,
   "beenden": "nie",
   "nachlauf": 10,
+  "mikroStumm": false,
+  "mikro": "",
   "abschnitte": [
     { "id": "raided", "titel": "Raids", "an": true },
     { "id": "giftbomb", "titel": "Sub-Bomben", "an": true },

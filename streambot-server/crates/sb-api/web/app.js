@@ -1718,7 +1718,9 @@ async function abspannEinstellungen() {
         <option value="raid">nach dem Raid (ohne Raid: nach dem Abspann)</option>
         <option value="abspann">nach dem Abspann</option></select></label>
       <label>Nachlauf vor dem Beenden (Sekunden)<input name="nachlauf" type="number" min="0" max="600" step="5"></label>
-      <p class="hinweis vip-voll">Beendet werden der Multistream und, falls er läuft, auch „Stream starten“ in OBS. Wechselst du vorher aus der Szene raus, wird nichts beendet. Der Raid läuft bei Twitch bis zu 90 Sekunden Countdown, mit „Jetzt raiden“ auf Twitch geht es sofort.</p>
+      <p class="hinweis vip-voll">Beendet werden der Multistream und, falls er läuft, auch „Stream starten“ in OBS. Wechselst du vorher aus der Szene raus, wird nichts beendet. Der Raid läuft bei Twitch bis zu 90 Sekunden Countdown. Mit „Sofort raiden“ im Raid-Fenster öffnet sich dazu dein Twitch-Chat im Browser, dort startet „Jetzt raiden“ ihn ohne Warten.</p>
+      <label class="check vip-voll"><input name="mikroStumm" type="checkbox"> Mikrofon stummschalten, solange die Abspann-Szene läuft <span class="hinweis">(beim Verlassen der Szene geht es wieder an)</span></label>
+      <label>Mikrofon<select name="mikro"></select></label>
       <div class="vip-voll"><b>Abschnitte</b> <span class="hinweis">Haken = anzeigen, Reihenfolge mit ▲▼</span><div id="ab-liste" class="ab-liste"></div></div>
       <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button> <button type="button" id="ab-test">Speichern und in OBS testen</button> <button type="button" id="ab-leeren" class="gefahr">Gesammelte Liste leeren</button></div>
     </form>
@@ -1732,6 +1734,19 @@ async function abspannEinstellungen() {
   f.elements.wiederholen.checked = !!einst.wiederholen;
   f.elements.raidFenster.checked = !!einst.raidFenster;
   f.elements.beenden.value = einst.beenden || 'nie';
+  f.elements.mikroStumm.checked = !!einst.mikroStumm;
+  // Mikrofon: alle oder eine bestimmte Audioquelle aus OBS
+  const mikroListe = namen => {
+    const jetzt = f.elements.mikro.options.length ? f.elements.mikro.value : (einst.mikro || '');
+    if (jetzt && !namen.includes(jetzt)) namen = [jetzt, ...namen];
+    f.elements.mikro.innerHTML = '<option value="">alle Mikrofone</option>' + namen.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    f.elements.mikro.value = jetzt;
+  };
+  mikroListe([]);
+  op('obs.request', { requestType: 'GetInputList' }).then(r => {
+    const quellen = (r && (r.inputs || (r.responseData || {}).inputs)) || [];
+    mikroListe(quellen.filter(x => /input_capture$/.test(x.unversionedInputKind || '')).map(x => x.inputName));
+  }).catch(() => {});
   f.elements.nachlauf.value = einst.nachlauf ?? 10;
   // Szene als Auswahlliste: Szenen aus OBS, die gespeicherte Szene und eigene Eingabe
   const FREI = '\u0001frei';
@@ -1751,12 +1766,12 @@ async function abspannEinstellungen() {
     if (frei) f.elements.szeneFrei.focus();
   });
   const gewaehlteSzene = () => (f.elements.szene.value === FREI ? f.elements.szeneFrei.value : f.elements.szene.value).trim();
-  const szeneAn = () => { f.elements.szene.disabled = f.elements.szeneFrei.disabled = f.elements.start.value !== 'szene' && !f.elements.raidFenster.checked && f.elements.beenden.value === 'nie'; };
+  const szeneAn = () => { f.elements.szene.disabled = f.elements.szeneFrei.disabled = f.elements.start.value !== 'szene' && !f.elements.raidFenster.checked && f.elements.beenden.value === 'nie' && !f.elements.mikroStumm.checked; };
   q('#ab-raidtest').onclick = versuch(async () => {
     const r = await op('streamende.raidFensterTest');
     toast(`Raid-Fenster ist in OBS offen (${r.vorschlaege} Vorschläge live)`);
   });
-  f.elements.start.onchange = szeneAn; f.elements.raidFenster.onchange = szeneAn; f.elements.beenden.onchange = szeneAn; szeneAn();
+  f.elements.start.onchange = szeneAn; f.elements.raidFenster.onchange = szeneAn; f.elements.beenden.onchange = szeneAn; f.elements.mikroStumm.onchange = szeneAn; szeneAn();
   op('obs.request', { requestType: 'GetSceneList' }).then(r => {
     const szenen = ((r && (r.scenes || (r.responseData || {}).scenes)) || []).map(x => x.sceneName).filter(Boolean);
     const jetzt = f.elements.szene.value === FREI ? '' : f.elements.szene.value;
@@ -1787,6 +1802,7 @@ async function abspannEinstellungen() {
       farbe: f.elements.farbe.value, farbe2: f.elements.farbe2.value,
       zahlen: f.elements.zahlen.checked, wiederholen: f.elements.wiederholen.checked,
       raidFenster: f.elements.raidFenster.checked, beenden: f.elements.beenden.value, nachlauf: Math.min(600, Math.max(0, Math.round(Number(f.elements.nachlauf.value) || 0))),
+      mikroStumm: f.elements.mikroStumm.checked, mikro: f.elements.mikro.value,
       abschnitte: abschnitte.map(a => ({ id: a.id, titel: (a.titel || '').trim() || ABSCHNITTE.find(([id]) => id === a.id)[1], an: a.an !== false })),
     });
   };

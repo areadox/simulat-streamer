@@ -39,6 +39,9 @@ Voraussetzung: OBS 31 oder neuer, obs-websocket eingeschaltet und mit dem Server
   schreibst du an alle oder an eine Plattform. Emotes von Twitch, Kick, 7TV, BetterTTV und
   FrankerFaceZ erscheinen als Bilder, eigene Emojis von YouTube-Kanälen als Text. Ein- und ausschalten:
   Reiter „Einstellungen“ → „Chat-Reiter anzeigen“. Er geht auch, wenn der Multistream aus ist.
+- **Raid:** Beim Wechsel in die Abspann-Szene öffnet sich auf Wunsch ein Raid-Fenster. „Sofort raiden“
+  startet den Raid und öffnet deinen Twitch-Chat im Browser, wo „Jetzt raiden“ den Countdown überspringt
+  (Einstellungen: [Abspann](../abspann-overlay/README.md)).
 - **Test:** „Test: nur bis zum Server senden“ im Dock. Der Server leitet dann nichts weiter und
   meldet Bild und Pegel jeder Tonspur zurück. Im Dock steht außerdem pro Tonspur, welche Quellen
   darauf liegen und an welche Ziele sie geht.
@@ -60,6 +63,7 @@ Vendor `streambot`, Aufruf mit `CallVendorRequest`:
 | `stop` | – | `{ok}` |
 | `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
 | `melden` | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok, sprache}` (für das Dock; `sprache` ist `de` oder `en`, der Server schickt seine Meldungen passend) |
+| `raidFenster` | `{vorschlaege: [{login, name, spiel, zuschauer, titel}], hinweis, kanal}` | `{ok}` (öffnet das Raid-Fenster; `kanal` = eigener Twitch-Kanal für „Sofort raiden“) |
 | `chat` | `{lauf, von, bis, liste, kanaele, bilder, bilderVergessen}` | `{an, stand, sprache, emotes}` (Chat-Reiter; `an` = eingeschaltet, `stand` = letzte Nummer im Dock) |
 
 ## Bauen

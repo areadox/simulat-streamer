@@ -39,6 +39,9 @@ Requirement: OBS 31 or newer, obs-websocket switched on and connected to the ser
   bottom you write to all of them or to one platform. Emotes from Twitch, Kick, 7TV, BetterTTV
   and FrankerFaceZ appear as images, custom emojis of YouTube channels as text. Switch it on and off:
   “Settings” tab → “Show the chat tab”. It also works while the multistream is off.
+- **Raid:** when you switch to the credits scene, a raid window opens if you want it to. "Raid immediately"
+  starts the raid and opens your Twitch chat in the browser, where "Raid now" skips the countdown
+  (settings: [Credits](../abspann-overlay/README.en.md)).
 - **Test:** "Test: send only to the server" in the dock. The server then passes nothing on and
   reports video and level of every audio track back. For each audio track, the dock also shows which sources
   are on it and which targets it goes to.
@@ -60,6 +63,7 @@ Vendor `streambot`, called with `CallVendorRequest`:
 | `stop` | – | `{ok}` |
 | `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
 | `melden` (report) | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok, sprache}` (for the dock; `sprache` is `de` or `en`, the server sends its messages accordingly) |
+| `raidFenster` | `{vorschlaege: [{login, name, spiel, zuschauer, titel}], hinweis, kanal}` | `{ok}` (opens the raid window; `kanal` = your own Twitch channel for "Raid immediately") |
 | `chat` | `{lauf, von, bis, liste, kanaele, bilder, bilderVergessen}` | `{an, stand, sprache, emotes}` (chat tab; `an` = switched on, `stand` = last number in the dock) |
 
 ## Building

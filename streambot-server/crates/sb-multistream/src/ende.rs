@@ -1,7 +1,8 @@
 //! Stream-Ende mit dem Abspann: beim Wechsel in die Abspann-Szene ein Raid-Fenster im
 //! OBS-Plugin öffnen und den Stream nach dem Raid oder nach dem Abspann beenden.
 //! Einstellungen stehen im Abspann-Overlay (abspann-overlay/einstellungen.json):
-//! `szene`, `raidFenster` (bool), `beenden` ("nie" | "raid" | "abspann"), `nachlauf` (Sekunden).
+//! `szene`, `raidFenster` (bool), `beenden` ("nie" | "raid" | "abspann"), `nachlauf` (Sekunden),
+//! `mikroStumm` (bool), `mikro` (Name der Audioquelle, leer = alle Mikrofone).
 
 use super::Multistream;
 use parking_lot::Mutex;
@@ -11,6 +12,17 @@ use std::time::Duration;
 
 const EINSTELLUNGEN: &str = "abspann-overlay/einstellungen.json";
 const BEKANNTE: &str = "shoutout-overlay/bekannte.json";
+/// Gemerkt, welche Mikrofone der Abspann stummgeschaltet hat. Bleibt über einen Neustart
+/// erhalten, sonst wäre das Mikrofon im nächsten Stream unbemerkt stumm.
+const STUMM: &str = "ende.mikroStumm";
+/// Quellenarten in OBS, die ein Mikrofon aufnehmen (Windows, macOS, Linux)
+const MIKRO_ARTEN: [&str; 5] = [
+    "wasapi_input_capture",
+    "coreaudio_input_capture",
+    "pulse_input_capture",
+    "alsa_input_capture",
+    "asio_input_capture",
+];
 
 #[derive(Default, Clone)]
 pub(crate) struct EndeZustand {
@@ -18,6 +30,8 @@ pub(crate) struct EndeZustand {
     pub phase: String,
     pub raid_ziel: String,
     pub meldung: String,
+    /// eigener Twitch-Kanal: damit öffnet das Plugin den Chat mit „Jetzt raiden“
+    pub kanal: String,
     /// zählt hoch, damit ein geplantes Beenden nach Szenenwechsel verfällt
     lauf: u64,
 }
@@ -36,7 +50,8 @@ impl Ende {
     /// Für die Meldung an das Plugin-Dock
     pub fn json(&self) -> Value {
         let z = self.zustand.lock();
-        json!({ "phase": z.phase, "raidZiel": z.raid_ziel, "meldung": z.meldung })
+        json!({ "phase": z.phase, "raidZiel": z.raid_ziel, "meldung": z.meldung,
+                "kanal": z.kanal })
     }
 }
 
@@ -45,6 +60,8 @@ struct Cfg {
     raid_fenster: bool,
     beenden: String,
     nachlauf: u64,
+    mikro_stumm: bool,
+    mikro: String,
 }
 
 impl Multistream {
@@ -66,6 +83,8 @@ impl Multistream {
             raid_fenster: v["raidFenster"].as_bool().unwrap_or(false),
             beenden: v["beenden"].as_str().unwrap_or("nie").to_string(),
             nachlauf: v["nachlauf"].as_u64().unwrap_or(10).min(600),
+            mikro_stumm: v["mikroStumm"].as_bool().unwrap_or(false),
+            mikro: v["mikro"].as_str().unwrap_or("").to_string(),
         }
     }
 
@@ -78,6 +97,105 @@ impl Multistream {
         z.meldung = meldung.into();
         z.lauf += 1;
         z.lauf
+    }
+
+    /// Namen aller Mikrofone in OBS: die festen aus Einstellungen → Audio und eigene Quellen.
+    async fn mikrofone(&self) -> anyhow::Result<Vec<String>> {
+        let fest = self.obs("GetSpecialInputs", json!({})).await?;
+        let mut namen: Vec<String> = ["mic1", "mic2", "mic3", "mic4"]
+            .iter()
+            .filter_map(|k| fest[*k].as_str())
+            .map(String::from)
+            .collect();
+        let quellen = self.obs("GetInputList", json!({})).await?;
+        for q in quellen["inputs"].as_array().into_iter().flatten() {
+            let art = q["unversionedInputKind"].as_str().unwrap_or("");
+            if let Some(n) = q["inputName"].as_str()
+                && MIKRO_ARTEN.contains(&art)
+                && !namen.iter().any(|x| x == n)
+            {
+                namen.push(n.to_string());
+            }
+        }
+        Ok(namen)
+    }
+
+    /// Mikrofon stummschalten. Gemerkt wird nur, was vorher an war.
+    async fn mikro_stummschalten(&self, mikro: &str) -> anyhow::Result<()> {
+        let namen = if mikro.is_empty() {
+            self.mikrofone().await?
+        } else {
+            vec![mikro.to_string()]
+        };
+        if namen.is_empty() {
+            tracing::warn!("Abspann: kein Mikrofon in OBS gefunden");
+        }
+        let mut gemerkt: Vec<String> = self.core.store.setting(STUMM).unwrap_or_default();
+        for n in namen {
+            let ergebnis = async {
+                let v = self.obs("GetInputMute", json!({ "inputName": n })).await?;
+                if v["inputMuted"].as_bool() == Some(true) {
+                    return Ok(());
+                }
+                // erst merken, dann stummschalten
+                if !gemerkt.contains(&n) {
+                    gemerkt.push(n.clone());
+                    self.core.store.set_setting(STUMM, &gemerkt)?;
+                }
+                self.obs(
+                    "SetInputMute",
+                    json!({ "inputName": n, "inputMuted": true }),
+                )
+                .await?;
+                tracing::info!("Abspann: „{n}“ stummgeschaltet");
+                anyhow::Ok(())
+            }
+            .await;
+            if let Err(e) = ergebnis {
+                tracing::warn!("Abspann: „{n}“ stummschalten: {e}");
+            }
+        }
+        Ok(())
+    }
+
+    /// Abspann-Szene verlassen: Mikrofone, die der Abspann stummgeschaltet hat, wieder an.
+    async fn mikro_zurueck(&self) {
+        let gemerkt: Vec<String> = self.core.store.setting(STUMM).unwrap_or_default();
+        if gemerkt.is_empty() {
+            return;
+        }
+        // Ist OBS gar nicht erreichbar, bleibt alles gemerkt bis zur nächsten Verbindung
+        if self.obs("GetVersion", json!({})).await.is_err() {
+            return;
+        }
+        for n in &gemerkt {
+            match self
+                .obs(
+                    "SetInputMute",
+                    json!({ "inputName": n, "inputMuted": false }),
+                )
+                .await
+            {
+                Ok(_) => tracing::info!("Abspann vorbei: „{n}“ wieder an"),
+                Err(e) => tracing::warn!("Abspann vorbei: „{n}“ wieder anschalten: {e}"),
+            }
+        }
+        if let Err(e) = self.core.store.delete_setting(STUMM) {
+            tracing::warn!("Abspann: {e}");
+        }
+    }
+
+    /// Eigenen Twitch-Kanal für „Sofort raiden“ nachsehen (leer, wenn Twitch nicht verbunden ist).
+    async fn kanal_merken(&self) -> String {
+        let kanal = match self.core.call_op("twitch.status", json!({})).await {
+            Ok(st) => st["broadcaster"]["login"]
+                .as_str()
+                .unwrap_or("")
+                .to_lowercase(),
+            Err(_) => String::new(),
+        };
+        self.ende.zustand.lock().kanal = kanal.clone();
+        kanal
     }
 
     /// Vorschläge fürs Raid-Fenster: bekannte Streamer (Shoutout-Liste), die gerade live sind.
@@ -125,9 +243,10 @@ impl Multistream {
         if self.dock_englisch() {
             crate::dock_text(&mut hinweis);
         }
+        let kanal = self.kanal_merken().await;
         self.plugin(
             "raidFenster",
-            json!({ "vorschlaege": vorschlaege, "hinweis": hinweis }),
+            json!({ "vorschlaege": vorschlaege, "hinweis": hinweis, "kanal": kanal }),
         )
         .await?;
         self.ende_setzen("test", Some(""), "");
@@ -159,10 +278,11 @@ impl Multistream {
         if self.dock_englisch() {
             crate::dock_text(&mut hinweis);
         }
+        let kanal = self.kanal_merken().await;
         if let Err(e) = self
             .plugin(
                 "raidFenster",
-                json!({ "vorschlaege": vorschlaege, "hinweis": hinweis }),
+                json!({ "vorschlaege": vorschlaege, "hinweis": hinweis, "kanal": kanal }),
             )
             .await
         {
@@ -231,6 +351,15 @@ impl Multistream {
                         .and_then(|v| v.as_str())
                         .unwrap_or("");
                     let c = self.ende_cfg().await;
+                    if !c.szene.is_empty() && szene.trim().to_lowercase() == c.szene {
+                        if c.mikro_stumm
+                            && let Err(e) = self.mikro_stummschalten(&c.mikro).await
+                        {
+                            tracing::warn!("Abspann: Mikrofon stummschalten: {e}");
+                        }
+                    } else {
+                        self.mikro_zurueck().await;
+                    }
                     if c.szene.is_empty() || (!c.raid_fenster && c.beenden == "nie") {
                         continue;
                     }
@@ -242,6 +371,16 @@ impl Multistream {
                         if !raid {
                             self.ende_setzen("keiner", None, "");
                         }
+                    }
+                }
+                // OBS oder Server neu gestartet und nicht mehr im Abspann: Mikrofon wieder an
+                ("Obs", "Connected") => {
+                    let c = self.ende_cfg().await;
+                    if let Ok(r) = self.obs("GetCurrentProgramScene", json!({})).await
+                        && let Some(s) = r["currentProgramSceneName"].as_str()
+                        && s.trim().to_lowercase() != c.szene
+                    {
+                        self.mikro_zurueck().await;
                     }
                 }
                 ("Obs", "Event") => {
@@ -320,5 +459,122 @@ impl Multistream {
                 _ => {}
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sb_core::{Config, Core, CoreRef, Event, Store, args};
+    use std::collections::BTreeMap;
+
+    type Quellen = Arc<Mutex<BTreeMap<String, bool>>>;
+    type Anfragen = Arc<Mutex<Vec<Value>>>;
+
+    /// OBS und Twitch als Nachbau: Mikrofone mit Stummschaltung, Anfragen an das Plugin
+    async fn nachbau(einst: Value) -> (CoreRef, Quellen, Anfragen, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("ende-{}", uuid::Uuid::new_v4()));
+        let mut conf = Config::from_env();
+        conf.files_dir = dir.clone();
+        let core = Core::new(conf, Store::in_memory().unwrap());
+        core.write_bytes(EINSTELLUNGEN, einst.to_string().as_bytes(), false)
+            .await
+            .unwrap();
+        let quellen: Quellen = Arc::new(Mutex::new(BTreeMap::from([
+            ("Mikrofon/AUX".into(), false),
+            ("Headset".into(), false),
+            ("Gast".into(), true),
+            ("Spielton".into(), false),
+        ])));
+        let anfragen: Anfragen = Default::default();
+        let (q, a) = (quellen.clone(), anfragen.clone());
+        core.register_op("obs.request", "", move |_, v| {
+            let d = v["requestData"].clone();
+            let name = d["inputName"].as_str().unwrap_or("").to_string();
+            let antwort = match v["requestType"].as_str().unwrap_or("") {
+                "GetSpecialInputs" => json!({ "mic1": "Mikrofon/AUX", "mic2": null }),
+                "GetInputList" => json!({ "inputs": [
+                    { "inputName": "Mikrofon/AUX", "unversionedInputKind": "wasapi_input_capture" },
+                    { "inputName": "Headset", "unversionedInputKind": "wasapi_input_capture" },
+                    { "inputName": "Gast", "unversionedInputKind": "wasapi_input_capture" },
+                    { "inputName": "Spielton", "unversionedInputKind": "wasapi_output_capture" },
+                ] }),
+                "GetInputMute" => json!({ "inputMuted": q.lock()[&name] }),
+                "SetInputMute" => {
+                    q.lock().insert(name, d["inputMuted"].as_bool().unwrap());
+                    json!({})
+                }
+                "GetCurrentProgramScene" => json!({ "currentProgramSceneName": "Start" }),
+                "CallVendorRequest" => {
+                    if d["requestType"] == "raidFenster" {
+                        a.lock().push(d["requestData"].clone());
+                    }
+                    json!({ "responseData": {} })
+                }
+                _ => json!({}),
+            };
+            async move { Ok(antwort) }
+        });
+        core.register_op("twitch.status", "", |_, _| async {
+            Ok(json!({ "broadcaster": { "login": "Areadox" } }))
+        });
+        core.register_op("twitch.liveStreams", "", |_, _| async { Ok(json!([])) });
+        crate::start(&core);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        (core, quellen, anfragen, dir)
+    }
+
+    async fn ereignis(core: &CoreRef, art: &str, szene: &str) {
+        core.bus
+            .publish(Event::new("Obs", art, args! { "sceneName" => szene }));
+        tokio::time::sleep(Duration::from_millis(150)).await;
+    }
+
+    fn stumm(q: &Quellen) -> Vec<String> {
+        q.lock()
+            .iter()
+            .filter(|(_, s)| **s)
+            .map(|(n, _)| n.clone())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn mikrofone_im_abspann_stumm() {
+        let (core, q, fenster, dir) =
+            nachbau(json!({ "szene": "Abspann", "mikroStumm": true })).await;
+        ereignis(&core, "SceneChanged", "Abspann").await;
+        assert_eq!(stumm(&q), ["Gast", "Headset", "Mikrofon/AUX"]);
+        // zweimal dieselbe Szene ändert nichts am Gemerkten
+        ereignis(&core, "SceneChanged", "Abspann").await;
+        ereignis(&core, "SceneChanged", "Spiel").await;
+        assert_eq!(stumm(&q), ["Gast"], "war vorher schon stumm");
+        assert!(fenster.lock().is_empty());
+
+        // OBS neu gestartet, inzwischen andere Szene
+        ereignis(&core, "SceneChanged", "Abspann").await;
+        ereignis(&core, "Connected", "").await;
+        assert_eq!(stumm(&q), ["Gast"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn nur_das_gewaehlte_mikrofon_und_raid_fenster_mit_kanal() {
+        let (core, q, fenster, dir) = nachbau(
+            json!({ "szene": "Abspann", "mikroStumm": true, "mikro": "Headset", "raidFenster": true }),
+        )
+        .await;
+        ereignis(&core, "SceneChanged", "Abspann").await;
+        assert_eq!(stumm(&q), ["Gast", "Headset"]);
+        assert_eq!(fenster.lock().len(), 1);
+        assert_eq!(fenster.lock()[0]["kanal"], "areadox");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn ohne_haken_bleibt_das_mikrofon_an() {
+        let (core, q, _, dir) = nachbau(json!({ "szene": "Abspann" })).await;
+        ereignis(&core, "SceneChanged", "Abspann").await;
+        assert_eq!(stumm(&q), ["Gast"]);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

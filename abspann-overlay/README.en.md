@@ -24,6 +24,8 @@ From the start of the stream, Simulat-Streamer records who has followed, subscri
 In the settings under "End of stream" (applies when switching to the configured scene):
 
 - **Open raid window in OBS**: the OBS plugin "Simulat-Streamer Multistream" shows a window with the streamers you know from the shoutout list who are currently live, or you enter a channel. The server starts the raid on Twitch.
+- **Raid immediately**: after a raid is started Twitch waits up to 90 seconds, and only Twitch's own "Raid now" button skips that; programs are not allowed to. The "Raid immediately" button in the raid window therefore starts the raid and opens your Twitch chat in the browser straight away, where you click "Raid now". You need to be signed in there with your channel. If the raid is already running, "Raid now …" in the dock opens the same window.
+- **Mute microphone**: while the scene is live, all microphones or the selected audio source are muted. They are switched back on when you leave the scene, even after OBS has been restarted. Anything that was already muted stays muted.
 - **End stream**: after the raid (as soon as Twitch carries it out, without a raid after the credits) or after the credits, in each case after the configured delay. The multistream and "Start Streaming" in OBS are stopped. Changing the scene beforehand cancels the stop.
 - At the end of the scrolling text the overlay sends the WebSocket request `CreditsFertig`.
 

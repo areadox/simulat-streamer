@@ -678,7 +678,11 @@ nicht automatisch => not automatically
 nach dem Raid (ohne Raid: nach dem Abspann) => after the raid (without a raid: after the credits)
 nach dem Abspann => after the credits
 Nachlauf vor dem Beenden (Sekunden) => Delay before ending (seconds)
-Beendet werden der Multistream und, falls er läuft, auch „Stream starten“ in OBS. Wechselst du vorher aus der Szene raus, wird nichts beendet. Der Raid läuft bei Twitch bis zu 90 Sekunden Countdown, mit „Jetzt raiden“ auf Twitch geht es sofort. => This ends the multistream and, if it is running, also “Start Streaming” in OBS. If you leave the scene before that, nothing is ended. The raid has a countdown of up to 90 seconds on Twitch; with “Raid now” on Twitch it starts immediately.
+Beendet werden der Multistream und, falls er läuft, auch „Stream starten“ in OBS. Wechselst du vorher aus der Szene raus, wird nichts beendet. Der Raid läuft bei Twitch bis zu 90 Sekunden Countdown. Mit „Sofort raiden“ im Raid-Fenster öffnet sich dazu dein Twitch-Chat im Browser, dort startet „Jetzt raiden“ ihn ohne Warten. => This ends the multistream and, if it is running, also “Start Streaming” in OBS. If you leave the scene before that, nothing is ended. The raid has a countdown of up to 90 seconds on Twitch. “Raid immediately” in the raid window also opens your Twitch chat in the browser, where “Raid now” starts it without waiting.
+Mikrofon stummschalten, solange die Abspann-Szene läuft => Mute the microphone while the credits scene is live
+(beim Verlassen der Szene geht es wieder an) => (it is switched back on when you leave the scene)
+Mikrofon => Microphone
+alle Mikrofone => all microphones
 Abschnitte => Sections
 Haken = anzeigen, Reihenfolge mit ▲▼ => Tick = show, order with ▲▼
 Speichern und in OBS testen => Save and test in OBS

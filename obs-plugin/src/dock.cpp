@@ -19,6 +19,7 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <QColor>
 #include <QComboBox>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDialog>
 #include <QHBoxLayout>
 #include <QImage>
@@ -81,7 +82,9 @@ struct Dock {
 	QLabel *ziele = nullptr;
 	/* Stream-Ende mit dem Abspann (Raid, Beenden) */
 	QLabel *ende = nullptr;
+	QPushButton *raidJetzt = nullptr;
 	QPushButton *raidAbbrechen = nullptr;
+	QString kanal;
 	QLabel *fehler = nullptr;
 	/* Häkchen-Tabelle: Quellen × Tonspuren */
 	QWidget *verteilung = nullptr;
@@ -415,12 +418,27 @@ QString test_html(obs_data_t *d)
 
 /* ---------- Stream-Ende (Abspann, Raid) ---------- */
 
+/* Den Countdown überspringt nur Twitchs eigener Knopf „Jetzt raiden“, die Twitch-API kann es nicht.
+   Er steht im Chat des eigenen Kanals, deshalb kommt der als eigenes Fenster im Browser. */
+bool kanal_gueltig(const QString &kanal)
+{
+	static const QRegularExpression muster("^[A-Za-z0-9_]{1,25}$");
+	return muster.match(kanal).hasMatch();
+}
+
+void twitch_chat_oeffnen(const QString &kanal)
+{
+	if (kanal_gueltig(kanal))
+		QDesktopServices::openUrl(QUrl(QString("https://www.twitch.tv/popout/%1/chat?popout=").arg(kanal)));
+}
+
 void ende_aktualisieren(Dock *d, obs_data_t *meldung)
 {
 	obs_data_t *e = meldung ? obs_data_get_obj(meldung, "ende") : nullptr;
 	const QString phase = e ? QString::fromUtf8(obs_data_get_string(e, "phase")) : QString();
 	const QString ziel = e ? QString::fromUtf8(obs_data_get_string(e, "raidZiel")).toHtmlEscaped() : QString();
 	const QString text = e ? QString::fromUtf8(obs_data_get_string(e, "meldung")).toHtmlEscaped() : QString();
+	d->kanal = e ? QString::fromUtf8(obs_data_get_string(e, "kanal")) : QString();
 	obs_data_release(e);
 	QString html;
 	if (phase == "abspann")
@@ -436,6 +454,7 @@ void ende_aktualisieren(Dock *d, obs_data_t *meldung)
 		html += (html.isEmpty() ? "" : "<br>") + QString("<span style='color:#8d93a5'>%1</span>").arg(text);
 	d->ende->setText(html);
 	d->ende->setVisible(!html.isEmpty());
+	d->raidJetzt->setVisible(phase == "raid" && kanal_gueltig(d->kanal));
 	d->raidAbbrechen->setVisible(phase == "raid");
 }
 
@@ -1049,6 +1068,11 @@ extern "C" void sb_dock_anlegen(void)
 	d->ende->setTextFormat(Qt::RichText);
 	d->ende->setWordWrap(true);
 	d->ende->setVisible(false);
+	d->raidJetzt = new QPushButton(TXT("Jetzt raiden …", "Raid now …"), d->w);
+	d->raidJetzt->setToolTip(TXT("Öffnet deinen Twitch-Chat im Browser. Dort auf „Jetzt raiden“ klicken.",
+				     "Opens your Twitch chat in the browser. Click “Raid now” there."));
+	d->raidJetzt->setVisible(false);
+	QObject::connect(d->raidJetzt, &QPushButton::clicked, d->w, [d]() { twitch_chat_oeffnen(d->kanal); });
 	d->raidAbbrechen = new QPushButton(TXT("Raid abbrechen", "Cancel raid"), d->w);
 	d->raidAbbrechen->setVisible(false);
 	QObject::connect(d->raidAbbrechen, &QPushButton::clicked, d->w,
@@ -1067,6 +1091,7 @@ extern "C" void sb_dock_anlegen(void)
 	lay->addWidget(d->test);
 	lay->addWidget(d->fehler);
 	lay->addWidget(d->ende);
+	lay->addWidget(d->raidJetzt);
 	lay->addWidget(d->raidAbbrechen);
 	lay->addWidget(linieInfo);
 	lay->addWidget(infoTitel);
@@ -1242,6 +1267,7 @@ extern "C" void sb_raid_fenster_zeigen(const char *json)
 	eingabe->setPlaceholderText(
 		TXT("oder Kanalname eingeben, z. B. areadox", "or enter a channel name, e.g. areadox"));
 	const QString hinweis = d ? QString::fromUtf8(obs_data_get_string(d, "hinweis")) : QString();
+	const QString kanal = d ? QString::fromUtf8(obs_data_get_string(d, "kanal")) : QString();
 	obs_data_release(d);
 	auto *hinweisLabel = new QLabel(hinweis, dlg);
 	hinweisLabel->setWordWrap(true);
@@ -1251,30 +1277,52 @@ extern "C" void sb_raid_fenster_zeigen(const char *json)
 	auto *raid = new QPushButton(TXT("Raid starten", "Start raid"), dlg);
 	raid->setDefault(true);
 	raid->setStyleSheet("QPushButton { background:#9146ff; color:white; font-weight:bold; padding:6px 14px; }");
+	auto *sofort = new QPushButton(TXT("Sofort raiden", "Raid immediately"), dlg);
+	sofort->setStyleSheet("QPushButton { background:#ff2a6d; color:white; font-weight:bold; padding:6px 14px; }");
+	auto *sofortInfo = new QLabel(TXT("„Sofort raiden“ öffnet dazu deinen Twitch-Chat im Browser. "
+					  "Klick dort auf „Jetzt raiden“, dann entfällt der Countdown.",
+					  "“Raid immediately” also opens your Twitch chat in the browser. "
+					  "Click “Raid now” there to skip the countdown."),
+				      dlg);
+	sofortInfo->setWordWrap(true);
+	sofortInfo->setStyleSheet("color:#8d93a5");
+	/* ältere Server schicken den Kanal nicht mit */
+	sofort->setVisible(kanal_gueltig(kanal));
+	sofortInfo->setVisible(kanal_gueltig(kanal));
 	auto *keiner = new QPushButton(TXT("Kein Raid", "No raid"), dlg);
 	knoepfe->addStretch(1);
 	knoepfe->addWidget(keiner);
 	knoepfe->addWidget(raid);
+	knoepfe->addWidget(sofort);
 	lay->addWidget(titel);
 	lay->addWidget(liste);
 	lay->addWidget(leer);
 	lay->addWidget(eingabe);
 	lay->addWidget(hinweisLabel);
+	lay->addWidget(sofortInfo);
 	lay->addLayout(knoepfe);
 	if (n > 0)
 		liste->setCurrentRow(0);
 
-	auto losschicken = [dlg, liste, eingabe]() {
+	auto senden = [dlg, liste, eingabe]() {
 		QString ziel = eingabe->text().trimmed();
 		if (ziel.isEmpty() && liste->currentItem())
 			ziel = liste->currentItem()->data(Qt::UserRole).toString();
 		if (ziel.isEmpty()) {
 			eingabe->setFocus();
-			return;
+			return false;
 		}
 		sb_ms_raid_senden("raid", ziel.toUtf8().constData());
 		dlg->close();
+		return true;
 	};
+	auto losschicken = [senden]() {
+		senden();
+	};
+	QObject::connect(sofort, &QPushButton::clicked, dlg, [senden, kanal]() {
+		if (senden())
+			twitch_chat_oeffnen(kanal);
+	});
 	QObject::connect(raid, &QPushButton::clicked, dlg, losschicken);
 	QObject::connect(eingabe, &QLineEdit::returnPressed, dlg, losschicken);
 	QObject::connect(liste, &QListWidget::itemDoubleClicked, dlg, losschicken);
