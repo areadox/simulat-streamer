@@ -172,6 +172,7 @@ else
   sag "$(t "Weboberfläche:" "Web interface:")  http://$(hostname -I 2>/dev/null | awk '{print $1}'):$(P="$(wert STREAMBOT_HTTP_PORT)"; echo "${P:-8091}")/"
   [ "$ALT_ORT" != internet ] || sag "Die Overlay-Adressen haben sich geändert, bitte in OBS neu eintragen." "The overlay addresses have changed, please enter them in OBS again."
 fi
+[ -z "$NEU" ] || sag "Beim ersten Öffnen führt dich ein Assistent durch Twitch, OBS und Overlays." "When you open it for the first time, a wizard guides you through Twitch, OBS and overlays."
 [ -z "$ADMIN" ] || sag "Benutzer:       $ADMIN" "User:           $ADMIN"
 if [ -n "$ERZEUGT" ]; then
   if [ -n "$NEU" ]; then sag "Passwort:       $ADMIN_PW   ${F_GRAU}(bitte aufschreiben)${F_AUS}" "Password:       $ADMIN_PW   ${F_GRAU}(please write it down)${F_AUS}"

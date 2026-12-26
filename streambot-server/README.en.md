@@ -68,7 +68,7 @@ The first build takes a few minutes. After that, the server runs along with the 
 
 ### 3. Web interface
 
-Open `http://<server-ip>:8091/` and sign in with the user and password from `.env` (default user `admin`).
+Open `http://<server-ip>:8091/` and sign in with the user and password from `.env` (default user `admin`). The first time, the **setup wizard** starts and guides you through Twitch, OBS, overlays and more services. You can start it again at any time at the bottom of the *Overview*. To do it by hand:
 
 - **Twitch:** under *Channel*, click *sign in*. A code appears that you enter at [twitch.tv/activate](https://www.twitch.tv/activate). Optionally do the same for a *Bot account* (it is best to sign in with the bot account in a private browser window).
 - **OBS:** in OBS, switch on the server under *Tools → WebSocket Server Settings* and look up the password. In the web interface, enter the IP of the streaming PC, port `4455` and the password. The Windows firewall must allow port 4455 on the home network.

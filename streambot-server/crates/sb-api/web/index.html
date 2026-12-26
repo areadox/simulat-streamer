@@ -48,6 +48,7 @@
 
   <!-- Übersicht -->
   <section id="uebersicht" class="tab aktiv">
+    <div id="ue-assistent"></div>
     <div id="ue-hinweise"></div>
     <div id="ue-update"></div>
     <div class="kacheln">
@@ -87,6 +88,7 @@
       </div>
     </div>
     <div class="ue-fuss">
+      <button id="assistent-knopf">Einrichtungs-Assistent</button>
       <button id="konto-knopf">Mein Konto</button>
       <a class="knopf" href="api/export" download>Sichern (Export)</a>
       <label class="knopf">Einspielen (Import) <input type="file" id="import-datei" accept=".json" hidden></label>
@@ -547,6 +549,7 @@
 <script src="eve.js"></script>
 <script src="dienste.js"></script>
 <script src="auswertung.js"></script>
+<script src="assistent.js"></script>
 <script src="befehlepanel.js"></script>
 <script src="app.js"></script>
 <script src="editor.js"></script>

@@ -68,7 +68,7 @@ Der erste Build dauert einige Minuten. Danach läuft der Server mit dem System m
 
 ### 3. Weboberfläche
 
-`http://<server-ip>:8091/` öffnen und mit dem Benutzer und Passwort aus der `.env` anmelden (Standard-Benutzer `admin`).
+`http://<server-ip>:8091/` öffnen und mit dem Benutzer und Passwort aus der `.env` anmelden (Standard-Benutzer `admin`). Beim ersten Mal startet der **Einrichtungs-Assistent** und führt durch Twitch, OBS, Overlays und weitere Dienste. Er lässt sich unten in der *Übersicht* jederzeit wieder starten. Von Hand geht es so:
 
 - **Twitch:** bei *Kanal* auf *anmelden* klicken. Es erscheint ein Code, den du unter [twitch.tv/activate](https://www.twitch.tv/activate) eingibst. Optional genauso ein *Bot-Konto* (dazu am besten in einem privaten Browserfenster mit dem Bot-Konto anmelden).
 - **OBS:** in OBS unter *Werkzeuge → WebSocket-Servereinstellungen* den Server einschalten und das Passwort ansehen. In der Weboberfläche die IP des Streaming-PCs, Port `4455` und das Passwort eintragen. Die Windows-Firewall muss Port 4455 im Heimnetz erlauben.
