@@ -270,7 +270,14 @@ impl Multistream {
         if !c.raid_fenster {
             return;
         }
-        let vorschlaege = self.raid_vorschlaege().await;
+        // Vorschläge höchstens 5 s abwarten, damit das Fenster nicht auf Twitch wartet
+        let vorschlaege = tokio::time::timeout(Duration::from_secs(5), self.raid_vorschlaege())
+            .await
+            .unwrap_or_else(|_| {
+                tracing::warn!("Raid-Vorschläge: Twitch antwortet nicht, Fenster ohne Vorschläge");
+                json!([])
+            });
+        let n = vorschlaege.as_array().map_or(0, |l| l.len());
         let wann = if c.beenden == "raid" {
             "Der Stream endet, sobald der Raid losgeht."
         } else if c.beenden == "abspann" {
@@ -283,14 +290,22 @@ impl Multistream {
             crate::dock_text(&mut hinweis);
         }
         let kanal = self.kanal_merken().await;
-        if let Err(e) = self
+        match self
             .plugin(
                 "raidFenster",
                 json!({ "vorschlaege": vorschlaege, "hinweis": hinweis, "kanal": kanal }),
             )
             .await
         {
-            tracing::warn!("Raid-Fenster in OBS: {e}");
+            Ok(_) => tracing::info!(
+                "Raid-Fenster in OBS geöffnet ({n} Vorschläge, Kanal für „Sofort raiden“: {})",
+                if kanal.is_empty() {
+                    "–"
+                } else {
+                    kanal.as_str()
+                }
+            ),
+            Err(e) => tracing::warn!("Raid-Fenster in OBS: {e}"),
         }
     }
 
@@ -368,7 +383,19 @@ impl Multistream {
                         continue;
                     }
                     if szene.trim().to_lowercase() == c.szene {
-                        self.abspann_beginnt(&c).await;
+                        // eigene Aufgabe: Twitch- und OBS-Anfragen halten die Ereignisse nicht auf
+                        let me = self.clone();
+                        self.core
+                            .spawn_task(async move { me.abspann_beginnt(&c).await });
+                    } else if c.raid_fenster
+                        && self.ende.zustand.lock().phase == "keiner"
+                        && szene.to_lowercase().contains("abspann")
+                    {
+                        // häufiger Grund, warum kein Fenster kommt: Name weicht ab
+                        tracing::info!(
+                            "Szene „{szene}“ ist nicht die eingestellte Abspann-Szene „{}“",
+                            c.szene
+                        );
                     } else if self.ende.zustand.lock().phase != "keiner" {
                         // Abspann-Szene verlassen: geplantes Beenden verfällt, Raid läuft aber weiter
                         let raid = self.ende.zustand.lock().phase == "raid";
