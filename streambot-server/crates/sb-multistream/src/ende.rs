@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 const EINSTELLUNGEN: &str = "abspann-overlay/einstellungen.json";
+const SEITE: &str = "abspann-overlay/abspann.html";
 const BEKANNTE: &str = "shoutout-overlay/bekannte.json";
 /// Gemerkt, welche Mikrofone der Abspann stummgeschaltet hat. Bleibt über einen Neustart
 /// erhalten, sonst wäre das Mikrofon im nächsten Stream unbemerkt stumm.
@@ -66,12 +67,15 @@ struct Cfg {
 
 impl Multistream {
     async fn ende_cfg(&self) -> Cfg {
+        // Abspann-Overlay entfernt, Einstellungen behalten: dann auch den Stream nicht mehr beenden
+        let da = matches!(self.core.path_exists(SEITE).await, Ok((true, _)));
         let v: Value = self
             .core
             .read_text(EINSTELLUNGEN)
             .await
             .ok()
             .flatten()
+            .filter(|_| da)
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default();
         Cfg {
@@ -480,6 +484,7 @@ mod tests {
         core.write_bytes(EINSTELLUNGEN, einst.to_string().as_bytes(), false)
             .await
             .unwrap();
+        core.write_bytes(SEITE, b"", false).await.unwrap();
         let quellen: Quellen = Arc::new(Mutex::new(BTreeMap::from([
             ("Mikrofon/AUX".into(), false),
             ("Headset".into(), false),

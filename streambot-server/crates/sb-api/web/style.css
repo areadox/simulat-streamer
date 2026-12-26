@@ -259,6 +259,11 @@ dialog.so-einst { width: min(900px, 96vw); }
 .ov-menue.rechts > div { left: auto; right: 0; }
 .ov-menue > div button { text-align: left; background: transparent; border-color: transparent; padding: 7px 10px; }
 .ov-menue > div button:hover { background: var(--panel); border-color: var(--accent); }
+.ov-entfernen { max-width: 560px; }
+.ov-entfernen label { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.ov-entfernen label:has(:checked) { border-color: var(--accent); }
+.ov-entfernen label input { width: auto; margin: 4px 0 0; }
+.ov-entfernen label small { display: block; margin-top: 4px; color: var(--muted); line-height: 1.4; }
 button.klein, .knopf.klein { padding: 4px 10px; font-size: 13px; }
 button.leise { background: transparent; color: var(--muted); }
 .ov-eigene td { vertical-align: middle; }

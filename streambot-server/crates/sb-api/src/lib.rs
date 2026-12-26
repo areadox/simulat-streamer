@@ -3,6 +3,7 @@
 
 pub mod http;
 mod internet;
+mod overlay_weg;
 mod overlays;
 pub mod webhook;
 pub mod ws;

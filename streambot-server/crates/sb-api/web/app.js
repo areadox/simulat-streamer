@@ -2876,6 +2876,29 @@ function overlayVorschau(pfad, name) {
   starten();
 }
 
+// Rückfrage vor dem Entfernen eines mitgelieferten Overlays. Ergebnis: null, 'behalten' oder 'alles'
+function overlayEntfernenFrage(name, actions, medien) {
+  return new Promise(fertig => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dialog ov-entfernen';
+    const liste = actions.map(esc).join(', ');
+    dlg.innerHTML = `<h2>${esc(name)} entfernen?</h2>
+      <p>Das Overlay verschwindet aus OBS und aus „Alle Overlays zusammen“. Es kommt auch nach einem Update nicht von selbst wieder.</p>
+      <label><input type="radio" name="wie" value="behalten" checked><span><b>Einstellungen behalten</b><small>Einstellungen und eigene Dateien bleiben gespeichert. Installierst du es später wieder, ist alles wie vorher.</small>
+        ${liste ? `<small>Diese Actions werden ausgeschaltet: ${liste}</small>` : ''}</span></label>
+      <label><input type="radio" name="wie" value="alles"><span><b>Alles löschen</b><small>Einstellungen und eigene Dateien werden endgültig gelöscht.</small>
+        ${medien ? `<small>Sounds, Bilder und Videos in diesem Overlay: ${medien}</small>` : ''}
+        ${liste ? `<small>Diese Actions werden gelöscht, auch deine Änderungen daran: ${liste}</small>` : ''}</span></label>
+      <div class="knoepfe"><button class="gefahr" data-weg>Entfernen</button><button data-zu>Abbrechen</button></div>`;
+    document.body.appendChild(dlg);
+    let wahl = null;
+    dlg.addEventListener('close', () => { dlg.remove(); fertig(wahl); });
+    dlg.querySelector('[data-weg]').onclick = () => { wahl = dlg.querySelector('[name=wie]:checked').value; dlg.close(); };
+    dlg.querySelector('[data-zu]').onclick = () => dlg.close();
+    dlg.showModal();
+  });
+}
+
 // Mitgelieferte Overlays in der Reihenfolge der Karten
 const OV_INFO = {
   'alert-overlay': { symbol: '🔔', name: 'Alerts', kurz: 'Follows, Subs, Bits, Raids und Spenden' },
@@ -2936,6 +2959,7 @@ async function ladeOverlays() {
         ${p.name === 'subathon-overlay' ? `<button class="klein" data-kopie="${esc(overlayUrl('subathon-overlay/subathon-dock.html'))}" title="In OBS: Docks → Benutzerdefinierte Browser-Docks">Dock-Adresse für OBS</button>` : ''}
         ${p.update === 'server' ? `<button class="klein" data-serverupdate title="Die neue Version kommt mit dem nächsten Server-Update">Zum Server-Update${neu}</button>` : ''}
         <button class="klein" data-install="${esc(p.name)}" title="Holt die neueste Version, deine Einstellungen bleiben">Aktualisieren${p.update === 'overlay' ? neu : ''}</button>
+        <button class="klein gefahr" data-ovweg="${esc(p.name)}">Entfernen …</button>
       </div></details>
       <div class="ov-knoepfe">
         ${EINSTELLUNGEN[p.name] || einstSeite ? `<button class="klein" data-einst="${esc(p.name)}" data-seite="${esc(einstSeite || '')}">${EINST_TEXT[p.name] || '⚙ Einstellungen'}</button>` : ''}
@@ -2970,6 +2994,16 @@ async function ladeOverlays() {
       toast(`${NAMEN[b.dataset.install] || b.dataset.install}: ${r.copied} Dateien` + (r.actions.length ? `, neu: ${r.actions.join(', ')}` : ''));
     } finally { b.disabled = false; }
     ladeOverlays();
+  }));
+
+  $('#overlay-paket-liste').querySelectorAll('[data-ovweg]').forEach(b => b.onclick = versuch(async () => {
+    const name = b.dataset.ovweg, p = pakete.find(x => x.name === name);
+    const medien = dateien.filter(d => d.path.startsWith(name + '/') && /\.(mp3|wav|ogg|m4a|png|jpe?g|gif|webp|svg|mp4|webm)$/i.test(d.path)).length;
+    const wie = await overlayEntfernenFrage(NAMEN[name] || p.title || name, p.actions || [], medien);
+    if (!wie) return;
+    await api('DELETE', 'overlays/' + encodeURIComponent(name) + (wie === 'alles' ? '?alles=true' : ''));
+    toast('Entfernt. Falls es in OBS als eigene Browserquelle eingetragen war, dort auch entfernen.');
+    await ladeOverlays();
   }));
 
   // eigene Seiten: alles außerhalb der mitgelieferten Overlay-Ordner
