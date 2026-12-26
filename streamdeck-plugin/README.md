@@ -21,7 +21,7 @@ Die Namen der Tasten richten sich nach der Sprache der Stream-Deck-App: Deutsch 
 | Action ausführen | führt eine Action aus (Liste kommt vom Server, gruppiert) |
 | Multistream starten/stoppen | zeigt LIVE und die Laufzeit; Start mit einem Druck, Stopp mit zwei Drücken innerhalb von 3 Sekunden |
 | Multistream-Test | Bild und Ton nur bis zum Server schicken, nochmal drücken beendet den Test |
-| Titel, Spiel und Tags | setzt die eingetragenen Werte auf Twitch und – wenn im Server verbunden – YouTube und Kick (leere Felder bleiben, wie sie sind) |
+| Titel, Spiel und Tags | setzt die eingetragenen Werte auf Twitch und – wenn im Server verbunden und als Ziel eingeschaltet – YouTube und Kick (leere Felder bleiben, wie sie sind) |
 | Soundboard | spielt einen Eintrag aus dem Tab Soundboard ab (Auswahlliste vom Server) oder einen zufälligen |
 | Overlay ein/aus | blendet ein Overlay in „Alle Overlays zusammen“ ein oder aus; die Taste zeigt AN/AUS. Modus: umschalten, nur ein oder nur aus |
 | Overlay-Aktion | Werbung zeigen, Abspann starten/stoppen, Soundboard stoppen |

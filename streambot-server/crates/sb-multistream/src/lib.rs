@@ -85,6 +85,35 @@ pub struct Einstellungen {
     pub video: VideoWerte,
 }
 
+impl Einstellungen {
+    /// Geht der Stream zu dieser Plattform? Ohne passendes Ziel in der Liste zählt sie nur,
+    /// solange der Multistream aus ist (dann sendet OBS womöglich direkt dorthin).
+    pub(crate) fn sendet_an(&self, plattform: &str) -> bool {
+        let mut passend = self
+            .ziele
+            .iter()
+            .filter(|z| z.gehoert_zu(plattform))
+            .peekable();
+        if passend.peek().is_none() {
+            return !self.an;
+        }
+        passend.any(|z| z.an && !z.url.trim().is_empty())
+    }
+}
+
+impl Ziel {
+    /// Auch eigene Ziele, die an der Adresse zu erkennen sind
+    fn gehoert_zu(&self, plattform: &str) -> bool {
+        self.plattform == plattform
+            || self.plattform == "eigen"
+                && match plattform {
+                    "youtube" => self.url.contains("youtube.com"),
+                    "kick" => self.url.contains("live-video.net") && !self.url.contains("twitch"),
+                    _ => false,
+                }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VideoWerte {

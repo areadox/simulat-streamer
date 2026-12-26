@@ -49,6 +49,9 @@ pub struct Daten {
     pub youtube_offen: bool,
     /// Dasselbe, aber nur die Kategorie (steamkategorie.rs)
     pub youtube_offen_spiel: bool,
+    /// Kick war beim letzten Setzen kein Ziel: nachholen, sobald dorthin gesendet wird
+    pub kick_offen: bool,
+    pub kick_offen_spiel: bool,
     pub youtube: Konto,
     pub kick: Konto,
 }
@@ -165,6 +168,16 @@ impl StreamInfo {
     pub(crate) fn kick_verbunden(&self) -> bool {
         let k = self.daten().kick;
         !k.refresh_token.is_empty() || (!k.access_token.is_empty() && k.ablauf > jetzt())
+    }
+
+    /// Ist die Plattform ein eingeschaltetes Ziel des Multistreams?
+    pub(crate) fn ist_ziel(&self, plattform: &str) -> bool {
+        let c: crate::Einstellungen = self
+            .core
+            .store
+            .setting(crate::SETTINGS_KEY)
+            .unwrap_or_default();
+        c.sendet_an(plattform)
     }
 
     pub(crate) fn kick_hat_recht(&self, recht: &str) -> bool {
@@ -647,6 +660,10 @@ impl StreamInfo {
                 weg.join(" und ")
             ));
         }
+        self.aendern(|x| {
+            x.kick_offen = false;
+            x.kick_offen_spiel = false;
+        })?;
         Ok(format!("ok{hinweis}"))
     }
 
@@ -766,23 +783,25 @@ impl StreamInfo {
 
     // ---------- alles zusammen ----------
 
-    /// Twitch immer, YouTube und Kick nur, wenn angemeldet.
-    pub fn verbundene_plattformen(&self) -> Vec<String> {
-        let d = self.daten();
-        let mut v = vec!["twitch".to_string()];
-        if !d.youtube.refresh_token.is_empty() {
-            v.push("youtube".into());
-        }
-        if !d.kick.refresh_token.is_empty() {
-            v.push("kick".into());
-        }
-        v
-    }
-
+    /// Ohne Auswahl: Twitch immer, YouTube und Kick nur, wenn sie angemeldet und ein
+    /// eingeschaltetes Ziel sind. Sonst wird es beim nächsten Start dorthin nachgeholt.
     pub async fn setzen(&self, plattformen: &[String]) -> Value {
         let d = self.daten();
         let alle = plattformen.is_empty();
-        let will = |p: &str| alle || plattformen.iter().any(|x| x == p);
+        let will = |p: &str| {
+            if alle {
+                p == "twitch" || self.ist_ziel(p)
+            } else {
+                plattformen.iter().any(|x| x == p)
+            }
+        };
+        let (youtube, kick) = (will("youtube"), will("kick"));
+        if alle && !(youtube && kick) {
+            let _ = self.aendern(|x| {
+                x.youtube_offen |= !youtube;
+                x.kick_offen |= !kick;
+            });
+        }
         let mut out = json!({});
         if will("twitch") {
             out["twitch"] = json!(match self
@@ -797,13 +816,13 @@ impl StreamInfo {
                 Err(e) => e.to_string(),
             });
         }
-        if will("youtube") && !d.youtube.refresh_token.is_empty() {
+        if youtube && !d.youtube.refresh_token.is_empty() {
             out["youtube"] = json!(match self.yt_setzen(&d).await {
                 Ok(t) => t,
                 Err(e) => e.to_string(),
             });
         }
-        if will("kick") && (!d.kick.refresh_token.is_empty() || !d.kick.access_token.is_empty()) {
+        if kick && (!d.kick.refresh_token.is_empty() || !d.kick.access_token.is_empty()) {
             out["kick"] = json!(match self.kick_setzen(&d).await {
                 Ok(t) => t,
                 Err(e) => e.to_string(),
@@ -813,11 +832,16 @@ impl StreamInfo {
     }
 
     /// Nach dem Start des Multistreams: YouTube legt den Stream oft erst jetzt an.
+    /// Kick war beim Setzen vielleicht noch kein Ziel.
     pub async fn nach_start(self: Arc<Self>) {
+        self.kick_nachholen().await;
         for warten in [20u64, 60, 120] {
             tokio::time::sleep(Duration::from_secs(warten)).await;
             let d = self.daten();
-            if !(d.youtube_offen || d.youtube_offen_spiel) || d.youtube.refresh_token.is_empty() {
+            if !(d.youtube_offen || d.youtube_offen_spiel)
+                || d.youtube.refresh_token.is_empty()
+                || !self.ist_ziel("youtube")
+            {
                 return;
             }
             let r = if d.youtube_offen {
@@ -836,6 +860,25 @@ impl StreamInfo {
         }
     }
 
+    async fn kick_nachholen(&self) {
+        let d = self.daten();
+        if !(d.kick_offen || d.kick_offen_spiel) || !self.kick_verbunden() || !self.ist_ziel("kick")
+        {
+            return;
+        }
+        let r = if d.kick_offen {
+            self.kick_setzen(&d).await.map(|_| ())
+        } else {
+            self.kick_kategorie_setzen(std::slice::from_ref(&d.spiel))
+                .await
+                .and_then(|_| self.aendern(|x| x.kick_offen_spiel = false).map(|_| ()))
+        };
+        match r {
+            Ok(()) => tracing::info!("Kick: Titel/Tags nach dem Start übernommen"),
+            Err(e) => tracing::warn!("Kick: {e}"),
+        }
+    }
+
     fn uebersicht(&self) -> Value {
         let d = self.daten();
         let konto = |k: &Konto| {
@@ -849,20 +892,23 @@ impl StreamInfo {
         let mut yt = konto(&d.youtube);
         yt["anmeldung"] = self.yt_anmeldung.lock().clone().unwrap_or(Value::Null);
         yt["offen"] = json!(d.youtube_offen);
+        yt["ziel"] = json!(self.ist_ziel("youtube"));
+        let mut kick = konto(&d.kick);
+        kick["ziel"] = json!(self.ist_ziel("kick"));
         json!({
             "titel": d.titel,
             "spiel": d.spiel,
             "tags": d.tags,
             "youtube": yt,
-            "kick": konto(&d.kick),
+            "kick": kick,
             "steam": self.steam_json(),
         })
     }
 }
 
-pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
+fn leer(core: &CoreRef) -> Arc<StreamInfo> {
     let adresse = |k: &str, std: &str| std::env::var(k).unwrap_or_else(|_| std.to_string());
-    let s = Arc::new(StreamInfo {
+    Arc::new(StreamInfo {
         core: core.clone(),
         yt_api: adresse("STREAMBOT_YOUTUBE_API", YT_API),
         google_token: adresse("STREAMBOT_GOOGLE_TOKEN", GOOGLE_TOKEN),
@@ -877,7 +923,11 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
         dock_ergebnis: Mutex::new(None),
         steam_ergebnis: Mutex::new(None),
         szene: Mutex::new(None),
-    });
+    })
+}
+
+pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
+    let s = leer(core);
 
     // Titel/Spiel/Tags aus dem OBS-Dock (Vendor-Event „streaminfo“ des Plugins)
     let me = s.clone();
@@ -908,7 +958,7 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
                 x.tags = tags;
             });
             *me.dock_ergebnis.lock() = Some(json!({ "laeuft": true }));
-            let ergebnis = me.setzen(&me.verbundene_plattformen()).await;
+            let ergebnis = me.setzen(&[]).await;
             *me.dock_ergebnis.lock() = Some(ergebnis);
         }
     });
@@ -925,7 +975,7 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
     let me = s.clone();
     core.register_op(
         "streaminfo.setzen",
-        "Titel/Spiel/Tags speichern und auf Twitch, YouTube und Kick setzen. {titel, spiel, tags, plattformen?: [twitch|youtube|kick]}",
+        "Titel/Spiel/Tags speichern und auf Twitch, YouTube und Kick setzen. {titel, spiel, tags, plattformen?: [twitch|youtube|kick] (leer = Twitch und die eingeschalteten Ziele)}",
         move |_, v| {
             let me = me.clone();
             async move {
@@ -1076,5 +1126,105 @@ mod tests {
         assert_eq!(youtube_kategorie("Minecraft"), "20");
         assert_eq!(youtube_kategorie("Just Chatting"), "22");
         assert_eq!(youtube_kategorie(""), "22");
+    }
+
+    /// Nachbau von YouTube und Kick: merkt sich jede Anfrage als „METHODE /pfad“
+    async fn plattformen_nachbau() -> (String, Arc<Mutex<Vec<String>>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        let anfragen = Arc::new(Mutex::new(Vec::new()));
+        let a = anfragen.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = l.accept().await {
+                let mut b = vec![0u8; 16384];
+                let n = s.read(&mut b).await.unwrap_or(0);
+                let kopf = String::from_utf8_lossy(&b[..n]).to_string();
+                let zeile = kopf.split(['?', '\r']).next().unwrap_or("");
+                a.lock().push(zeile.replace(" HTTP/1.1", ""));
+                let r = r#"{"items":[],"data":[]}"#;
+                let _ = s
+                    .write_all(
+                        format!(
+                            "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{r}",
+                            r.len()
+                        )
+                        .as_bytes(),
+                    )
+                    .await;
+            }
+        });
+        (url, anfragen)
+    }
+
+    #[tokio::test]
+    async fn nur_eingeschaltete_ziele() {
+        use sb_core::{Config, Core, Store};
+        let core = Core::new(Config::from_env(), Store::in_memory().unwrap());
+        core.register_op("twitch.updateChannel", "", |_, _| async { Ok(Value::Null) });
+        let (url, anfragen) = plattformen_nachbau().await;
+        let mut s = Arc::into_inner(leer(&core)).unwrap();
+        s.yt_api = url.clone();
+        s.kick_api = url;
+        let konto = || Konto {
+            access_token: "a".into(),
+            refresh_token: "r".into(),
+            ablauf: jetzt() + 3600,
+            ..Default::default()
+        };
+        s.aendern(|d| {
+            d.titel = "Titel".into();
+            d.youtube = konto();
+            d.kick = konto();
+        })
+        .unwrap();
+        let ziele = |yt: bool, kick: bool| {
+            let c: crate::Einstellungen = serde_json::from_value(json!({ "an": true, "ziele": [
+                { "plattform": "twitch", "url": "rtmp://t", "an": true },
+                { "plattform": "youtube", "url": "rtmp://y", "an": yt },
+                { "plattform": "kick", "url": "rtmp://k", "an": kick },
+            ]}))
+            .unwrap();
+            core.store.set_setting(crate::SETTINGS_KEY, &c).unwrap();
+        };
+        let holen = || std::mem::take(&mut *anfragen.lock());
+
+        // aus: keine Anfrage und keine Meldung, aber fürs Nachholen gemerkt
+        ziele(false, false);
+        assert_eq!(s.setzen(&[]).await, json!({ "twitch": "ok" }));
+        assert!(holen().is_empty());
+        assert!(s.daten().youtube_offen && s.daten().kick_offen);
+        s.kick_nachholen().await;
+        assert!(holen().is_empty());
+
+        // Kick eingeschaltet: beim Start nachgeholt, YouTube bleibt in Ruhe
+        ziele(false, true);
+        s.kick_nachholen().await;
+        assert_eq!(holen(), ["PATCH /v1/channels"]);
+        assert!(!s.daten().kick_offen);
+
+        // beide an
+        ziele(true, true);
+        let r = s.setzen(&[]).await;
+        assert!(r["youtube"].is_string() && r["kick"] == "ok");
+        assert!(holen().contains(&"GET /liveBroadcasts".to_string()));
+
+        // im Tab von Hand angehakt: geht auch ohne Ziel
+        ziele(false, false);
+        s.setzen(&["youtube".into()]).await;
+        assert!(holen().contains(&"GET /liveBroadcasts".to_string()));
+    }
+
+    #[test]
+    fn ziel_erkennen() {
+        let c = |v: Value| serde_json::from_value::<crate::Einstellungen>(v).unwrap();
+        // nichts eingerichtet: Multistream aus = wie bisher, an = kein Ziel
+        assert!(c(json!({ "an": false })).sendet_an("youtube"));
+        assert!(!c(json!({ "an": true })).sendet_an("youtube"));
+        // abgeschaltetes Ziel zählt auch bei ausgeschaltetem Multistream
+        let aus = json!([{ "plattform": "youtube", "url": "rtmp://y", "an": false }]);
+        assert!(!c(json!({ "an": false, "ziele": aus })).sendet_an("youtube"));
+        let eigen = json!([{ "plattform": "eigen", "url": "rtmp://a.rtmp.youtube.com/live2" }]);
+        assert!(c(json!({ "an": true, "ziele": eigen })).sendet_an("youtube"));
     }
 }
