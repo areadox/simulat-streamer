@@ -327,7 +327,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li>Auf der Karte des Overlays auf <b>Adresse kopieren</b> und sie in OBS als <b>Browserquelle</b> einfügen. Server, Port und dein Benutzer stehen schon drin.</li>
         <li>Mit <b>Vorschau</b> daneben siehst du das Overlay mit Testdaten direkt im Browser, in OBS erscheint davon nichts.</li>
         <li>Mit <b>Einstellungen</b> öffnest du die Einstellseite des Overlays. Sie speichert direkt auf dem Server. Beim Shoutout trägst du dort deine bekannten Streamer mit Text und eigenem Sound (MP3) ein.</li>
-        <li>Im Menü <b>⋯</b> der Karte liegen <b>▶ In OBS testen</b> und <b>Aktualisieren</b>.</li>
+        <li>Im Menü <b>⋯</b> der Karte liegen <b>▶ In OBS testen</b>, <b>Aktualisieren</b> und <b>Entfernen</b>.</li>
         <li>Testen: <i>Übersicht → Test-Ereignis → Follow</i>.</li>
       </ol>
       <h3>Ein Link für alle Overlays</h3>
@@ -347,6 +347,13 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <h3>Aktualisieren</h3>
       <p><b>Aktualisieren</b> im Menü ⋯ holt neue Versionen der HTML-Dateien. Deine Einstellungen und eigene Sounds bleiben erhalten.</p>
       <p>Ein roter Punkt am Menü ⋯ heißt: Für dieses Overlay gibt es eine neue Version. Meistens kommt sie mit dem Server-Update, <b>Zum Server-Update</b> im Menü führt dorthin. Danach sind installierte Overlays von selbst aktuell.</p>
+      <h3>Entfernen</h3>
+      <p><b>Entfernen</b> im Menü ⋯ nimmt ein fertiges Overlay wieder weg, auch aus <i>Alle Overlays zusammen</i>. Du wählst, was mit dem Rest passiert:</p>
+      <ul>
+        <li><b>Einstellungen behalten:</b> Texte, Sounds und Bilder bleiben gespeichert, die zugehörigen Actions und Befehle werden nur ausgeschaltet. Nach dem nächsten <b>Installieren</b> ist alles wie vorher.</li>
+        <li><b>Alles löschen:</b> Einstellungen, Dateien, Actions und Befehle des Overlays sind endgültig weg.</li>
+      </ul>
+      <p>Hattest du das Overlay in OBS als eigene Browserquelle, lösche sie dort auch.</p>
       ${tipp('Ändert sich dein WebSocket-Passwort, musst du die Adressen in OBS neu eintragen.')}` },
 
     { id: 'eigene-overlays', gruppe: 'Overlays & Sounds', titel: 'Eigene Overlays bauen', text: () => `

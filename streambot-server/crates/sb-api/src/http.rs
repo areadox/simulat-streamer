@@ -1,12 +1,12 @@
 //! Weboberfläche und HTTP-API (`/api/...`), geschützt mit dem Admin-Passwort.
 
-use crate::overlays;
+use crate::{overlay_weg, overlays};
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Extension, Json, Router};
 use base64::Engine as _;
 use futures_util::Stream;
@@ -272,6 +272,7 @@ pub fn router(host: Arc<Host>) -> Router {
                 .delete(overlays::delete_file),
         )
         .route("/api/overlays", get(overlays::list_bundled))
+        .route("/api/overlays/{name}", delete(overlay_weg::entfernen))
         .route(
             "/api/overlays/{name}/install",
             post(overlays::install_bundled),

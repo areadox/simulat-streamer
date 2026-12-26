@@ -48,7 +48,7 @@ fn mime(path: &FsPath) -> &'static str {
     }
 }
 
-fn err(code: StatusCode, msg: impl Into<String>) -> ApiError {
+pub(crate) fn err(code: StatusCode, msg: impl Into<String>) -> ApiError {
     ApiError(code, msg.into())
 }
 
@@ -253,9 +253,13 @@ if (!window.obsstudio && window.parent !== window) { try { if (window.parent.obs
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los); else los();
   // Neue Version auf dem Server (nach einem Update): Overlay von selbst neu laden, denn OBS behält
   // sonst die alte Seite. Einstellseiten und Docks nicht, dort könnte gerade jemand etwas eintippen.
+  // Ist die Seite gelöscht (Overlay entfernt), leeren, sonst liefe sie in OBS bis zum Neustart weiter.
+  let fehlt = 0;
   if (!/einstellungen|dock/i.test(location.pathname)) setInterval(async () => {
     try {
       const r = await fetch(location.pathname + '?stand=1', { cache: 'no-store' });
+      fehlt = r.status === 404 ? fehlt + 1 : 0;
+      if (fehlt >= 2) return location.replace('about:blank');
       const s = r.ok ? (await r.text()).trim() : '';
       if (/^[0-9a-f]{16}$/.test(s) && s !== '%STAND%') location.reload();
     } catch (e) {}
@@ -379,7 +383,7 @@ pub async fn delete_file(
 
 // ---------- Mitgelieferte Overlays ----------
 
-fn bundled(host: &Host) -> Vec<(String, PathBuf)> {
+pub(crate) fn bundled(host: &Host) -> Vec<(String, PathBuf)> {
     let mut out = Vec::new();
     if let Ok(rd) = std::fs::read_dir(&host.config.bundled_dir) {
         for e in rd.flatten() {
@@ -404,6 +408,12 @@ fn html_files(dir: &FsPath) -> Vec<String> {
         .unwrap_or_default();
     v.sort();
     v
+}
+
+/// Installiert ist ein Overlay, wenn mindestens eine seiner Seiten da ist. Der Ordner allein genügt
+/// nicht: Nach dem Entfernen können darin noch Einstellungen und Sounds liegen.
+pub(crate) fn installiert(paket: &FsPath, ziel: &FsPath) -> bool {
+    html_files(paket).iter().any(|f| ziel.join(f).is_file())
 }
 
 /// Titel (erste Zeile) und erster Satz der README eines Overlays.
@@ -489,7 +499,12 @@ pub async fn list_bundled(
         .map(|(name, dir)| {
             let (title, description) = readme_info(&dir, en);
             let ziel = files_root.join(&name);
-            let installed = ziel.is_dir();
+            let installed = installiert(&dir, &ziel);
+            let actions = if installed {
+                crate::overlay_weg::betroffene_actions(&inst.core, &name)
+            } else {
+                vec![]
+            };
             let im_server_update = stand["overlays"]
                 .as_array()
                 .is_some_and(|l| l.iter().any(|o| *o == name.as_str()));
@@ -510,6 +525,7 @@ pub async fn list_bundled(
                 "pages": html_files(&dir),
                 "installed": installed,
                 "update": update,
+                "actions": actions,
             })
         })
         .collect();
@@ -525,7 +541,7 @@ pub fn refresh_installed(host: &Host) {
             let Ok(target) = inst.core.file_path(name) else {
                 continue;
             };
-            if !target.is_dir() {
+            if !installiert(dir, &target) {
                 continue;
             }
             refresh_actions(&inst.core, name);
@@ -558,11 +574,16 @@ fn veraltet(von: &FsPath, nach: &FsPath) -> bool {
     })
 }
 
-fn ist_programmdatei(name: &str) -> bool {
+pub(crate) fn ist_programmdatei(name: &str) -> bool {
     [".html", ".js", ".css"].iter().any(|e| name.ends_with(e))
 }
 
-fn copy_dir(from: &FsPath, to: &FsPath, overwrite: bool, count: &mut usize) -> std::io::Result<()> {
+pub(crate) fn copy_dir(
+    from: &FsPath,
+    to: &FsPath,
+    overwrite: bool,
+    count: &mut usize,
+) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for e in std::fs::read_dir(from)?.flatten() {
         let name = e.file_name();
@@ -638,6 +659,9 @@ pub async fn install_bundled(
         let _ = std::fs::write(&bekannte, "{}\n");
     }
     let added = add_actions(&inst.core, &name)?;
+    // War es entfernt, können die Skripte in den Actions inzwischen veraltet sein
+    refresh_actions(&inst.core, &name);
+    crate::overlay_weg::wiederherstellen(&inst.core, &name).await?;
     Ok(Json(json!({ "copied": copied, "actions": added })))
 }
 
@@ -803,7 +827,11 @@ fn behalte_ordner(alt: &str, neu: &str) -> String {
 /// Die zu den mitgelieferten Overlays passenden Actions (JavaScript-Fassung der C#-Skripte).
 const BUNDLED_ACTIONS: &str = include_str!("../../../scripts/areadox-overlays.json");
 
-fn actions_for(overlay: &str) -> &'static [&'static str] {
+pub(crate) fn bundled_actions() -> Value {
+    serde_json::from_str(BUNDLED_ACTIONS).unwrap_or_default()
+}
+
+pub(crate) fn actions_for(overlay: &str) -> &'static [&'static str] {
     match overlay {
         "alert-overlay" => &["Alerts speichern", "Alerts Chat", "Alerts Eigene"],
         "shoutout-overlay" => &["Shoutout"],
@@ -819,7 +847,7 @@ fn actions_for(overlay: &str) -> &'static [&'static str] {
 /// Legt die zum Overlay gehörenden Actions (und Befehle) an, falls es noch keine mit dem
 /// Namen gibt. Vorhandene, evtl. angepasste Actions bleiben unangetastet; nur bei unseren
 /// eigenen (gleiche ID) kommen neue Trigger dazu.
-fn add_actions(core: &CoreRef, overlay: &str) -> ApiResult<Vec<String>> {
+pub(crate) fn add_actions(core: &CoreRef, overlay: &str) -> ApiResult<Vec<String>> {
     let names = actions_for(overlay);
     if names.is_empty() {
         return Ok(vec![]);
