@@ -13,6 +13,7 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <algorithm>
 #include <deque>
 #include <map>
+#include <memory>
 #include <vector>
 
 #include <QCheckBox>
@@ -432,21 +433,46 @@ void twitch_chat_oeffnen(const QString &kanal)
 		QDesktopServices::openUrl(QUrl(QString("https://www.twitch.tv/popout/%1/chat?popout=").arg(kanal)));
 }
 
+/* Im Stream-Manager steht „Jetzt raiden“ oben im Chat, falls es im Chat-Fenster fehlt */
+void twitch_manager_oeffnen(const QString &kanal)
+{
+	if (kanal_gueltig(kanal))
+		QDesktopServices::openUrl(QUrl(QString("https://dashboard.twitch.tv/u/%1/stream-manager").arg(kanal)));
+}
+
+/* Letzter Stand vom Server (kommt mit „melden“), damit das Raid-Fenster den Countdown zeigen kann */
+struct EndeStand {
+	QString phase;
+	QString meldung;
+	QString kanal;
+	long long rest = -1; /* Sekunden bis Twitch von selbst raidet, -1 = unbekannt */
+	uint64_t zeit_ns = 0;
+};
+static EndeStand ende_stand;
+
 void ende_aktualisieren(Dock *d, obs_data_t *meldung)
 {
 	obs_data_t *e = meldung ? obs_data_get_obj(meldung, "ende") : nullptr;
 	const QString phase = e ? QString::fromUtf8(obs_data_get_string(e, "phase")) : QString();
 	const QString ziel = e ? QString::fromUtf8(obs_data_get_string(e, "raidZiel")).toHtmlEscaped() : QString();
-	const QString text = e ? QString::fromUtf8(obs_data_get_string(e, "meldung")).toHtmlEscaped() : QString();
+	const QString roh = e ? QString::fromUtf8(obs_data_get_string(e, "meldung")) : QString();
+	const QString text = roh.toHtmlEscaped();
 	d->kanal = e ? QString::fromUtf8(obs_data_get_string(e, "kanal")) : QString();
+	const long long rest = e && obs_data_has_user_value(e, "raidRest") ? obs_data_get_int(e, "raidRest") : -1;
 	obs_data_release(e);
+	ende_stand.phase = phase;
+	ende_stand.meldung = roh;
+	ende_stand.kanal = d->kanal;
+	ende_stand.rest = rest;
+	ende_stand.zeit_ns = os_gettime_ns();
 	QString html;
 	if (phase == "abspann")
 		html = TXT("<b>Abspann läuft</b>", "<b>End credits running</b>");
 	else if (phase == "raid")
 		html = QString(TXT("<b style='color:#a970ff'>Raid zu %1</b>",
 				   "<b style='color:#a970ff'>Raid to %1</b>"))
-			       .arg(ziel);
+			       .arg(ziel) +
+		       (rest >= 0 ? QString(TXT(" – startet in %1 s", " – starts in %1 s")).arg(rest) : QString());
 	else if (phase == "beendet")
 		html = TXT("<b style='color:#ff5c5c'>Stream wird beendet</b>",
 			   "<b style='color:#ff5c5c'>The stream is ending</b>");
@@ -1277,6 +1303,7 @@ extern "C" void sb_raid_fenster_zeigen(const char *json)
 		TXT("oder Kanalname eingeben, z. B. areadox", "or enter a channel name, e.g. areadox"));
 	const QString hinweis = d ? QString::fromUtf8(obs_data_get_string(d, "hinweis")) : QString();
 	const QString kanal = d ? QString::fromUtf8(obs_data_get_string(d, "kanal")) : QString();
+	const bool test = d && obs_data_get_bool(d, "test");
 	obs_data_release(d);
 	auto *hinweisLabel = new QLabel(hinweis, dlg);
 	hinweisLabel->setWordWrap(true);
@@ -1313,7 +1340,147 @@ extern "C" void sb_raid_fenster_zeigen(const char *json)
 	if (n > 0)
 		liste->setCurrentRow(0);
 
-	auto senden = [dlg, liste, eingabe]() {
+	/* Nach dem Start: Countdown bis Twitch raidet, „Jetzt raiden“ und Abbrechen */
+	auto *laeuft = new QWidget(dlg);
+	auto *ll = new QVBoxLayout(laeuft);
+	ll->setContentsMargins(0, 0, 0, 0);
+	auto *laeuftTitel = new QLabel(laeuft);
+	laeuftTitel->setTextFormat(Qt::RichText);
+	laeuftTitel->setWordWrap(true);
+	auto *countdown = new QLabel(laeuft);
+	countdown->setAlignment(Qt::AlignCenter);
+	countdown->setStyleSheet("font-size:34px; font-weight:bold; color:#a970ff; padding:6px");
+	auto *laeuftInfo = new QLabel(
+		TXT("Twitch zählt bis zu 90 Sekunden herunter und raidet dann von selbst. Den Countdown "
+		    "überspringt nur Twitchs Knopf „Jetzt raiden“: Er steht oben in deinem Twitch-Chat oder im Stream-Manager.",
+		    "Twitch counts down for up to 90 seconds and then raids by itself. Only Twitch's “Raid now” "
+		    "button skips the countdown: it is at the top of your Twitch chat or in the Stream Manager."),
+		laeuft);
+	laeuftInfo->setWordWrap(true);
+	laeuftInfo->setStyleSheet("color:#8d93a5");
+	auto *lk = new QHBoxLayout();
+	auto *jetztChat = new QPushButton(TXT("Jetzt raiden: Twitch-Chat öffnen", "Raid now: open Twitch chat"), laeuft);
+	jetztChat->setStyleSheet("QPushButton { background:#ff2a6d; color:white; font-weight:bold; padding:6px 14px; }");
+	auto *jetztManager = new QPushButton(TXT("Stream-Manager öffnen", "Open Stream Manager"), laeuft);
+	auto *abbrechen = new QPushButton(TXT("Raid abbrechen", "Cancel raid"), laeuft);
+	auto *zurueck = new QPushButton(TXT("Zurück", "Back"), laeuft);
+	auto *zu = new QPushButton(TXT("Schließen", "Close"), laeuft);
+	lk->addWidget(jetztChat);
+	lk->addWidget(jetztManager);
+	lk->addStretch(1);
+	lk->addWidget(abbrechen);
+	lk->addWidget(zurueck);
+	lk->addWidget(zu);
+	ll->addWidget(laeuftTitel);
+	ll->addWidget(countdown);
+	ll->addWidget(laeuftInfo);
+	ll->addLayout(lk);
+	laeuft->setVisible(false);
+	lay->addWidget(laeuft);
+
+	struct Lauf {
+		QString ziel;
+		uint64_t start_ns = 0;
+		bool raid_gesehen = false;
+		bool fertig = false;
+	};
+	auto lauf = std::make_shared<Lauf>();
+	const QList<QWidget *> auswahl = {titel, liste, leer, eingabe, hinweisLabel, sofortInfo, keiner, raid, sofort};
+	const bool mitVorschlaegen = n > 0;
+	const bool mitSofort = kanal_gueltig(kanal);
+	const bool mitHinweis = !hinweis.isEmpty();
+	auto eigenerKanal = [kanal]() { return kanal_gueltig(kanal) ? kanal : ende_stand.kanal; };
+	auto auswahlZeigen = [=]() {
+		lauf->fertig = true;
+		laeuft->setVisible(false);
+		for (QWidget *w : auswahl)
+			w->setVisible(true);
+		liste->setVisible(mitVorschlaegen);
+		leer->setVisible(!mitVorschlaegen);
+		hinweisLabel->setVisible(mitHinweis);
+		sofort->setVisible(mitSofort);
+		sofortInfo->setVisible(mitSofort);
+		dlg->adjustSize();
+	};
+	auto anzeigen = [=]() {
+		if (lauf->fertig)
+			return;
+		const QString ziel = lauf->ziel.toHtmlEscaped();
+		const bool aktuell = ende_stand.zeit_ns > lauf->start_ns;
+		const QString phase = aktuell ? ende_stand.phase : QString();
+		const long long seit = (long long)((os_gettime_ns() - lauf->start_ns) / 1000000000ULL);
+		if (phase == "raid")
+			lauf->raid_gesehen = true;
+		if (test) {
+			laeuftTitel->setText(QString(TXT("<b>Test:</b> %1 gewählt, es wird nicht geraidet.",
+							 "<b>Test:</b> %1 chosen, no raid is started.")).arg(ziel));
+			countdown->setText("✓");
+			lauf->fertig = true;
+			QTimer::singleShot(4000, dlg, [dlg]() { dlg->close(); });
+			return;
+		}
+		if (aktuell && lauf->raid_gesehen && phase != "raid") {
+			laeuftTitel->setText(QString(TXT("<b>Raid zu %1 ist raus.</b>", "<b>Raid to %1 is out.</b>")).arg(ziel));
+			countdown->setText("✓");
+			lauf->fertig = true;
+			QTimer::singleShot(4000, dlg, [dlg]() { dlg->close(); });
+			return;
+		}
+		const bool fehlgeschlagen = ende_stand.meldung.contains("fehlgeschlagen") || ende_stand.meldung.contains("failed");
+		if (aktuell && !lauf->raid_gesehen && phase == "abspann" && fehlgeschlagen) {
+			/* Raid ging nicht los (z. B. Kanal offline): Grund zeigen, zurück zur Auswahl möglich */
+			laeuftTitel->setText(QString("<b style='color:#ff5c5c'>%1</b>").arg(ende_stand.meldung.toHtmlEscaped()));
+			countdown->setText("✗");
+			zurueck->setVisible(true);
+			abbrechen->setVisible(false);
+			jetztChat->setVisible(false);
+			jetztManager->setVisible(false);
+			return;
+		}
+		long long rest = phase == "raid" && ende_stand.rest >= 0
+					 ? ende_stand.rest - (long long)((os_gettime_ns() - ende_stand.zeit_ns) / 1000000000ULL)
+					 : 90 - seit;
+		rest = std::max(0LL, rest);
+		laeuftTitel->setText(lauf->raid_gesehen ? QString(TXT("<b style='font-size:16px'>Raid zu %1 läuft</b>",
+								       "<b style='font-size:16px'>Raid to %1 is running</b>")).arg(ziel)
+							: QString(TXT("<b style='font-size:16px'>Raid zu %1 wird gestartet …</b>",
+								      "<b style='font-size:16px'>Starting raid to %1 …</b>")).arg(ziel));
+		countdown->setText(rest > 0 ? QString(TXT("noch %1 s", "%1 s left")).arg(rest)
+					    : QString(TXT("Twitch raidet jetzt", "Twitch is raiding now")));
+	};
+	auto *uhr = new QTimer(dlg);
+	QObject::connect(uhr, &QTimer::timeout, dlg, anzeigen);
+	auto laeuftZeigen = [=](const QString &ziel) {
+		lauf->ziel = ziel;
+		lauf->start_ns = os_gettime_ns();
+		lauf->raid_gesehen = false;
+		lauf->fertig = false;
+		for (QWidget *w : auswahl)
+			w->setVisible(false);
+		const bool k = kanal_gueltig(eigenerKanal());
+		jetztChat->setVisible(k && !test);
+		jetztManager->setVisible(k && !test);
+		abbrechen->setVisible(!test);
+		zurueck->setVisible(false);
+		laeuftInfo->setVisible(!test);
+		laeuft->setVisible(true);
+		dlg->adjustSize();
+		anzeigen();
+		uhr->start(500);
+	};
+	QObject::connect(jetztChat, &QPushButton::clicked, dlg, [eigenerKanal]() { twitch_chat_oeffnen(eigenerKanal()); });
+	QObject::connect(jetztManager, &QPushButton::clicked, dlg, [eigenerKanal]() { twitch_manager_oeffnen(eigenerKanal()); });
+	QObject::connect(abbrechen, &QPushButton::clicked, dlg, [dlg]() {
+		sb_ms_raid_senden("raidAbbrechen", "");
+		dlg->close();
+	});
+	QObject::connect(zurueck, &QPushButton::clicked, dlg, [uhr, auswahlZeigen]() {
+		uhr->stop();
+		auswahlZeigen();
+	});
+	QObject::connect(zu, &QPushButton::clicked, dlg, [dlg]() { dlg->close(); });
+
+	auto senden = [liste, eingabe, laeuftZeigen]() {
 		QString ziel = eingabe->text().trimmed();
 		if (ziel.isEmpty() && liste->currentItem())
 			ziel = liste->currentItem()->data(Qt::UserRole).toString();
@@ -1322,7 +1489,10 @@ extern "C" void sb_raid_fenster_zeigen(const char *json)
 			return false;
 		}
 		sb_ms_raid_senden("raid", ziel.toUtf8().constData());
-		dlg->close();
+		const QString name = liste->currentItem() && eingabe->text().trimmed().isEmpty()
+					     ? liste->currentItem()->text().section(" – ", 0, 0)
+					     : ziel;
+		laeuftZeigen(name);
 		return true;
 	};
 	auto losschicken = [senden]() {

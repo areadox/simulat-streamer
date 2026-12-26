@@ -69,7 +69,8 @@ OBS 31 oder neuer (Linux: ab 30), obs-websocket eingeschaltet und mit dem Server
   Reiter „Einstellungen“ → „Chat-Reiter anzeigen“. Er geht auch, wenn der Multistream aus ist.
 - **Raid:** Beim Wechsel in die Abspann-Szene öffnet sich auf Wunsch ein Raid-Fenster. „Sofort raiden“
   startet den Raid und öffnet deinen Twitch-Chat im Browser, wo „Jetzt raiden“ den Countdown überspringt
-  (Einstellungen: [Abspann](../abspann-overlay/README.md)).
+  (Einstellungen: [Abspann](../abspann-overlay/README.md)). Nach dem Start zeigt das Fenster den
+  Countdown bis zum Raid und hat Knöpfe für den Twitch-Chat, den Stream-Manager und „Raid abbrechen“.
 - **Test:** „Test: nur bis zum Server senden“ im Dock. Der Server leitet dann nichts weiter und
   meldet Bild und Pegel jeder Tonspur zurück. Im Dock steht außerdem pro Tonspur, welche Quellen
   darauf liegen und an welche Ziele sie geht.
