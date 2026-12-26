@@ -9,17 +9,31 @@ use tokio::sync::{mpsc, watch};
 
 pub(crate) fn ffmpeg() -> Command {
     let bin = std::env::var("STREAMBOT_FFMPEG").unwrap_or_else(|_| "ffmpeg".into());
-    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cmd = Command::new(bin);
+    if let Ok(z) = std::env::var("STREAMBOT_FFMPEG_ZERTIFIKATE") {
+        cmd.env("SSL_CERT_FILE", z);
+    }
     // sonst geht beim Windows-Programm für jedes FFmpeg ein Konsolenfenster auf
     #[cfg(windows)]
     cmd.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
     cmd
 }
 
-/// Wie `spawn`. Unter Windows endet das FFmpeg außerdem mit dem Programm, auch wenn es abstürzt
-/// oder im Task-Manager beendet wird; sonst liefe die Übertragung unbemerkt weiter.
+/// Prozessgruppe für jedes FFmpeg, 0 = keine eigene. Das Programm für Mac und Linux beendet darüber
+/// alle, wenn es selbst endet (`crates/programm/src/unix.rs`).
+#[cfg(unix)]
+pub static PROZESSGRUPPE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+/// Wie `spawn`. Beim Programm endet das FFmpeg außerdem mit ihm, auch wenn es abstürzt oder im
+/// Task-Manager beendet wird; sonst liefe die Übertragung unbemerkt weiter.
 pub(crate) fn starten(cmd: &mut Command) -> std::io::Result<Child> {
+    #[cfg(unix)]
+    match PROZESSGRUPPE.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => {}
+        gruppe => {
+            cmd.process_group(gruppe);
+        }
+    }
     let kind = cmd.kill_on_drop(true).spawn()?;
     #[cfg(windows)]
     if let Some(h) = kind.raw_handle() {

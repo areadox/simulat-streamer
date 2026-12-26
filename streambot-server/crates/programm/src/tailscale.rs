@@ -1,7 +1,7 @@
 //! Tailscale Funnel für Kick und Ko-fi, über das auf dem PC installierte Tailscale.
 //!
 //! Mit der Weboberfläche spricht dieses Modul über dieselben Dateien in `data/tailscale/` wie der
-//! Tailscale-Container unter Linux (`tailscale/dienst.sh`). Anders als dort gehört Tailscale hier
+//! Tailscale-Container neben dem Server (`tailscale/dienst.sh`). Anders als dort gehört Tailscale hier
 //! dem Benutzer: Es wird nie ausgeschaltet oder abgemeldet, und eine fremde Freigabe bleibt stehen.
 
 use serde_json::Value;
@@ -23,16 +23,33 @@ fn programm() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("STREAMBOT_TAILSCALE") {
         return Some(p.into()).filter(|p: &PathBuf| p.is_file());
     }
-    ["ProgramFiles", "ProgramW6432"]
-        .iter()
-        .filter_map(std::env::var_os)
-        .map(|p| Path::new(&p).join("Tailscale").join("tailscale.exe"))
-        .find(|p| p.is_file())
+    let orte: Vec<PathBuf> = if cfg!(windows) {
+        ["ProgramFiles", "ProgramW6432"]
+            .iter()
+            .filter_map(std::env::var_os)
+            .map(|p| Path::new(&p).join("Tailscale").join("tailscale.exe"))
+            .collect()
+    } else {
+        // auf dem Mac zuerst die App, sonst Homebrew oder das Paket der Distribution
+        [
+            "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+            "/opt/homebrew/bin/tailscale",
+            "/usr/local/bin/tailscale",
+            "/usr/bin/tailscale",
+            "/usr/sbin/tailscale",
+        ]
+        .map(PathBuf::from)
+        .into()
+    };
+    orte.into_iter().find(|p| p.is_file())
 }
 
 fn befehl(exe: &Path, args: &[&str]) -> Command {
     let mut c = Command::new(exe);
     c.args(args).stdin(Stdio::null()).kill_on_drop(true);
+    // die Mac-App benimmt sich damit wie das Kommandozeilenprogramm
+    #[cfg(target_os = "macos")]
+    c.env("TAILSCALE_BE_CLI", "1");
     #[cfg(windows)]
     c.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
     c
@@ -115,6 +132,8 @@ impl Tailscale {
                 "funnel.json",
                 "funnel.txt",
                 "fehlt",
+                "rechte",
+                "up.txt",
                 "lebt",
             ]);
             return;
@@ -131,17 +150,34 @@ impl Tailscale {
         }
         let st: Value = serde_json::from_str(&st).unwrap_or(Value::Null);
         match st["BackendState"].as_str() {
-            Some("Running") => self.freigeben(&exe).await,
+            Some("Running") => {
+                self.freigeben(&exe).await;
+                let text = std::fs::read_to_string(self.dir.join("funnel.txt"));
+                self.rechte(&text.unwrap_or_default());
+            }
             // „NeedsMachineAuth“ und „Starting“ erledigen sich ohne uns
             Some("NeedsLogin" | "Stopped" | "NoState") if !laeuft(&mut self.up) => {
+                let text = std::fs::read_to_string(self.dir.join("up.txt"));
+                self.rechte(&text.unwrap_or_default());
+                let meldungen = std::fs::File::create(self.dir.join("up.txt"));
                 // den Anmelde-Link liefert danach `status`
                 self.up = befehl(&exe, &["up", "--timeout=10m"])
                     .stdout(Stdio::null())
-                    .stderr(Stdio::null())
+                    .stderr(meldungen.map_or_else(|_| Stdio::null(), Stdio::from))
                     .spawn()
                     .ok();
             }
             _ => {}
+        }
+    }
+
+    /// Unter Linux darf anfangs nur root Tailscale bedienen. Die Weboberfläche nennt dann den
+    /// Befehl, der es dem Benutzer erlaubt; danach geht es hier von selbst weiter.
+    fn rechte(&self, meldung: &str) {
+        if meldung.to_lowercase().contains("access denied") {
+            self.schreibe("rechte", "");
+        } else {
+            self.weg(&["rechte"]);
         }
     }
 

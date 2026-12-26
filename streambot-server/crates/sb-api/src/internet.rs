@@ -55,8 +55,10 @@ fn tailscale(dir: &Path) -> Value {
     let zustand = match () {
         _ if !an => "aus",
         _ if !laeuft => "keinContainer",
-        // meldet das Windows-Programm: Tailscale ist auf dem PC nicht installiert
+        // meldet das Programm: Tailscale ist auf dem PC nicht installiert
         _ if dir.join("fehlt").exists() => "nichtInstalliert",
+        // unter Linux: Tailscale nimmt Befehle nur von root an, bis man es einmal erlaubt
+        _ if dir.join("rechte").exists() => "rechte",
         _ if backend == "NeedsMachineAuth" => "bestaetigen",
         _ if backend != "Running" && anmelden.is_some() => "anmelden",
         _ if backend != "Running" => "startet",
@@ -96,6 +98,8 @@ pub async fn status(
         "standort": if host.config.internet { "internet" } else { "heimnetz" },
         "adresse": adresse(&host, &ts),
         "programm": host.config.programm,
+        // windows, macos oder linux
+        "system": std::env::consts::OS,
     });
     // Anmelde-Links und Schalter gehen nur den Admin etwas an
     if inst.user.read().admin {

@@ -42,4 +42,9 @@ target_sources(
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
 
 # Lizenz und Hinweise auf fremden Code mitliefern
-install(FILES LICENSE FREMDE-LIZENZEN.txt DESTINATION "${CMAKE_PROJECT_NAME}/data")
+if(APPLE)
+  target_sources(${CMAKE_PROJECT_NAME} PRIVATE LICENSE FREMDE-LIZENZEN.txt)
+  set_source_files_properties(LICENSE FREMDE-LIZENZEN.txt PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+else()
+  install(FILES LICENSE FREMDE-LIZENZEN.txt DESTINATION "${CMAKE_PROJECT_NAME}/data")
+endif()

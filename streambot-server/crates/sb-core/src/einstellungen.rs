@@ -1,7 +1,9 @@
-//! Einstellungsdatei des Windows-Programms (`einstellungen.env`), aufgebaut wie die `.env` für Docker.
+//! Einstellungsdatei des Programms (`einstellungen.env`), aufgebaut wie die `.env` für Docker.
 
 use anyhow::{Context, Result, bail};
 use std::path::Path;
+
+pub const ZEILENENDE: &str = if cfg!(windows) { "\r\n" } else { "\n" };
 
 /// Alle Einträge `NAME=Wert`; leere Zeilen und Kommentare (`#`) zählen nicht.
 pub fn lesen(text: &str) -> Vec<(String, String)> {
@@ -49,7 +51,7 @@ pub fn setzen(datei: &Path, name: &str, wert: &str) -> Result<()> {
         zeilen.push(&neu);
     }
     let tmp = datei.with_extension("tmp");
-    std::fs::write(&tmp, zeilen.join("\r\n") + "\r\n")?;
+    std::fs::write(&tmp, zeilen.join(ZEILENENDE) + ZEILENENDE)?;
     std::fs::rename(&tmp, datei).with_context(|| format!("{datei:?} nicht gespeichert"))
 }
 
@@ -67,7 +69,7 @@ mod tests {
         setzen(&f, "C", "x").unwrap();
         assert!(setzen(&f, "C", "x\nD=1").is_err());
         let t = std::fs::read_to_string(&f).unwrap();
-        assert!(t.starts_with("# Hinweis\r\n#B=0\r\n"));
+        assert!(t.starts_with(&["# Hinweis", "#B=0", ""].join(ZEILENENDE)));
         let p = |k: &str, v: &str| (k.to_string(), v.to_string());
         assert_eq!(lesen(&t), [p("A", "3"), p("B", "zwei = 2"), p("C", "x")]);
     }

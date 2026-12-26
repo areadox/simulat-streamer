@@ -311,7 +311,7 @@ impl Host {
         }
     }
 
-    /// Lauschen nur auf diesem Rechner? Das Windows-Programm hat am Anfang kein Passwort und bleibt
+    /// Lauschen nur auf diesem Rechner? Das Programm hat am Anfang kein Passwort und bleibt
     /// dann in jedem Fall lokal.
     pub fn nur_lokal(&self) -> bool {
         self.config.nur_lokal || (self.config.programm && self.open_mode().is_some())

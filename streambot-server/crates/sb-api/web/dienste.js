@@ -332,7 +332,8 @@ function dnTailscale(t) {
   switch (t.zustand) {
     case 'aus': return { zustand: 'aus', stand: 'ausgeschaltet', inhalt: `<p class="hinweis">${wozu}</p>${hilfe}` };
     case 'keinContainer': return { zustand: 'fehler', stand: 'Der Tailscale-Container läuft nicht', inhalt: '<p class="hinweis">Auf dem Server <code>update --immer</code> ausführen.</p>' };
-    case 'nichtInstalliert': return { zustand: 'fehler', stand: 'Tailscale ist auf diesem PC nicht installiert', inhalt: `<p class="hinweis">Installieren und starten, der Rest geht von hier aus.</p>${link('https://tailscale.com/download/windows', 'Tailscale herunterladen')}` };
+    case 'nichtInstalliert': return { zustand: 'fehler', stand: 'Tailscale ist auf diesem PC nicht installiert', inhalt: `<p class="hinweis">Installieren und starten, der Rest geht von hier aus.</p>${link('https://tailscale.com/download', 'Tailscale herunterladen')}` };
+    case 'rechte': return { zustand: 'fehler', stand: 'Tailscale braucht einmal deine Erlaubnis', inhalt: '<p class="hinweis">Diesen Befehl im Terminal ausführen, der Rest geht von hier aus: <code>sudo tailscale set --operator=$USER</code></p>' };
     case 'anmelden': return { zustand: 'fehler', stand: 'Schritt 1: mit Tailscale verbinden', inhalt: `<p class="hinweis">Anmelden oder kostenloses Konto anlegen und auf „Connect“ klicken. Diese Seite merkt es von selbst.</p>${link(t.anmelden, 'Bei Tailscale anmelden')}` };
     case 'bestaetigen': return { zustand: 'fehler', stand: 'Bitte das Gerät im Tailscale-Konto bestätigen', inhalt: '' };
     case 'freigeben': return { zustand: 'fehler', stand: 'Schritt 2: Funnel erlauben', inhalt: `<p class="hinweis">Tailscale fragt einmalig, ob dieser Server aus dem Internet erreichbar sein darf.</p>${link(t.freigeben, 'Funnel erlauben')}` };

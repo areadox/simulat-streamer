@@ -40,7 +40,7 @@ body:
     id: umgebung
     attributes:
       label: Installation und Browser / Installation and browser
-      placeholder: Windows-Programm, Firefox 140
+      placeholder: Programm (Windows), Firefox 140
   - type: textarea
     id: meldung
     attributes:

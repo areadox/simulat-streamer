@@ -3,7 +3,7 @@ name = "simulat-streamer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Simulat-Streamer als Windows-Programm mit Symbol neben der Uhr"
+description = "Simulat-Streamer als Programm für Windows, Mac und Linux mit Symbol neben der Uhr"
 
 [dependencies]
 sb-core.workspace = true
@@ -37,6 +37,19 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+sb-multistream.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = "0.3"
+png = "0.18"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

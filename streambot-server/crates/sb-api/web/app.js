@@ -261,7 +261,7 @@ async function ladeZahlen() {
   zeigeFehlerZahl(hist);
 }
 
-// Nur beim Windows-Programm: Es startet danach neu, die Seite wartet darauf.
+// Nur beim Programm: Es startet danach neu, die Seite wartet darauf.
 async function twitchClientId() {
   const r = await formDialog('Twitch-Anwendung', [{ name: 'id', label: 'Client-ID von dev.twitch.tv/console/apps (Client-Typ „Öffentlich“)' }], { id: '' });
   if (!r) return;
@@ -1107,7 +1107,7 @@ function msZieleZeigen() {
   $('#ms-ziele').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { msCfg.ziele.splice(Number(b.dataset.del), 1); msZieleZeigen(); });
 }
 
-const MS_PLUGIN_URL = 'https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe';
+const MS_PLUGIN_URL = 'https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-';
 
 function msObs() {
   const host = $('#ms-host').value.trim() || location.hostname;
@@ -1119,7 +1119,12 @@ function msObs() {
   $('#ms-obs').innerHTML = `<h3>So richtest du OBS ein (einmalig)</h3>
     <div id="ms-plugin" class="ms-zeile"></div>
     <ol>
-      <li><a class="knopf primaer" href="${MS_PLUGIN_URL}" target="_blank" rel="noopener">OBS-Plugin herunterladen</a> (Windows-Installer). OBS schließen, die Datei ausführen und OBS wieder starten. Windows fragt beim ersten Mal evtl. nach („Weitere Informationen → Trotzdem ausführen“), weil der Installer nicht signiert ist.</li>
+      <li>OBS-Plugin herunterladen: <a class="knopf primaer" href="${MS_PLUGIN_URL}setup.exe" target="_blank" rel="noopener">Windows</a> <a class="knopf" href="${MS_PLUGIN_URL}mac.pkg" target="_blank" rel="noopener">Mac</a> <a class="knopf" href="${MS_PLUGIN_URL}linux.tar.gz" target="_blank" rel="noopener">Linux</a>
+        <ul>
+          <li><b>Windows:</b> OBS schließen, die Datei ausführen und OBS wieder starten. Windows fragt beim ersten Mal evtl. nach („Weitere Informationen → Trotzdem ausführen“), weil der Installer nicht signiert ist.</li>
+          <li><b>Mac:</b> OBS schließen und die Datei öffnen. macOS blockiert sie zuerst: unter Systemeinstellungen → Datenschutz & Sicherheit ganz unten auf „Dennoch öffnen“ klicken.</li>
+          <li><b>Linux:</b> OBS schließen, das Archiv entpacken und darin im Terminal <code>./installieren.sh</code> ausführen.</li>
+        </ul></li>
       <li>OBS muss mit dem Server verbunden sein (Übersicht → OBS). Dann unter <b>Ziele</b> einmal <b>Speichern</b>: der Server schickt dem Plugin Adresse, Passwort und die Anzahl der Tonspuren. In OBS musst du am Plugin nichts einstellen.</li>
       <li><b>Tonspuren:</b> im Dock unter Einstellungen (oder in OBS unter Bearbeiten → Erweiterte Audioeigenschaften) bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
       <li>Mit welchen Werten das Bild gesendet wird, stellst du unter <b>Übertragung</b> ein: wie „Stream“ in OBS, automatisch nach Plattform oder eigene Werte.</li>
@@ -1254,7 +1259,7 @@ async function msStatus() {
   const st = await op('multistream.status');
   const seit = st.seit ? new Date(st.seit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
   let text;
-  if (!st.ffmpeg) text = msMarke('fehler', 'FFmpeg fehlt') + (netz.programm ? ' Es gehört zum Programm. Bitte den Installer noch einmal ausführen.' : ' Im Docker-Image ist FFmpeg ab diesem Update dabei. Ohne Docker: <code>apt install ffmpeg</code>.');
+  if (!st.ffmpeg) text = msMarke('fehler', 'FFmpeg fehlt') + (netz.programm ? ' Es gehört zum Programm. Bitte das Programm noch einmal herunterladen und installieren.' : ' Im Docker-Image ist FFmpeg ab diesem Update dabei. Ohne Docker: <code>apt install ffmpeg</code>.');
   else if (st.eingang === 'aus') text = msMarke('aus') + ' Multistream ist aus oder hat keine Ziele.';
   else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte mit dem Knopf rechts oder in OBS.' + (st.fehler ? `<p class="ms-warn">${esc(st.fehler)}</p>` : '');
   else if (st.eingang === 'test') text = msMarke('test', 'Test von OBS') + ` Kommt an: ${esc(st.video || '?')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}. Es wird nichts an die Plattformen gesendet.`

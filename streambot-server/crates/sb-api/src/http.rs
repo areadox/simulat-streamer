@@ -1010,7 +1010,7 @@ fn update_dir(host: &Host) -> std::path::PathBuf {
     host.config.data_dir.join("update")
 }
 
-/// `stand.json` von update.sh bzw. vom Windows-Programm; `Null`, wenn es sie nicht gibt.
+/// `stand.json` von update.sh bzw. vom Programm; `Null`, wenn es sie nicht gibt.
 pub(crate) fn update_stand(host: &Host) -> Value {
     std::fs::read_to_string(update_dir(host).join("stand.json"))
         .ok()
@@ -1077,7 +1077,7 @@ async fn update_anfordern(
     Ok(Json(json!({ "ok": true })))
 }
 
-// ---------- Windows-Programm ----------
+// ---------- Programm für Windows, Mac und Linux ----------
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1085,7 +1085,7 @@ struct ProgrammEinstellungen {
     twitch_client_id: String,
 }
 
-/// Beim Windows-Programm gibt es keine `.env` zum Bearbeiten auf einem Server: Client-ID in die
+/// Beim Programm gibt es keine `.env` zum Bearbeiten auf einem Server: Client-ID in die
 /// Einstellungsdatei schreiben und das Programm um einen Neustart bitten.
 async fn programm_einstellen(
     Extension(inst): Extension<Arc<Instance>>,
@@ -1094,7 +1094,7 @@ async fn programm_einstellen(
 ) -> ApiResult<StatusCode> {
     require_admin(&inst)?;
     if !host.config.programm {
-        return Err(not_found("Windows-Programm"));
+        return Err(not_found("Programm"));
     }
     let id = b.twitch_client_id.trim();
     if !(20..=60).contains(&id.len()) || !id.chars().all(|c| c.is_ascii_alphanumeric()) {

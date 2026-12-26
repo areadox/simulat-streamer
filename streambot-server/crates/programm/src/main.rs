@@ -1,16 +1,25 @@
-//! Simulat-Streamer als Windows-Programm: derselbe Server wie unter Linux, dazu ein Symbol neben der
-//! Uhr, Autostart und Updates. Bedient wird alles im Browser.
+//! Simulat-Streamer als Programm für Windows, Mac und Linux: derselbe Server, dazu ein Symbol neben
+//! der Uhr, Autostart und Updates. Bedient wird alles im Browser.
 //!
-//! Aufbau in `%LOCALAPPDATA%\Simulat-Streamer` (oder `STREAMBOT_ORDNER`):
+//! Aufbau in `%LOCALAPPDATA%\Simulat-Streamer`, `~/Library/Application Support/Simulat-Streamer` oder
+//! `~/.local/share/Simulat-Streamer` (oder `STREAMBOT_ORDNER`):
 //! - `data/` – Datenbanken und Sicherungen
 //! - `schluessel/` – Schlüssel für die gespeicherten Zugänge
 //! - `dateien/` – Overlays, Sounds und eigene Dateien
 //! - `protokoll/` – Meldungen des Programms
-//! - `einstellungen.env` – wie die `.env` unter Linux
+//! - `einstellungen.env` – wie die `.env` für Docker
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod protokoll;
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod system;
+#[cfg(target_os = "macos")]
+#[path = "mac.rs"]
+mod system;
 mod tailscale;
+#[cfg(unix)]
+mod unix;
 mod update;
 #[cfg(windows)]
 mod windows;
@@ -35,10 +44,10 @@ const VORLAGE: &str = "\
 #STREAMBOT_HTTP_PORT=8091\r
 #STREAMBOT_WEBHOOK_PORT=8092\r
 \r
-# 1 = nur auf diesem PC erreichbar, 0 = im ganzen Heimnetz (Schalter am Symbol neben der Uhr)\r
+# 1 = nur auf diesem Computer erreichbar, 0 = im ganzen Heimnetz (Schalter am Symbol neben der Uhr)\r
 STREAMBOT_NUR_LOKAL=1\r
 \r
-# Sprache des Programms: de oder en, sonst wie Windows. Die Weboberfläche richtet sich nach dem Browser.\r
+# Sprache des Programms: de oder en, sonst wie das System. Die Weboberfläche richtet sich nach dem Browser.\r
 #STREAMBOT_SPRACHE=\r
 ";
 const VORLAGE_EN: &str = "\
@@ -53,12 +62,20 @@ const VORLAGE_EN: &str = "\
 #STREAMBOT_HTTP_PORT=8091\r
 #STREAMBOT_WEBHOOK_PORT=8092\r
 \r
-# 1 = only reachable on this PC, 0 = in the whole home network (switch in the icon next to the clock)\r
+# 1 = only reachable on this computer, 0 = in the whole home network (switch in the icon next to the clock)\r
 STREAMBOT_NUR_LOKAL=1\r
 \r
-# Language of the program: de or en, otherwise the same as Windows. The web interface follows the browser.\r
+# Language of the program: de or en, otherwise the same as the system. The web interface follows the browser.\r
 #STREAMBOT_SPRACHE=\r
 ";
+
+/// Zertifikate des Systems: Debian/Ubuntu/Arch, Fedora, openSUSE, Mac und Alpine
+const ZERTIFIKATE: &[&str] = &[
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+    "/etc/ssl/ca-bundle.pem",
+    "/etc/ssl/cert.pem",
+];
 
 /// Was das Programm nach dem Ende tun soll.
 pub enum Ende {
@@ -77,7 +94,9 @@ unsafe fn vorbereiten(base: &Path, englisch: bool) -> Result<()> {
     std::fs::create_dir_all(base).with_context(|| format!("Ordner {base:?}"))?;
     let datei = base.join("einstellungen.env");
     if !datei.exists() {
-        std::fs::write(&datei, if englisch { VORLAGE_EN } else { VORLAGE })?;
+        let text = if englisch { VORLAGE_EN } else { VORLAGE };
+        let text = text.replace("\r\n", einstellungen::ZEILENENDE);
+        std::fs::write(&datei, text)?;
     }
     let text = std::fs::read(&datei).with_context(|| format!("{datei:?} nicht lesbar"))?;
     let app = std::env::current_exe()?
@@ -103,11 +122,22 @@ unsafe fn vorbereiten(base: &Path, englisch: bool) -> Result<()> {
     ] {
         werte.push((k.into(), v));
     }
-    if app.join("overlays").is_dir() {
-        werte.push(("STREAMBOT_BUNDLED_DIR".into(), pfad(app.join("overlays"))));
+    // auf dem Mac gehört alles, was kein Programm ist, nach `Contents/Resources`
+    let overlays = [app.join("overlays"), app.join("../Resources/overlays")];
+    if let Some(o) = overlays.into_iter().find(|o| o.is_dir()) {
+        werte.push(("STREAMBOT_BUNDLED_DIR".into(), pfad(o)));
     }
-    if app.join("ffmpeg.exe").is_file() {
-        werte.push(("STREAMBOT_FFMPEG".into(), pfad(app.join("ffmpeg.exe"))));
+    let ffmpeg = app.join(format!("ffmpeg{}", std::env::consts::EXE_SUFFIX));
+    if ffmpeg.is_file() {
+        werte.push(("STREAMBOT_FFMPEG".into(), pfad(ffmpeg)));
+        // Unser FFmpeg für Mac und Linux kennt den Ort der Zertifikate nicht, den jedes System
+        // anders wählt. Ohne sie käme keine Verbindung per RTMPS zustande.
+        if cfg!(unix)
+            && std::env::var_os("SSL_CERT_FILE").is_none()
+            && let Some(z) = ZERTIFIKATE.iter().find(|z| Path::new(z).is_file())
+        {
+            werte.push(("STREAMBOT_FFMPEG_ZERTIFIKATE".into(), z.to_string()));
+        }
     }
     for (k, v) in werte {
         unsafe { std::env::set_var(k, v) };
@@ -173,23 +203,7 @@ fn main() {
     windows::main();
 }
 
-/// Zum Entwickeln läuft das Programm auch ohne Windows, dann ohne Symbol.
-#[cfg(not(windows))]
+#[cfg(unix)]
 fn main() -> Result<()> {
-    let base = std::env::var_os("STREAMBOT_ORDNER").context("STREAMBOT_ORDNER fehlt")?;
-    let base = PathBuf::from(base);
-    unsafe { vorbereiten(&base, sb_sprache::lokal_englisch())? };
-    protokoll::starten(&base.join("protokoll"))?;
-    tokio::runtime::Runtime::new()?.block_on(async {
-        starten(|e| {
-            match e {
-                Ende::Neustart => println!("Neustart"),
-                Ende::Installieren(p) => println!("Installieren: {p:?}"),
-            }
-            std::process::exit(0)
-        })
-        .await?;
-        tokio::signal::ctrl_c().await?;
-        Ok(())
-    })
+    unix::main()
 }

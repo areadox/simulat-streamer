@@ -6,11 +6,15 @@ Your own streaming server by [Areadox Gaming](https://areadox.de/en/): it reacts
 
 Not affiliated with the official Streamer.bot project. Actions from Streamer.bot can be imported.
 
-> The web interface, the overlay settings pages, the Windows program and the plugins are available in German and English. The language is chosen automatically and can be changed with *Sprache / Language* in the menu. The overlays shown on stream stay German unless their address contains `sprache=en`; if you copy the address from the English web interface, this is already included.
+> The web interface, the overlay settings pages, the program and the plugins are available in German and English. The language is chosen automatically and can be changed with *Sprache / Language* in the menu. The overlays shown on stream stay German unless their address contains `sprache=en`; if you copy the address from the English web interface, this is already included.
 
 ## Installing
 
-**Windows, without your own server:** download and run [simulat-streamer-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-setup.exe) ([guide](streambot-server/crates/programm/README.en.md)).
+**As a program on your PC, without your own server** ([guide](streambot-server/crates/programm/README.en.md)):
+
+- Windows 10 and 11: [simulat-streamer-setup.exe](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-setup.exe)
+- Mac with macOS 12 or newer, Apple chip and Intel: [simulat-streamer-mac.dmg](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-mac.dmg)
+- Linux (x86_64): [simulat-streamer-linux.AppImage](https://github.com/areadox/simulat-streamer/releases/download/windows-programm/simulat-streamer-linux.AppImage)
 
 **As a server** on a Linux system with [Docker](https://docs.docker.com/engine/install/):
 
@@ -22,8 +26,8 @@ sudo ./install.sh
 
 The detailed guide is in [`streambot-server`](streambot-server/README.en.md). For the streaming PC there are also:
 
-- [OBS plugin for multistreaming](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe) (Windows, [guide](obs-plugin/README.en.md))
-- [Stream Deck plugin](https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) ([guide](streamdeck-plugin/README.en.md))
+- OBS plugin for multistreaming: [Windows](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-setup.exe), [Mac](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-mac.pkg), [Linux](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-linux.tar.gz) ([guide](obs-plugin/README.en.md))
+- [Stream Deck plugin](https://github.com/areadox/simulat-streamer/releases/download/streamdeck-plugin/de.areadox.streambot.streamDeckPlugin) for Windows and Mac ([guide](streamdeck-plugin/README.en.md))
 
 ## What is where
 
@@ -81,9 +85,9 @@ Exception: the OBS plugin in [`obs-plugin`](obs-plugin/README.en.md) is licensed
 
 ### Open source software used
 
-Simulat-Streamer contains software by many others, thank you! All components and their licence texts are in [lizenzen.txt](streambot-server/crates/sb-api/web/lizenzen.txt), in the web interface under *About & report a bug* and in the folder of the Windows program. In addition:
+Simulat-Streamer contains software by many others, thank you! All components and their licence texts are in [lizenzen.txt](streambot-server/crates/sb-api/web/lizenzen.txt), in the web interface under *About & report a bug* and in the folder of the program. In addition:
 
-- [FFmpeg](https://ffmpeg.org) for the multistream: in the Windows program as the unmodified build from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (GPL-3.0), in the Docker image from Debian
+- [FFmpeg](https://ffmpeg.org) for the multistream: in the Windows program as the unmodified build from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (GPL-3.0), on Mac and Linux [built from source](streambot-server/crates/programm/paket/ffmpeg.sh) (LGPL-3.0) with [SRT](https://github.com/Haivision/srt) (MPL-2.0) and [OpenSSL](https://github.com/openssl/openssl) (Apache-2.0), in the Docker image from Debian
 - [Tailscale](https://github.com/tailscale/tailscale) (BSD-3-Clause) and [Caddy](https://github.com/caddyserver/caddy) (Apache-2.0) as separate containers
 - [ws](https://github.com/websockets/ws) (MIT) in the Stream Deck plugin
 - [OBS Studio and obs-websocket](https://github.com/obsproject) (GPL-2.0-or-later) for the OBS plugin, see [FREMDE-LIZENZEN.txt](obs-plugin/FREMDE-LIZENZEN.txt)

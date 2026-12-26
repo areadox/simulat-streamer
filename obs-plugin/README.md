@@ -23,7 +23,35 @@ Deinstallieren geht über Windows → Einstellungen → Apps.
 Von Hand geht es auch: [ZIP](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-windows.zip)
 nach `C:\ProgramData\obs-studio\plugins\` entpacken.
 
-Voraussetzung: OBS 31 oder neuer, obs-websocket eingeschaltet und mit dem Server verbunden
+## Installation (Mac)
+
+Für macOS 12 oder neuer, Apple-Chip und Intel.
+
+1. [streambot-multistream-mac.pkg](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-mac.pkg) herunterladen und OBS beenden.
+2. Die Datei doppelklicken. Sie ist nicht bei Apple angemeldet, deshalb blockiert macOS sie zuerst:
+   „Fertig“ anklicken, dann Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.
+3. Den Installer durchklicken und OBS starten.
+
+Deinstallieren: den Ordner `streambot-multistream.plugin` in
+`~/Library/Application Support/obs-studio/plugins` löschen.
+
+## Installation (Linux)
+
+Für x86_64, OBS aus den Paketquellen oder als Flatpak.
+
+1. [streambot-multistream-linux.tar.gz](https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-linux.tar.gz) herunterladen und OBS beenden.
+2. Im Ordner mit dem Download:
+   ```bash
+   tar -xzf streambot-multistream-linux.tar.gz
+   ./streambot-multistream/installieren.sh
+   ```
+3. OBS starten.
+
+Deinstallieren: `./streambot-multistream/installieren.sh --entfernen`
+
+## Voraussetzung
+
+OBS 31 oder neuer (Linux: ab 30), obs-websocket eingeschaltet und mit dem Server verbunden
 (Simulat-Streamer → Übersicht → OBS).
 
 ## Benutzung
@@ -75,6 +103,8 @@ Wird bei jeder Änderung in diesem Ordner von GitHub Actions gebaut
 cmake --preset windows-x64
 cmake --build --preset windows-x64 --config RelWithDebInfo
 ```
+
+Auf dem Mac heißt das Preset `macos` (Xcode 16), unter Linux `ubuntu-x86_64` (Pakete siehe Workflow).
 
 Aufbau nach der offiziellen [obs-plugintemplate](https://github.com/obsproject/obs-plugintemplate)
 (GPL-2.0). `src/obs-websocket-api.h` stammt aus [obs-websocket](https://github.com/obsproject/obs-websocket) (GPL-2.0).

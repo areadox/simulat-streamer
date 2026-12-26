@@ -64,13 +64,19 @@ static bool encoder_vorhanden(const char *id)
 
 static bool ist_hardware(const char *id)
 {
-	return id && strcmp(id, "obs_x264") != 0 && strstr(id, "h264") != NULL;
+	/* Apple nennt H.264 „avc“, unter Linux heißt VAAPI für H.264 nur so */
+	return id && strcmp(id, "obs_x264") != 0 &&
+	       (strstr(id, "h264") || strstr(id, ".avc") || strcmp(id, "ffmpeg_vaapi_tex") == 0 ||
+		strcmp(id, "ffmpeg_vaapi") == 0);
 }
 
-/* H.264 auf der Grafikkarte: AMD, NVIDIA, Intel (in dieser Reihenfolge) */
+/* H.264 auf der Grafikkarte: AMD, NVIDIA, Intel (in dieser Reihenfolge), unter Linux auch über
+ * VAAPI, auf dem Mac über VideoToolbox */
 static const char *hardware_encoder(void)
 {
-	const char *ids[] = {"h264_texture_amf", "obs_nvenc_h264_tex", "jim_nvenc", "obs_qsv11_v2", "obs_qsv11", NULL};
+	const char *ids[] = {"h264_texture_amf", "obs_nvenc_h264_tex", "jim_nvenc", "obs_qsv11_v2", "obs_qsv11",
+			     "ffmpeg_vaapi_tex", "ffmpeg_vaapi", "com.apple.videotoolbox.videoencoder.ave.avc",
+			     "com.apple.videotoolbox.videoencoder.h264.gva", NULL};
 	for (int i = 0; ids[i]; i++)
 		if (encoder_vorhanden(ids[i]))
 			return ids[i];

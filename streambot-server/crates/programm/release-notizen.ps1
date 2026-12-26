@@ -14,13 +14,20 @@ $s = Get-Content $Stand -Raw | ConvertFrom-Json
 $zeit = Berlin (git log -1 --format=%cI $s.commit)
 $version = "0.1.$($s.nummer)"
 $url = 'https://github.com/areadox/simulat-streamer'
+$dl = "$url/releases/download/windows-programm"
 
 $t = @"
-**[Installer herunterladen]($url/releases/download/windows-programm/simulat-streamer-setup.exe)** für Windows 10 und 11 · Version $version vom $($zeit.ToString('dd.MM.yyyy, HH:mm')) Uhr
+Version $version vom $($zeit.ToString('dd.MM.yyyy, HH:mm')) Uhr
 
-Datei ausführen, fertig. Windows warnt beim ersten Mal, weil der Installer nicht signiert ist: *Weitere Informationen → Trotzdem ausführen*. Ist das Programm schon installiert, reicht der Knopf *Jetzt updaten* unter *Benutzer & Update*. [Anleitung]($url/tree/main/streambot-server/crates/programm)
+| Herunterladen | Beim ersten Start |
+|---|---|
+| **[Windows 10 und 11]($dl/simulat-streamer-setup.exe)** | Installer ausführen. Windows warnt, weil er nicht signiert ist: *Weitere Informationen → Trotzdem ausführen*. |
+| **[Mac ab macOS 12]($dl/simulat-streamer-mac.dmg)** | Programm in den Ordner *Programme* ziehen und dort starten. macOS blockiert es zuerst: *Fertig*, dann *Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen*. |
+| **[Linux (x86, 64 Bit)]($dl/simulat-streamer-linux.AppImage)** | In den Eigenschaften der Datei *Ausführen erlauben* anhaken und starten. |
 
-*English: download and run the installer above. The interface is available in German and English. Changes are listed in German.*
+Ist das Programm schon installiert, reicht der Knopf *Jetzt updaten* unter *Benutzer & Update*. Die Ausgaben für Mac und Linux können ein paar Minuten nach der für Windows erscheinen. [Anleitung]($url/tree/main/streambot-server/crates/programm)
+
+*English: pick the download for your system above. On a Mac, drag the program into Applications, open it, click Done, then System Settings → Privacy & Security → Open Anyway. On Linux, allow executing the file. The interface is available in German and English. Changes are listed in German.*
 
 ## Neuerungen
 
@@ -38,6 +45,6 @@ git log --no-merges -40 --format='%cI|%s' "3b6d35e..$($s.commit)" -- ':/streambo
 if ($LASTEXITCODE) { throw 'git log fehlgeschlagen' }
 if (-not $tag) { throw 'Keine Neuerungen gefunden' }
 
-$t += "`n---`n[Quellcode dieser Version]($url/tree/$($s.commit)) · SHA-256 des Installers: ``$($s.sha256)```n"
+$t += "`n---`n[Quellcode dieser Version]($url/tree/$($s.commit)) · SHA-256 des Windows-Installers: ``$($s.sha256)```n"
 Set-Content $Ziel $t -Encoding utf8NoBOM
-"Simulat-Streamer für Windows $version ($($zeit.ToString('dd.MM.yyyy')))"
+"Simulat-Streamer $version ($($zeit.ToString('dd.MM.yyyy')))"
