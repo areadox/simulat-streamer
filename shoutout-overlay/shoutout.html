@@ -228,7 +228,9 @@ function meldeAnStreamerbot(d) {
     request: "DoAction",
     id: "areadox-so-" + Date.now(),
     action: { name: CONFIG.aktion },
-    args: { soModus: "angezeigt", soLogin: d.login, soName: d.name || d.login, soSpiel: d.spiel || "" },
+    args: { soModus: "angezeigt", soLogin: d.login, soName: d.name || d.login, soSpiel: d.spiel || "",
+      // damit der Server die Meldung nur einmal annimmt, wenn das Overlay mehrfach offen ist
+      soNr: d.nr || "", __ereignis: d.ereignis || "" },
   }));
 }
 

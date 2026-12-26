@@ -373,6 +373,10 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 .and_then(|a| a.as_object())
                 .cloned()
                 .unwrap_or_default();
+            if !core.doppelt.overlay_meldung(&args) {
+                tracing::debug!("Meldung eines mehrfach offenen Overlays übersprungen");
+                return ok(&id, json!({}));
+            }
             args.insert("__source".into(), json!("WebsocketServer"));
             match core.run_action(key, args, false).await {
                 Ok(_) => ok(&id, json!({})),
@@ -442,6 +446,7 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
             let params = json!({
                 "message": req.get("message").cloned().unwrap_or(Value::Null),
                 "bot": req.get("bot").and_then(|v| v.as_bool()).unwrap_or(false),
+                "__von": { "action": "Overlay oder Programm (WebSocket)" },
             });
             match core
                 .call_op(&format!("{platform}.sendMessage"), params)

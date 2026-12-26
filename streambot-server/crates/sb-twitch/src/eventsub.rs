@@ -147,6 +147,11 @@ impl Twitch {
                     }
                     "session_keepalive" => {}
                     "notification" => {
+                        // Twitch darf dieselbe Benachrichtigung mehrmals schicken
+                        if !self.neu(v["metadata"]["message_id"].as_str().unwrap_or("")) {
+                            tracing::debug!("EventSub-Nachricht doppelt, übersprungen");
+                            continue;
+                        }
                         let typ = v["payload"]["subscription"]["type"].as_str().unwrap_or("");
                         self.handle_notification(typ, &v["payload"]["event"]);
                     }
@@ -173,6 +178,22 @@ impl Twitch {
                 None => return Ok(()),
             }
         }
+    }
+
+    /// `false`, wenn die Nachricht mit dieser ID schon da war
+    fn neu(&self, id: &str) -> bool {
+        if id.is_empty() {
+            return true;
+        }
+        let mut g = self.gesehen.lock();
+        if g.iter().any(|x| x == id) {
+            return false;
+        }
+        g.push_back(id.to_string());
+        if g.len() > 1000 {
+            g.pop_front();
+        }
+        true
     }
 
     async fn create_subscriptions(&self, session_id: &str) -> Result<()> {

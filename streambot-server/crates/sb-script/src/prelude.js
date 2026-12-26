@@ -18,6 +18,11 @@
     if (r && r.__error) throw new Error(r.__error);
     return r ? r.value : null;
   };
+  // Welche Action schreibt, für die Suche nach doppelten Meldungen (wie von() in doppelt.rs)
+  const sagen = (op, params) => {
+    const a = (typeof args === 'object' && args) || {};
+    return call(op, Object.assign({ __von: { action: a.actionName, actionId: a.actionId, quelle: a.__source, user: a.user, ereignis: a.__ereignis } }, params));
+  };
   const text = v => (typeof v === 'string' ? v : JSON.stringify(v));
   // Umwandlung wie bei Streamer.bot: TryGetArg("x", "int") → Zahl oder undefined
   const conv = (v, type) => {
@@ -105,15 +110,15 @@
 
     // Twitch
     // Kam der Auslöser von YouTube oder Kick, geht die Antwort dorthin (wie antwort_op in engine.rs)
-    SendMessage: (message, bot = true) => call((['youtube', 'kick'].includes(args.chatPlattform) ? args.chatPlattform : 'twitch') + '.sendMessage', { message: String(message), bot: !!bot }),
-    SendYouTubeMessage: message => call('youtube.sendMessage', { message: String(message) }),
-    SendKickMessage: message => call('kick.sendMessage', { message: String(message) }),
-    SendMessageToAll: message => call('chat.sendMessage', { message: String(message) }),
+    SendMessage: (message, bot = true) => sagen((['youtube', 'kick'].includes(args.chatPlattform) ? args.chatPlattform : 'twitch') + '.sendMessage', { message: String(message), bot: !!bot }),
+    SendYouTubeMessage: message => sagen('youtube.sendMessage', { message: String(message) }),
+    SendKickMessage: message => sagen('kick.sendMessage', { message: String(message) }),
+    SendMessageToAll: message => sagen('chat.sendMessage', { message: String(message) }),
     SendAction: (message, bot = true) => CPH.SendMessage(message, bot),
     TwitchSendShoutoutByLogin: login => call('twitch.shoutout', { login }),
     TwitchGetExtendedUserInfoByLogin: login => call('twitch.getUserInfoByLogin', { login }),
     TwitchGetUserInfoByLogin: login => call('twitch.getUserInfoByLogin', { login }),
-    TwitchAnnounce: (message, color) => call('twitch.announce', { message, color }),
+    TwitchAnnounce: (message, color) => sagen('twitch.announce', { message, color }),
     SetChannelTitle: title => call('twitch.updateChannel', { title }),
     SetChannelGame: game => call('twitch.updateChannel', { game }),
     TwitchPollCreate: (title, choices, duration = 60, pointsPerVote = 0) => call('twitch.createPoll', { title, choices, duration, pointsPerVote }),

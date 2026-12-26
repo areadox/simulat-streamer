@@ -474,6 +474,7 @@
       <button data-teil="ereignisse" class="aktiv">Ereignisse</button>
       <button data-teil="verlauf">Action-Verlauf <span class="zaehler" id="verlauf-fehler"></span></button>
       <button data-teil="queues">Warteschlangen</button>
+      <button data-teil="doppelt">Doppelte Meldungen</button>
     </div>
     <div class="teil aktiv" id="log-ereignisse">
       <div class="knoepfe">
@@ -501,6 +502,16 @@
       </div>
       <div id="queues-liste" class="queues"></div>
       <p class="hinweis">Actions mit derselben Warteschlange laufen nacheinander statt gleichzeitig, z. B. damit sich Alerts nicht überlappen. Die Warteschlange stellst du in der Action unter „Einstellungen“ ein. Angehalten heißt: Neue Läufe warten, bis du fortsetzt.</p>
+    </div>
+    <div class="teil" id="log-doppelt">
+      <div class="knoepfe"><button id="doppelt-neu">Neu prüfen</button></div>
+      <p class="hinweis">Der Server merkt sich, welche Action was in den Chat schreibt, und sucht Überschneidungen. Er ändert dabei nichts an deinen Actions und Befehlen.</p>
+      <h3>Im Chat doppelt gesehen</h3>
+      <div id="doppelt-vorfaelle"></div>
+      <h3>Actions, die auf dasselbe Ereignis schreiben</h3>
+      <div id="doppelt-actions"></div>
+      <h3>Befehle mit demselben Wort</h3>
+      <div id="doppelt-befehle"></div>
     </div>
   </section>
 

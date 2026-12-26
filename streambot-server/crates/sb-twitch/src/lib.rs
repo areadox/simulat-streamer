@@ -13,7 +13,7 @@ use reqwest::Method;
 use sb_core::CoreRef;
 use sb_core::util::value_to_text;
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 pub struct Twitch {
@@ -31,6 +31,8 @@ pub struct Twitch {
     hype_level: Mutex<i64>,
     /// Nutzer, die seit Stream-Start schon geschrieben haben (für `FirstWord`)
     first_words: Mutex<HashSet<String>>,
+    /// IDs der letzten EventSub-Nachrichten (gegen doppelte Zustellung)
+    gesehen: Mutex<VecDeque<String>>,
 }
 
 impl Twitch {
@@ -83,6 +85,7 @@ pub fn start(core: &CoreRef) -> Arc<Twitch> {
         eventsub_failed: Mutex::new(Vec::new()),
         hype_level: Mutex::new(0),
         first_words: Mutex::new(HashSet::new()),
+        gesehen: Default::default(),
     });
     tw.publish_status();
     if tw.client_id.is_empty() {
