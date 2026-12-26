@@ -40,3 +40,6 @@ target_sources(
 )
 
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
+
+# Lizenz und Hinweise auf fremden Code mitliefern
+install(FILES LICENSE FREMDE-LIZENZEN.txt DESTINATION "${CMAKE_PROJECT_NAME}/data")

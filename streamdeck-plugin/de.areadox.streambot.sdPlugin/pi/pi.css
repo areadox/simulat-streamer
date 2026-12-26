@@ -9,3 +9,4 @@ button:hover { background: #4a4a4a; }
 .ok { color: #2ecc71; } .fehler { color: #ff6b6b; }
 details { border-top: 1px solid #444; margin-top: 12px; padding-top: 6px; }
 summary { cursor: pointer; color: #bbb; }
+.hinweis a { color: inherit; }

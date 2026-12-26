@@ -35,7 +35,10 @@ jobs:
 
       - name: Paket bauen
         working-directory: streamdeck-plugin
-        run: zip -r -q "$GITHUB_WORKSPACE/de.areadox.streambot.streamDeckPlugin" de.areadox.streambot.sdPlugin
+        run: |
+          cp ../LICENSE de.areadox.streambot.sdPlugin/LICENSE.txt
+          test -f de.areadox.streambot.sdPlugin/node_modules/ws/LICENSE
+          zip -r -q "$GITHUB_WORKSPACE/de.areadox.streambot.streamDeckPlugin" de.areadox.streambot.sdPlugin
 
       - uses: actions/upload-artifact@v4
         with:
