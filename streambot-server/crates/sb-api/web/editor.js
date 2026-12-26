@@ -2,6 +2,72 @@
 // Nutzt Hilfsfunktionen aus app.js ($, esc, api, versuch, toast, status, actions).
 'use strict';
 
+// Schritt „Overlay-Aktion“ (Funktion module.aktion): Overlay, Aktion und Wert aus Listen wählen.
+// Der Action-Editor und der Tab Kanalpunkte nutzen dieselben Felder. `p` sind die Parameter
+// {modul, aktion, wert?, user?}.
+const OverlayAktion = (() => {
+  const OP = 'module.aktion';
+  let module = [];
+  const laden = async () => { module = await op('module.liste', { werte: true }); };
+  const finde = p => {
+    const m = module.find(x => x.id === p.modul);
+    return [m, m && m.aktionen.find(x => x.id === p.aktion)];
+  };
+  const setze = (p, k, v) => { if (v) p[k] = v; else delete p[k]; };
+  // Vorgaben der gewählten Aktion eintragen
+  function vorgaben(p) {
+    const a = finde(p)[1];
+    if (!a) return p;
+    setze(p, 'wert', a.werte ? (a.werte[0] || [''])[0] : a.vorgabe);
+    setze(p, 'user', a.nutzer);
+    return p;
+  }
+  const neu = () => vorgaben({ modul: 'alerts', aktion: 'follow', user: '%user%' });
+
+  // z. B. „Soundboard: Eintrag abspielen (Tröte)“
+  function text(p) {
+    const [m, a] = finde(p);
+    if (!a) return `${p.modul || ''}: ${p.aktion || ''}`;
+    const w = p.wert === undefined ? '' : String(p.wert);
+    const name = ((a.werte || []).find(x => x[0] === w) || [w, w])[1];
+    return `${m.anzeige}: ${a.anzeige}${name ? ` (${name})` : ''}`;
+  }
+
+  function felder(p) {
+    const [m, a] = finde(p);
+    const opt = (wert, name, jetzt) => `<option value="${esc(wert)}" ${wert === jetzt ? 'selected' : ''}>${esc(name)}</option>`;
+    const w = p.wert === undefined ? '' : String(p.wert);
+    let feld = '';
+    if (a && a.werte) {
+      const da = a.werte.some(x => x[0] === w);
+      feld = `<label>Auswahl<select data-oa="wert">${da ? '' : opt(w, w || '– bitte wählen –', w)}${a.werte.map(x => opt(x[0], x[1], w)).join('')}</select></label>
+        ${a.werte.length ? '' : '<p class="hinweis ae-breit">Hier gibt es noch nichts zur Auswahl. Lege zuerst im passenden Overlay etwas an.</p>'}`;
+    } else if (a && a.wert) feld = `<label>${esc(a.hinweis)}<input data-oa="wert" value="${esc(w)}"></label>`;
+    return `<label>Overlay<select data-oa="modul">${m ? '' : opt(p.modul || '', p.modul || '– bitte wählen –', p.modul || '')}
+        ${module.map(x => opt(x.id, x.anzeige + (x.installiert ? '' : ' (nicht installiert)'), p.modul)).join('')}</select></label>
+      <label>Aktion<select data-oa="aktion">${a ? '' : opt(p.aktion || '', p.aktion || '– bitte wählen –', p.aktion || '')}
+        ${(m ? m.aktionen : []).map(x => opt(x.id, x.anzeige, p.aktion)).join('')}</select></label>
+      ${feld}
+      ${a && a.nutzer ? `<label>Name im Overlay (leer = Beispiel)<input data-oa="user" value="${esc(p.user ?? '')}"></label>` : ''}
+      ${m && !m.installiert ? '<p class="hinweis ae-breit">Dieses Overlay ist noch nicht installiert. Das geht im Tab <b>Overlays</b>.</p>' : ''}`;
+  }
+
+  // `zeichnen` baut die Felder neu auf, wenn ein anderes Overlay oder eine andere Aktion gewählt ist
+  function binde(el, p, zeichnen) {
+    el.querySelectorAll('[data-oa]').forEach(f => f.oninput = () => {
+      const k = f.dataset.oa;
+      setze(p, k, f.value);
+      if (k !== 'modul' && k !== 'aktion') return;
+      const m = finde(p)[0];
+      if (k === 'modul' && m) p.aktion = m.aktionen[0].id;
+      vorgaben(p);
+      zeichnen();
+    });
+  }
+
+  return { OP, laden, neu, text, felder, binde };
+})();
+
 const ActionEditor = (() => {
   // ---------- Beschreibung der Sub-Action-Typen ----------
   const VERGLEICHE = [
@@ -33,7 +99,7 @@ const ActionEditor = (() => {
     script: { titel: 'Skript (JavaScript)', gruppe: 'Skript', felder: [['name', 'Name', 'text', ''], ['code', 'Code', 'code', 'function execute() {\n  CPH.LogInfo("Hallo " + args.user);\n  return true;\n}']] },
     call: { titel: 'Funktion aufrufen', gruppe: 'Funktionen', felder: [] },
   };
-  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', multistream: 'Multistream', sound: 'Sound', points: 'Punkte', quotes: 'Zitate', discord: 'Discord', meldungen: 'Meldungen', groups: 'Nutzergruppen', donations: 'Spenden', files: 'Dateien', core: 'Allgemein' };
+  const OP_GRUPPEN = { twitch: 'Twitch', obs: 'OBS', multistream: 'Multistream', sound: 'Sound', points: 'Punkte', quotes: 'Zitate', discord: 'Discord', meldungen: 'Meldungen', groups: 'Nutzergruppen', donations: 'Spenden', files: 'Dateien', overlays: 'Overlays', module: 'Overlays', soundboard: 'Soundboard', roulette: 'Roulette', core: 'Allgemein' };
   const BOOL_PARAMS = new Set(['wait', 'bot', 'visible', 'enabled', 'archive', 'persisted', 'append', 'muted', 'emoteOnly', 'subscriberOnly', 'uniqueChat', 'overwrite']);
 
   let a = null;          // Action, die bearbeitet wird (Kopie)
@@ -41,10 +107,11 @@ const ActionEditor = (() => {
   let befehle = [], timer = [], sounds = [];
 
   const neueId = () => uuid();
-  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive(Ende)?|discordBot\..*|chat\.(status|einstellen|kickWebhook)|meldungen\.(get|ziele|planen|geplantLoeschen|vorlage.*|verlaufLeeren)|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues|codeTriggers)|tools\..*)$/.test(o.name));
+  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|discord\.testLive(Ende)?|discordBot\..*|chat\.(status|einstellen|kickWebhook)|meldungen\.(get|ziele|planen|geplantLoeschen|vorlage.*|verlaufLeeren)|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|queues|codeTriggers)|module\.liste|tools\..*)$/.test(o.name));
 
   // Verständliche Namen: aus der Beschreibung, ein paar von Hand
   const OP_NAMEN = {
+    'module.aktion': 'Overlay-Aktion',
     'twitch.timeout': 'Nutzer in Timeout schicken', 'twitch.helix': 'Beliebiger Twitch-Aufruf (für Profis)', 'twitch.chatSettings': 'Chat-Modi ändern',
     'twitch.getUserInfoByLogin': 'Nutzer- und Kanalinfo holen', 'twitch.rewards': 'Kanalpunkte-Belohnungen auflisten',
     'obs.request': 'Beliebige OBS-Anfrage (für Profis)', 'obs.setInputMute': 'Audioquelle stumm schalten', 'obs.setFilterState': 'Filter ein-/ausschalten',
@@ -360,6 +427,7 @@ const ActionEditor = (() => {
   }
 
   function callHtml(s, pfad) {
+    if (s.op === OverlayAktion.OP) return `<div class="ae-felder ae-breit" data-oa-pfad="${pfad}">${OverlayAktion.felder(s.params ||= {})}</div>`;
     const liste = ops();
     const gruppen = Object.fromEntries(Object.values(OP_GRUPPEN).map(g => [g, []]));   // Reihenfolge: Twitch, OBS, …
     for (const o of [...liste].sort((a, b) => opName(a.name).localeCompare(opName(b.name), 'de'))) (gruppen[opGruppe(o.name)] ||= []).push(o);
@@ -385,7 +453,7 @@ const ActionEditor = (() => {
 
   function subHtml(s, pfad) {
     const typ = TYPEN[s.type];
-    const titel = s.type === 'call' ? (s.op ? opGruppe(s.op) + ': ' + opName(s.op) : 'Funktion') : typ ? typ.titel : s.type;
+    const titel = s.type === 'call' && s.op === OverlayAktion.OP ? 'Overlay-Aktion' : s.type === 'call' ? (s.op ? opGruppe(s.op) + ': ' + opName(s.op) : 'Funktion') : typ ? typ.titel : s.type;
     let inhalt;
     if (!typ) inhalt = `<p class="hinweis">Unbekannter Typ – bitte in der JSON-Ansicht bearbeiten.</p>`;
     else if (s.type === 'call') inhalt = callHtml(s, pfad);
@@ -455,7 +523,7 @@ const ActionEditor = (() => {
         const v = wert(el);
         if (v === undefined || (v === '' && ['into', 'default'].includes(k))) delete s[k]; else s[k] = v;
         if (k === 'enabled') el.closest('.ae-karte').classList.toggle('aus', !v);
-        if (k === 'op' && ev.type === 'change') { s.params = {}; zeichne(); }
+        if (k === 'op' && ev.type === 'change') { s.params = v === OverlayAktion.OP ? OverlayAktion.neu() : {}; zeichne(); }
       };
     });
     ed.querySelectorAll('[data-param]').forEach(el => el.oninput = el.onchange = () => {
@@ -465,6 +533,7 @@ const ActionEditor = (() => {
       if (v === '' || v === false) delete s.params[el.dataset.param];
       else s.params[el.dataset.param] = v;
     });
+    ed.querySelectorAll('[data-oa-pfad]').forEach(el => OverlayAktion.binde(el, hole(el.dataset.oaPfad).params, zeichne));
     // Trigger
     ed.querySelectorAll('[data-trigger]').forEach(karte => {
       const t = a.triggers[Number(karte.dataset.trigger)];
@@ -622,6 +691,7 @@ const ActionEditor = (() => {
     const vorlagen = Object.keys(VORLAGEN);
     f.innerHTML = `<h2>Schritt hinzufügen</h2>
       ${Object.entries(gruppen).map(([g, l]) => `<div class="ae-wahl"><div class="hinweis">${esc(g)}</div>${l.map(([typ, t]) => `<button value="typ:${typ}">${esc(t)}</button>`).join('')}</div>`).join('')}
+      <div class="ae-wahl"><div class="hinweis">Overlays (Alerts, Subathon-Timer, Soundboard, Roulette, Maskottchen …)</div><button value="overlay">Overlay-Aktion …</button></div>
       <div class="ae-wahl"><div class="hinweis">Funktionen (Twitch, OBS, …)</div><button value="typ:call">Funktion aufrufen …</button></div>
       <div class="ae-wahl"><div class="hinweis">Vorlagen</div>${vorlagen.map(k => `<button value="vorlage:${esc(k)}">${esc(k)}</button>`).join('')}</div>
       <div class="knoepfe" style="margin-top:12px"><button value="">Abbrechen</button></div>`;
@@ -634,7 +704,8 @@ const ActionEditor = (() => {
         for (const [k, , , std] of TYPEN[typ].felder) if (std !== '' && std !== undefined) s[k] = std;
         for (const [k] of TYPEN[typ].listen || []) s[k] = [];
         if (typ === 'call') { s.op = 'twitch.sendMessage'; s.params = { message: 'Danke %user%!' }; }
-      } else if (v.startsWith('vorlage:')) s = structuredClone(VORLAGEN[v.slice(8)]);
+      } else if (v === 'overlay') s = { type: 'call', op: OverlayAktion.OP, params: OverlayAktion.neu() };
+      else if (v.startsWith('vorlage:')) s = structuredClone(VORLAGEN[v.slice(8)]);
       if (!s) return;
       s.id = neueId();
       s.enabled = true;
@@ -695,6 +766,9 @@ const ActionEditor = (() => {
     a.triggers ||= [];
     a.subActions ||= [];
     zeichne();
+    OverlayAktion.laden().then(() => {
+      if (!jsonModus && a && a.id === action.id && document.querySelector('#action-editor [data-oa-pfad]')) { sammleOhneFehler(); zeichne(); }
+    }).catch(() => {});
     // Auswahllisten nachladen (Befehle, Timer, Sounds), ohne das Öffnen aufzuhalten
     const [c, t, s] = await Promise.all([api('GET', 'commands').catch(() => []), api('GET', 'timers').catch(() => []), op('sound.list').catch(() => [])]);
     const neu = JSON.stringify([c.length, t.length, s.length]) !== JSON.stringify([befehle.length, timer.length, sounds.length]);

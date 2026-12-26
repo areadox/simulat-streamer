@@ -97,8 +97,8 @@ Kanalname fehlt => Channel name is missing
 {e} (Shoutout-Overlay im Tab Overlays installieren) => {e} (install the shoutout overlay in the Overlays tab)
 Im Soundboard ist noch kein Eintrag => There is no entry in the soundboard yet
 Unbekannte Aktion „{}“ für „{}“ => Unknown action “{}” for “{}”
-Overlay-Module und ihre Aktionen (für das Stream Deck). => Overlay modules and their actions (for the Stream Deck).
-Aktion eines Overlay-Moduls ausführen. {modul, aktion, wert?} => Run an action of an overlay module. {modul, aktion, wert?}
+Overlay-Module und ihre Aktionen. {werte? (true = mit Auswahllisten)} => Overlay modules and their actions. {werte? (true = with selection lists)}
+Aktion eines Overlay-Moduls ausführen. {modul, aktion, wert?, user?} => Run an action of an overlay module. {modul, aktion, wert?, user?}
 Stand des Subathon-Timers {bekannt, status, restMs, multiplikator}. Fragt das Overlay neu, wenn der Stand alt ist. => State of the subathon timer {bekannt, status, restMs, multiplikator}. Asks the overlay again if the state is old.
 Interne Adressen sind gesperrt, weil der Server im Internet steht => Internal addresses are blocked because the server is on the internet
 zu viele Weiterleitungen => too many redirects
@@ -708,3 +708,53 @@ Nur das installierte Programm kann sich selbst erneuern => Only the installed pr
 {} lässt sich nicht ersetzen => {} cannot be replaced
 {} lässt sich nicht ersetzen. Entweder unter Systemeinstellungen → Datenschutz & Sicherheit → App-Verwaltung den Simulat-Streamer erlauben oder die neue Version von Hand holen => {} cannot be replaced. Either allow Simulat-Streamer under System Settings → Privacy & Security → App Management or get the new version manually
 {} startet nicht => {} does not start
+
+# Schritt „Overlay-Aktion“: Module, Aktionen und Hinweise aus module_ops.rs
+Subathon-Timer => Subathon timer
+Start / Pause => Start / pause
+Start / Weiter => Start / resume
+Finale zeigen (Feuerwerk) => Show finale (fireworks)
+Zurücksetzen => Reset
+Eigener Alert => Your own alert
+Follow-Alert => Follow alert
+Sub-Alert => Sub alert
+Resub-Alert => Resub alert
+Gift-Sub-Alert => Gift sub alert
+Gift-Bomben-Alert => Gift bomb alert
+Bits-Alert => Bits alert
+Raid-Alert => Raid alert
+Spenden-Alert => Donation alert
+Zuschauer begrüßen => Greet viewer
+Maskottchen => Mascot
+Etwas sagen => Say something
+Winken => Wave
+Tanzen => Dance
+Umarmen => Hug
+Brummen => Growl
+Neuen Freund begrüßen => Greet a new friend
+Über ein Abo jubeln => Cheer for a sub
+Raid-Alarm => Raid alarm
+Eintrag abspielen => Play entry
+Sound abspielen => Play sound
+Rad drehen => Spin wheel
+Werbung => Ads
+Abspann => End credits
+Zähler => Counters
+Zähler seit Streamstart auf 0 => Reset counters since stream start to 0
+Overlay ein-/ausblenden => Show/hide overlay
+Umschalten => Toggle
+Einblenden => Show
+Ausblenden => Hide
+Dauer, z. B. 5m => Duration, e.g. 5m
+Dauer, z. B. 2h => Duration, e.g. 2h
+Name des eigenen Alerts => Name of your own alert
+Monate, leer = Beispiel => Months, empty = example
+Empfänger, leer = Beispiel => Recipient, empty = example
+Anzahl, leer = Beispiel => Number, empty = example
+Betrag, leer = Beispiel => Amount, empty = example
+Kanalname => Channel name
+Name des Eintrags => Name of the entry
+Dateiname des Sounds => File name of the sound
+Name des Overlays => Name of the overlay
+Den eigenen Alert „{}“ gibt es nicht => Your own alert “{}” does not exist
+Kein Sound gewählt => No sound selected

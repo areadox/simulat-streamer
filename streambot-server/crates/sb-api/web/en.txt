@@ -99,7 +99,7 @@ Belohnung => Reward
 Kosten => Cost
 Status => Status
 Beim Einlösen starten => Start on redemption
-Wähle rechts eine Action, dann läuft sie bei jeder Einlösung. In der Action stehen dir u. a. <code>%user%</code>, <code>%rewardName%</code>, <code>%rewardCost%</code> und <code>%rawInput%</code> (eingegebener Text) zur Verfügung. Belohnungen aus dem Twitch-Dashboard kannst du verknüpfen, ändern aber nur dort. Hier angelegte Belohnungen kannst du hier und per Action ändern, pausieren und abschalten. => Choose an action on the right and it will run on every redemption. In the action you can use <code>%user%</code>, <code>%rewardName%</code>, <code>%rewardCost%</code> and <code>%rawInput%</code> (the text entered), among others. You can link rewards from the Twitch dashboard but only change them there. Rewards created here can be changed, paused and switched off here and by action.
+Wähle rechts eine Action, dann läuft sie bei jeder Einlösung. Mit <b>🎬 Overlay-Aktion wählen …</b> löst die Belohnung direkt etwas in deinen Overlays aus, z. B. einen Alert, einen Sound oder mehr Zeit beim Subathon. In der Action stehen dir u. a. <code>%user%</code>, <code>%rewardName%</code>, <code>%rewardCost%</code> und <code>%rawInput%</code> (eingegebener Text) zur Verfügung. Belohnungen aus dem Twitch-Dashboard kannst du verknüpfen, ändern aber nur dort. Hier angelegte Belohnungen kannst du hier und per Action ändern, pausieren und abschalten. => Choose an action on the right and it will run on every redemption. With <b>🎬 Choose overlay action …</b> the reward directly triggers something in your overlays, e.g. an alert, a sound or more time for the subathon. In the action you can use <code>%user%</code>, <code>%rewardName%</code>, <code>%rewardCost%</code> and <code>%rawInput%</code> (the text entered), among others. You can link rewards from the Twitch dashboard but only change them there. Rewards created here can be changed, paused and switched off here and by action.
 Das Soundboard-Overlay ist noch nicht installiert. => The soundboard overlay is not installed yet.
 Jetzt installieren => Install now
 + Neuer Eintrag => + New entry
@@ -2890,3 +2890,17 @@ Der Simulat-Streamer ist ein eigenständiges Projekt. Er gehört nicht zu Stream
 GIF-Suche: {} => GIF search: {}
 Sound-Suche: {}, nur Sounds mit CC0-Lizenz => Sound search: {}, only sounds under the CC0 licence
 EVE Online und alle Bilder daraus: © 2014 CCP hf. All rights reserved. => EVE Online and all images from it: © 2014 CCP hf. All rights reserved.
+🎬 Overlay-Aktion wählen … => 🎬 Choose overlay action …
+Overlay-Aktion für „{}“ => Overlay action for “{}”
+Overlay-Aktion => Overlay action
+Overlay-Aktion … => Overlay action …
+Overlays (Alerts, Subathon-Timer, Soundboard, Roulette, Maskottchen …) => Overlays (alerts, subathon timer, soundboard, roulette, mascot …)
+Name im Overlay (leer = Beispiel) => Name in the overlay (empty = example)
+Auswahl => Selection
+Aktion => Action
+Das passiert bei jeder Einlösung. <code>%user%</code> ist, wer eingelöst hat, <code>%rawInput%</code> der eingegebene Text. => This happens on every redemption. <code>%user%</code> is who redeemed it, <code>%rawInput%</code> is the text entered.
+Hier gibt es noch nichts zur Auswahl. Lege zuerst im passenden Overlay etwas an. => There is nothing to choose from yet. First create something in the matching overlay.
+(nicht installiert) => (not installed)
+Dieses Overlay ist noch nicht installiert. Das geht im Tab <b>Overlays</b>. => This overlay is not installed yet. You can do that in the <b>Overlays</b> tab.
+Der Schritt <b>Overlay-Aktion …</b> steuert deine Overlays über Auswahllisten: Alerts zeigen, Zeit beim Subathon ändern, Soundboard, Roulette, Maskottchen, Shoutout, Abspann, Overlays ein- und ausblenden. => The step <b>Overlay action …</b> controls your overlays through selection lists: show alerts, change the subathon time, soundboard, roulette, mascot, shoutout, end credits, show and hide overlays.
+Mit <i>🎬 Overlay-Aktion wählen …</i> löst die Belohnung direkt etwas in deinen Overlays aus, z. B. einen Alert, einen Soundboard-Eintrag oder 5 Minuten mehr beim Subathon. Die passende Action entsteht von selbst. => With <i>🎬 Choose overlay action …</i> the reward directly triggers something in your overlays, e.g. an alert, a soundboard entry or 5 more minutes for the subathon. The matching action is created automatically.

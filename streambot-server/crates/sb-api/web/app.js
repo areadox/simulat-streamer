@@ -609,7 +609,7 @@ async function ladeKanalpunkte() {
   info.textContent = 'Lade Belohnungen von Twitch …';
   let rewards, acts;
   try {
-    [rewards, acts] = await Promise.all([op('twitch.rewards'), api('GET', 'actions'), sbdLaden()]);
+    [rewards, acts] = await Promise.all([op('twitch.rewards'), api('GET', 'actions'), sbdLaden(), OverlayAktion.laden()]);
   } catch (e) {
     liste.innerHTML = '';
     info.innerHTML = /nicht verbunden|not connected/.test(e.message)
@@ -639,8 +639,10 @@ async function ladeKanalpunkte() {
       <td><select data-kp-action="${i}">
           <option value="">– nichts –</option>
           ${sortiert.map(a => `<option value="${a.id}" ${aktiv && aktiv.id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+          <option value="__overlay">🎬 Overlay-Aktion wählen …</option>
           <option value="__neu">+ Neue Action anlegen …</option>
         </select>
+        ${aktiv ? aktiv.subActions.filter(s => s.op === OverlayAktion.OP).map(s => `<br><small class="kp-sbd">🎬 ${esc(OverlayAktion.text(s.params || {}))}</small>`).join('') : ''}
         ${verkn.length > 1 ? `<br><small class="hinweis">und ${verkn.length - 1} weitere: ${esc(verkn.slice(1).map(a => a.name).join(', '))}</small>` : ''}
         ${sbdDaten.eintraege.filter(e => e.rewardId === r.id).map(e => `<br><small class="kp-sbd">🔊 Soundboard: ${esc(e.name)}</small>`).join('')}</td>
       <td class="kp-knoepfe">
@@ -652,7 +654,9 @@ async function ladeKanalpunkte() {
 
   const neu = () => ladeKanalpunkte().catch(e => toast(e.message, true));
   liste.querySelectorAll('[data-kp-action]').forEach(sel => sel.onchange = versuch(async () => {
-    await kpVerknuepfen(rewards[Number(sel.dataset.kpAction)], sel.value);
+    const r = rewards[Number(sel.dataset.kpAction)];
+    if (sel.value === '__overlay') await kpOverlay(r);
+    else await kpVerknuepfen(r, sel.value);
     neu();
   }));
   liste.querySelectorAll('[data-kp-an]').forEach(b => b.onclick = versuch(async () => {
@@ -688,20 +692,56 @@ async function ladeKanalpunkte() {
   }));
 }
 
+// neue Action nur für diese Belohnung; andere Verknüpfungen werden gelöst
+async function kpNeueAction(r, subActions) {
+  let name = 'Kanalpunkte: ' + r.title, n = 2;
+  while (actions.some(a => a.name.toLowerCase() === name.toLowerCase())) name = `Kanalpunkte: ${r.title} (${n++})`;
+  const a = await api('POST', 'actions', {
+    name, group: 'Kanalpunkte', enabled: true,
+    triggers: [{ type: KP_TRIGGER, enabled: true, filter: { rewardId: r.id } }], subActions,
+  });
+  for (const x of actions.filter(x => x.triggers.some(t => kpPasst(t, r)))) {
+    await api('PUT', 'actions/' + x.id, { ...x, triggers: x.triggers.filter(t => !kpPasst(t, r)) });
+  }
+  return a;
+}
+
+// Overlay-Aktion direkt für eine Belohnung wählen, ohne Umweg über den Action-Editor
+function kpOverlay(r) {
+  // Hat die Belohnung schon eine so angelegte Action, wird sie geändert statt eine zweite angelegt
+  const alt = actions.find(a => a.group === 'Kanalpunkte' && a.triggers.length === 1 && kpPasst(a.triggers[0], r) &&
+    a.subActions.length === 1 && a.subActions[0].op === OverlayAktion.OP);
+  const p = alt ? { ...alt.subActions[0].params } : OverlayAktion.neu();
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog';
+  dlg.innerHTML = `<h2>Overlay-Aktion für „${esc(r.title)}“</h2>
+    <p class="hinweis">Das passiert bei jeder Einlösung. <code>%user%</code> ist, wer eingelöst hat, <code>%rawInput%</code> der eingegebene Text.</p>
+    <div class="ae-felder" id="kp-oa"></div>
+    <div class="knoepfe" style="margin-top:12px"><button id="kp-oa-ok" class="primaer">Übernehmen</button><button id="kp-oa-zu">Abbrechen</button></div>`;
+  document.body.appendChild(dlg);
+  const zeichnen = () => {
+    const el = dlg.querySelector('#kp-oa');
+    el.innerHTML = OverlayAktion.felder(p);
+    OverlayAktion.binde(el, p, zeichnen);
+  };
+  zeichnen();
+  dlg.showModal();
+  return new Promise(fertig => {
+    dlg.onclose = () => { dlg.remove(); fertig(); };
+    dlg.querySelector('#kp-oa-zu').onclick = () => dlg.close();
+    dlg.querySelector('#kp-oa-ok').onclick = versuch(async () => {
+      if (alt) await api('PUT', 'actions/' + alt.id, { ...alt, subActions: [{ ...alt.subActions[0], params: p }] });
+      else await kpNeueAction(r, [{ type: 'call', op: OverlayAktion.OP, params: p }]);
+      toast('Verknüpft');
+      dlg.close();
+    });
+  });
+}
+
 // Action für eine Belohnung festlegen: alte Verknüpfungen weg, neue dazu
 async function kpVerknuepfen(r, actionId) {
   if (actionId === '__neu') {
-    let name = 'Kanalpunkte: ' + r.title, n = 2;
-    while (actions.some(a => a.name.toLowerCase() === name.toLowerCase())) name = `Kanalpunkte: ${r.title} (${n++})`;
-    const a = await api('POST', 'actions', {
-      name, group: 'Kanalpunkte', enabled: true,
-      triggers: [{ type: KP_TRIGGER, enabled: true, filter: { rewardId: r.id } }],
-      subActions: [{ type: 'call', op: 'twitch.sendMessage', params: { message: '%user% hat „%rewardName%“ eingelöst!' } }],
-    });
-    // andere Verknüpfungen lösen
-    for (const x of actions.filter(x => x.triggers.some(t => kpPasst(t, r)))) {
-      await api('PUT', 'actions/' + x.id, { ...x, triggers: x.triggers.filter(t => !kpPasst(t, r)) });
-    }
+    const a = await kpNeueAction(r, [{ type: 'call', op: 'twitch.sendMessage', params: { message: '%user% hat „%rewardName%“ eingelöst!' } }]);
     toast('Action angelegt, jetzt nach Wunsch anpassen');
     actions = await api('GET', 'actions');
     zumTab('actions');

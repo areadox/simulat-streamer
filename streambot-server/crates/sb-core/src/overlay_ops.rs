@@ -67,7 +67,7 @@ pub fn ebenen_name(pfad: &str) -> String {
 }
 
 impl Core {
-    async fn json_datei(&self, rel: &str) -> Result<Option<Value>> {
+    pub(crate) async fn json_datei(&self, rel: &str) -> Result<Option<Value>> {
         Ok(match self.read_text(rel).await? {
             Some(t) => Some(
                 serde_json::from_str(&t)
