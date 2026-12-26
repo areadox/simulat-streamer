@@ -158,7 +158,7 @@ impl StreamInfo {
         Ok(None)
     }
 
-    /// Nur die Kategorie setzen, auf allen verbundenen Plattformen
+    /// Nur die Kategorie setzen, auf Twitch und den verbundenen, eingeschalteten Zielen
     async fn kategorie_setzen(&self, spiel: &str, namen: &[String]) -> Value {
         let fehlt = || format!("Kategorie „{spiel}“ nicht gefunden");
         let mut out = json!({});
@@ -180,7 +180,8 @@ impl StreamInfo {
             }
             Err(e) => e.to_string(),
         });
-        if self.kick_verbunden() {
+        let (yt_ziel, kick_ziel) = (self.ist_ziel("youtube"), self.ist_ziel("kick"));
+        if kick_ziel && self.kick_verbunden() {
             out["kick"] = json!(match self.kick_kategorie_setzen(namen).await {
                 Ok(Some(n)) => {
                     kategorie.get_or_insert(n);
@@ -190,7 +191,7 @@ impl StreamInfo {
                 Err(e) => e.to_string(),
             });
         }
-        if self.yt_verbunden() {
+        if yt_ziel && self.yt_verbunden() {
             let name = kategorie.as_deref().or(namen.first().map(String::as_str));
             out["youtube"] = json!(
                 match self.yt_kategorie_setzen(name.unwrap_or(spiel)).await {
@@ -201,7 +202,12 @@ impl StreamInfo {
         }
         if let Some(k) = &kategorie {
             // damit Formular und OBS-Dock dasselbe zeigen und es nicht zurücksetzen
-            let _ = self.aendern(|d| d.spiel = k.clone());
+            let _ = self.aendern(|d| {
+                d.spiel = k.clone();
+                // kein Ziel: nachholen, sobald dorthin gesendet wird
+                d.youtube_offen_spiel |= !yt_ziel;
+                d.kick_offen_spiel |= !kick_ziel;
+            });
             let mut e = self.steam_einstellung();
             e.gesetzt = k.clone();
             let _ = self.core.store.set_setting(KEY, &e);

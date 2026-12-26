@@ -21,7 +21,7 @@ The names of the keys follow the language of the Stream Deck app: German in Germ
 | Run action | runs an action (the list comes from the server, grouped) |
 | Start/stop multistream | shows LIVE and the running time; start with one press, stop with two presses within 3 seconds |
 | Multistream test | send video and audio only as far as the server; pressing again ends the test |
-| Title, game and tags | sets the entered values on Twitch and – if connected in the server – YouTube and Kick (empty fields stay as they are) |
+| Title, game and tags | sets the entered values on Twitch and – if connected in the server and switched on as a target – YouTube and Kick (empty fields stay as they are) |
 | Soundboard | plays an entry from the Soundboard tab (selection list from the server) or a random one |
 | Overlay on/off | shows or hides an overlay in "All overlays together"; the key shows ON/OFF. Mode: toggle, only on or only off |
 | Overlay action | show promotion, start/stop end credits, stop soundboard |
