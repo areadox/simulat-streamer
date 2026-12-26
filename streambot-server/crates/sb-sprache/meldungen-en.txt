@@ -519,6 +519,7 @@ OBS schickt nicht beide Tonspuren ({} und {}) => OBS does not send both audio tr
 FFmpeg liefert die VOD-Spur nicht => FFmpeg does not deliver the VOD track
 Kein Bild von OBS => No picture from OBS
 FFmpeg beendet => FFmpeg ended
+FFmpeg reagiert nicht => FFmpeg is not responding
 Verbindung beendet ({e}) => Connection ended ({e})
 Unbekannter Befehl „{}“ (möglich: schluessel-wiederherstellen [Datei]) => Unknown command “{}” (possible: schluessel-wiederherstellen [file])
 Ordner {} => Folder {}

@@ -4,7 +4,7 @@
 use crate::rtmp::{self, Sender, Tag};
 use crate::{
     Multistream, Ziel,
-    ffmpeg::{ffmpeg, starten},
+    ffmpeg::{Beendet, einspeisen, ffmpeg, starten},
     schwaerzen, ziel_url,
 };
 use anyhow::{Context, Result, bail};
@@ -13,6 +13,7 @@ use std::process::Stdio;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::TcpListener;
+use tokio::process::Child;
 use tokio::sync::mpsc;
 
 enum Von {
@@ -22,8 +23,15 @@ enum Von {
 }
 
 impl Multistream {
-    /// Ein Durchgang. Gibt den Fehlertext zurück, wenn die Verbindung endet.
-    pub(crate) async fn vod_durchgang(&self, ziel: &Ziel, port: u16, alle: &[Ziel]) -> Result<()> {
+    /// Ein Durchgang. Gibt den Fehlertext zurück, wenn die Verbindung endet; `Ok` heißt, der
+    /// Stream ist wie gewünscht beendet und abgemeldet.
+    pub(crate) async fn vod_durchgang(
+        &self,
+        ziel: &Ziel,
+        port: u16,
+        alle: &[Ziel],
+        beendet: &Beendet,
+    ) -> Result<()> {
         let spur = ziel.tonspur.max(1) - 1;
         let vod = ziel.vodspur.max(1) - 1;
         let lauscher = TcpListener::bind("127.0.0.1:0").await?;
@@ -31,9 +39,7 @@ impl Multistream {
         let mut kind = starten(
             ffmpeg()
                 .args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
-                .arg(format!(
-                    "udp://127.0.0.1:{port}?fifo_size=200000&overrun_nonfatal=1&timeout=10000000"
-                ))
+                .arg("pipe:0")
                 .args(["-map", "0:v:0", "-map"])
                 .arg(format!("0:a:{spur}"))
                 .args([
@@ -56,11 +62,26 @@ impl Multistream {
                     "no_duration_filesize",
                 ])
                 .arg(format!("tcp://127.0.0.1:{vod_port}"))
-                .stdin(Stdio::null())
+                .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped()),
         )?;
 
+        let eingabe = kind.stdin.take().expect("stdin");
+        tokio::select! {
+            r = self.vod_senden(ziel, alle, beendet, &mut kind, lauscher) => r,
+            _ = einspeisen(port, eingabe, beendet.clone(), &ziel.id) => bail!("FFmpeg reagiert nicht"),
+        }
+    }
+
+    async fn vod_senden(
+        &self,
+        ziel: &Ziel,
+        alle: &[Ziel],
+        beendet: &Beendet,
+        kind: &mut Child,
+        lauscher: TcpListener,
+    ) -> Result<()> {
         let (tx, mut rx) = mpsc::channel::<Von>(512);
         // FFmpeg-Meldungen
         let stderr = kind.stderr.take().expect("stderr");
@@ -155,6 +176,13 @@ impl Multistream {
                 },
             };
             let raus = match v {
+                Von::Ende(quelle, _) if beendet.borrow().contains(&ziel.id) => {
+                    // die anderen Quellen enden früher, der Haupt-Strom hat dann noch Pakete
+                    if quelle != "haupt" {
+                        continue;
+                    }
+                    return sender.abmelden().await;
+                }
                 Von::Ende(quelle, f) => {
                     let _ = kind.start_kill();
                     if f.is_empty() {
