@@ -115,13 +115,20 @@ fi
 
 # ---------- Symbol und Menü ----------
 if [ "$mac" ]; then
-  # erlaubt der Rechner die Fernbedienung nicht, fehlt nur das Bild
-  osascript -e 'tell application "System Events" to tell process "simulat-streamer" to click menu bar item 1 of menu bar 2' &
+  # der Klick wartet, bis das Menü wieder zu ist, deshalb liest ein zweiter Aufruf die Einträge
+  leiste='set l to last menu bar of (first process whose name is "simulat-streamer")'
+  osascript -e "tell application \"System Events\"" -e "$leiste" -e 'click menu bar item 1 of l' -e 'end tell' &
   klick=$!
-  sleep 4
+  sleep 3
+  menue=$(osascript -e "tell application \"System Events\"" -e "$leiste" -e 'get name of every menu item of menu 1 of menu bar item 1 of l' -e 'end tell' 2>&1 || true)
   screencapture -x "$aus/menue.png" || true
   osascript -e 'tell application "System Events" to key code 53' || true
   kill $klick 2>/dev/null || true
+  echo "$menue"
+  # erlaubt der Rechner die Fernbedienung nicht, lässt sich das nicht prüfen
+  if ! grep -q 'not allowed\|-1743\|-25211' <<< "$menue"; then
+    pruefe 'Menü am Symbol' grep -q 'Weboberfläche öffnen\|Open web interface' <<< "$menue"
+  fi
 else
   bus() { gdbus call --session --dest "org.kde.StatusNotifierItem-$(pid)-1" --object-path /MenuBar --method "com.canonical.dbusmenu.$1" "${@:2}"; }
   menue=$(bus GetLayout -- 0 -1 '[]')
@@ -197,6 +204,7 @@ sleep 1
 printf 'STREAMBOT_UPDATE_URL=http://127.0.0.1:8099\nSTREAMBOT_GITHUB_API=http://127.0.0.1:8099\n' >> "$daten/einstellungen.env"
 python3 -m http.server 8099 --bind 127.0.0.1 --directory "$neu" 2>/dev/null &
 web=$!
+warte 'Update liegt bereit' 60 curl -sf -m 2 -o /dev/null "http://127.0.0.1:8099/$stand"
 warte 'Port 8080 wieder frei' 30 python3 -c 'import socket; socket.create_server(("127.0.0.1",8080))'
 start --leise
 warte 'Update wird angeboten' 60 hat update '.stand.neu | length == 1'

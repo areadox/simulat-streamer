@@ -60,7 +60,7 @@ jobs:
             sudo apt-get install -y -q nasm pkg-config jq squashfs-tools fuse3 desktop-file-utils dbus libglib2.0-bin
           fi
 
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: ffmpeg
         with:
           path: streambot-server/ffmpeg-fertig
@@ -69,6 +69,13 @@ jobs:
       - name: FFmpeg bauen
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         run: crates/programm/paket/ffmpeg.sh ffmpeg-fertig
+
+      # gleich speichern, damit ein Fehler weiter unten den Bau nicht wiederholt
+      - uses: actions/cache/save@v4
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        with:
+          path: streambot-server/ffmpeg-fertig
+          key: ffmpeg-${{ matrix.runner }}-${{ hashFiles('streambot-server/crates/programm/paket/ffmpeg.sh') }}
 
       - uses: actions/cache/restore@v4
         with:
