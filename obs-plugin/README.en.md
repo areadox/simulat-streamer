@@ -69,7 +69,7 @@ OBS 31 or newer (Linux: 30 or newer), obs-websocket switched on and connected to
   “Settings” tab → “Show the chat tab”. It also works while the multistream is off.
 - **Raid:** when you switch to the credits scene, a raid window opens if you want it to. "Raid immediately"
   starts the raid and opens your Twitch chat in the browser, where "Raid now" skips the countdown
-  (settings: [Credits](../abspann-overlay/README.en.md)).
+  (settings: [Credits](../abspann-overlay/README.en.md)). After the start the window shows the countdown to the raid and has buttons for the Twitch chat, the Stream Manager and “Cancel raid”.
 - **Test:** "Test: send only to the server" in the dock. The server then passes nothing on and
   reports video and level of every audio track back. For each audio track, the dock also shows which sources
   are on it and which targets it goes to.

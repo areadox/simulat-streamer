@@ -12,6 +12,8 @@ use std::time::Duration;
 
 const EINSTELLUNGEN: &str = "abspann-overlay/einstellungen.json";
 const SEITE: &str = "abspann-overlay/abspann.html";
+/// So lange zählt Twitch nach dem Raid-Start herunter (Sekunden)
+const RAID_COUNTDOWN: u64 = 90;
 const BEKANNTE: &str = "shoutout-overlay/bekannte.json";
 /// Gemerkt, welche Mikrofone der Abspann stummgeschaltet hat. Bleibt über einen Neustart
 /// erhalten, sonst wäre das Mikrofon im nächsten Stream unbemerkt stumm.
@@ -33,6 +35,8 @@ pub(crate) struct EndeZustand {
     pub meldung: String,
     /// eigener Twitch-Kanal: damit öffnet das Plugin den Chat mit „Jetzt raiden“
     pub kanal: String,
+    /// seit wann der Raid läuft (für den Countdown im Dock und im Raid-Fenster)
+    raid_seit: Option<std::time::Instant>,
     /// zählt hoch, damit ein geplantes Beenden nach Szenenwechsel verfällt
     lauf: u64,
 }
@@ -51,8 +55,13 @@ impl Ende {
     /// Für die Meldung an das Plugin-Dock
     pub fn json(&self) -> Value {
         let z = self.zustand.lock();
+        // Twitch startet einen per API begonnenen Raid nach höchstens 90 s von selbst
+        let rest = z
+            .raid_seit
+            .filter(|_| z.phase == "raid")
+            .map(|t| RAID_COUNTDOWN.saturating_sub(t.elapsed().as_secs()));
         json!({ "phase": z.phase, "raidZiel": z.raid_ziel, "meldung": z.meldung,
-                "kanal": z.kanal })
+                "kanal": z.kanal, "raidRest": rest })
     }
 }
 
@@ -94,6 +103,11 @@ impl Multistream {
 
     fn ende_setzen(&self, phase: &str, ziel: Option<&str>, meldung: &str) -> u64 {
         let mut z = self.ende.zustand.lock();
+        if phase == "raid" && z.phase != "raid" {
+            z.raid_seit = Some(std::time::Instant::now());
+        } else if phase != "raid" {
+            z.raid_seit = None;
+        }
         z.phase = phase.into();
         if let Some(t) = ziel {
             z.raid_ziel = t.into();
@@ -250,7 +264,7 @@ impl Multistream {
         let kanal = self.kanal_merken().await;
         self.plugin(
             "raidFenster",
-            json!({ "vorschlaege": vorschlaege, "hinweis": hinweis, "kanal": kanal }),
+            json!({ "vorschlaege": vorschlaege, "hinweis": hinweis, "kanal": kanal, "test": true }),
         )
         .await?;
         self.ende_setzen("test", Some(""), "");
