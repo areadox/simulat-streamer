@@ -32,6 +32,7 @@ const Wiki = (() => {
       <p class="hinweis">Oben links kannst du alle Seiten durchsuchen. Die Seiten unter „Nachschlagen“ werden direkt aus dem Server erzeugt und zeigen immer den aktuellen Stand.</p>` },
 
     { id: 'erste-schritte', gruppe: 'Los geht’s', titel: 'Erste Schritte', text: `
+      <p>Nach der Installation startet der <b>Einrichtungs-Assistent</b> von selbst und führt dich durch Twitch, OBS und die Overlays. Später startest du ihn unten in der <i>Übersicht</i> wieder, deine Einstellungen bleiben dabei erhalten. Von Hand geht es so:</p>
       <ol class="wiki-schritte">
         <li><b>Twitch verbinden:</b> Tab <i>Übersicht</i> → bei <i>Kanal</i> auf <i>anmelden</i>. Den angezeigten Code auf <a href="https://www.twitch.tv/activate" target="_blank" rel="noopener">twitch.tv/activate</a> eingeben. Mehr unter ${link('twitch', 'Twitch verbinden')}.</li>
         <li><b>OBS verbinden</b> (optional): IP des Streaming-PCs, Port 4455 und Passwort eintragen, siehe ${link('obs', 'OBS verbinden')}.</li>

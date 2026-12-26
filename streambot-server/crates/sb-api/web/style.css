@@ -701,3 +701,42 @@ aside input { width: 100%; }
 .bp-tabelle td:last-child input { width: 100%; box-sizing: border-box; }
 .bp-gruppe th { padding-top: 16px; }
 @media (max-width: 1100px) { .bp-spalten { grid-template-columns: minmax(0, 1fr); } .bp-spalten .karte { position: static; } }
+
+/* Einrichtungs-Assistent */
+.as-dialog { width: min(760px, 95vw); padding: 20px 24px 6px; }
+.as-dialog h2 { margin: 18px 0 8px; }
+.as-dialog h2:focus { outline: none; }
+.as-dialog h3 { margin: 20px 0 6px; font-size: 16px; }
+.as-inhalt { min-height: 300px; }
+.as-inhalt li { margin: 4px 0; }
+.as-leiste { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.as-leiste li { flex: 1; min-width: 0; }
+.as-leiste button { display: block; width: 100%; background: none; border: 0; border-top: 4px solid var(--border); border-radius: 0; padding: 6px 0 0; color: var(--muted); font-size: 13px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.as-leiste .da button { border-color: var(--ok); }
+.as-leiste .aktiv button { border-color: var(--accent); color: var(--text); font-weight: 600; }
+.as-dialog button:disabled { opacity: .5; cursor: default; }
+.as-inhalt [data-inobs] { scroll-margin-bottom: 80px; }
+.as-fuss { position: sticky; bottom: 0; background: var(--panel); display: flex; gap: 8px; align-items: center; margin-top: 18px; padding: 14px 0; border-top: 1px solid var(--border); }
+.as-fuss span { flex: 1; }
+.as-stand { display: flex; align-items: baseline; margin: 10px 0; }
+.as-stand .punkt { flex: none; }
+.as-stand > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.as-code { background: var(--panel2); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+.as-code p { margin: 0; }
+.as-obs { grid-template-columns: 2fr 1fr 2fr auto; align-items: end; }
+.as-wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px; margin: 12px 0; }
+.as-wahl label { display: flex; gap: 10px; align-items: center; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.as-wahl label:has(input:checked) { border-color: var(--accent); }
+.as-wahl label.da { border-color: var(--border); cursor: default; }
+.as-wahl small, .as-dienste small { display: block; color: var(--muted); }
+.as-wahl small.ok { display: inline; color: var(--ok); }
+.as-dienste { display: grid; gap: 8px; }
+.as-dienste > div { display: flex; align-items: center; gap: 8px; background: var(--panel2); border-radius: 8px; padding: 8px 12px; }
+.as-dienste > div > span:not(.punkt) { flex: 1; min-width: 0; }
+@media (max-width: 700px) {
+  .as-dialog { padding: 14px; }
+  .as-obs { grid-template-columns: minmax(0, 1fr); }
+  .as-leiste li:not(.aktiv) button { font-size: 0; }
+  .as-fuss span { display: none; }
+  .as-fuss [data-spaeter] { margin-right: auto; }
+}

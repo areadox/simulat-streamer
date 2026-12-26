@@ -169,6 +169,7 @@ $('#konto-knopf').onclick = versuch(async () => {
 });
 
 $('#ich').onclick = () => $('#konto-knopf').click();
+$('#assistent-knopf').onclick = versuch(() => asStarten());
 
 // ---------- Übersicht ----------
 const punkt = an => `<span class="punkt ${an ? 'an' : ''}"></span>`;
@@ -4085,6 +4086,7 @@ const start = location.hash.slice(1).split('/')[0];
 versuch(async () => { await ladeIch(); await ladeStatus(); })().then(() => {
   const b = tabKnopf(start || 'uebersicht') || tabKnopf('uebersicht');
   (b.hidden ? tabKnopf('uebersicht') : b).click();
+  versuch(asPruefen)();
 });
 startLog();
 setInterval(() => { if ($('#uebersicht').classList.contains('aktiv')) ladeStatus().catch(() => {}); }, 15000);
