@@ -1353,10 +1353,10 @@ function siSteamWechsel() {
 }
 function siZieleZeigen() {
   const yt = siDaten.youtube, k = siDaten.kick;
-  const box = (id, name, an, hinweis) => `<label title="${esc(hinweis)}"><input type="checkbox" data-si="${id}" ${an ? 'checked' : 'disabled'}> ${name}${an ? '' : ' <small class="hinweis">(nicht verbunden)</small>'}</label>`;
+  const box = (id, name, an, hinweis, ziel = true) => `<label title="${esc(hinweis)}"><input type="checkbox" data-si="${id}" ${an ? (ziel ? 'checked' : '') : 'disabled'}> ${name}${an ? (ziel ? '' : ' <small class="hinweis">(Ziel ist aus)</small>') : ' <small class="hinweis">(nicht verbunden)</small>'}</label>`;
   $('#si-ziele').innerHTML = box('twitch', 'Twitch', true, 'über die Twitch-Anmeldung in der Übersicht')
-    + box('youtube', 'YouTube' + (yt.name ? ' (' + esc(yt.name) + ')' : ''), yt.verbunden, 'unten „YouTube und Kick verbinden“')
-    + box('kick', 'Kick' + (k.name ? ' (' + esc(k.name) + ')' : ''), k.verbunden, 'unten „YouTube und Kick verbinden“');
+    + box('youtube', 'YouTube' + (yt.name ? ' (' + esc(yt.name) + ')' : ''), yt.verbunden, 'unten „YouTube und Kick verbinden“', yt.ziel)
+    + box('kick', 'Kick' + (k.name ? ' (' + esc(k.name) + ')' : ''), k.verbunden, 'unten „YouTube und Kick verbinden“', k.ziel);
 }
 // Zeile „Chat“ unter jedem Konto
 function siChatZeile(pl) {

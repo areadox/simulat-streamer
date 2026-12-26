@@ -383,14 +383,11 @@ async function gedrueckt(context, action, settings) {
       ok(context);
     } else if (action === A.streaminfo) {
       const info = await op('streaminfo.get');
-      const plattformen = ['twitch'];
-      if (info && info.youtube && info.youtube.verbunden) plattformen.push('youtube');
-      if (info && info.kick && info.kick.verbunden) plattformen.push('kick');
+      // ohne „plattformen“ nimmt der Server Twitch und die eingeschalteten Ziele
       const neu = {
         titel: settings.titel !== undefined && settings.titel !== '' ? settings.titel : info.titel,
         spiel: settings.spiel !== undefined && settings.spiel !== '' ? settings.spiel : info.spiel,
         tags: settings.tags !== undefined && settings.tags !== '' ? settings.tags : (info.tags || []).join(', '),
-        plattformen,
       };
       const r = await op('streaminfo.setzen', neu);
       const fehler = Object.entries(r || {}).filter(([, v]) => !String(v).startsWith('ok') && !/beim Start|stream starts/.test(String(v)));
