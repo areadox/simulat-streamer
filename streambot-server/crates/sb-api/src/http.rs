@@ -49,6 +49,8 @@ static EVE_JS: Seite = seite!("eve.js");
 static BEFEHLEPANEL_JS: Seite = seite!("befehlepanel.js");
 static AUSWERTUNG_JS: Seite = seite!("auswertung.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
+/// Startpunkt für eigene Overlays, zum Herunterladen in der Hilfe
+static VORLAGE_OVERLAY: Seite = seite!("vorlage-overlay.html");
 
 fn englische_seite(name: &str, de: &str) -> String {
     Uebersetzer::neu(&WEB_TABELLE).datei(name, de)
@@ -191,6 +193,12 @@ pub fn router(host: Arc<Host>) -> Router {
             "/assistent.js",
             get(|h: HeaderMap| async move {
                 ASSISTENT_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/vorlage-overlay.html",
+            get(|h: HeaderMap| async move {
+                VORLAGE_OVERLAY.antwort("text/html; charset=utf-8", &h)
             }),
         )
         .route(
@@ -1206,6 +1214,7 @@ mod tests {
             ("befehlepanel.js", &BEFEHLEPANEL_JS),
             ("auswertung.js", &AUSWERTUNG_JS),
             ("assistent.js", &ASSISTENT_JS),
+            ("vorlage-overlay.html", &VORLAGE_OVERLAY),
         ] {
             let mut u = Uebersetzer::neu(&WEB_TABELLE);
             assert_ne!(u.datei(name, s.de), s.de);

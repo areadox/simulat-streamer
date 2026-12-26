@@ -115,7 +115,7 @@ textarea.ae-code[rows="14"] { min-height: 280px; }
 .teil > h3, .teil > .karte > h3, #ms-obs h3 { color: var(--accent); font-size: 15px; margin: 18px 0 6px; }
 #live-form, #bot-form { max-width: 620px; }
 /* Hilfe-Wiki */
-.wiki { display: grid; grid-template-columns: 250px 1fr; gap: 24px; align-items: start; }
+.wiki { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
 .wiki-leiste { position: sticky; top: 12px; }
 .wiki-leiste input { width: 100%; margin-bottom: 8px; }
 .wiki-leiste .liste { max-height: calc(100vh - 160px); }
@@ -129,6 +129,7 @@ textarea.ae-code[rows="14"] { min-height: 280px; }
 .wiki-pfad { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
 .wiki-tipp { background: var(--panel); border-left: 3px solid var(--accent2); padding: 10px 14px; border-radius: 6px; margin: 16px 0; }
 .wiki-tipp::before { content: "Tipp: "; font-weight: 600; color: var(--accent2); }
+.wiki-prompt { white-space: pre-wrap; max-height: 420px; }
 .wiki-code { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow: auto; font: 13px/1.5 ui-monospace, Consolas, monospace; }
 .wiki-schritte li { margin-bottom: 8px; }
 .wiki-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
@@ -146,7 +147,7 @@ textarea.ae-code[rows="14"] { min-height: 280px; }
 .wiki-treffer mark { background: var(--accent2); color: #fff; border-radius: 3px; padding: 0 2px; }
 .wiki-faq dt { font-weight: 600; margin-top: 14px; }
 .wiki-faq dd { margin: 4px 0 0 0; color: var(--text); }
-@media (max-width: 800px) { .wiki { grid-template-columns: 1fr; } .wiki-leiste { position: static; } }
+@media (max-width: 800px) { .wiki { grid-template-columns: minmax(0, 1fr); } .wiki-leiste { position: static; } }
 /* Übersicht */
 .kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .kachel { background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-height: 150px; }
@@ -502,7 +503,7 @@ dialog input:not([type=checkbox]):not([type=radio]):not([type=color]), dialog se
   .ae-filter { padding-left: 0; }
   .ae-kopf > code { display: none; }
   .ae-ereignis { flex: 1; }
-  .wiki { grid-template-columns: 1fr; }
+  .wiki { grid-template-columns: minmax(0, 1fr); }
   .zs-feld { min-width: 0; }
 }
 .formular input, .formular select, .formular label { min-width: 0; max-width: 100%; }

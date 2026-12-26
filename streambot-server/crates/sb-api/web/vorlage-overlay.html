@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Mein Overlay</title>
+<style>
+  /* ========== AUSSEHEN: hier kannst du alles ändern ========== */
+  body { margin: 0; overflow: hidden; background: transparent; font-family: "Segoe UI", Arial, sans-serif; }
+  #karte {
+    position: absolute; left: 60px; bottom: 60px; padding: 22px 36px;
+    background: rgba(11, 13, 24, .9); border-left: 8px solid #00e5ff; border-radius: 14px; color: #fff;
+    opacity: 0; transform: translateX(-80px); transition: all .5s ease;
+  }
+  #karte.an { opacity: 1; transform: none; }
+  #titel { font-size: 24px; color: #00e5ff; }
+  #text { font-size: 44px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="karte">
+  <div id="titel"></div>
+  <div id="text"></div>
+</div>
+
+<script>
+/* ========== INHALT: worauf das Overlay reagiert ========== */
+const DAUER = 6;   // so viele Sekunden bleibt die Karte stehen
+
+// Diese Ereignisse schickt der Server. Alle Namen stehen in der Hilfe unter „Trigger“.
+const EREIGNISSE = { Twitch: ["Follow", "Sub", "Raid"], General: ["Custom"] };
+
+function ereignis(name, daten) {
+  const nutzer = daten.user || "";
+  const wer = nutzer.name || nutzer;   // Name des Zuschauers
+  if (name === "Twitch.Follow") zeige("Neuer Follower", wer);
+  if (name === "Twitch.Sub") zeige("Neuer Sub", wer);
+  if (name === "Twitch.Raid") zeige("Raid mit " + daten.viewers + " Leuten", wer);
+  // Nachricht aus einer deiner Actions (Schritt „JSON an Overlays senden“)
+  if (name === "General.Custom" && daten.overlay === "mein-overlay") zeige(daten.titel, daten.text);
+}
+
+// Beispiel für die Vorschau (?test=1 in der Adresse)
+function test() { zeige("Neuer Follower", "TestUser"); }
+
+/* ========== ANZEIGE: eine Karte nach der anderen ========== */
+const karte = document.getElementById("karte");
+const schlange = [];
+let belegt = false;
+function zeige(titel, text) {
+  schlange.push([titel, text]);
+  if (!belegt) naechste();
+}
+function naechste() {
+  belegt = schlange.length > 0;
+  if (!belegt) return;
+  const [titel, text] = schlange.shift();
+  document.getElementById("titel").textContent = titel || "";
+  document.getElementById("text").textContent = text || "";
+  karte.classList.add("an");
+  setTimeout(() => karte.classList.remove("an"), DAUER * 1000);
+  setTimeout(naechste, DAUER * 1000 + 700);
+}
+
+/* ========== VERBINDUNG: ab hier nichts ändern ========== */
+const p = new URLSearchParams(location.search);
+const adresse = "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + (p.get("endpoint") || "/");
+function verbinden() {
+  const ws = new WebSocket(adresse);
+  const senden = x => ws.send(JSON.stringify(x));
+  ws.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.request === "Hello") {
+      const a = d.authentication;
+      if (a) senden({ request: "Authenticate", id: "login", authentication: hash(hash((p.get("passwort") || "") + a.salt) + a.challenge) });
+      else senden({ request: "Subscribe", id: "abo", events: EREIGNISSE });
+    } else if (d.id === "login") {
+      if (d.status === "ok") senden({ request: "Subscribe", id: "abo", events: EREIGNISSE });
+      else console.warn("WebSocket-Passwort falsch: Adresse neu kopieren");
+    } else if (d.event) ereignis(d.event.source + "." + d.event.type, d.data || {});
+  };
+  ws.onclose = () => setTimeout(verbinden, 3000);
+}
+// SHA-256 für die Anmeldung, weil der Browser es über http:// nicht selbst anbietet
+function hash(wort) {
+  const bytes = new TextEncoder().encode(wort), prim = [], K = [], H = [], bruch = x => ((x - Math.floor(x)) * 4294967296) >>> 0;
+  for (let n = 2; prim.length < 64; n++) if (prim.every(q => n % q)) { prim.push(n); K.push(bruch(Math.cbrt(n))); if (H.length < 8) H.push(bruch(Math.sqrt(n))); }
+  const l = bytes.length, n = ((l + 72) >> 6) << 6, m = new Uint8Array(n), dv = new DataView(m.buffer);
+  m.set(bytes); m[l] = 128; dv.setUint32(n - 4, l * 8);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 64; i++) w[i] = i < 16 ? dv.getUint32(o + i * 4)
+      : w[i - 16] + (r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3)) + w[i - 7] + (r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10));
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const aus = new DataView(new ArrayBuffer(32));
+  H.forEach((v, i) => aus.setUint32(i * 4, v));
+  return btoa(String.fromCharCode(...new Uint8Array(aus.buffer)));
+}
+if (p.get("test") === "1") { test(); setInterval(test, DAUER * 1000 + 3000); }
+else verbinden();
+</script>
+</body>
+</html>
