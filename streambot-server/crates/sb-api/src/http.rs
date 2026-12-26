@@ -1,12 +1,12 @@
 //! Weboberfläche und HTTP-API (`/api/...`), geschützt mit dem Admin-Passwort.
 
-use crate::overlays;
+use crate::{overlay_weg, overlays};
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Extension, Json, Router};
 use base64::Engine as _;
 use futures_util::Stream;
@@ -49,6 +49,8 @@ static EVE_JS: Seite = seite!("eve.js");
 static BEFEHLEPANEL_JS: Seite = seite!("befehlepanel.js");
 static AUSWERTUNG_JS: Seite = seite!("auswertung.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
+/// Startpunkt für eigene Overlays, zum Herunterladen in der Hilfe
+static VORLAGE_OVERLAY: Seite = seite!("vorlage-overlay.html");
 
 fn englische_seite(name: &str, de: &str) -> String {
     Uebersetzer::neu(&WEB_TABELLE).datei(name, de)
@@ -194,6 +196,12 @@ pub fn router(host: Arc<Host>) -> Router {
             }),
         )
         .route(
+            "/vorlage-overlay.html",
+            get(|h: HeaderMap| async move {
+                VORLAGE_OVERLAY.antwort("text/html; charset=utf-8", &h)
+            }),
+        )
+        .route(
             "/hilfe.js",
             get(|h: HeaderMap| async move {
                 HILFE_JS.antwort("text/javascript; charset=utf-8", &h)
@@ -264,6 +272,7 @@ pub fn router(host: Arc<Host>) -> Router {
                 .delete(overlays::delete_file),
         )
         .route("/api/overlays", get(overlays::list_bundled))
+        .route("/api/overlays/{name}", delete(overlay_weg::entfernen))
         .route(
             "/api/overlays/{name}/install",
             post(overlays::install_bundled),
@@ -1205,6 +1214,7 @@ mod tests {
             ("befehlepanel.js", &BEFEHLEPANEL_JS),
             ("auswertung.js", &AUSWERTUNG_JS),
             ("assistent.js", &ASSISTENT_JS),
+            ("vorlage-overlay.html", &VORLAGE_OVERLAY),
         ] {
             let mut u = Uebersetzer::neu(&WEB_TABELLE);
             assert_ne!(u.datei(name, s.de), s.de);
