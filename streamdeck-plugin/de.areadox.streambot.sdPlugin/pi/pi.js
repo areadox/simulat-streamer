@@ -60,8 +60,11 @@ function serverBlock() {
     <div class="zeile"><label>Passwort</label><input id="g-passwort" type="password" placeholder="wie in der Weboberfläche"></div>
     <div class="zeile"><label>Sprache / Language</label><select id="g-sprache"><option value="">Automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select></div>
     <div class="zeile"><label></label><button id="g-speichern">Speichern und prüfen</button></div>
-    <div class="hinweis" id="g-status"></div>`;
+    <div class="hinweis" id="g-status"></div>
+    <div class="hinweis"><span>Von Areadox</span> · <a href="#" id="g-fehler">Fehler melden</a> · <a href="#" id="g-quelle">Quellcode</a> (AGPL-3.0)</div>`;
   document.body.appendChild(d);
+  for (const [id, ziel] of [['#g-fehler', '/issues/new?template=fehler.yml'], ['#g-quelle', '']])
+    $(id).onclick = e => { e.preventDefault(); senden('openUrl', { payload: { url: 'https://github.com/areadox/simulat-streamer' + ziel } }); };
   const absenden = () => {
     const pw = $('#g-passwort').value;
     anPlugin({ art: 'global', server: $('#g-server').value.trim(), benutzer: $('#g-benutzer').value.trim(), passwort: pw === '' && $('#g-passwort').dataset.gesetzt ? null : pw, sprache });

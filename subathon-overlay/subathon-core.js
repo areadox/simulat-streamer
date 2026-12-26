@@ -1,3 +1,4 @@
+// Copyright (C) 2026 areadox – AGPL-3.0-or-later, https://github.com/areadox/simulat-streamer
 /*
  * Areadox Subathon – gemeinsamer Kern für Overlay und Dock
  * - Streamer.bot-WebSocket-Client (mit optionaler Passwort-Authentifizierung)

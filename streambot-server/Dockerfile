@@ -25,6 +25,7 @@ COPY chat-overlay/ /app/overlays/chat-overlay/
 COPY maskottchen-overlay/ /app/overlays/maskottchen-overlay/
 COPY eve-overlay/ /app/overlays/eve-overlay/
 COPY steam-overlay/ /app/overlays/steam-overlay/
+COPY LICENSE streambot-server/crates/sb-api/web/lizenzen.txt /app/
 ENV STREAMBOT_DATA_DIR=/data \
     STREAMBOT_FILES_DIR=/data/files \
     STREAMBOT_BUNDLED_DIR=/app/overlays \

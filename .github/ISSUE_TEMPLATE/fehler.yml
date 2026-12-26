@@ -1,0 +1,48 @@
+name: Fehler melden / Report a bug
+description: Etwas funktioniert nicht. / Something does not work.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Schreib auf Deutsch oder Englisch.
+        **Alles hier ist öffentlich:** bitte keine Passwörter, Stream-Keys, Tokens oder Overlay-Adressen.
+
+        Thanks for reporting! Write in German or English.
+        **Everything here is public:** please do not include passwords, stream keys, tokens or overlay addresses.
+  - type: textarea
+    id: passiert
+    attributes:
+      label: Was ist passiert? / What happened?
+      description: Was hast du gemacht, was ist passiert und was hast du erwartet? / What did you do, what happened and what did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: teil
+    attributes:
+      label: Wo tritt es auf? / Where does it happen?
+      multiple: true
+      options:
+        - Weboberfläche / Web interface
+        - Overlay in OBS
+        - Actions, Chat, Bot
+        - Multistream
+        - OBS-Plugin / OBS plugin
+        - Stream-Deck-Plugin / Stream Deck plugin
+        - Installation, Update
+        - Etwas anderes / Something else
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Steht unter „Über & Fehler melden“. / Shown under “About & report a bug”.
+  - type: input
+    id: umgebung
+    attributes:
+      label: Installation und Browser / Installation and browser
+      placeholder: Windows-Programm, Firefox 140
+  - type: textarea
+    id: meldung
+    attributes:
+      label: Meldung aus dem Live-Log, Bildschirmfotos / Message from the live log, screenshots
+      description: Vorher Passwörter und Schlüssel entfernen. / Remove passwords and keys first.

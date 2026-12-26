@@ -1,0 +1,21 @@
+Simulat-Streamer Multistream (OBS-Plugin / OBS plugin)
+Copyright (C) 2026 areadox
+GPL-2.0-or-later, siehe / see LICENSE
+
+Quellcode / source code: https://github.com/areadox/simulat-streamer/tree/main/obs-plugin
+Fehler melden / report a bug: https://github.com/areadox/simulat-streamer/issues
+
+Enthaltener Code anderer Urheber / code by other authors contained in the plugin:
+
+- obs-websocket-api.h aus / from obs-websocket, GPL-2.0-or-later
+  Copyright (C) 2016-2021 Stephane Lepin
+  Copyright (C) 2020-2022 Kyle Manning
+  https://github.com/obsproject/obs-websocket
+- Gerüst zum Bauen / build scaffolding: obs-plugintemplate, GPL-2.0-or-later
+  https://github.com/obsproject/obs-plugintemplate
+
+Das Plugin läuft in OBS Studio und benutzt dessen Bibliotheken, liefert sie aber nicht mit:
+The plugin runs inside OBS Studio and uses its libraries, but does not ship them:
+
+- OBS Studio (libobs, obs-frontend-api), GPL-2.0-or-later, https://github.com/obsproject/obs-studio
+- Qt 6, LGPL-3.0, https://www.qt.io
