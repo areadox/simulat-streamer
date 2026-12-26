@@ -112,11 +112,13 @@ jobs:
         working-directory: obs-plugin
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends obs-studio libobs-dev qt6-base-dev libsimde-dev ninja-build xvfb imagemagick
+          sudo apt-get install -y -q --no-install-recommends obs-studio libobs-dev qt6-base-dev libsimde-dev ninja-build xvfb imagemagick patchelf
           cmake --preset ubuntu-x86_64
           cmake --build --preset ubuntu-x86_64
           mkdir -p paket/streambot-multistream
           strip --strip-debug -o paket/streambot-multistream/streambot-multistream.so build_x86_64/streambot-multistream.so
+          # OBS bringt diese beiden selbst mit, ihr Dateiname wechselt je nach Version
+          patchelf --remove-needed libobs.so.0 --remove-needed libobs-frontend-api.so.0 paket/streambot-multistream/streambot-multistream.so
           cp installer/linux/installieren.sh LICENSE paket/streambot-multistream/
           tar -czf "$GITHUB_WORKSPACE/streambot-multistream-linux.tar.gz" -C paket streambot-multistream
 
@@ -126,6 +128,15 @@ jobs:
           mkdir probe
           tar -xzf streambot-multistream-linux.tar.gz -C probe
           probe/streambot-multistream/installieren.sh
+          xvfb-run -a -s '-screen 0 1400x900x24' obs-plugin/installer/laedt-in-obs.sh obs "$HOME/.config/obs-studio"
+          mv obs.log obs-ubuntu.log
+
+      - name: In der neuesten OBS-Version ausprobieren
+        timeout-minutes: 8
+        run: |
+          sudo add-apt-repository -y ppa:obsproject/obs-studio
+          sudo apt-get install -y -q --no-install-recommends obs-studio
+          obs --version
           xvfb-run -a -s '-screen 0 1400x900x24' obs-plugin/installer/laedt-in-obs.sh obs "$HOME/.config/obs-studio"
 
       - uses: actions/upload-artifact@v4
