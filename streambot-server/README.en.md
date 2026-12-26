@@ -87,7 +87,7 @@ The server serves the overlays itself; no separate web server is needed.
 
 1. Open the **Overlays** tab in the web interface.
 2. Under *Ready-made overlays*, click **Install** (alert, shoutout, promotion). This copies the overlay into your file folder and creates the matching actions (*Alerts speichern*, *Alerts Chat*, *Shoutout* with the command `!so`/`!shoutout`, *Werbung speichern*). Existing actions with the same name remain unchanged. **Refresh** fetches new versions of the HTML files; your settings (`alerts.json`, `werbung.json`) and your own sounds are kept.
-3. Simply drag your own overlays onto the upload field (individual files or whole folders).
+3. Simply drag your own overlays onto the upload field (individual files or whole folders). The help page *Build your own overlays* explains how to build one yourself or have an AI build it, with a template to download.
 4. On the overlay’s card, click *Copy address* and add it in OBS as a **browser source**. Server, port, your user path (`endpoint=/u/<name>`) and, if applicable, your WebSocket password are already in the address. This way the overlay finds the right user even without a password. Open the settings pages (`…einstellungen.html`) in a normal browser via *Open*.
 5. Trigger a follow under *Overview → Test event*: the alert overlay should show it.
 
