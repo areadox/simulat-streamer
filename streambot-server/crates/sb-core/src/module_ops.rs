@@ -1,8 +1,8 @@
-//! Overlay-Module von außen steuern (Stream Deck): Subathon, Alerts, Shoutout, Werbung, Abspann,
-//! Soundboard, Roulette, VIP-Begrüßung.
+//! Overlay-Module steuern (Actions, Kanalpunkte, Stream Deck): Subathon, Alerts,
+//! Shoutout, Maskottchen, Soundboard, Roulette, Overlays ein- und ausblenden …
 //!
 //! - `module.liste` nennt Module und ihre Aktionen (für Auswahllisten).
-//! - `module.aktion {modul, aktion, wert?}` führt eine Aktion aus.
+//! - `module.aktion {modul, aktion, wert?, user?}` führt eine Aktion aus.
 //! - `subathon.stand` liefert die Restzeit; der Timer im Overlay schickt seinen Stand über den
 //!   Subathon-Bus (General.Custom mit `subathon: 1`), den merkt sich der Server hier.
 //! - Der letzte Raider wird für „Shoutout an letzten Raider“ gemerkt.
@@ -15,79 +15,218 @@ use serde_json::{Value, json};
 const STAND: &str = "__subathonStand";
 const RAIDER: &str = "__letzterRaider";
 
-/// Modul, Name, Aktionen (Kennung, Name, Hinweis für das Wertfeld – leer = kein Wert)
-type Aktionen = &'static [(&'static str, &'static str, &'static str)];
-const MODULE: &[(&str, &str, Aktionen)] = &[
-    (
-        "subathon",
-        "Subathon-Timer",
-        &[
-            ("umschalten", "Start / Pause", ""),
-            ("start", "Start / Weiter", ""),
-            ("pause", "Pause", ""),
-            ("plus", "Zeit dazu", "Dauer, z. B. 5m oder 1h30m"),
-            ("minus", "Zeit abziehen", "Dauer, z. B. 5m"),
-            ("setzen", "Zeit setzen", "Dauer, z. B. 2h"),
-            ("happyAn", "Happy Hour an", "Faktor und Dauer, z. B. 2 30m"),
-            ("happyAus", "Happy Hour aus", ""),
-            ("platzhalter", "Platzhalter statt Zeit", ""),
-            ("zeitZeigen", "Zeit wieder zeigen", ""),
-            ("ausblenden", "Ganz ausblenden", ""),
-            ("einblenden", "Wieder einblenden", ""),
-            ("finale", "Finale testen", ""),
-            ("reset", "Zurücksetzen (2× drücken)", ""),
+/// Eine Aktion eines Moduls. `name` und `wert` zeigt auch das Stream-Deck-Plugin.
+struct Aktion {
+    id: &'static str,
+    name: &'static str,
+    /// Hinweis für das Wertfeld (leer = kein Wert)
+    wert: &'static str,
+    /// Name in Actions und Kanalpunkten, falls er dort anders lautet
+    anzeige: &'static str,
+    /// Vorgabe für das Wertfeld in Actions und Kanalpunkten
+    vorgabe: &'static str,
+    /// Zuschauer, den das Overlay nennt: Vorgabe (`%user%` oder `%userName%`), leer = keiner
+    nutzer: &'static str,
+    /// Der Wert kommt aus einer Liste, siehe [`Core::modul_werte`]
+    liste: bool,
+}
+
+const fn ak(id: &'static str, name: &'static str, wert: &'static str) -> Aktion {
+    Aktion {
+        id,
+        name,
+        wert,
+        anzeige: "",
+        vorgabe: "",
+        nutzer: "",
+        liste: false,
+    }
+}
+
+impl Aktion {
+    const fn anzeige(mut self, a: &'static str) -> Self {
+        self.anzeige = a;
+        self
+    }
+    const fn vorgabe(mut self, v: &'static str) -> Self {
+        self.vorgabe = v;
+        self
+    }
+    const fn nutzer(mut self, n: &'static str) -> Self {
+        self.nutzer = n;
+        self
+    }
+    const fn liste(mut self) -> Self {
+        self.liste = true;
+        self
+    }
+}
+
+struct Modul {
+    id: &'static str,
+    name: &'static str,
+    /// Seite des Overlays; gibt es sie nicht, ist es nicht installiert (leer = immer da)
+    seite: &'static str,
+    aktionen: &'static [Aktion],
+}
+
+const USER: &str = "%user%";
+const ANZAHL: &str = "Anzahl, leer = Beispiel";
+
+const MODULE: &[Modul] = &[
+    Modul {
+        id: "subathon",
+        name: "Subathon-Timer",
+        seite: "subathon-overlay/subathon.html",
+        aktionen: &[
+            ak("umschalten", "Start / Pause", ""),
+            ak("start", "Start / Weiter", ""),
+            ak("pause", "Pause", ""),
+            ak("plus", "Zeit dazu", "Dauer, z. B. 5m oder 1h30m").vorgabe("5m"),
+            ak("minus", "Zeit abziehen", "Dauer, z. B. 5m").vorgabe("5m"),
+            ak("setzen", "Zeit setzen", "Dauer, z. B. 2h"),
+            ak("happyAn", "Happy Hour an", "Faktor und Dauer, z. B. 2 30m").vorgabe("2 30m"),
+            ak("happyAus", "Happy Hour aus", ""),
+            ak("platzhalter", "Platzhalter statt Zeit", ""),
+            ak("zeitZeigen", "Zeit wieder zeigen", ""),
+            ak("ausblenden", "Ganz ausblenden", ""),
+            ak("einblenden", "Wieder einblenden", ""),
+            ak("finale", "Finale testen", "").anzeige("Finale zeigen (Feuerwerk)"),
+            ak("reset", "Zurücksetzen (2× drücken)", "").anzeige("Zurücksetzen"),
         ],
-    ),
-    (
-        "alerts",
-        "Alerts",
-        &[
-            ("follow", "Test: Follow", ""),
-            ("sub", "Test: Sub", ""),
-            ("resub", "Test: Resub", ""),
-            ("giftsub", "Test: Gift-Sub", ""),
-            ("giftbomb", "Test: Gift-Bombe", ""),
-            ("cheer", "Test: Bits", ""),
-            ("raid", "Test: Raid", ""),
-            ("spende", "Test: Spende", ""),
+    },
+    Modul {
+        id: "alerts",
+        name: "Alerts",
+        seite: "alert-overlay/follow-alert.html",
+        aktionen: &[
+            ak("follow", "Test: Follow", "")
+                .anzeige("Follow-Alert")
+                .nutzer(USER),
+            ak("sub", "Test: Sub", "").anzeige("Sub-Alert").nutzer(USER),
+            ak("resub", "Test: Resub", "Monate, leer = Beispiel")
+                .anzeige("Resub-Alert")
+                .nutzer(USER),
+            ak("giftsub", "Test: Gift-Sub", "Empfänger, leer = Beispiel")
+                .anzeige("Gift-Sub-Alert")
+                .nutzer(USER),
+            ak("giftbomb", "Test: Gift-Bombe", ANZAHL)
+                .anzeige("Gift-Bomben-Alert")
+                .nutzer(USER),
+            ak("cheer", "Test: Bits", ANZAHL)
+                .anzeige("Bits-Alert")
+                .nutzer(USER),
+            ak("raid", "Test: Raid", ANZAHL)
+                .anzeige("Raid-Alert")
+                .nutzer(USER),
+            ak("spende", "Test: Spende", "Betrag, leer = Beispiel")
+                .anzeige("Spenden-Alert")
+                .nutzer(USER),
+            ak("eigen", "Eigener Alert", "Name des eigenen Alerts")
+                .nutzer(USER)
+                .liste(),
         ],
-    ),
-    (
-        "shoutout",
-        "Shoutout",
-        &[
-            ("raider", "Shoutout an letzten Raider", ""),
-            ("kanal", "Shoutout an Kanal", "Kanalname"),
+    },
+    Modul {
+        id: "shoutout",
+        name: "Shoutout",
+        seite: "shoutout-overlay/shoutout.html",
+        aktionen: &[
+            ak("raider", "Shoutout an letzten Raider", ""),
+            ak("kanal", "Shoutout an Kanal", "Kanalname").vorgabe("%input0%"),
         ],
-    ),
-    (
-        "werbung",
-        "Werbung",
-        &[("zeigen", "Nächste Werbung zeigen", "")],
-    ),
-    (
-        "abspann",
-        "Abspann",
-        &[
-            ("start", "Abspann starten", ""),
-            ("stop", "Abspann stoppen", ""),
+    },
+    Modul {
+        id: "vip",
+        name: "VIP-Begrüßung",
+        seite: "vip-overlay/vip.html",
+        aktionen: &[ak("test", "Test-Begrüßung", "")
+            .anzeige("Zuschauer begrüßen")
+            .nutzer("%userName%")],
+    },
+    Modul {
+        id: "maskottchen",
+        name: "Maskottchen",
+        seite: "maskottchen-overlay/maskottchen.html",
+        aktionen: &[
+            ak("sagen", "Etwas sagen", "Text").vorgabe("Danke, %user%!"),
+            ak("winken", "Winken", "").nutzer(USER),
+            ak("tanzen", "Tanzen", "").nutzer(USER),
+            ak("umarmen", "Umarmen", "").nutzer(USER),
+            ak("brumm", "Brummen", "").nutzer(USER),
+            ak("follow", "Neuen Freund begrüßen", "").nutzer(USER),
+            ak("sub", "Über ein Abo jubeln", "").nutzer(USER),
+            ak("raid", "Raid-Alarm", ANZAHL).nutzer(USER),
         ],
-    ),
-    (
-        "soundboard",
-        "Soundboard",
-        &[
-            ("zufall", "Zufälliger Eintrag", ""),
-            ("stop", "Alles stoppen", ""),
+    },
+    Modul {
+        id: "soundboard",
+        name: "Soundboard",
+        seite: "soundboard-overlay/soundboard.html",
+        aktionen: &[
+            ak("abspielen", "Eintrag abspielen", "Name des Eintrags")
+                .nutzer(USER)
+                .liste(),
+            ak("zufall", "Zufälliger Eintrag", "").nutzer(USER),
+            ak("stop", "Alles stoppen", ""),
         ],
-    ),
-    (
-        "roulette",
-        "Roulette",
-        &[("drehen", "Rad drehen", "Rad (Name), leer = erstes")],
-    ),
-    ("vip", "VIP-Begrüßung", &[("test", "Test-Begrüßung", "")]),
+    },
+    Modul {
+        id: "sound",
+        name: "Sounds",
+        seite: "sound-overlay/sound.html",
+        aktionen: &[ak("abspielen", "Sound abspielen", "Dateiname des Sounds").liste()],
+    },
+    Modul {
+        id: "roulette",
+        name: "Roulette",
+        seite: "roulette-overlay/roulette.html",
+        aktionen: &[ak("drehen", "Rad drehen", "Rad (Name), leer = erstes")
+            .nutzer(USER)
+            .liste()],
+    },
+    Modul {
+        id: "werbung",
+        name: "Werbung",
+        seite: "werbe-overlay/werbung.html",
+        aktionen: &[ak("zeigen", "Nächste Werbung zeigen", "")],
+    },
+    Modul {
+        id: "abspann",
+        name: "Abspann",
+        seite: "abspann-overlay/abspann.html",
+        aktionen: &[
+            ak("start", "Abspann starten", ""),
+            ak("stop", "Abspann stoppen", ""),
+        ],
+    },
+    Modul {
+        id: "zaehler",
+        name: "Zähler",
+        seite: "zaehler-overlay/zaehler.html",
+        aktionen: &[ak("nullen", "Zähler seit Streamstart auf 0", "")],
+    },
+    Modul {
+        id: "overlays",
+        name: "Overlay ein-/ausblenden",
+        seite: "",
+        aktionen: &[
+            ak("umschalten", "Umschalten", "Name des Overlays").liste(),
+            ak("an", "Einblenden", "Name des Overlays").liste(),
+            ak("aus", "Ausblenden", "Name des Overlays").liste(),
+        ],
+    },
 ];
+
+/// Übrig gebliebener Platzhalter: Das Argument gibt es bei diesem Auslöser nicht.
+fn ohne_platzhalter(s: &str) -> &str {
+    let t = s.trim();
+    let innen = t.strip_prefix('%').and_then(|x| x.strip_suffix('%'));
+    match innen {
+        Some(x) if !x.is_empty() && !x.contains(['%', ' ']) => "",
+        _ => t,
+    }
+}
 
 /// Dauer lesen: „5m“, „1h30m“, „90s“, „1:30:00“, „45“ (= Minuten). Ergebnis in Millisekunden.
 pub fn dauer_ms(text: &str) -> Option<i64> {
@@ -182,8 +321,10 @@ impl Core {
         modul: &str,
         aktion: &str,
         wert: &str,
+        nutzer: &str,
     ) -> Result<Value> {
-        let wert = wert.trim();
+        let wert = ohne_platzhalter(wert);
+        let nutzer = ohne_platzhalter(nutzer);
         let dauer = || {
             dauer_ms(wert).ok_or_else(|| {
                 anyhow!("Dauer „{wert}“ verstehe ich nicht (z. B. 5m, 1h30m, 1:30:00)")
@@ -210,8 +351,24 @@ impl Core {
             ("subathon", "zeitZeigen") => self.subathon_befehl("hide", json!(false)),
             ("subathon", "ausblenden") => self.subathon_befehl("invisible", json!(true)),
             ("subathon", "einblenden") => self.subathon_befehl("invisible", json!(false)),
+            ("alerts", "eigen") => {
+                // Die Action kennt Profilbild und Chatnachricht des Alerts
+                let l = self.eigene_alerts().await?;
+                let (key, _) = l
+                    .iter()
+                    .find(|(k, n)| k == wert || n.eq_ignore_ascii_case(wert))
+                    .ok_or_else(|| anyhow!("Den eigenen Alert „{wert}“ gibt es nicht"))?;
+                let mut args = crate::event::Args::new();
+                args.insert("alertEigen".into(), json!(key));
+                if !nutzer.is_empty() {
+                    args.insert("user".into(), json!(nutzer));
+                    let login = nutzer.trim_start_matches('@').to_lowercase();
+                    args.insert("userName".into(), json!(login));
+                }
+                self.run_action("Alerts Eigene", args, false).await?;
+            }
             ("alerts", typ) => {
-                let daten = match typ {
+                let mut m = match typ {
                     "follow" => json!({ "user": "NightCityRunner" }),
                     "sub" => json!({ "user": "Chromefox", "tier": "1" }),
                     "resub" => json!({ "user": "V_the_Merc", "amount": 14, "tier": "prime" }),
@@ -222,10 +379,18 @@ impl Core {
                     "spende" => json!({ "user": "Corpo_Sponsor", "amount": "10", "nachricht": "Weiter so!" }),
                     _ => bail!("Alert „{typ}“ gibt es nicht"),
                 };
-                let mut m = daten;
+                if !nutzer.is_empty() {
+                    m["user"] = json!(nutzer);
+                    if let Some(o) = m.as_object_mut() {
+                        o.remove("nachricht");
+                    }
+                }
+                if !wert.is_empty() {
+                    m[if typ == "giftsub" { "recipient" } else { "amount" }] = json!(wert);
+                }
                 m["areadox"] = json!("alert");
                 m["type"] = json!(typ);
-                m["test"] = json!(true);
+                m["test"] = json!(true);   // auch zeigen, wenn dieser Alert sonst ausgeschaltet ist
                 self.broadcast_json(&m.to_string());
             }
             ("shoutout", "raider" | "kanal") => {
@@ -262,10 +427,57 @@ impl Core {
                 }
                 let e = &l[rand::random::<u32>() as usize % l.len()];
                 let id = e["id"].as_str().or(e["name"].as_str()).unwrap_or("").to_string();
-                return self.soundboard_abspielen(&id, "").await;
+                return self.soundboard_abspielen(&id, nutzer).await;
+            }
+            ("soundboard", "abspielen") => return self.soundboard_abspielen(wert, nutzer).await,
+            ("sound", "abspielen") => {
+                if wert.is_empty() {
+                    bail!("Kein Sound gewählt");
+                }
+                return self.call_op("sound.play", json!({ "file": wert })).await;
+            }
+            ("zaehler", "nullen") => return self.call_op("zaehler.nullen", json!({})).await,
+            ("maskottchen", "sagen") => {
+                if wert.is_empty() {
+                    bail!("Text fehlt");
+                }
+                self.broadcast_json(&json!({ "areadox": "maskottchen", "text": wert }).to_string())
+            }
+            ("maskottchen", "winken" | "tanzen" | "umarmen" | "brumm" | "follow" | "sub" | "raid") => {
+                let mut m = json!({ "areadox": "maskottchen", "aktion": aktion });
+                if !nutzer.is_empty() {
+                    m["name"] = json!(nutzer);
+                }
+                if let Ok(n) = wert.parse::<u32>() {
+                    m["anzahl"] = json!(n);
+                }
+                self.broadcast_json(&m.to_string())
+            }
+            ("overlays", "umschalten" | "an" | "aus") => {
+                // vom Stream Deck kommt der Name statt des Pfads
+                let l = self.overlay_ebenen().await?;
+                let pfad = l
+                    .iter()
+                    .find(|e| e["pfad"] == wert)
+                    .or_else(|| {
+                        l.iter().find(|e| {
+                            e["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(wert))
+                        })
+                    })
+                    .and_then(|e| e["pfad"].as_str())
+                    .unwrap_or(wert);
+                let soll = (aktion != "umschalten").then_some(aktion == "an");
+                let an = self.overlay_schalten(pfad, soll).await?;
+                return Ok(json!({ "pfad": pfad, "an": an }));
             }
             ("roulette", "drehen") => {
-                return self.roulette_drehen(wert, "").await;
+                return self.roulette_drehen(wert, nutzer).await;
+            }
+            ("vip", "test") if !nutzer.is_empty() => {
+                // Die Action holt Name und Profilbild
+                let mut args = crate::event::Args::new();
+                args.insert("vipLogin".into(), json!(nutzer));
+                self.run_action("VIP Begrüßung", args, false).await?;
             }
             ("vip", "test") => self.broadcast_json(
                 &json!({ "areadox": "vip", "login": "glitch_queen", "name": "Glitch_Queen", "avatar": "",
@@ -275,6 +487,92 @@ impl Core {
             _ => bail!("Unbekannte Aktion „{aktion}“ für „{modul}“"),
         }
         Ok(json!({ "ok": true }))
+    }
+
+    /// eingeschaltete eigene Alerts aus alerts.json (Schlüssel, Name)
+    async fn eigene_alerts(&self) -> Result<Vec<(String, String)>> {
+        let d = self
+            .json_datei("alert-overlay/alerts.json")
+            .await?
+            .unwrap_or(Value::Null);
+        Ok(d["alerts"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(k, a)| k.starts_with("eigen_") && a["aktiv"] != false)
+            .map(|(k, a)| (k.clone(), a["name"].as_str().unwrap_or(k).to_string()))
+            .collect())
+    }
+
+    /// Auswahl für das Wertfeld einer Aktion: Paare aus Wert und Name
+    async fn modul_werte(
+        self: &std::sync::Arc<Self>,
+        modul: &str,
+    ) -> Result<Vec<(String, String)>> {
+        let paare = |l: Vec<Value>, wert: &str| {
+            l.iter()
+                .filter_map(|e| {
+                    let w = e[wert].as_str().or(e["name"].as_str())?;
+                    Some((w.to_string(), e["name"].as_str().unwrap_or(w).to_string()))
+                })
+                .collect()
+        };
+        Ok(match modul {
+            "alerts" => self.eigene_alerts().await?,
+            "soundboard" => paare(self.soundboard_liste_an().await?, "id"),
+            "roulette" => paare(self.roulette_raeder().await?, "id"),
+            "overlays" => paare(self.overlay_ebenen().await?, "pfad"),
+            "sound" => {
+                let l = self.call_op("sound.list", json!({})).await?;
+                l.as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|x| x.as_str())
+                    .map(|x| {
+                        (
+                            x.into(),
+                            x.trim_start_matches("sound-overlay/sounds/").into(),
+                        )
+                    })
+                    .collect()
+            }
+            _ => vec![],
+        })
+    }
+
+    async fn modul_liste(self: &std::sync::Arc<Self>, mit_werten: bool) -> Value {
+        let mut aus = Vec::new();
+        for m in MODULE {
+            let mut aktionen = Vec::new();
+            for a in m.aktionen {
+                let anzeige = if a.anzeige.is_empty() {
+                    a.name
+                } else {
+                    a.anzeige
+                };
+                let mut x = json!({ "id": a.id, "name": a.name, "wert": a.wert });
+                if mit_werten {
+                    x["anzeige"] = json!(anzeige);
+                    x["hinweis"] = json!(a.wert);
+                    x["vorgabe"] = json!(a.vorgabe);
+                    x["nutzer"] = json!(a.nutzer);
+                    if a.liste {
+                        // eine kaputte Datei soll die übrigen Aktionen nicht mitreißen
+                        let l = self.modul_werte(m.id).await.unwrap_or_default();
+                        x["werte"] = json!(l);
+                    }
+                }
+                aktionen.push(x);
+            }
+            let mut x = json!({ "id": m.id, "name": m.name, "aktionen": aktionen });
+            if mit_werten {
+                x["anzeige"] = json!(m.name);
+                x["installiert"] =
+                    json!(m.seite.is_empty() || self.path_exists(m.seite).await.is_ok_and(|p| p.0));
+            }
+            aus.push(x);
+        }
+        json!(aus)
     }
 }
 
@@ -321,18 +619,14 @@ pub fn spawn(core: CoreRef) {
 }
 
 pub fn register(core: &CoreRef) {
-    core.register_op("module.liste", "Overlay-Module und ihre Aktionen (für das Stream Deck).", |_c, _p| async move {
-        Ok(json!(MODULE
-            .iter()
-            .map(|(id, name, aktionen)| json!({
-                "id": id, "name": name,
-                "aktionen": aktionen.iter().map(|(a, n, w)| json!({ "id": a, "name": n, "wert": w })).collect::<Vec<_>>(),
-            }))
-            .collect::<Vec<_>>()))
-    });
+    core.register_op(
+        "module.liste",
+        "Overlay-Module und ihre Aktionen. {werte? (true = mit Auswahllisten)}",
+        |c, p| async move { Ok(c.modul_liste(p["werte"] == true).await) },
+    );
     core.register_op(
         "module.aktion",
-        "Aktion eines Overlay-Moduls ausführen. {modul, aktion, wert?}",
+        "Aktion eines Overlay-Moduls ausführen. {modul, aktion, wert?, user?}",
         |c, p| async move {
             let s = |k: &str| {
                 p[k].as_str().map(String::from).unwrap_or_else(|| {
@@ -343,7 +637,8 @@ pub fn register(core: &CoreRef) {
                     }
                 })
             };
-            c.modul_aktion(&s("modul"), &s("aktion"), &s("wert")).await
+            c.modul_aktion(&s("modul"), &s("aktion"), &s("wert"), &s("user"))
+                .await
         },
     );
     core.register_op(
@@ -362,6 +657,82 @@ pub fn register(core: &CoreRef) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn platzhalter_ohne_argument() {
+        assert_eq!(ohne_platzhalter("%user%"), "");
+        assert_eq!(ohne_platzhalter(" Anna "), "Anna");
+        assert_eq!(ohne_platzhalter("50% von 100%"), "50% von 100%");
+        assert_eq!(ohne_platzhalter("%a% und %b%"), "%a% und %b%");
+    }
+
+    #[tokio::test]
+    async fn aktionen_senden() {
+        let core = crate::engine::tests::test_core();
+        let mut rx = core.bus.subscribe();
+        for (modul, aktion, wert, user, soll) in [
+            (
+                "alerts",
+                "raid",
+                "7",
+                "Anna",
+                json!({ "type": "raid", "user": "Anna", "amount": "7" }),
+            ),
+            (
+                "alerts",
+                "follow",
+                "",
+                "%user%",
+                json!({ "type": "follow", "user": "NightCityRunner" }),
+            ),
+            (
+                "maskottchen",
+                "sagen",
+                "Hallo",
+                "",
+                json!({ "areadox": "maskottchen", "text": "Hallo" }),
+            ),
+            (
+                "maskottchen",
+                "winken",
+                "",
+                "Anna",
+                json!({ "aktion": "winken", "name": "Anna" }),
+            ),
+            (
+                "subathon",
+                "plus",
+                "5m",
+                "",
+                json!({ "cmd": "add", "arg": 300_000 }),
+            ),
+        ] {
+            core.modul_aktion(modul, aktion, wert, user).await.unwrap();
+            let d = rx.recv().await.unwrap().data.clone();
+            for (k, v) in soll.as_object().unwrap() {
+                assert_eq!(&d[k], v, "{modul}.{aktion}: {d}");
+            }
+        }
+    }
+
+    /// Jede angebotene Aktion muss es geben.
+    #[tokio::test]
+    async fn liste_passt_zu_aktionen() {
+        let core = crate::engine::tests::test_core();
+        for m in MODULE {
+            for a in m.aktionen {
+                if let Err(e) = core.modul_aktion(m.id, a.id, "", "").await {
+                    let e = e.to_string();
+                    assert!(
+                        !e.contains("Unbekannte Aktion") && !e.starts_with("Alert „"),
+                        "{}.{}: {e}",
+                        m.id,
+                        a.id
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn dauer_lesen() {

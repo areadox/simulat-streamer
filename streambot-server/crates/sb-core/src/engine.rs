@@ -1041,7 +1041,7 @@ pub(crate) fn register_core_ops(core: &CoreRef) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::model::*;
     use crate::{Config, Core, Store, args};
@@ -1063,7 +1063,7 @@ mod tests {
         assert!(!trigger_matches(&t("zahl:-10"), &ev));
     }
 
-    fn test_core() -> CoreRef {
+    pub(crate) fn test_core() -> CoreRef {
         let mut cfg = Config::from_env();
         cfg.files_dir = std::env::temp_dir().join(format!("sbtest-{}", uuid::Uuid::new_v4()));
         Core::new(cfg, Store::in_memory().unwrap())

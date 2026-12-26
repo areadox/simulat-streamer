@@ -7,6 +7,7 @@
 //   (VIPs, Mods, Abos und einzelne Zuschauer begrüßt das VIP-Overlay mit der Action „VIP Begrüßung“)
 //
 // Trigger: Twitch.ChatMessage, YouTube.Message, Kick.ChatMessage (nur Nachrichten mit !), Twitch.RewardRedemption, Twitch.FirstWord
+// Schritt „Overlay-Aktion“ → „Eigener Alert“: Argument alertEigen=<Schlüssel>, dann genau dieser Alert, ohne Abklingzeit.
 // ORDNER ist relativ zum Dateiordner des Servers.
 // Copyright (C) 2026 areadox – AGPL-3.0-or-later
 
@@ -90,9 +91,10 @@ function execute() {
   const login = klein(arg('userName'));
   let bild = null;   // nur einmal holen, auch wenn mehrere Alerts passen
 
+  const direkt = arg('alertEigen');
   for (const a of liste) {
-    const nachricht = passt(a, quelle);
-    if (nachricht === null || !abgekuehlt(a)) continue;
+    const nachricht = direkt ? (a.key === direkt ? arg('rawInput') : null) : passt(a, quelle);
+    if (nachricht === null || (!direkt && !abgekuehlt(a))) continue;
     const mitBild = a.avatar || (a.stil === 'baukasten' && ((a.baukasten || {}).ebenen || []).some(e => e && e.quelle === 'avatar'));
     if (mitBild && bild === null) bild = profilbild(login);
     const t = { areadox: 'alert', type: a.key, user: name, nachricht: nachricht.slice(0, 200) };

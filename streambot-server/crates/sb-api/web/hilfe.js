@@ -203,6 +203,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <ul>
         <li><b>+ Trigger</b> öffnet die Auswahl mit Suche. Mit <b>+ Bedingung</b> am Trigger läuft die Action nur, wenn etwas passt: Du wählst aus Listen, z. B. <i>Belohnung ist genau Hydrate</i>, <i>Zuschauerzahl von 5 bis …</i>, <i>Nachricht enthält hallo</i> oder <i>ist VIP: Ja</i>.</li>
         <li><b>+ Schritt</b> bietet alle Schritt-Typen, alle Funktionen (Twitch, OBS, Sound, Punkte …) und fertige <b>Vorlagen</b>.</li>
+        <li>Der Schritt <b>Overlay-Aktion …</b> steuert deine Overlays über Auswahllisten: Alerts zeigen, Zeit beim Subathon ändern, Soundboard, Roulette, Maskottchen, Shoutout, Abspann, Overlays ein- und ausblenden.</li>
         <li>Mit den Pfeilen änderst du die Reihenfolge, das Häkchen schaltet einen Schritt aus, ohne ihn zu löschen.</li>
         <li><i>Wenn … dann … sonst</i> und <i>Schleife</i> haben eigene Bereiche, in die du weitere Schritte legst.</li>
         <li>Der Schalter <b>JSON</b> zeigt die ganze Action als Text. Praktisch zum Kopieren oder für Dinge, die der Editor (noch) nicht anbietet.</li>
@@ -269,6 +270,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <ol>
         <li><b>+ Neue Belohnung</b>: Name, Kosten und auf Wunsch Beschreibung, Farbe, Abklingzeit und Limits eintragen. Die Belohnung erscheint sofort bei Twitch.</li>
         <li>Rechts bei <b>Beim Einlösen starten</b> eine Action wählen. Mit <i>+ Neue Action anlegen …</i> entsteht eine fertige Action, die im Chat dankt. Die kannst du dann im Editor erweitern, z. B. mit Sound, OBS-Szene oder Overlay.</li>
+        <li>Mit <i>🎬 Overlay-Aktion wählen …</i> löst die Belohnung direkt etwas in deinen Overlays aus, z. B. einen Alert, einen Soundboard-Eintrag oder 5 Minuten mehr beim Subathon. Die passende Action entsteht von selbst.</li>
         <li><b>Testen</b> tut so, als hätte jemand die Belohnung eingelöst. Die Action läuft dann wirklich.</li>
       </ol>
       ${tabelle(['Argument', 'Inhalt'], [

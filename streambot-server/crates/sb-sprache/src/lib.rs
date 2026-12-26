@@ -183,6 +183,7 @@ pub fn lokal_englisch() -> bool {
 /// Felder in den Antworten des Servers, die Meldungen für Menschen enthalten. Unter `twitch`,
 /// `youtube` und `kick` steht beim Setzen des Titels, was daraus geworden ist.
 const FELDER: &[&str] = &[
+    "anzeige",
     "error",
     "errors",
     "fehler",
