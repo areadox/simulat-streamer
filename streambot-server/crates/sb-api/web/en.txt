@@ -2878,7 +2878,6 @@ Beschreibe, was du gemacht hast, was passiert ist und was du erwartet hast. => D
 Hilfreich sind die Meldung aus dem <a>Live-Log</a> und ein Bildschirmfoto. => The message from the <a>live log</a> and a screenshot are helpful.
 <b>Meldungen sind öffentlich.</b> Keine Passwörter, Stream-Keys, Tokens oder Overlay-Adressen mitschicken. => <b>Reports are public.</b> Do not include passwords, stream keys, tokens or overlay addresses.
 Ins Formular eingetragen werden nur diese Angaben: {}, {} => Only these details are filled in on the form: {}, {}
-Windows-Programm => Windows program
 Server (Docker) => Server (Docker)
 Verwendete Open-Source-Software => Open source software used
 Danke an alle, die daran arbeiten! Das sind die wichtigsten Bestandteile: => Thanks to everyone who works on it! These are the main components:

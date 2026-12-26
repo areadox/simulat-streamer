@@ -32,10 +32,14 @@ SOFTWARE.`;
 
 // Pakete, die ihre Lizenzdatei nicht mitliefern: Urheber aus der LICENSE im Repo des Projekts
 const RQUICKJS = 'MIT License\n\nCopyright (c) 2020 Mees Delzenne\nCopyright (c) 2025 Rquickjs Contributors\n\n' + MIT;
+const OBJC2 = 'MIT License\n\nCopyright 2026 Mads Marquart\n\n' + MIT;
 const OHNE_DATEI = {
   'rquickjs-core': RQUICKJS,
   'rquickjs-sys': RQUICKJS,
+  block2: OBJC2,
+  dispatch2: OBJC2,
 };
+const ohneDatei = name => OHNE_DATEI[name] || (/^objc2(-|$)/.test(name) ? OBJC2 : null);
 
 // Was nicht als Rust-Paket kommt
 const WEITERE = [
@@ -52,6 +56,11 @@ const WEITERE = [
   {
     name: 'SQLite', url: 'https://www.sqlite.org/copyright.html', lizenz: 'Public Domain',
     wofuer: 'Datenbank, enthalten in libsqlite3-sys',
+  },
+  {
+    name: 'AppImage type2-runtime', url: 'https://github.com/AppImage/type2-runtime', lizenz: 'MIT',
+    wofuer: 'Startteil der Linux-Ausgabe (AppImage), enthält libfuse (LGPL-2.1), squashfuse (BSD-2-Clause), zstd, zlib und musl',
+    text: 'MIT License\n\nCopyright (c) 2004-23 probonopd\n\n' + MIT,
   },
 ];
 
@@ -90,7 +99,7 @@ function lizenztexte(p) {
   const wahl = !/\bAND\b/.test(p.license || '') && liste.some(d => /^licen[sc]e.*mit/i.test(d.name));
   if (wahl) liste = liste.filter(d => d.name.includes('/') ? !/apache/i.test(d.name) : /mit|copyright|notice|third/i.test(d.name));
   const texte = liste.map(d => lies(d.pfad)).filter(Boolean);
-  if (OHNE_DATEI[p.name]) texte.unshift(OHNE_DATEI[p.name]);
+  if (!texte.length && ohneDatei(p.name)) texte.push(ohneDatei(p.name));
   if (!texte.length) throw new Error(`${p.name} ${p.version} (${p.license}) liefert keine Lizenzdatei mit: in OHNE_DATEI eintragen`);
   return texte;
 }

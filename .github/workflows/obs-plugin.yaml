@@ -83,6 +83,7 @@ jobs:
           installer -pkg streambot-multistream-mac.pkg -target CurrentUserHomeDirectory
           plugin="$HOME/Library/Application Support/obs-studio/plugins/streambot-multistream.plugin"
           codesign --verify --deep --strict "$plugin"
+          test -s "$plugin/Contents/Resources/FREMDE-LIZENZEN.txt"
           lipo "$plugin/Contents/MacOS/streambot-multistream" -verify_arch arm64 x86_64
           obs-plugin/installer/laedt-in-obs.sh /Applications/OBS.app/Contents/MacOS/OBS "$HOME/Library/Application Support/obs-studio"
 
@@ -119,7 +120,7 @@ jobs:
           strip --strip-debug -o paket/streambot-multistream/streambot-multistream.so build_x86_64/streambot-multistream.so
           # OBS bringt diese beiden selbst mit, ihr Dateiname wechselt je nach Version
           patchelf --remove-needed libobs.so.0 --remove-needed libobs-frontend-api.so.0 paket/streambot-multistream/streambot-multistream.so
-          cp installer/linux/installieren.sh LICENSE paket/streambot-multistream/
+          cp installer/linux/installieren.sh LICENSE FREMDE-LIZENZEN.txt paket/streambot-multistream/
           tar -czf "$GITHUB_WORKSPACE/streambot-multistream-linux.tar.gz" -C paket streambot-multistream
 
       - name: In OBS ausprobieren

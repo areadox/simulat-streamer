@@ -85,9 +85,9 @@ Ausnahme: Das OBS-Plugin in [`obs-plugin`](obs-plugin) steht unter der GNU Gener
 
 ### Verwendete Open-Source-Software
 
-Im Simulat-Streamer steckt Software von vielen anderen, danke dafür! Alle Bestandteile mit ihren Lizenztexten stehen in [lizenzen.txt](streambot-server/crates/sb-api/web/lizenzen.txt), in der Weboberfläche unter *Über & Fehler melden* und im Ordner des Windows-Programms. Dazu kommen:
+Im Simulat-Streamer steckt Software von vielen anderen, danke dafür! Alle Bestandteile mit ihren Lizenztexten stehen in [lizenzen.txt](streambot-server/crates/sb-api/web/lizenzen.txt), in der Weboberfläche unter *Über & Fehler melden* und im Ordner des Programms. Dazu kommen:
 
-- [FFmpeg](https://ffmpeg.org) für den Multistream: im Windows-Programm als unveränderte Fassung von [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (GPL-3.0), im Docker-Image aus Debian
+- [FFmpeg](https://ffmpeg.org) für den Multistream: im Windows-Programm als unveränderte Fassung von [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (GPL-3.0), auf Mac und Linux [selbst gebaut](streambot-server/crates/programm/paket/ffmpeg.sh) (LGPL-3.0) mit [SRT](https://github.com/Haivision/srt) (MPL-2.0) und [OpenSSL](https://github.com/openssl/openssl) (Apache-2.0), im Docker-Image aus Debian
 - [Tailscale](https://github.com/tailscale/tailscale) (BSD-3-Clause) und [Caddy](https://github.com/caddyserver/caddy) (Apache-2.0) als eigene Container
 - [ws](https://github.com/websockets/ws) (MIT) im Stream-Deck-Plugin
 - [OBS Studio und obs-websocket](https://github.com/obsproject) (GPL-2.0-or-later) beim OBS-Plugin, siehe [FREMDE-LIZENZEN.txt](obs-plugin/FREMDE-LIZENZEN.txt)

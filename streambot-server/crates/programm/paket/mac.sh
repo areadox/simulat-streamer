@@ -17,6 +17,7 @@ install -m755 "$1" "$inhalt/MacOS/simulat-streamer"
 install -m755 "$2/ffmpeg" "$inhalt/MacOS/ffmpeg"
 cp "$2"/*.txt "$inhalt/Resources/Lizenzen/"
 cp "$repo/LICENSE" "$inhalt/Resources/Lizenzen/LIZENZ.txt"
+cp "$repo/streambot-server/crates/sb-api/web/lizenzen.txt" "$inhalt/Resources/Lizenzen/FREMDE-LIZENZEN.txt"
 cp -R "$repo"/*-overlay "$inhalt/Resources/overlays/"
 
 bilder=$tmp/symbol.iconset

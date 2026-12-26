@@ -20,6 +20,7 @@ install -m755 "$1" "$app/programm/simulat-streamer"
 install -m755 "$2/ffmpeg" "$app/programm/ffmpeg"
 cp "$2"/*.txt "$app/programm/"
 cp "$repo/LICENSE" "$app/programm/LIZENZ.txt"
+cp "$repo/streambot-server/crates/sb-api/web/lizenzen.txt" "$app/programm/FREMDE-LIZENZEN.txt"
 cp -r "$repo"/*-overlay "$app/programm/overlays/"
 cat > "$app/AppRun" <<'TXT'
 #!/bin/sh

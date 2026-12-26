@@ -85,9 +85,9 @@ Exception: the OBS plugin in [`obs-plugin`](obs-plugin/README.en.md) is licensed
 
 ### Open source software used
 
-Simulat-Streamer contains software by many others, thank you! All components and their licence texts are in [lizenzen.txt](streambot-server/crates/sb-api/web/lizenzen.txt), in the web interface under *About & report a bug* and in the folder of the Windows program. In addition:
+Simulat-Streamer contains software by many others, thank you! All components and their licence texts are in [lizenzen.txt](streambot-server/crates/sb-api/web/lizenzen.txt), in the web interface under *About & report a bug* and in the folder of the program. In addition:
 
-- [FFmpeg](https://ffmpeg.org) for the multistream: in the Windows program as the unmodified build from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (GPL-3.0), in the Docker image from Debian
+- [FFmpeg](https://ffmpeg.org) for the multistream: in the Windows program as the unmodified build from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (GPL-3.0), on Mac and Linux [built from source](streambot-server/crates/programm/paket/ffmpeg.sh) (LGPL-3.0) with [SRT](https://github.com/Haivision/srt) (MPL-2.0) and [OpenSSL](https://github.com/openssl/openssl) (Apache-2.0), in the Docker image from Debian
 - [Tailscale](https://github.com/tailscale/tailscale) (BSD-3-Clause) and [Caddy](https://github.com/caddyserver/caddy) (Apache-2.0) as separate containers
 - [ws](https://github.com/websockets/ws) (MIT) in the Stream Deck plugin
 - [OBS Studio and obs-websocket](https://github.com/obsproject) (GPL-2.0-or-later) for the OBS plugin, see [FREMDE-LIZENZEN.txt](obs-plugin/FREMDE-LIZENZEN.txt)

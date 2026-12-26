@@ -9,7 +9,7 @@ const ladeUeber = (() => {
 
   // Die bekanntesten Bestandteile; vollständig ist nur lizenzen.txt
   const SOFTWARE = [
-    ['FFmpeg', 'https://ffmpeg.org', 'Bild und Ton für den Multistream', 'GPL-3.0 / GPL-2.0'],
+    ['FFmpeg', 'https://ffmpeg.org', 'Bild und Ton für den Multistream', 'GPL-3.0 / GPL-2.0 / LGPL-3.0'],
     ['Rust', 'https://www.rust-lang.org', 'Programmiersprache des Servers', 'MIT / Apache-2.0'],
     ['Tokio, Axum, Hyper', 'https://tokio.rs', 'Webserver und Verbindungen', 'MIT'],
     ['Reqwest, Rustls', 'https://github.com/rustls/rustls', 'Verschlüsselte Verbindungen zu Twitch und Co.', 'MIT / Apache-2.0 / ISC'],
@@ -35,7 +35,7 @@ const ladeUeber = (() => {
     const stand = u && u.eingerichtet && u.stand && u.stand.aktuell;
     return {
       version: status.version + (stand ? ` (${stand})` : ''),
-      umgebung: `${netz.programm ? 'Windows-Programm' : 'Server (Docker)'}, ${browser()}`,
+      umgebung: `${netz.programm ? `Programm (${{ windows: 'Windows', macos: 'Mac', linux: 'Linux' }[netz.system] || netz.system})` : 'Server (Docker)'}, ${browser()}`,
     };
   }
 
