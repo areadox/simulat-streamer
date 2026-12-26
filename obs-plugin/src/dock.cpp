@@ -1181,8 +1181,17 @@ extern "C" void sb_dock_anlegen(void)
 	el->addWidget(linie3);
 	el->addWidget(vTitel);
 	el->addWidget(vInfo);
+	auto *ueber = new QLabel(
+		TXT("Von Areadox · <a href='https://github.com/areadox/simulat-streamer/issues/new?template=fehler.yml'>Fehler melden</a> · "
+		    "<a href='https://github.com/areadox/simulat-streamer/tree/main/obs-plugin'>Quellcode</a> (GPL-2.0)",
+		    "By Areadox · <a href='https://github.com/areadox/simulat-streamer/issues/new?template=fehler.yml'>Report a bug</a> · "
+		    "<a href='https://github.com/areadox/simulat-streamer/tree/main/obs-plugin'>Source code</a> (GPL-2.0)"),
+		einst);
+	ueber->setWordWrap(true);
+	ueber->setOpenExternalLinks(true);
 	el->addWidget(d->verteilung);
 	el->addStretch(1);
+	el->addWidget(ueber);
 
 	auto rollbar = [](QWidget *seite) {
 		auto *r = new QScrollArea();

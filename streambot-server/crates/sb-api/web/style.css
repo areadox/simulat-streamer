@@ -569,6 +569,9 @@ textarea.meld-text { font-family: inherit; font-size: 14px; min-height: 0; }
 .mv-anhang { max-width: 100%; max-height: 320px; border-radius: 6px; margin-top: 6px; display: block; }
 .meld-bild .knoepfe { margin: 4px 0 0; align-items: center; }
 .meld-bild label.knopf { color: var(--text); margin: 0; }
+#ueber .karte { margin-bottom: 14px; max-width: 900px; }
+#ueber .karte h2 { margin-top: 0; }
+#ueber li { margin: 4px 0; }
 .tools-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 14px; margin-top: 10px; }
 .tool-karte { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
 .tool-karte h3 { margin: 0; }

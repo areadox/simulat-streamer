@@ -71,6 +71,7 @@ jobs:
 
           New-Item -ItemType Directory paket/overlays, fertig, alt | Out-Null
           Copy-Item ../LICENSE paket/LIZENZ.txt
+          Copy-Item crates/sb-api/web/lizenzen.txt paket/FREMDE-LIZENZEN.txt
           Get-ChildItem .. -Directory -Filter *-overlay | Copy-Item -Destination paket/overlays -Recurse
 
           curl.exe -sSfL --retry 3 -o ffmpeg.7z "https://github.com/GyanD/codexffmpeg/releases/download/$env:FFMPEG_VERSION/ffmpeg-$env:FFMPEG_VERSION-essentials_build.7z"
@@ -79,7 +80,22 @@ jobs:
           7z x ffmpeg.7z -offmpeg | Out-Null
           Copy-Item ffmpeg/*/bin/ffmpeg.exe paket/
           Copy-Item ffmpeg/*/LICENSE paket/FFMPEG-LIZENZ.txt
-          Set-Content paket/FFMPEG.txt "FFmpeg $env:FFMPEG_VERSION (GPLv3), unverändert von https://www.gyan.dev/ffmpeg/builds/`r`nQuellcode: https://github.com/FFmpeg/FFmpeg und https://github.com/GyanD/codexffmpeg/releases/tag/$env:FFMPEG_VERSION"
+          # nennt den genauen Stand von FFmpeg und jeder eingebauten Bibliothek
+          Copy-Item ffmpeg/*/README.txt paket/FFMPEG-README.txt
+          Set-Content paket/FFMPEG.txt @"
+          ffmpeg.exe ist FFmpeg $env:FFMPEG_VERSION (GPLv3, siehe FFMPEG-LIZENZ.txt), unverändert von https://www.gyan.dev/ffmpeg/builds/
+          Es ist ein eigenes Programm, das der Simulat-Streamer nur aufruft.
+          ffmpeg.exe is FFmpeg $env:FFMPEG_VERSION (GPLv3, see FFMPEG-LIZENZ.txt), unmodified from https://www.gyan.dev/ffmpeg/builds/
+          It is a separate program that Simulat-Streamer only calls.
+
+          Quellcode / source code:
+          FFmpeg: https://ffmpeg.org/releases/ffmpeg-$env:FFMPEG_VERSION.tar.xz
+          x264:   https://code.videolan.org/videolan/x264
+          x265:   https://bitbucket.org/multicoreware/x265_git
+          Xvid:   https://labs.xvid.com/source/
+          Die übrigen Bibliotheken mit genauer Version stehen am Ende von FFMPEG-README.txt.
+          The other libraries with their exact versions are listed at the end of FFMPEG-README.txt.
+          "@
 
           # eine ältere Ausgabe, von der aus der Test unten das Update ausprobiert
           Paket 1 '0000001' 'Test' "$PWD\alt"

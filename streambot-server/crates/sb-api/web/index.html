@@ -32,6 +32,7 @@
     <button data-tab="benutzer" id="tab-benutzer" hidden>Benutzer</button>
     <hr>
     <button data-tab="hilfe">Hilfe</button>
+    <button data-tab="ueber">Über &amp; Fehler melden</button>
     <button id="ich" class="hinweis" title="Mein Konto" hidden></button>
     <label class="sprachwahl">Sprache / Language
       <select id="sprachwahl"><option value="">automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select>
@@ -95,7 +96,7 @@
       <button id="sicherungen-knopf">Tägliche Sicherungen</button>
       <a class="knopf" href="#hilfe/start">Hilfe</a>
       <span class="hinweis" id="ue-version"></span>
-      <span class="hinweis"><a style="color:inherit" href="https://github.com/areadox/simulat-streamer" target="_blank" rel="noopener">Quellcode</a> (AGPL-3.0)</span>
+      <span class="hinweis">von Areadox · <a style="color:inherit" href="#ueber">Fehler melden</a> · <a style="color:inherit" href="https://github.com/areadox/simulat-streamer" target="_blank" rel="noopener">Quellcode</a> (AGPL-3.0)</span>
     </div>
   </section>
 
@@ -543,6 +544,11 @@
       <article id="wiki-seite" class="wiki-seite"></article>
     </div>
   </section>
+
+  <!-- Über: Urheber, Fehler melden, Lizenzen -->
+  <section id="ueber" class="tab">
+    <div id="ueber-inhalt"><p class="hinweis">Wird geladen …</p></div>
+  </section>
 </main>
 
 <dialog id="dialog"><form method="dialog" id="dialog-form"></form></dialog>
@@ -552,6 +558,7 @@
 <script src="auswertung.js"></script>
 <script src="assistent.js"></script>
 <script src="befehlepanel.js"></script>
+<script src="ueber.js"></script>
 <script src="app.js"></script>
 <script src="editor.js"></script>
 <script src="hilfe.js"></script>

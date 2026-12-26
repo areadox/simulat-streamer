@@ -45,7 +45,7 @@
       <p data-info role="status"></p>
       <div class="eve-treffer"></div>
       <div class="eve-zeile"><button type="button" data-mehr hidden>Mehr laden</button><button type="button" data-zu>Schließen</button></div>
-      <p class="eve-recht">EVE Online und alle Bilder daraus gehören CCP hf.</p>`;
+      <p class="eve-recht">EVE Online und alle Bilder daraus gehören CCP hf. © 2014 CCP hf. All rights reserved.</p>`;
     document.body.appendChild(dlg);
     const q = s => dlg.querySelector(s);
     const box = q('.eve-treffer'), info = text => { q('[data-info]').textContent = text; };

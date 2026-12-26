@@ -49,6 +49,7 @@ static EVE_JS: Seite = seite!("eve.js");
 static BEFEHLEPANEL_JS: Seite = seite!("befehlepanel.js");
 static AUSWERTUNG_JS: Seite = seite!("auswertung.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
+static UEBER_JS: Seite = seite!("ueber.js");
 /// Startpunkt für eigene Overlays, zum Herunterladen in der Hilfe
 static VORLAGE_OVERLAY: Seite = seite!("vorlage-overlay.html");
 
@@ -130,6 +131,8 @@ async fn sprache(req: Request, next: Next) -> Response {
 }
 
 const STYLE_CSS: &str = include_str!("../web/style.css");
+/// Fremde Bestandteile mit Lizenztexten, erzeugt von `scripts/lizenzen.mjs`
+const LIZENZEN: &str = include_str!("../web/lizenzen.txt");
 
 pub struct ApiError(pub StatusCode, pub String);
 
@@ -211,6 +214,21 @@ pub fn router(host: Arc<Host>) -> Router {
             "/editor.js",
             get(|h: HeaderMap| async move {
                 EDITOR_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/ueber.js",
+            get(|h: HeaderMap| async move {
+                UEBER_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/lizenzen.txt",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+                    LIZENZEN,
+                )
             }),
         )
         .route(
@@ -1199,6 +1217,32 @@ async fn delete_user(
 mod tests {
     use super::*;
 
+    /// Jedes fremde Paket aus Cargo.lock muss in den Lizenzhinweisen stehen.
+    #[test]
+    fn lizenzen_vollstaendig() {
+        let bekannt: std::collections::HashSet<&str> = LIZENZEN
+            .lines()
+            .map(|z| z.strip_prefix("- ").unwrap_or(z))
+            .map(|z| z.split(" | ").next().unwrap_or(z))
+            .collect();
+        let fehlt: Vec<String> = include_str!("../../../Cargo.lock")
+            .split("[[package]]")
+            .filter(|p| p.contains("\nsource = "))
+            .filter_map(|p| {
+                let wert = |k: &str| {
+                    p.lines()
+                        .find_map(|z| z.strip_prefix(k)?.strip_prefix(" = \"")?.strip_suffix('"'))
+                };
+                Some(format!("{} {}", wert("name")?, wert("version")?))
+            })
+            .filter(|p| !bekannt.contains(p.as_str()))
+            .collect();
+        assert!(
+            fehlt.is_empty(),
+            "Cargo.lock hat sich geändert, bitte `node scripts/lizenzen.mjs` ausführen. Es fehlen: {fehlt:?}"
+        );
+    }
+
     /// Die englische Oberfläche muss sich bauen lassen und darf keine Texte auslassen. Meldet der
     /// Test etwas, fehlt eine Zeile in `web/en.txt`.
     #[test]
@@ -1214,6 +1258,7 @@ mod tests {
             ("befehlepanel.js", &BEFEHLEPANEL_JS),
             ("auswertung.js", &AUSWERTUNG_JS),
             ("assistent.js", &ASSISTENT_JS),
+            ("ueber.js", &UEBER_JS),
             ("vorlage-overlay.html", &VORLAGE_OVERLAY),
         ] {
             let mut u = Uebersetzer::neu(&WEB_TABELLE);

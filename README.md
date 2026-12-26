@@ -71,6 +71,10 @@ Diese Tools haben jeweils ein eigenes Repo mit fertigen Downloads:
 
 Wenn dir das Programm hilft, freue ich mich über einen Kaffee: [ko-fi.com/areadox](https://ko-fi.com/areadox) – freiwillig und ohne Gegenleistung.
 
+## Fehler melden
+
+Etwas geht nicht oder du hast eine Idee? [Melde es hier auf GitHub](https://github.com/areadox/simulat-streamer/issues/new/choose), auf Deutsch oder Englisch. In der Weboberfläche geht es unter *Über & Fehler melden*, dort ist die Version schon eingetragen. Meldungen sind öffentlich: bitte keine Passwörter, Stream-Keys, Tokens oder Overlay-Adressen mitschicken.
+
 ## Lizenz
 
 Copyright (C) 2026 areadox
@@ -78,5 +82,17 @@ Copyright (C) 2026 areadox
 Simulat-Streamer ist freie Software unter der **GNU Affero General Public License, Version 3** oder (nach deiner Wahl) jeder späteren Version, siehe [LICENSE](LICENSE). Du darfst ihn kostenlos nutzen, verändern und weitergeben, auch gewerblich. Wer eine veränderte Version weitergibt oder anderen über das Netz anbietet, muss deren Quellcode ebenfalls unter der AGPL offenlegen. Es gibt keine Gewährleistung.
 
 Ausnahme: Das OBS-Plugin in [`obs-plugin`](obs-plugin) steht unter der GNU General Public License, Version 2 oder später, siehe [obs-plugin/LICENSE](obs-plugin/LICENSE).
+
+### Verwendete Open-Source-Software
+
+Im Simulat-Streamer steckt Software von vielen anderen, danke dafür! Alle Bestandteile mit ihren Lizenztexten stehen in [lizenzen.txt](streambot-server/crates/sb-api/web/lizenzen.txt), in der Weboberfläche unter *Über & Fehler melden* und im Ordner des Windows-Programms. Dazu kommen:
+
+- [FFmpeg](https://ffmpeg.org) für den Multistream: im Windows-Programm als unveränderte Fassung von [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) (GPL-3.0), im Docker-Image aus Debian
+- [Tailscale](https://github.com/tailscale/tailscale) (BSD-3-Clause) und [Caddy](https://github.com/caddyserver/caddy) (Apache-2.0) als eigene Container
+- [ws](https://github.com/websockets/ws) (MIT) im Stream-Deck-Plugin
+- [OBS Studio und obs-websocket](https://github.com/obsproject) (GPL-2.0-or-later) beim OBS-Plugin, siehe [FREMDE-LIZENZEN.txt](obs-plugin/FREMDE-LIZENZEN.txt)
+- die Schriften Orbitron, Rajdhani und Share Tech Mono (SIL OFL 1.1), geladen von Google Fonts
+
+Namen und Logos von Twitch, YouTube, Kick, OBS und anderen gehören ihren Inhabern. EVE Online und alle Bilder daraus: © 2014 CCP hf. All rights reserved.
 
 Bis zum 24.12.2026 lag das Projekt in [streamer-hilfen](https://github.com/areadox/streamer-hilfen), der Verlauf ist mit umgezogen. Ältere Stände dort und im Verlauf stehen unter GPL-3.0-or-later.

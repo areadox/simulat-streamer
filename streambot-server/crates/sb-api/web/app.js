@@ -89,6 +89,7 @@ const SEITEN = {
   tools: ['', ''],
   benutzer: ['Server aktualisieren und weitere Streamer anlegen.', 'benutzer'],
   hilfe: ['', ''],
+  ueber: ['Von wem der Simulat-Streamer ist, wo du Fehler meldest und welche Software darin steckt.', ''],
 };
 const tabKnopf = tab => document.querySelector(`#tabs button[data-tab="${CSS.escape(tab)}"]`);
 document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.onclick = () => {
@@ -4118,7 +4119,7 @@ $('#gruppe-neu').onclick = versuch(async () => {
 
 const befehleTeil = () => teilVon('befehle') === 'panel' ? ladeBefehlePanel() : ladeBefehle();
 const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
-const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dienste: () => ladeDienste(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); } };
+const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dienste: () => ladeDienste(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
 const start = location.hash.slice(1).split('/')[0];

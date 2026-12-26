@@ -1,0 +1,15 @@
+name: Idee vorschlagen / Suggest an idea
+description: Eine neue Funktion oder Verbesserung. / A new feature or improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Was wünschst du dir? / What would you like?
+      description: Auf Deutsch oder Englisch. / In German or English.
+    validations:
+      required: true
+  - type: textarea
+    id: wofuer
+    attributes:
+      label: Wofür brauchst du es? / What do you need it for?

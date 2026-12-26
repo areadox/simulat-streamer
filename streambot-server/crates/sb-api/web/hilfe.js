@@ -97,6 +97,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Variablen', 'Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
         ['Live-Log', 'Alles, was gerade passiert: Ereignisse, ausgeführte Actions, Fehler'],
         ['Hilfe', 'Dieses Wiki'],
+        ['Über & Fehler melden', 'Von wem das Programm ist, <a href="#ueber">Fehler melden</a>, verwendete Open-Source-Software'],
         ['Benutzer', 'Nur für Admins: weitere Streamer anlegen. ' + link('benutzer', 'Mehr')],
       ]) },
 
@@ -821,6 +822,8 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <dd>Im Tab <i>Dienste</i> bei „Discord und Spenden“ steht, ob StreamElements und Streamlabs verbunden sind, sonst den Token neu kopieren. Bei Ko-fi steht dort, was zuletzt ankam oder abgelehnt wurde. Kam nichts an, öffne die Webhook-Adresse im Browser: Sie sagt, ob sie stimmt. Siehe ${link('spenden', 'Spenden')}.</dd>
         <dt>Skriptfehler.</dt>
         <dd>Die Meldung steht im <i>Live-Log</i> mit Zeilennummer. Häufig: Tippfehler im Namen eines CPH-Befehls (Groß-/Kleinschreibung zählt).</dd>
+        <dt>Nichts davon hilft.</dt>
+        <dd>Dann <a href="#ueber">melde den Fehler</a>. Version und Art der Installation sind im Formular schon eingetragen.</dd>
       </dl>` },
 
     // Nachschlagen (erzeugt)
