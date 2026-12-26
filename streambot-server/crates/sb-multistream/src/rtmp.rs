@@ -353,6 +353,7 @@ fn chunks(typ: u8, ts: u32, sid: u32, daten: &[u8]) -> Vec<u8> {
 pub struct Sender {
     w: WriteHalf<Box<dyn Strom>>,
     sid: u32,
+    key: String,
     fehler: tokio::sync::watch::Receiver<Option<String>>,
     leser: tokio::task::JoinHandle<()>,
 }
@@ -508,6 +509,7 @@ impl Sender {
         Ok(Sender {
             w,
             sid,
+            key: a.key,
             fehler: rx,
             leser,
         })
@@ -521,6 +523,34 @@ impl Sender {
         timeout(Duration::from_secs(15), self.w.write_all(&c))
             .await
             .context("Senden hängt")??;
+        Ok(())
+    }
+
+    /// Den Stream abmelden wie OBS. Ohne das hält Twitch das Ende für einen Verbindungsabbruch.
+    pub async fn abmelden(mut self) -> Result<()> {
+        let fc = befehl(&[
+            Amf::text("FCUnpublish"),
+            Amf::Zahl(6.0),
+            Amf::Null,
+            Amf::text(&self.key),
+        ]);
+        let loeschen = befehl(&[
+            Amf::text("deleteStream"),
+            Amf::Zahl(7.0),
+            Amf::Null,
+            Amf::Zahl(self.sid as f64),
+        ]);
+        let mut raus = chunks(20, 0, 0, &fc);
+        raus.extend(chunks(20, 0, 0, &loeschen));
+        timeout(Duration::from_secs(3), async {
+            self.w.write_all(&raus).await?;
+            self.w.flush().await?;
+            self.w.shutdown().await
+        })
+        .await
+        .context("Abmelden hängt")??;
+        // Der Server soll zuerst schließen, sonst kann die Abmeldung unterwegs verloren gehen.
+        let _ = timeout(Duration::from_secs(1), &mut self.leser).await;
         Ok(())
     }
 }

@@ -8,6 +8,8 @@
 //!   per UDP (MPEG-TS) an lokale Ports, einen pro Ziel.
 //! - Pro Ziel ein eigenes `ffmpeg`, das Bild + gewählte Tonspur per RTMP(S) weiterschickt.
 //!   Fällt ein Ziel aus, laufen die anderen weiter; es wird nach ein paar Sekunden neu verbunden.
+//! - Stoppt der Benutzer den Multistream, wird der Stream bei den Plattformen abgemeldet. Reißt nur
+//!   die Verbindung zu OBS ab, nicht: Dann überbrückt Twitch die Lücke, bis OBS wieder da ist.
 
 pub mod chat;
 mod dockchat;
@@ -21,7 +23,7 @@ mod vod;
 
 use anyhow::{Result, bail};
 use chrono::{DateTime, Utc};
-use ffmpeg::{ffmpeg, starten};
+use ffmpeg::{Beendet, einspeisen, ffmpeg, starten};
 use parking_lot::Mutex;
 use sb_core::CoreRef;
 use sb_core::event::{Args, Event};
@@ -32,6 +34,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::watch;
+use tokio::task::JoinSet;
 
 const SETTINGS_KEY: &str = "multistream.config";
 
@@ -401,8 +404,11 @@ impl Multistream {
                 }
                 continue;
             }
+            // Werden die Ziele verworfen, brechen sie ab, ohne sich abzumelden
+            let mut ziel_aufgaben = JoinSet::new();
+            let beendet = watch::Sender::new(Vec::new());
             tokio::select! {
-                r = self.clone().durchgang(&cfg, &aktive) => {
+                r = self.clone().durchgang(&cfg, &aktive, &mut ziel_aufgaben, &beendet) => {
                     if let Err(e) = r {
                         let msg = schwaerzen(&e.to_string(), &cfg.ziele);
                         tracing::warn!("Multistream: {msg}");
@@ -412,6 +418,10 @@ impl Multistream {
                 }
                 _ = rx.changed() => {
                     tracing::info!("Multistream: Einstellungen geändert, starte neu");
+                    if self.zustand.lock().eingang == "live" {
+                        let weg = weggefallen(&aktive, &self.einstellungen());
+                        ziele_beenden(&mut ziel_aufgaben, &beendet, weg).await;
+                    }
                 }
             }
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -419,7 +429,13 @@ impl Multistream {
     }
 
     /// Ein Durchgang: Eingang öffnen, bei Verbindung die Ziele starten, bis OBS aufhört.
-    async fn durchgang(self: Arc<Self>, cfg: &Einstellungen, ziele: &[Ziel]) -> Result<()> {
+    async fn durchgang(
+        self: Arc<Self>,
+        cfg: &Einstellungen,
+        ziele: &[Ziel],
+        ziel_aufgaben: &mut JoinSet<String>,
+        beendet: &watch::Sender<Vec<String>>,
+    ) -> Result<()> {
         let ports: Vec<u16> = ziele
             .iter()
             .map(|_| freier_udp_port())
@@ -459,8 +475,6 @@ impl Multistream {
         let mut zeilen = BufReader::new(kind.stderr.take().expect("stderr")).lines();
         let mut gestartet = false;
         let mut im_eingang = false;
-        // JoinSet bricht die Ziele ab, sobald dieser Durchgang endet oder abgebrochen wird
-        let mut ziel_aufgaben = tokio::task::JoinSet::new();
         let mut letzter_fehler = String::new();
         let mut test = false;
         while let Some(zeile) = zeilen.next_line().await? {
@@ -503,7 +517,10 @@ impl Multistream {
                     });
                     tracing::info!("Multistream: Test von OBS ({tonspuren} Tonspuren)");
                     let me = self.clone();
-                    ziel_aufgaben.spawn(async move { me.pegel_messen(mon_port, tonspuren).await });
+                    ziel_aufgaben.spawn(async move {
+                        me.pegel_messen(mon_port, tonspuren).await;
+                        String::new()
+                    });
                     continue;
                 }
                 self.setze(|s| {
@@ -520,18 +537,30 @@ impl Multistream {
                     let ziel = ziel.clone();
                     let alle = cfg.ziele.clone();
                     let port = *port;
-                    ziel_aufgaben.spawn(async move { me.ziel_laufen(ziel, port, alle).await });
+                    let beendet = beendet.subscribe();
+                    ziel_aufgaben.spawn(async move {
+                        let id = ziel.id.clone();
+                        me.ziel_laufen(ziel, port, alle, beendet).await;
+                        id
+                    });
                 }
             } else if z.contains("rror") || z.contains("failed") {
                 letzter_fehler = z.to_string();
             }
         }
         let _ = kind.wait().await;
-        ziel_aufgaben.abort_all();
         if gestartet {
             tracing::info!("Multistream: OBS getrennt");
             if !test {
                 self.ereignis("Stopped", Args::new());
+                if self.absichtlich_gestoppt().await {
+                    let alle = ziele.iter().map(|z| z.id.clone()).collect();
+                    ziele_beenden(ziel_aufgaben, beendet, alle).await;
+                } else {
+                    tracing::warn!(
+                        "Multistream: Verbindung zu OBS abgerissen, Stream bleibt bei den Plattformen offen"
+                    );
+                }
             }
             Ok(())
         } else if letzter_fehler.is_empty() {
@@ -539,6 +568,28 @@ impl Multistream {
         } else {
             bail!("Eingang: {letzter_fehler}")
         }
+    }
+
+    /// Hat der Benutzer den Multistream gestoppt, oder ist nur die Verbindung zu OBS abgerissen?
+    async fn absichtlich_gestoppt(&self) -> bool {
+        let fragen = async {
+            loop {
+                let Ok(v) = self.plugin("status", json!({})).await else {
+                    return false;
+                };
+                if v["verbindet"].as_bool() == Some(true) {
+                    return false;
+                }
+                if v["aktiv"].as_bool() == Some(false) {
+                    return true;
+                }
+                // Das Plugin meldet sich erst kurz nach dem Trennen als gestoppt
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(3), fragen)
+            .await
+            .unwrap_or(false)
     }
 
     /// Testmodus: Lautheit (LUFS, momentan) jeder Tonspur messen, damit man sieht, wo Ton ankommt.
@@ -615,23 +666,25 @@ impl Multistream {
     }
 
     /// Ein Ziel: Bild + gewählte Tonspur per RTMP(S) weiterschicken, bei Fehlern neu verbinden.
-    async fn ziel_laufen(self: Arc<Self>, ziel: Ziel, port: u16, alle: Vec<Ziel>) {
+    async fn ziel_laufen(
+        self: Arc<Self>,
+        ziel: Ziel,
+        port: u16,
+        alle: Vec<Ziel>,
+        mut beendet: Beendet,
+    ) {
         let spur = ziel.tonspur.max(1) - 1;
         loop {
             self.setze_ziel(&ziel.id, "verbindet", "");
             let url = ziel_url(&ziel);
             if ziel.vodspur > 0 && ziel.plattform == "twitch" && url.starts_with("rtmp") {
-                let text = match self.vod_durchgang(&ziel, port, &alle).await {
-                    Ok(()) => "Verbindung beendet".to_string(),
+                let text = match self.vod_durchgang(&ziel, port, &alle, &beendet).await {
+                    Ok(()) => "Stream abgemeldet".to_string(),
                     Err(e) => schwaerzen(&e.to_string(), &alle),
                 };
-                if self.zustand.lock().eingang != "live" {
-                    self.setze_ziel(&ziel.id, "wartet", "");
+                if self.ziel_pause(&ziel, &text, &mut beendet).await {
                     return;
                 }
-                tracing::warn!("Multistream {}: {text}", ziel.name);
-                self.setze_ziel(&ziel.id, "fehler", &text);
-                tokio::time::sleep(Duration::from_secs(5)).await;
                 continue;
             }
             let format = if url.starts_with("srt://") {
@@ -641,15 +694,13 @@ impl Multistream {
             };
             let kind = starten(
                 ffmpeg()
-                    .args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
-                    .arg(format!(
-                        "udp://127.0.0.1:{port}?fifo_size=200000&overrun_nonfatal=1&timeout=10000000"
-                    ))
+                    .args(["-hide_banner", "-nostats", "-loglevel", "info"])
+                    .args(["-i", "pipe:0"])
                     .args(["-map", "0:v:0", "-map"])
                     .arg(format!("0:a:{spur}"))
                     .args(["-c", "copy", "-f", format])
                     .arg(&url)
-                    .stdin(Stdio::null())
+                    .stdin(Stdio::piped())
                     .stdout(Stdio::null())
                     .stderr(Stdio::piped()),
             );
@@ -661,33 +712,101 @@ impl Multistream {
                 }
             };
             let mut zeilen = BufReader::new(kind.stderr.take().expect("stderr")).lines();
+            let eingabe = kind.stdin.take().expect("stdin");
             let mut fehler = String::new();
             let mut live = false;
-            while let Ok(Some(zeile)) = zeilen.next_line().await {
-                let z = zeile.trim();
-                if !live && (z.starts_with("Output #0") || z.starts_with("Press [q]")) {
-                    live = true;
-                    self.setze_ziel(&ziel.id, "live", "");
-                } else if z.contains("matches no streams") {
-                    fehler = format!("OBS schickt keine Tonspur {}", ziel.tonspur);
-                } else if z.contains("rror") || z.contains("failed") || z.contains("refused") {
-                    fehler = schwaerzen(z, &alle);
+            let laufen = async {
+                while let Ok(Some(zeile)) = zeilen.next_line().await {
+                    let z = zeile.trim();
+                    if !live && (z.starts_with("Output #0") || z.starts_with("Press [q]")) {
+                        live = true;
+                        self.setze_ziel(&ziel.id, "live", "");
+                    } else if z.contains("matches no streams") {
+                        fehler = format!("OBS schickt keine Tonspur {}", ziel.tonspur);
+                    } else if z.contains("rror") || z.contains("failed") || z.contains("refused") {
+                        fehler = schwaerzen(z, &alle);
+                    }
                 }
-            }
-            let _ = kind.wait().await;
-            if self.zustand.lock().eingang != "live" {
-                self.setze_ziel(&ziel.id, "wartet", "");
+                let _ = kind.wait().await;
+            };
+            let haengt = tokio::select! {
+                _ = laufen => false,
+                _ = einspeisen(port, eingabe, beendet.clone(), &ziel.id) => true,
+            };
+            let text = if !fehler.is_empty() {
+                fehler
+            } else if haengt {
+                "FFmpeg reagiert nicht".to_string()
+            } else if beendet.borrow().contains(&ziel.id) {
+                "Stream abgemeldet".to_string()
+            } else {
+                "Verbindung beendet".to_string()
+            };
+            // ein hängendes FFmpeg soll nicht neben dem nächsten Versuch weiterlaufen
+            drop(kind);
+            if self.ziel_pause(&ziel, &text, &mut beendet).await {
                 return;
             }
-            let text = if fehler.is_empty() {
-                "Verbindung beendet".to_string()
-            } else {
-                fehler
-            };
-            tracing::warn!("Multistream {}: {text}", ziel.name);
-            self.setze_ziel(&ziel.id, "fehler", &text);
-            tokio::time::sleep(Duration::from_secs(5)).await;
         }
+    }
+
+    /// Nach dem Ende einer Übertragung: `true`, wenn das Ziel absichtlich beendet ist. Sonst den
+    /// Fehler zeigen und bis zum nächsten Versuch warten.
+    async fn ziel_pause(&self, ziel: &Ziel, text: &str, beendet: &mut Beendet) -> bool {
+        if beendet.borrow().contains(&ziel.id) {
+            tracing::info!("Multistream {}: {text}", ziel.name);
+            self.setze_ziel(&ziel.id, "wartet", "");
+            return true;
+        }
+        tracing::warn!("Multistream {}: {text}", ziel.name);
+        self.setze_ziel(&ziel.id, "fehler", text);
+        let ende = beendet.wait_for(|b| b.contains(&ziel.id));
+        tokio::time::timeout(Duration::from_secs(5), ende)
+            .await
+            .is_ok()
+    }
+}
+
+/// Welche der laufenden Ziele es mit den neuen Einstellungen nicht mehr gibt (IDs).
+fn weggefallen(laufend: &[Ziel], neu: &Einstellungen) -> Vec<String> {
+    let bleibt = |a: &Ziel| {
+        neu.an
+            && neu
+                .ziele
+                .iter()
+                .any(|z| z.an && z.id == a.id && ziel_url(z) == ziel_url(a))
+    };
+    laufend
+        .iter()
+        .filter(|a| !bleibt(a))
+        .map(|a| a.id.clone())
+        .collect()
+}
+
+/// Diese Ziele abmelden und warten, bis sie fertig sind.
+async fn ziele_beenden(
+    aufgaben: &mut JoinSet<String>,
+    beendet: &watch::Sender<Vec<String>>,
+    mut ids: Vec<String>,
+) {
+    if aufgaben.is_empty() || ids.is_empty() {
+        return;
+    }
+    beendet.send_replace(ids.clone());
+    let warten = async {
+        while !ids.is_empty() {
+            match aufgaben.join_next().await {
+                Some(Ok(fertig)) => ids.retain(|id| *id != fertig),
+                Some(Err(_)) => {}
+                None => break,
+            }
+        }
+    };
+    if tokio::time::timeout(Duration::from_secs(10), warten)
+        .await
+        .is_err()
+    {
+        tracing::warn!("Multistream: Abmelden bei den Plattformen dauert zu lange, breche ab");
     }
 }
 
@@ -1170,6 +1289,25 @@ mod tests {
         ]))
         .unwrap();
         assert_eq!(benoetigte_spuren(&c), 3);
+    }
+
+    #[test]
+    fn weggefallene_ziele() {
+        let cfg = |an: bool, ziele: Value| -> Einstellungen {
+            serde_json::from_value(json!({ "an": an, "ziele": ziele })).unwrap()
+        };
+        let alt = json!([
+            { "id": "a", "url": "rtmp://a/app", "key": "1" },
+            { "id": "b", "url": "rtmp://b/app", "key": "1" }
+        ]);
+        let laufend = cfg(true, alt.clone()).ziele;
+        assert!(weggefallen(&laufend, &cfg(true, alt.clone())).is_empty());
+        assert_eq!(weggefallen(&laufend, &cfg(false, alt)), ["a", "b"]);
+        let neu = json!([
+            { "id": "a", "url": "rtmp://a/app", "key": "1", "tonspur": 2 },
+            { "id": "b", "url": "rtmp://b/app", "key": "1", "an": false }
+        ]);
+        assert_eq!(weggefallen(&laufend, &cfg(true, neu)), ["b"]);
     }
 
     #[test]
