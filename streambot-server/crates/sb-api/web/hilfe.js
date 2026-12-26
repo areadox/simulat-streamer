@@ -10,6 +10,41 @@ const Wiki = (() => {
   const tabelle = (kopf, zeilen) => `<table class="tabelle wiki-tab"><thead><tr>${kopf.map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>${zeilen.map(z => `<tr>${z.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const block = text => `<pre class="wiki-code">${esc(text)}</pre>`;
   let eventArgs = null;   // Beispiel-Argumente der Twitch-Ereignisse vom Server
+  let vorlage = '';       // vorlage-overlay.html, Startpunkt für eigene Overlays
+  // Für jede KI geeignet: Der Prompt erklärt alles Nötige, „Prompt mit Vorlage kopieren“ hängt den Code an
+  const FROSCH_PROMPT = () => `Baue mir ein animiertes Maskottchen als Overlay für meinen Livestream in OBS.
+
+Die Figur:
+- Ein freundlicher, runder Frosch mit großen Augen, hellgrünem Bauch und einer kleinen Krone. Er heißt Quaki.
+- Stil: Comic mit dicken dunklen Umrissen und kräftigen Farben.
+- Er hüpft von rechts ins Bild, bleibt unten in der Mitte sitzen, reagiert und hüpft nach links wieder hinaus.
+- Er blinzelt und atmet leicht, damit er lebendig wirkt.
+
+So reagiert er, immer mit einer kurzen Sprechblase, in der der Name steht:
+- Follow: winkt und freut sich
+- Sub: macht einen hohen Sprung, Herzen steigen auf
+- Bits: fängt mit der Zunge eine Münze
+- Raid: hüpft aufgeregt hin und her und nennt die Zahl der Zuschauer
+- Chatbefehl !quak: bläst die Backen auf und quakt
+
+Technik:
+- Eine einzige HTML-Datei, 1920 × 1080, durchsichtiger Hintergrund.
+- Zeichne den Frosch als SVG direkt in der Datei. Kopf, Augen, Mund, Arme und Beine sind eigene Gruppen, damit sie sich einzeln bewegen.
+- Keine fremden Bilder, Bibliotheken oder Schriften aus dem Internet.
+- Kommen mehrere Ereignisse, spielt er sie nacheinander ab.
+- Namen und Chattexte nur mit textContent einsetzen, nie mit innerHTML.
+- Mit ?test=1 in der Adresse zeigt er ohne Verbindung alle Reaktionen nacheinander.
+- Nimm die Vorlage unten als Grundlage. Den Teil „VERBINDUNG“ übernimmst du unverändert, die Karte ersetzt du durch den Frosch.
+
+Diese Daten kommen in der Funktion ereignis(name, daten) an:
+- Der Name des Zuschauers steht wie in der Vorlage in daten.user.
+- Twitch.Follow, Twitch.Sub
+- Twitch.Cheer: daten.bits = Anzahl der Bits
+- Twitch.Raid: daten.viewers = Anzahl der Zuschauer
+- Twitch.ChatMessage: daten.text = Text der Chatnachricht
+Trage alle, die du brauchst, oben bei EREIGNISSE ein.
+
+Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
 
   // ---------- Seiten ----------
   // text: HTML oder Funktion, die HTML liefert (für erzeugte Seiten)
@@ -308,11 +343,92 @@ const Wiki = (() => {
       </ul>
       <p>Beim Alert-Overlay lädst du in der Einstellseite pro Alert-Art ein eigenes Bild und einen eigenen Rahmen hoch.</p>
       <h3>Eigene Overlays</h3>
-      <p>Dateien oder ganze Ordner auf das Upload-Feld ziehen. HTML-Seiten bekommen automatisch eine Adresse mit Verbindungsdaten. Dein Overlay verbindet sich mit ${c('ws://host:port' + '/u/<name>')} (Parameter ${c('host')}, ${c('port')}, ${c('endpoint')}, ${c('passwort')} in der Adresse) und abonniert Ereignisse wie bei Streamer.bot. Siehe ${link('websocket', 'WebSocket für Overlays')}.</p>
+      <p>Einen eigenen Alert zusammenklicken, eine fertige HTML-Datei hochladen, mit einer Vorlage selbst bauen oder eine KI bauen lassen: Wie das geht, steht unter ${link('eigene-overlays', 'Eigene Overlays bauen')}.</p>
       <h3>Aktualisieren</h3>
       <p><b>Aktualisieren</b> im Menü ⋯ holt neue Versionen der HTML-Dateien. Deine Einstellungen und eigene Sounds bleiben erhalten.</p>
       <p>Ein roter Punkt am Menü ⋯ heißt: Für dieses Overlay gibt es eine neue Version. Meistens kommt sie mit dem Server-Update, <b>Zum Server-Update</b> im Menü führt dorthin. Danach sind installierte Overlays von selbst aktuell.</p>
       ${tipp('Ändert sich dein WebSocket-Passwort, musst du die Adressen in OBS neu eintragen.')}` },
+
+    { id: 'eigene-overlays', gruppe: 'Overlays & Sounds', titel: 'Eigene Overlays bauen', text: () => `
+      <p>Wie viel Arbeit ein eigenes Overlay macht, hängt davon ab, was es werden soll:</p>
+      ${tabelle(['Du möchtest', 'So geht es', 'Aufwand'], [
+        ['eine eigene Einblendung bei einem Chatbefehl oder einer Belohnung', '<a href="#hilfe/eigene-overlays" data-sprung="alert">Eigener Alert im Baukasten</a>', 'leicht, nur klicken'],
+        ['eine fertige HTML-Datei nutzen, z. B. eine Szene', '<a href="#hilfe/eigene-overlays" data-sprung="datei">Datei hochladen</a>', 'leicht, nur hochladen'],
+        ['etwas ganz Neues, das auf Follows, Chat oder Actions reagiert', '<a href="#hilfe/eigene-overlays" data-sprung="vorlage">Mit der Vorlage bauen</a>', 'etwas HTML und JavaScript'],
+        ['etwas ganz Neues, ohne selbst zu programmieren', '<a href="#hilfe/eigene-overlays" data-sprung="ki">Von einer KI bauen lassen</a>', 'leicht, braucht oft ein paar Anläufe'],
+      ])}
+
+      <h3 data-anker="alert">Eigener Alert im Baukasten</h3>
+      <ol class="wiki-schritte">
+        <li>Tab <i>Overlays</i> → beim Overlay <i>Alerts</i> auf <b>Einstellungen</b>. Ist es noch nicht da, zuerst <b>Installieren</b>.</li>
+        <li><b>+ Eigener Alert</b> anklicken und den Auslöser wählen: Chatbefehl, Kanalpunkte-Belohnung oder die erste Nachricht eines Zuschauers im Stream.</li>
+        <li><b>Eigenes Design (Baukasten)</b> wählen und Texte, Bilder und Formen im Bild anordnen.</li>
+        <li><b>Speichern</b>.</li>
+      </ol>
+
+      <h3 data-anker="datei">Fertige Datei hochladen</h3>
+      <ol class="wiki-schritte">
+        <li><a href="#overlays/eigene">Overlays → Eigene Overlays</a> öffnen und <b>Eigenes Overlay hochladen</b> aufklappen.</li>
+        <li>Bei <i>In Ordner</i> einen Namen eintragen, z. B. ${c('mein-overlay')}. Dann die HTML-Datei mit ihren Bildern und Sounds auf das Feld ziehen, höchstens 50 MB pro Datei.</li>
+        <li><b>Adresse kopieren</b> und in OBS als <b>Browserquelle</b> mit 1920 × 1080 einfügen.</li>
+      </ol>
+      <p>Du kannst es auch in <b>Alle Overlays zusammen</b> aufnehmen. Dort ist es anfangs ausgeschaltet und liegt immer hinter den fertigen Overlays.</p>
+
+      <h3 data-anker="vorlage">Mit der Vorlage bauen</h3>
+      <p>Die Vorlage ist ein kleines, fertiges Overlay: Sie zeigt eine Karte bei Follow, Sub und Raid. Die Verbindung zum Server ist schon drin, du änderst nur Aussehen und Inhalt.</p>
+      <div class="knoepfe"><a class="knopf primaer" href="vorlage-overlay.html" download="mein-overlay.html">Vorlage herunterladen</a><button data-wiki-kopie="vorlage">Code kopieren</button></div>
+      <ol class="wiki-schritte">
+        <li>Vorlage herunterladen und mit einem Texteditor öffnen.</li>
+        <li>Oben bei <b>AUSSEHEN</b> Farben, Größe und Position ändern, bei <b>INHALT</b> die Texte.</li>
+        <li>Wie oben beschrieben hochladen.</li>
+        <li>Ansehen: <b>Vorschau</b> öffnen und hinten an die Adresse ${c('&test=1')} anhängen. Ohne das bleibt die Seite leer, bis etwas passiert.</li>
+        <li>Testen: Adresse in OBS einfügen, dann <i>Übersicht → Test-Ereignis → Follow</i>.</li>
+      </ol>
+      <p>Lädst du eine geänderte HTML-Datei unter demselben Namen hoch, lädt OBS sie nach etwa 20 Sekunden von selbst neu. Hast du nur Bilder oder andere Dateien ersetzt, klicke in OBS bei der Browserquelle auf <i>Aktualisieren</i>.</p>
+      <details><summary>Code der Vorlage ansehen</summary>${block(vorlage)}</details>
+
+      <h3>Auf andere Ereignisse reagieren</h3>
+      <p>Trage das Ereignis bei ${c('EREIGNISSE')} ein und ergänze in ${c('ereignis()')} eine Zeile dafür. Der Name des Zuschauers steht immer in ${c('wer')}.</p>
+      ${tabelle(['Ereignis', 'Wann', 'Zusätzliche Daten'], [
+        [c('Twitch.Follow'), 'neuer Follower', ''],
+        [c('Twitch.Sub') + ', ' + c('Twitch.ReSub'), 'neuer oder verlängerter Sub', c('daten.cumulative') + ' = Monate (nur ReSub)'],
+        [c('Twitch.GiftBomb'), 'mehrere Subs verschenkt', c('daten.gifts') + ' = Anzahl'],
+        [c('Twitch.Cheer'), 'Bits', c('daten.bits')],
+        [c('Twitch.Raid'), 'Raid', c('daten.viewers')],
+        [c('Twitch.ChatMessage'), 'Chatnachricht', c('daten.text')],
+        [c('General.Custom'), 'Nachricht aus einer deiner Actions', 'was du mitschickst'],
+      ])}
+      <p>Beispiel für Bits: oben ${c('"Cheer"')} zur Liste bei ${c('Twitch')} hinzufügen, dann in ${c('ereignis()')}:</p>
+      ${block('if (name === "Twitch.Cheer") zeige(daten.bits + " Bits", wer);')}
+      <p>Alle Ereignisse stehen unter ${link('trigger', 'Trigger')}, alle Anfragen an den Server unter ${link('websocket', 'WebSocket für Overlays')}.</p>
+
+      <h3>Aus einer Action steuern</h3>
+      <p>So löst alles, was eine Action starten kann, dein Overlay aus: Chatbefehl, Kanalpunkte, Timer oder Stream Deck. Nimm in der Action den Schritt <b>JSON an Overlays senden</b>:</p>
+      ${block('{"overlay": "mein-overlay", "titel": "Hype!", "text": "%user% feiert mit"}')}
+      <p>Die Vorlage zeigt das sofort an. Baust du mehrere Overlays, gib jedem in der Datei einen eigenen Namen statt ${c('mein-overlay')}, damit nur das richtige reagiert.</p>
+
+      <h3 data-anker="ki">Von einer KI bauen lassen</h3>
+      <p>Das geht mit jeder KI, die Code schreiben kann. Beschreibe genau, was zu sehen sein soll, und gib ihr die Vorlage mit, damit die Verbindung zum Server stimmt.</p>
+      <h3>Beispiel: ein anderes Maskottchen</h3>
+      <p>Dieser Prompt beschreibt einen Frosch statt Brummbyte. Ändere Figur, Name und Reaktionen, wie du möchtest, der Teil ab „Technik“ bleibt gleich.</p>
+      <div class="knoepfe"><button class="primaer" data-wiki-kopie="prompt">Prompt mit Vorlage kopieren</button></div>
+      <pre class="wiki-code wiki-prompt">${esc(FROSCH_PROMPT())}</pre>
+      <ol class="wiki-schritte">
+        <li><b>Prompt mit Vorlage kopieren</b> und in den Chat der KI einfügen. Der Code der Vorlage hängt schon hinten dran.</li>
+        <li>Die Antwort als ${c('frosch.html')} speichern und wie oben beschrieben hochladen.</li>
+        <li>Mit ${c('&test=1')} in der Vorschau ansehen.</li>
+        <li>Nachbessern: Sag der KI, was dich stört, immer nur ein oder zwei Dinge auf einmal, z. B. „Die Augen größer und der Sprung langsamer“. Passt etwas nicht, hilft ihr auch ein Bildschirmfoto.</li>
+        <li>Damit nicht beide erscheinen, Brummbyte in <b>Alle Overlays zusammen</b> ausschalten oder seine Browserquelle in OBS entfernen.</li>
+      </ol>
+      ${tipp('Gib der KI nie die kopierte Overlay-Adresse, darin steht dein WebSocket-Passwort. Die Vorlage selbst enthält keine Zugangsdaten.')}
+
+      <h3>Wenn es nicht klappt</h3>
+      <ul>
+        <li><b>Nichts zu sehen:</b> Mit ${c('&test=1')} prüfen, ob die Anzeige geht. Klappt das, aber kein Test-Ereignis, die Adresse in <i>Eigene Overlays</i> neu kopieren.</li>
+        <li><b>Bilder fehlen:</b> Im Code nur den Dateinamen angeben, z. B. ${c('bild.png')}, nicht ${c('C:\\Bilder\\bild.png')}. Groß- und Kleinschreibung muss stimmen.</li>
+        <li><b>Keine Adresse zum Kopieren:</b> Seiten mit „einstellungen“ im Namen gelten als Einstellseite. Nenne die Datei anders.</li>
+        <li><b>Fertige Overlays nicht direkt ändern:</b> Das nächste Update überschreibt ihre HTML-Dateien. Lade deine Fassung in einen eigenen Ordner hoch.</li>
+      </ul>` },
 
     { id: 'sounds', gruppe: 'Overlays & Sounds', titel: 'Sounds', text: `
       <p>Der Server selbst hat keine Lautsprecher. Sounds laufen deshalb über das <b>Sound-Overlay</b> als Browserquelle in OBS.</p>
@@ -876,6 +992,11 @@ const Wiki = (() => {
     const filter = (inp, sel) => { if (inp) inp.oninput = () => { const q = inp.value.toLowerCase().trim(); document.querySelectorAll(sel).forEach(el => el.hidden = q && !el.dataset.such.includes(q)); }; };
     filter($('#wiki-trigger-suche'), '.wiki-trigger');
     filter($('#wiki-op-suche'), '.wiki-op');
+    document.querySelectorAll('[data-wiki-kopie]').forEach(b => b.onclick = async () => {
+      const prompt = b.dataset.wikiKopie === 'prompt';
+      await kopieren(prompt ? FROSCH_PROMPT() + '\n\n' + vorlage : vorlage);
+      toast(prompt ? 'Prompt mit Vorlage kopiert, jetzt bei der KI einfügen' : 'Code kopiert');
+    });
     document.querySelectorAll('[data-sprung]').forEach(a => a.onclick = e => { e.preventDefault(); document.querySelector(`[data-anker="${CSS.escape(a.dataset.sprung)}"]`)?.scrollIntoView({ behavior: 'smooth' }); });
   }
 
@@ -904,6 +1025,7 @@ const Wiki = (() => {
 
   async function laden() {
     if (!eventArgs) { try { eventArgs = await op('twitch.eventArgs'); } catch { eventArgs = null; } }
+    if (!vorlage) { try { const r = await fetch('vorlage-overlay.html'); if (r.ok) vorlage = await r.text(); } catch {} }
     const id = (location.hash.match(/^#hilfe\/([\w-]+)/) || [])[1] || aktuell;
     zeigeSeite(id);
   }

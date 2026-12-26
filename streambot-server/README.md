@@ -87,7 +87,7 @@ Der Server liefert die Overlays selbst aus, ein eigener Webserver ist nicht nöt
 
 1. In der Weboberfläche den Tab **Overlays** öffnen.
 2. Bei *Fertige Overlays* auf **Installieren** klicken (Alert, Shoutout, Werbung). Das kopiert das Overlay in deinen Dateiordner und legt die passenden Actions an (*Alerts speichern*, *Alerts Chat*, *Shoutout* mit Befehl `!so`/`!shoutout`, *Werbung speichern*). Vorhandene Actions mit demselben Namen bleiben unverändert. **Aktualisieren** holt neue Versionen der HTML-Dateien, deine Einstellungen (`alerts.json`, `werbung.json`) und eigene Sounds bleiben erhalten.
-3. Eigene Overlays einfach auf das Upload-Feld ziehen (einzelne Dateien oder ganze Ordner).
+3. Eigene Overlays einfach auf das Upload-Feld ziehen (einzelne Dateien oder ganze Ordner). Wie du selbst eins baust oder von einer KI bauen lässt, steht in der Hilfe unter *Eigene Overlays bauen*, mit Vorlage zum Herunterladen.
 4. Auf der Karte des Overlays auf *Adresse kopieren* klicken und in OBS als **Browserquelle** einfügen. Server, Port, dein Benutzerpfad (`endpoint=/u/<name>`) und ggf. dein WebSocket-Passwort stehen schon in der Adresse. So findet das Overlay auch ohne Passwort zum richtigen Benutzer. Die Einstellseiten (`…einstellungen.html`) öffnest du über *Öffnen* im normalen Browser.
 5. Unter *Übersicht → Test-Ereignis* einen Follow auslösen: Das Alert-Overlay sollte ihn zeigen.
 
