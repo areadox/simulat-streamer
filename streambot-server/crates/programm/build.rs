@@ -12,7 +12,10 @@ fn main() {
             .set("ProductName", "Simulat-Streamer")
             .set("FileDescription", "Simulat-Streamer")
             .set("CompanyName", "areadox")
-            .set("LegalCopyright", "Copyright (C) 2026 areadox, AGPL-3.0-or-later");
+            .set(
+                "LegalCopyright",
+                "Copyright (C) 2026 areadox, AGPL-3.0-or-later",
+            );
         r.compile().expect("Symbol einbetten");
     }
 }
