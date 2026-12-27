@@ -2283,6 +2283,7 @@ dependencies = [
  "parking_lot",
  "sb-core",
  "sb-host",
+ "sb-multistream",
  "sb-sprache",
  "serde",
  "serde_json",

@@ -342,9 +342,11 @@ impl Multistream {
     }
 
     async fn stream_beenden(&self) {
-        if matches!(self.zustand.lock().eingang.as_str(), "live" | "test")
-            && let Err(e) = self.plugin("stop", json!({})).await
-        {
+        let vom_plugin = {
+            let s = self.zustand.lock();
+            matches!(s.eingang.as_str(), "live" | "test") && s.quelle != "rtmp"
+        };
+        if vom_plugin && let Err(e) = self.plugin("stop", json!({})).await {
             tracing::warn!("Stream-Ende: Multistream stoppen: {e}");
         }
         if let Ok(s) = self.obs("GetStreamStatus", json!({})).await

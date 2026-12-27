@@ -43,6 +43,7 @@ const VORLAGE: &str = "\
 #STREAMBOT_WS_PORT=8080\r
 #STREAMBOT_HTTP_PORT=8091\r
 #STREAMBOT_WEBHOOK_PORT=8092\r
+#STREAMBOT_RTMP_PORT=1935\r
 \r
 # 1 = nur auf diesem Computer erreichbar, 0 = im ganzen Heimnetz (Schalter am Symbol neben der Uhr)\r
 STREAMBOT_NUR_LOKAL=1\r
@@ -61,6 +62,7 @@ const VORLAGE_EN: &str = "\
 #STREAMBOT_WS_PORT=8080\r
 #STREAMBOT_HTTP_PORT=8091\r
 #STREAMBOT_WEBHOOK_PORT=8092\r
+#STREAMBOT_RTMP_PORT=1935\r
 \r
 # 1 = only reachable on this computer, 0 = in the whole home network (switch in the icon next to the clock)\r
 STREAMBOT_NUR_LOKAL=1\r

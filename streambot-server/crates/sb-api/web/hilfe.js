@@ -572,6 +572,8 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li><b>Dock in OBS:</b> unter <i>Docks → Simulat-Streamer Multistream</i> einschalten. Dort siehst du Live-Zeit, Bitrate, Tonspuren und die Ziele und hast einen Start/Stopp-Knopf. Im Reiter <i>Chat</i> liest du Twitch, YouTube und Kick zusammen und schreibst zurück. Brauchst du ihn nicht, schalte ihn im Reiter <i>Einstellungen</i> aus.</li>
         <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> (bzw. <i>Multistream beenden</i>) anlegen.</li>
       </ol>
+      <h3>Ohne Plugin: mit Streamschlüssel</h3>
+      <p>Steht der Server im Heimnetz, kann OBS auch wie an eine Plattform senden. Unter <i>Multistream → OBS einrichten</i> stehen dafür Server und Streamschlüssel. Trage beides in OBS unter <i>Einstellungen → Stream → Benutzerdefiniert</i> ein. <b>Stream starten</b> geht dann sofort auf allen eingeschalteten Zielen live. Der Server nimmt nur H.264 an, und es kommt nur Tonspur 1 an.</p>
       ${tabelle(['Wichtig', ''], [
         ['Upload', 'Läuft der Server zu Hause, geht jedes Ziel einzeln über deine Leitung: Bitrate × Anzahl Ziele. Bei 6000 Kbps und 3 Zielen also etwa 18 Mbit/s Upload.'],
         ['Port', 'Der SRT-Eingang nutzt UDP-Port 9000 (pro Benutzer ein eigener Port 9000–9009). In der mitgelieferten docker-compose.yml ist er freigegeben. Nicht ins Internet freigeben.'],

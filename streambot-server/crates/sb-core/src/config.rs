@@ -17,6 +17,8 @@ pub struct Config {
     pub http_port: u16,
     /// Port nur für eingehende Webhooks (Ko-fi). Darf ins Internet freigegeben werden.
     pub webhook_port: u16,
+    /// Port, auf dem OBS mit einem Streamschlüssel senden kann (RTMP).
+    pub rtmp_port: u16,
     /// Passwort für den WebSocket-Server (leer = ohne Anmeldung).
     pub ws_password: String,
     /// Passwort für die Weboberfläche (Benutzer `admin`, leer = ohne Login).
@@ -81,6 +83,7 @@ impl Config {
             webhook_port: env("STREAMBOT_WEBHOOK_PORT", "8092")
                 .parse()
                 .unwrap_or(8092),
+            rtmp_port: env("STREAMBOT_RTMP_PORT", "1935").parse().unwrap_or(1935),
             ws_password: env("STREAMBOT_WS_PASSWORD", ""),
             admin_password: env("STREAMBOT_ADMIN_PASSWORD", ""),
             twitch_client_id: env("TWITCH_CLIENT_ID", ""),

@@ -59,7 +59,7 @@ The script first asks for the language (Deutsch/English), then **where the serve
 |---|---|---|
 | Address | `http://<server-ip>:8091/` | `https://<your-domain>/`, certificate automatic |
 | Requirement | none | domain pointing to the server |
-| Open ports | 8080, 8091, 8092 on the home network | only 80 and 443 (TCP), plus 9000–9009 (UDP) for multistream |
+| Open ports | 8080, 8091, 8092, 1935 on the home network | only 80 and 443 (TCP), plus 9000–9009 (UDP) for multistream |
 | Passwords | at least 8 characters during setup | at least 12 characters, WebSocket and SRT password mandatory |
 
 You can change the location later by running it again; data and settings are kept. It also works without the script: copy `.env.example` to `.env`, fill it in and run `docker compose up -d --build` (home network).
@@ -159,6 +159,8 @@ New functions sometimes need further Twitch permissions. The overview then shows
 ## Multistream
 
 OBS sends one stream with several audio tracks via SRT to the server (UDP port 9000, a separate port 9000–9009 per user). Without re-encoding, the server uses FFmpeg to pass it on to Twitch, YouTube, Kick or your own RTMP/SRT targets; you choose the audio track per target. For Twitch there is also a VOD track as in OBS (own RTMP sender in `sb-multistream/src/rtmp.rs`, sends the track as `additionalMedia`). Setup in the *Multistream* tab and in the wiki. Note: from home, every target needs its own upload bandwidth.
+
+On the home network it also works without the plugin, using a stream key: OBS sends via RTMP (TCP port 1935, `STREAMBOT_RTMP_PORT`) to `rtmp://<server-ip>/live`; the key is in the tab *Multistream → Set up OBS*. One port for all users, the key decides. Only one audio track arrives, and only H.264. On the internet this input is off because RTMP is not encrypted (`sb-multistream/src/eingang.rs`).
 
 ## Switching from Streamer.bot
 

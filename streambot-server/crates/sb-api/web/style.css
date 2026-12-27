@@ -112,7 +112,7 @@ textarea.ae-code[rows="14"] { min-height: 280px; }
 .unternav button.aktiv { color: var(--text); border-bottom-color: var(--accent); }
 .teil { display: none; }
 .teil.aktiv { display: block; }
-.teil > h3, .teil > .karte > h3, #ms-obs h3 { color: var(--accent); font-size: 15px; margin: 18px 0 6px; }
+.teil > h3, .teil > .karte > h3, #ms-obs h3, #ms-rtmp h3 { color: var(--accent); font-size: 15px; margin: 18px 0 6px; }
 #live-form, #bot-form { max-width: 620px; }
 /* Hilfe-Wiki */
 .wiki { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -436,7 +436,10 @@ dialog.ov-vorschau { width: min(1280px, 95vw, calc((92vh - 190px) * 16 / 9)); }
 .ms-ziele input:not([type=checkbox]), .ms-ziele select { width: 100%; box-sizing: border-box; }
 .ms-ziele td:nth-child(4) { min-width: 260px; }
 .ms-ziele .ms-name { min-width: 90px; }
-#ms-obs li { margin-bottom: 6px; }
+#ms-obs li, #ms-rtmp li { margin-bottom: 6px; }
+.ms-schluessel { max-width: 720px; }
+.ms-feld { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ms-feld input { flex: 1 1 260px; min-width: 0; }
 .ms-url { word-break: break-all; }
 .ms-ziele td:nth-child(6), .ms-ziele td:nth-child(7) { min-width: 100px; }
 .ms-zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -696,7 +699,7 @@ aside input { width: 100%; }
 #community-discord .karte h3 { margin-top: 0; }
 .ms-status { margin-bottom: 16px; }
 .ms-sichern { position: sticky; bottom: 0; z-index: 3; margin: 16px 0 0; padding: 12px 0; background: var(--bg); border-top: 1px solid var(--border); }
-#ms-obs { max-width: 1000px; }
+#ms-obs, #ms-rtmp { max-width: 1000px; }
 @media (max-width: 1100px) {
   .ov-anordnen { grid-template-columns: minmax(0, 1fr); }
   .ov-gesamt-wahl { display: flex; flex-wrap: wrap; }
