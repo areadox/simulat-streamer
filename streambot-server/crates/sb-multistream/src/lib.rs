@@ -200,6 +200,28 @@ pub fn video_wirksam(c: &Einstellungen) -> VideoWerte {
     v
 }
 
+/// Auflösung als „Breite x Höhe“ prüfen und einheitlich schreiben. Leer = wie OBS.
+fn aufloesung_pruefen(a: &str) -> anyhow::Result<String> {
+    let a = a.trim();
+    if a.is_empty() {
+        return Ok(String::new());
+    }
+    let zahlen = a
+        .split_once(['x', 'X', '×'])
+        .and_then(|(b, h)| Some((b.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?)));
+    let Some((b, h)) = zahlen else {
+        bail!("Auflösung bitte als Breite x Höhe, z. B. 1920x1080");
+    };
+    if !(320..=7680).contains(&b) || !(240..=4320).contains(&h) {
+        bail!("Die Breite muss zwischen 320 und 7680 liegen, die Höhe zwischen 240 und 4320.");
+    }
+    // H.264 mit 4:2:0 kann keine ungeraden Größen
+    if b % 2 != 0 || h % 2 != 0 {
+        bail!("Breite und Höhe müssen gerade Zahlen sein.");
+    }
+    Ok(format!("{b}x{h}"))
+}
+
 fn neue_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
@@ -983,16 +1005,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                 if v.get("video").is_none() {
                     neu.video = alt.video.clone();
                 }
-                let a = &neu.video.aufloesung;
-                if !a.is_empty() {
-                    let ok = a.split_once('x').is_some_and(|(b, h)| {
-                        b.parse::<u32>().is_ok_and(|b| (320..=7680).contains(&b))
-                            && h.parse::<u32>().is_ok_and(|h| (240..=4320).contains(&h))
-                    });
-                    if !ok {
-                        bail!("Auflösung bitte als Breite x Höhe, z. B. 1920x1080");
-                    }
-                }
+                neu.video.aufloesung = aufloesung_pruefen(&neu.video.aufloesung)?;
                 if !["obs", "eigen", "auto"].contains(&neu.video.modus.as_str()) {
                     neu.video.modus = "obs".into();
                 }
@@ -1288,6 +1301,16 @@ mod tests {
             Some((0, -120.7))
         );
         assert_eq!(pegel_zeile("irgendwas"), None);
+    }
+
+    #[test]
+    fn aufloesung() {
+        assert_eq!(aufloesung_pruefen("").unwrap(), "");
+        assert_eq!(aufloesung_pruefen("1664x936").unwrap(), "1664x936");
+        assert_eq!(aufloesung_pruefen(" 1664 × 936 ").unwrap(), "1664x936");
+        for falsch in ["1664", "0x0", "1665x936", "1664x937", "9000x936", "axb"] {
+            assert!(aufloesung_pruefen(falsch).is_err(), "{falsch}");
+        }
     }
 
     #[test]
