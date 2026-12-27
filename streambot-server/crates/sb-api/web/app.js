@@ -1170,7 +1170,7 @@ function msObs() {
         </ul></li>
       <li>OBS muss mit dem Server verbunden sein (Übersicht → OBS). Dann unter <b>Ziele</b> einmal <b>Speichern</b>: der Server schickt dem Plugin Adresse, Passwort und die Anzahl der Tonspuren. In OBS musst du am Plugin nichts einstellen.</li>
       <li><b>Tonspuren:</b> im Dock unter Einstellungen (oder in OBS unter Bearbeiten → Erweiterte Audioeigenschaften) bei jeder Quelle anhaken, auf welchen Spuren sie liegt. Beispiel: Musik nur auf Spur 1, Mikro und Spiel auf Spur 1 und 2.</li>
-      <li>Mit welchen Werten das Bild gesendet wird, stellst du unter <b>Übertragung</b> ein: wie „Stream“ in OBS, automatisch nach Plattform oder eigene Werte.</li>
+      <li>Mit welchen Werten das Bild gesendet wird, stellst du unter <b>Übertragung</b> ein: wie „Stream“ in OBS, automatisch nach Plattform oder eigene Werte. Bei eigenen Werten legst du auch die Auflösung fest, zum Beispiel 1664x936.</li>
       <li>Starten und stoppen: oben mit <b>Multistream starten</b>, in OBS im Menü <b>Werkzeuge → Simulat-Streamer Multistream starten/stoppen</b>, per Hotkey (OBS-Einstellungen → Hotkeys) oder per Stream Deck (Action mit <i>Funktion aufrufen → Multistream starten</i>). Mit dem Haken unter <b>Ziele</b> startet es auch zusammen mit „Stream starten“.</li>
     </ol>
     <h3>Stream Deck</h3>
@@ -1222,12 +1222,36 @@ function msPegelHtml(pegel) {
 }
 
 // ---------- Übertragung (Bild und Ton) ----------
+// Felder, die nur bei „Eigene Werte“ gelten
+const MS_EIGENE_FELDER = ['#ms-vaufl', '#ms-vbreite', '#ms-vhoehe', '#ms-vfps', '#ms-vbitrate', '#ms-venc'];
 // Höchste empfohlene Bitrate je Plattform (wie plattform_max_bitrate im Server)
 const MS_MAX_BITRATE = { twitch: 6000, kick: 8000, youtube: 12000 };
+function msAufloesung() {
+  const wahl = $('#ms-vaufl').value;
+  if (wahl !== 'frei') return wahl;
+  return `${Number($('#ms-vbreite').value) || 0}x${Number($('#ms-vhoehe').value) || 0}`;
+}
+function msAufloesungZeigen(aufl) {
+  const wahl = $('#ms-vaufl');
+  wahl.value = aufl;
+  if (wahl.value !== aufl) wahl.value = 'frei';
+  const [b, h] = (aufl || '1920x1080').split('x');
+  $('#ms-vbreite').value = b;
+  $('#ms-vhoehe').value = h;
+}
+// Hinweis zur Auflösung, leer wenn alles passt (gleiche Grenzen wie im Server)
+function msAufloesungHinweis(aufl) {
+  if (!aufl) return '';
+  const [b, h] = aufl.split('x').map(Number);
+  if (!(b >= 320 && b <= 7680 && h >= 240 && h <= 4320)) return 'Die Breite muss zwischen 320 und 7680 liegen, die Höhe zwischen 240 und 4320.';
+  if (b % 2 || h % 2) return 'Breite und Höhe müssen gerade Zahlen sein.';
+  if (Math.abs(b / h - 16 / 9) > 0.01) return `Das ist nicht 16:9. Ist deine Leinwand in OBS 16:9, wird das Bild verzerrt. Passend zur Breite wäre ${b}x${Math.round(b * 9 / 32) * 2}.`;
+  return '';
+}
 function msVideoWerte() {
   return {
     modus: (document.querySelector('input[name="ms-vmodus"]:checked') || {}).value || 'obs',
-    aufloesung: $('#ms-vaufl').value,
+    aufloesung: msAufloesung(),
     fps: Number($('#ms-vfps').value),
     bitrate: Number($('#ms-vbitrate').value) || 6000,
     encoder: $('#ms-venc').value,
@@ -1238,7 +1262,7 @@ function msVideoLaden() {
   const v = msCfg.video || {};
   const modus = v.modus || 'obs';
   document.querySelectorAll('input[name="ms-vmodus"]').forEach(r => { r.checked = r.value === modus; });
-  $('#ms-vaufl').value = v.aufloesung || '';
+  msAufloesungZeigen(v.aufloesung || '');
   $('#ms-vfps').value = String(v.fps || 0);
   $('#ms-vbitrate').value = v.bitrate || 6000;
   $('#ms-venc').value = v.encoder || 'auto';
@@ -1247,8 +1271,8 @@ function msVideoLaden() {
 }
 function msVideoInfo() {
   const v = msVideoWerte();
-  const eigen = v.modus === 'eigen';
-  ['#ms-vaufl', '#ms-vfps', '#ms-vbitrate', '#ms-venc'].forEach(id => { $(id).disabled = !eigen; });
+  MS_EIGENE_FELDER.forEach(id => { $(id).classList.toggle('ms-ruht', v.modus !== 'eigen'); });
+  $('#ms-vfrei').hidden = $('#ms-vaufl').value !== 'frei';
   const ziele = (msCfg.ziele || []).filter(z => z.an);
   let text;
   if (v.modus === 'obs') {
@@ -1261,8 +1285,10 @@ function msVideoInfo() {
       + '<br>Grenzen: ' + ziele.map(z => `${esc(z.name || z.plattform)} ${MS_MAX_BITRATE[z.plattform] ? MS_MAX_BITRATE[z.plattform] + ' kbit/s' : 'keine'}`).join(' · ')
       + '<br><small>Empfehlungen: Twitch bis 6000, Kick bis 8000, YouTube 1080p60 bis 12000 kbit/s. Die niedrigste gilt, weil alle dasselbe Bild bekommen.</small>';
   } else {
+    const hinweis = msAufloesungHinweis(v.aufloesung);
     const zuViel = ziele.filter(z => MS_MAX_BITRATE[z.plattform] && v.bitrate > MS_MAX_BITRATE[z.plattform]);
     text = `Gesendet wird mit <b>${v.aufloesung || 'OBS-Ausgabeauflösung'}, ${v.fps || 'OBS-'} fps, ${v.bitrate} kbit/s</b> (Keyframe alle 2 s).`
+      + (hinweis ? `<p class="ms-warn">${hinweis}</p>` : '')
       + (zuViel.length ? `<p class="ms-warn">Mehr als empfohlen für: ${zuViel.map(z => `${esc(z.name || z.plattform)} (max. ${MS_MAX_BITRATE[z.plattform]})`).join(', ')}. Das kann dort ruckeln oder abgewiesen werden.</p>` : '');
   }
   const gesamt = v.modus === 'obs' ? '' : (() => {
@@ -1273,7 +1299,19 @@ function msVideoInfo() {
   $('#ms-vinfo').innerHTML = text + gesamt + '<br><small>Änderungen gelten ab dem nächsten Start (Speichern, während OBS verbunden ist).</small>';
 }
 document.querySelectorAll('input[name="ms-vmodus"]').forEach(r => r.addEventListener('change', msVideoInfo));
-['#ms-vaufl', '#ms-vfps', '#ms-vbitrate', '#ms-venc', '#ms-abitrate'].forEach(id => $(id).addEventListener('input', msVideoInfo));
+// Wer einen der Werte ändert, will eigene Werte: Auswahl darüber gleich mit umstellen
+MS_EIGENE_FELDER.forEach(id => $(id).addEventListener('input', () => {
+  if (msVideoWerte().modus === 'auto') {
+    // die übrigen Werte der Automatik übernehmen, damit sich nur das Geänderte ändert
+    const grenzen = (msCfg.ziele || []).filter(z => z.an).map(z => MS_MAX_BITRATE[z.plattform]).filter(Boolean);
+    const auto = { '#ms-vfps': '60', '#ms-vbitrate': grenzen.length ? Math.min(...grenzen) : 6000, '#ms-venc': 'auto' };
+    Object.entries(auto).forEach(([feld, wert]) => { if (feld !== id) $(feld).value = wert; });
+    if (!['#ms-vaufl', '#ms-vbreite', '#ms-vhoehe'].includes(id)) msAufloesungZeigen(auto['#ms-vbitrate'] >= 4500 ? '1920x1080' : '1280x720');
+  }
+  document.querySelector('input[name="ms-vmodus"][value="eigen"]').checked = true;
+  msVideoInfo();
+}));
+$('#ms-abitrate').addEventListener('input', msVideoInfo);
 
 // Test: Standbild jede Sekunde, Pegel viermal pro Sekunde
 let msVorschauTimer = null, msPegelTimer = null;

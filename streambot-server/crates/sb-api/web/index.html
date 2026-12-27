@@ -325,10 +325,11 @@
       <div class="ms-modus">
         <label><input type="radio" name="ms-vmodus" value="obs"> Wie „Stream“ in OBS <small class="hinweis">(Encoder und Bitrate aus den OBS-Einstellungen)</small></label>
         <label><input type="radio" name="ms-vmodus" value="auto"> Automatisch nach Plattform <small class="hinweis">(höchste Bitrate, die alle eingeschalteten Ziele annehmen)</small></label>
-        <label><input type="radio" name="ms-vmodus" value="eigen"> Eigene Werte</label>
+        <label><input type="radio" name="ms-vmodus" value="eigen"> Eigene Werte <small class="hinweis">(Auflösung, Bilder pro Sekunde, Bitrate und Encoder selbst festlegen)</small></label>
       </div>
       <div class="sbd-zeile">
-        <label>Auflösung <select id="ms-vaufl"><option value="">wie OBS-Ausgabe</option><option>1920x1080</option><option>1600x900</option><option>1280x720</option><option>960x540</option></select></label>
+        <label>Auflösung <select id="ms-vaufl"><option value="">wie OBS-Ausgabe</option><option>2560x1440</option><option>1920x1080</option><option>1664x936</option><option>1600x900</option><option>1280x720</option><option>960x540</option><option value="frei">eigene Größe …</option></select></label>
+        <label id="ms-vfrei" hidden>Breite × Höhe <span class="ms-groesse"><input type="number" id="ms-vbreite" min="320" max="7680" step="2" aria-label="Breite in Pixeln"> × <input type="number" id="ms-vhoehe" min="240" max="4320" step="2" aria-label="Höhe in Pixeln"></span></label>
         <label>Bilder pro Sekunde <select id="ms-vfps"><option value="0">wie OBS</option><option value="60">60</option><option value="30">30</option></select></label>
         <label>Videobitrate (kbit/s) <input type="number" id="ms-vbitrate" min="500" max="50000" step="100"></label>
         <label>Encoder <select id="ms-venc"><option value="auto">automatisch (Grafikkarte, wenn möglich)</option><option value="hardware">Grafikkarte (AMD/NVIDIA/Intel)</option><option value="x264">x264 (Prozessor)</option></select></label>
