@@ -77,7 +77,7 @@ Open `http://<server-ip>:8091/` and sign in with the user and password from `.en
 
 ### 4. Create further streamers
 
-As admin, assign name and password under *Users → New user*. The new user signs in with their details, connects their own Twitch and OBS and sets a **WebSocket password** under *Overview → My account*.
+As admin, assign name and password under *Users → New user*. The new user signs in with their details, connects their own Twitch and OBS and automatically gets a random **WebSocket password**, which can be changed under *Overview → My account*.
 
 How does the server know whom an overlay belongs to? By the WebSocket password in the overlay (`?passwort=…`). With several users, everyone therefore needs their own WebSocket password; the server does not allow the same one twice. Alternatively, the path `ws://<server-ip>:8080/u/<name>` works (for the overlays `&endpoint=/u/<name>`); all overlays and settings pages in this repo support it, and the addresses in the *Overlays* tab already contain it. If there is only one user, the server behaves like a normal Streamer.bot.
 

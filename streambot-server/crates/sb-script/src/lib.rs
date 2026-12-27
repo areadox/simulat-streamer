@@ -103,6 +103,8 @@ fn run_blocking(
         .map_err(fail)?;
         g.set("__sb_call", call).map_err(fail)?;
         g.set("__sb_name", name.to_string()).map_err(fail)?;
+        // Discord: @everyone nur pingen, wenn es im Skript selbst steht, nicht aus Zuschauertext
+        g.set("__sb_everyone", sb_core::vars::pingt_alle(code)).map_err(fail)?;
         let args_json = serde_json::to_string(&args)?;
         ctx.eval::<(), _>(format!("globalThis.args = {args_json};")).map_err(fail)?;
         ctx.eval::<(), _>(PRELUDE).map_err(fail)?;

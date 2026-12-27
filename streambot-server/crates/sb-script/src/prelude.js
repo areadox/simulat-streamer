@@ -14,6 +14,7 @@
 // CPH-Objekt für Skripte – dieselben Namen wie in Streamer.bot (C#), soweit sinnvoll.
 (function () {
   const call = (op, params) => {
+    if (op === 'discord.send' && __sb_everyone) params = Object.assign({ everyone: true }, params);
     const r = JSON.parse(__sb_call(op, JSON.stringify(params === undefined ? null : params)));
     if (r && r.__error) throw new Error(r.__error);
     return r ? r.value : null;

@@ -28,6 +28,10 @@ Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und We
 | Zwei Bibliotheken mit bekannten Lücken (SQLite, RSA) | niedrig bis mittel | aktualisiert; ein GitHub-Workflow (`streambot-audit.yaml`) prüft jetzt jede Woche und bei jeder Änderung der Abhängigkeiten | immer |
 | Stream-Keys, Tokens und Passwörter unverschlüsselt in Datenbank und Sicherungen | mittel | Verschlüsselt (XChaCha20-Poly1305), Schlüssel getrennt in `schluessel/`; vorhandene Daten und Sicherungen werden beim Start umgestellt | immer |
 | Schutz-Kopfzeilen fehlten (Einbetten in fremde Seiten) | niedrig | ergänzt | immer |
+| WebSocket nach der Einrichtung im Heimnetz ohne Passwort: Eine fremde Webseite im Browser könnte ihn ansprechen (27.12.2026) | hoch | Neue Installationen und neue Benutzer bekommen ein zufälliges Passwort. Bestehende Benutzer ohne Passwort tragen es unter *Mein Konto* selbst ein | Heimnetz |
+| Zuschauertext mit `~name~` konnte globale Variablen ausgeben (27.12.2026) | mittel | Eingesetzter Text wird nicht noch einmal nach Platzhaltern durchsucht | immer |
+| Login-Sperre griff nicht bei vielen gleichzeitigen Versuchen (27.12.2026) | mittel | Die Sperre wird unmittelbar vor jeder Prüfung noch einmal abgefragt | immer |
+| Zuschauertext konnte über Discord-Webhooks `@everyone` auslösen und JSON oder Adressen verändern (27.12.2026) | niedrig bis mittel | Werte werden passend maskiert, `@everyone` gilt nur, wenn der Streamer es selbst schreibt | immer |
 
 ## Noch offen
 
