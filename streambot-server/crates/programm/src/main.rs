@@ -145,26 +145,12 @@ unsafe fn vorbereiten(base: &Path, englisch: bool) -> Result<()> {
     Ok(())
 }
 
-fn konfiguration() -> Config {
-    let mut c = Config::from_env();
-    // Ohne Passwort könnte jede Webseite im Browser den WebSocket-Server ansprechen. Gilt nur für
-    // den Benutzer, der beim ersten Start angelegt wird.
-    if c.ws_password.is_empty() && !c.data_dir.join("users.db").exists() {
-        c.ws_password = sb_core::util::random_b64(48)
-            .chars()
-            .filter(char::is_ascii_alphanumeric)
-            .take(32)
-            .collect();
-    }
-    c
-}
-
 /// Server starten. `ende` wird aufgerufen, wenn sich das Programm neu starten oder für ein Update
 /// beenden soll.
 async fn starten(
     ende: impl Fn(Ende) -> Result<()> + Send + Sync + 'static,
 ) -> Result<(Arc<Host>, Arc<Updater>)> {
-    let config = konfiguration();
+    let config = Config::from_env();
     tracing::info!("Simulat-Streamer startet, Daten in {:?}", config.data_dir);
     let data = config.data_dir.clone();
     let webhook = config.webhook_port;

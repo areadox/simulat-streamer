@@ -28,6 +28,10 @@ As of 24 December 2026. The source code of the server, Docker setup and web inte
 | Two libraries with known vulnerabilities (SQLite, RSA) | low to medium | updated; a GitHub workflow (`streambot-audit.yaml`) now checks every week and on every change to the dependencies | always |
 | Stream keys, tokens and passwords unencrypted in database and backups | medium | Encrypted (XChaCha20-Poly1305), key kept separately in `schluessel/`; existing data and backups are converted at start-up | always |
 | Protective headers were missing (embedding in third-party pages) | low | added | always |
+| After setup in a home network the WebSocket had no password: a foreign website in the browser could talk to it (2026-12-27) | high | New installations and new users get a random password. Existing users without one enter it themselves under *My account* | home network |
+| Viewer text with `~name~` could print global variables (2026-12-27) | medium | Inserted text is not searched for placeholders again | always |
+| The login lockout did not apply to many simultaneous attempts (2026-12-27) | medium | The lockout is checked again right before every attempt | always |
+| Viewer text could trigger `@everyone` through Discord webhooks and alter JSON or addresses (2026-12-27) | low to medium | Values are escaped, `@everyone` only counts when the streamer writes it | always |
 
 ## Still open
 

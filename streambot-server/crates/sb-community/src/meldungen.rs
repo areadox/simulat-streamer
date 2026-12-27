@@ -147,6 +147,7 @@ async fn an_ziel(core: &CoreRef, ziel: &str, m: &Meldung) -> Result<()> {
     match art {
         "webhook" => {
             v["webhook"] = json!(name);
+            v["everyone"] = json!(true); // den Text hat der Streamer selbst geschrieben
             core.call_op("discord.send", v).await?;
         }
         "bot" => {

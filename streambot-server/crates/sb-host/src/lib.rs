@@ -174,14 +174,14 @@ impl Host {
         if !pw.is_empty() || self.config.internet {
             self.passwort_erlaubt(&pw)?;
         }
-        self.insert_user(
-            &name,
-            &name,
-            &pw,
-            &self.config.ws_password,
-            true,
-            &files_dir,
-        )?;
+        // Ohne Passwort könnte jede Webseite im Browser den WebSocket-Server ansprechen. Bei
+        // übernommenen Daten bleibt es, wie es war, sonst gingen die Overlays in OBS nicht mehr.
+        let ws = if self.config.ws_password.is_empty() && !migrate {
+            ws_passwort_neu()
+        } else {
+            self.config.ws_password.clone()
+        };
+        self.insert_user(&name, &name, &pw, &ws, true, &files_dir)?;
         if migrate {
             let dir = self.user_data_dir(&name);
             std::fs::create_dir_all(&dir)?;
@@ -500,12 +500,7 @@ impl Host {
         } else {
             display.trim().to_string()
         };
-        let ws = if self.config.internet {
-            ws_passwort_neu()
-        } else {
-            String::new()
-        };
-        self.insert_user(&name, &display, pw, &ws, admin, &name)?;
+        self.insert_user(&name, &display, pw, &ws_passwort_neu(), admin, &name)?;
         let user = self
             .load_user(&name)?
             .ok_or_else(|| anyhow!("Benutzer fehlt"))?;
@@ -668,6 +663,39 @@ mod tests {
             ..Default::default()
         };
         assert!(host.update_user("anna", leer).is_err());
+    }
+
+    #[tokio::test]
+    async fn ws_passwort_bei_der_einrichtung() {
+        let ws = |h: &Host, n: &str| h.get(n).unwrap().user.read().ws_password.clone();
+        let mut c = cfg();
+        c.ws_password = String::new();
+        let host = Host::open(c.clone()).unwrap();
+        host.create_user("anna", "", "geheim1", false).unwrap();
+        let (admin, anna) = (ws(&host, "admin"), ws(&host, "anna"));
+        assert_eq!((admin.len(), anna.len()), (32, 32));
+        assert_ne!(admin, anna);
+        // lässt sich ändern und im Heimnetz auch abschalten, ein Neustart ändert daran nichts
+        for (name, neu) in [("admin", "meins"), ("anna", "")] {
+            let upd = UserUpdate {
+                ws_password: Some(neu.into()),
+                ..Default::default()
+            };
+            host.update_user(name, upd).unwrap();
+        }
+        drop(host);
+        let host = Host::open(c).unwrap();
+        assert_eq!(
+            (ws(&host, "admin"), ws(&host, "anna")),
+            ("meins".into(), String::new())
+        );
+
+        // übernommene Daten: die Overlay-Adressen in OBS sollen weiter gehen
+        let mut c = cfg();
+        c.ws_password = String::new();
+        std::fs::create_dir_all(&c.data_dir).unwrap();
+        Store::open(&c.data_dir.join("streambot.db"), Arc::new(Tresor::neu())).unwrap();
+        assert_eq!(ws(&Host::open(c).unwrap(), "admin"), "");
     }
 
     #[tokio::test]

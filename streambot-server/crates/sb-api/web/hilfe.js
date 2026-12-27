@@ -668,6 +668,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>Mit <i>Nach dem Stream auf „vorbei“ ändern</i> wird dieselbe Nachricht 3 Minuten nach Streamende umgeschrieben: grauer Rahmen, kein Vorschaubild, Dauer des Streams (${c('{dauer}')}). Kommt der Stream innerhalb von 30 Minuten zurück, wird sie wieder auf „live“ gesetzt.</p>
       <h3>Aus Actions</h3>
       <p>Funktion ${c('discord.send')} mit ${c('webhook')} = Name des Webhooks und ${c('content')}, optional mit Karte (${c('title')}, ${c('description')}, ${c('image')}, ${c('color')}). Im Skript: ${c('CPH.DiscordPostTextToWebhook("Ankündigungen", "Text")')}.</p>
+      <p>Eingesetzter Zuschauertext kann ${c('@everyone')} und ${c('@here')} nicht auslösen. Schreibst du es selbst in den Text der Action oder ins Skript, wird gepingt.</p>
       ${tipp('Die Webhook-URL ist wie ein Passwort: Wer sie hat, kann in deinen Kanal schreiben.')}
       <h3>Meldungen</h3>
       <p>Tab <i>Community → Meldungen</i>: einen Text (optional mit Karte aus Titel, Beschreibung, Link und Bild) an mehrere Ziele gleichzeitig schicken, also an Webhooks und, mit verbundenem Bot, an Kanäle. Sofort oder zu einer Uhrzeit, mit Vorlagen und Verlauf. Aus Actions geht das mit ${c('meldungen.senden')} und ${c('ziele')} = Liste wie ${c('["webhook:Ankündigungen", "bot:123456789"]')}. Weitere Plattformen kommen hier später als Ziele dazu.</p>
@@ -755,7 +756,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <ol class="wiki-schritte">
         <li>Als Admin: Tab <i>Benutzer</i> → <i>+ Neuer Benutzer</i>, Name und Passwort vergeben.</li>
         <li>Der neue Benutzer meldet sich an, verbindet Twitch und OBS und installiert seine Overlays.</li>
-        <li>Optional unter <i>Übersicht → Mein Konto</i> ein eigenes <b>WebSocket-Passwort</b> setzen. Jedes Passwort darf nur einmal vorkommen.</li>
+        <li>Jeder Benutzer bekommt ein zufälliges <b>WebSocket-Passwort</b>. Unter <i>Übersicht → Mein Konto</i> lässt es sich ändern, jedes Passwort darf nur einmal vorkommen.</li>
       </ol>
       <p>Gelöschte Benutzer verschwinden aus der Liste, ihre Daten bleiben auf dem Server liegen.</p>` },
 

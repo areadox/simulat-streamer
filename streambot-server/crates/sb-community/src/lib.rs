@@ -545,7 +545,13 @@ impl Community {
     pub async fn discord_send(&self, v: &Value) -> Result<Value> {
         let cfg = self.config().discord;
         let url = self.webhook_url(&cfg, &p(v, "webhook"))?;
-        let mut body = json!({});
+        // @everyone und @here nur, wenn der Streamer das selbst so geschrieben hat, nicht aus
+        // eingesetztem Zuschauertext
+        let mut parse = vec!["users", "roles"];
+        if v["everyone"] == true {
+            parse.push("everyone");
+        }
+        let mut body = json!({ "allowed_mentions": { "parse": parse } });
         for (k, key) in [
             ("content", "content"),
             ("username", "username"),
@@ -666,7 +672,7 @@ impl Community {
             ("url", url.clone()),
             ("login", login.clone()),
         ];
-        let mut msg = json!({ "webhook": live.webhook, "content": fill(&live.message, &vars) });
+        let mut msg = json!({ "webhook": live.webhook, "content": fill(&live.message, &vars), "everyone": true });
         if live.embed {
             let thumb = info["thumbnail_url"]
                 .as_str()
@@ -1027,7 +1033,7 @@ fn register_ops(core: &CoreRef, c: &Arc<Community>) {
     // Discord
     op!(
         "discord.send",
-        "Nachricht an einen Discord-Webhook. {webhook (Name oder URL), content?, username?, avatarUrl?, title?, description?, url?, color?, image?, thumbnail?, file? (Bild aus dem Dateiordner)}",
+        "Nachricht an einen Discord-Webhook. {webhook (Name oder URL), content?, username?, avatarUrl?, title?, description?, url?, color?, image?, thumbnail?, file? (Bild aus dem Dateiordner), everyone? (true = @everyone und @here pingen; Actions und Skripte setzen das selbst, wenn es fest im Text steht)}",
         |m, v| m.discord_send(&v).await
     );
     op!(

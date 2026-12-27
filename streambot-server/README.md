@@ -77,7 +77,7 @@ Der erste Build dauert einige Minuten. Danach läuft der Server mit dem System m
 
 ### 4. Weitere Streamer anlegen
 
-Als Admin unter *Benutzer → Neuer Benutzer* Name und Passwort vergeben. Der neue Benutzer meldet sich mit seinen Daten an, verbindet sein eigenes Twitch und OBS und setzt unter *Übersicht → Mein Konto* ein **WebSocket-Passwort**.
+Als Admin unter *Benutzer → Neuer Benutzer* Name und Passwort vergeben. Der neue Benutzer meldet sich mit seinen Daten an, verbindet sein eigenes Twitch und OBS und bekommt von selbst ein zufälliges **WebSocket-Passwort**, das sich unter *Übersicht → Mein Konto* ändern lässt.
 
 Woran erkennt der Server, zu wem ein Overlay gehört? Am WebSocket-Passwort, das im Overlay steht (`?passwort=…`). Deshalb braucht bei mehreren Benutzern jeder ein eigenes WebSocket-Passwort; zweimal dasselbe lässt der Server nicht zu. Alternativ geht der Pfad `ws://<server-ip>:8080/u/<name>` (bei den Overlays `&endpoint=/u/<name>`); das können alle Overlays und Einstellseiten in diesem Repo, und die Adressen im Tab *Overlays* enthalten ihn schon. Gibt es nur einen Benutzer, verhält sich der Server wie ein normales Streamer.bot.
 

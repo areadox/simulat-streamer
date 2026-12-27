@@ -421,24 +421,20 @@ async fn auth(
     {
         let ip = besucher(&host, &headers, verbindung);
         if let Some(rest) = host.sperre.gesperrt(ip) {
-            let min = rest.as_secs().div_ceil(60);
-            return (
-                StatusCode::TOO_MANY_REQUESTS,
-                [(header::RETRY_AFTER, rest.as_secs().to_string())],
-                format!(
-                    "Zu viele falsche Passwörter. Bitte in {min} Minuten noch einmal versuchen."
-                ),
-            )
-                .into_response();
+            return zu_viele_versuche(rest);
         }
         // der Passwort-Hash rechnet absichtlich lange: nicht im Server-Thread, höchstens zwei zugleich
         let platz = PLAETZE.acquire().await;
+        // noch einmal: beim Warten können andere Versuche die Sperre ausgelöst haben
+        if let Some(rest) = host.sperre.gesperrt(ip) {
+            return zu_viele_versuche(rest);
+        }
         let (h, n, p) = (host.clone(), name.trim().to_string(), pw.to_string());
         inst = tokio::task::spawn_blocking(move || h.verify_login(&n, &p))
             .await
             .ok()
             .flatten();
-        drop(platz);
+        // auch das Eintragen gehört noch zum Platz, sonst schlüpft der nächste Versuch durch
         if inst.is_some() {
             host.sperre.richtig(ip);
         } else {
@@ -447,6 +443,7 @@ async fn auth(
                 tracing::warn!("{ip} ist nach zu vielen Versuchen für 15 Minuten gesperrt");
             }
         }
+        drop(platz);
     }
     match inst {
         Some(inst) => {
@@ -464,6 +461,16 @@ async fn auth(
         )
             .into_response(),
     }
+}
+
+fn zu_viele_versuche(rest: std::time::Duration) -> Response {
+    let min = rest.as_secs().div_ceil(60);
+    (
+        StatusCode::TOO_MANY_REQUESTS,
+        [(header::RETRY_AFTER, rest.as_secs().to_string())],
+        format!("Zu viele falsche Passwörter. Bitte in {min} Minuten noch einmal versuchen."),
+    )
+        .into_response()
 }
 
 async fn status(Extension(core): Extension<CoreRef>) -> Json<Value> {
@@ -909,14 +916,18 @@ async fn schluessel_kopie(
         ));
     }
     let ip = besucher(&host, &headers, verbindung);
-    if host.schluessel_sperre.gesperrt(ip).is_some() {
-        return Err(ApiError(
+    let frei = || match host.schluessel_sperre.gesperrt(ip) {
+        Some(_) => Err(ApiError(
             StatusCode::TOO_MANY_REQUESTS,
             "Zu viele falsche Passwörter. Bitte in 15 Minuten noch einmal versuchen.".into(),
-        ));
-    }
+        )),
+        None => Ok(()),
+    };
+    frei()?;
     let name = inst.name();
-    let platz = PLAETZE.acquire().await;
+    let _platz = PLAETZE.acquire().await;
+    // noch einmal: beim Warten können andere Versuche die Sperre ausgelöst haben
+    frei()?;
     let (h, n) = (host.clone(), name.clone());
     let datei = tokio::task::spawn_blocking(move || {
         h.verify_login(&n, &b.passwort)
@@ -925,7 +936,6 @@ async fn schluessel_kopie(
     })
     .await
     .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    drop(platz);
     let datei = match datei {
         Ok(d) => d?,
         Err(falsch) => {

@@ -138,8 +138,9 @@
     position: absolute; left: 0; right: 0; height: 3px; top: 0;
     background: linear-gradient(90deg, transparent, var(--cyan), transparent);
     filter: blur(1px);
-    animation: scan 1.8s linear infinite;
   }
+  /* nur solange die Karte zu sehen ist, sonst rechnet OBS dauernd für ein leeres Bild */
+  .alert.show .scan, .alert.hide .scan { animation: scan 1.8s linear infinite; }
   @keyframes scan { from { top: 0; } to { top: 100%; } }
 
   .sys {

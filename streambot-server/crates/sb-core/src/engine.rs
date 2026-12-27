@@ -4,7 +4,7 @@ use crate::CoreRef;
 use crate::event::{Args, Event};
 use crate::model::{Action, CompareOp, SubAction, SubActionEntry, Trigger};
 use crate::util::value_to_text;
-use crate::vars::{substitute, substitute_value};
+use crate::vars::{substitute, substitute_json, substitute_url, substitute_value};
 use anyhow::{Context, Result, anyhow, bail};
 use parking_lot::Mutex;
 use rand::Rng;
@@ -580,7 +580,7 @@ impl crate::Core {
                 into,
                 parse_json,
             } => {
-                let url = s(url, ctx);
+                let url = substitute_url(url, &ctx.args, &self.store);
                 self.url_erlaubt(&url)?;
                 let text = self.http.get(url).send().await?.text().await?;
                 let v = if *parse_json {
@@ -616,7 +616,9 @@ impl crate::Core {
                 self.write_bytes(&s(path, ctx), t.as_bytes(), *append)
                     .await?;
             }
-            SubAction::BroadcastJson { json } => self.broadcast_json(&s(json, ctx)),
+            SubAction::BroadcastJson { json } => {
+                self.broadcast_json(&substitute_json(json, &ctx.args, &self.store))
+            }
             SubAction::PlaySound { file, volume, wait } => {
                 self.play_sound(&s(file, ctx), volume.unwrap_or(1.0), *wait, 120.0)
                     .await?;
@@ -649,6 +651,12 @@ impl crate::Core {
             SubAction::Call { op, params, into } => {
                 let mut p = substitute_value(params, &ctx.args, &self.store);
                 let op = antwort_op(op, &ctx.args);
+                if op == "discord.send"
+                    && p.get("everyone").is_none()
+                    && crate::vars::pingt_alle(&params.to_string())
+                {
+                    p["everyone"] = Value::Bool(true);
+                }
                 if op.ends_with(".sendMessage") || op == "twitch.announce" {
                     p["__von"] = crate::doppelt::von(&ctx.args);
                 }
