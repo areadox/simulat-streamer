@@ -25,7 +25,7 @@ const ladeBefehlePanel = (() => {
   }
 
   async function sammeln() {
-    const [befehle, com, pakete] = await Promise.all([api('GET', 'commands'), op('community.config'), api('GET', 'overlays')]);
+    const [befehle, com, pakete, offline] = await Promise.all([api('GET', 'commands'), op('community.config'), api('GET', 'overlays'), op('offline.liste')]);
     const da = name => pakete.some(p => p.name === name && p.installed);
     const neu = [];
     const dazu = (id, namen, text, recht, quelle) => { if (namen.length) neu.push({ id, namen, text, recht, quelle }); };
@@ -46,6 +46,12 @@ const ladeBefehlePanel = (() => {
       dazu('zitat', [z], 'Zufälliges Zitat, auch mit Nummer oder Suchwort', 'everyone', 'Zitate');
       dazu('zitat-neu', [z + ' add'], 'Zitat speichern: Text - Person', ZITAT_ROLLE[qc.editRole] || 'moderator', 'Zitate');
       dazu('zitat-weg', [z + ' del'], 'Zitat mit dieser Nummer löschen', ZITAT_ROLLE[qc.editRole] || 'moderator', 'Zitate');
+    }
+    if (offline.infobot && offline.infobot.an) {
+      for (const e of offline.infobot.eintraege) dazu('info:' + e.frage, einzeln(e.frage).filter(f => f.startsWith('!')), 'Nur wenn kein Stream läuft', 'everyone', 'Info-Bot');
+    }
+    for (const m of offline.module.filter(x => x.einst && x.einst.an)) {
+      for (const b of m.befehle) dazu(`${m.id}:${b.id}`, einzeln(m.einst.befehle[b.id]), `${b.description} (nur wenn kein Stream läuft)`, 'everyone', m.name);
     }
     if (da('soundboard-overlay')) {
       for (const e of (await sbdLaden()).eintraege) {

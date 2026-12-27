@@ -6,6 +6,7 @@ mod config;
 mod credits;
 pub mod follower;
 pub mod meldungen;
+mod offline;
 pub mod zaehler;
 
 use anyhow::{Result, anyhow, bail};
@@ -39,6 +40,7 @@ struct State {
     minutes_since_payout: u32,
     /// Abspann-Credits seit Streamstart (None = noch nicht aus der Datenbank geladen)
     credits: Option<Credits>,
+    offline: offline::Stand,
 }
 
 fn num(v: &Value, k: &str) -> Option<i64> {
@@ -85,6 +87,10 @@ impl Community {
 
     /// Schreibt in den Chat, aus dem der Befehl kam (`twitch`, `youtube` oder `kick`).
     async fn say(&self, plattform: &str, msg: &str) {
+        self.say_von("Community-Befehle", plattform, msg).await;
+    }
+
+    async fn say_von(&self, von: &str, plattform: &str, msg: &str) {
         if msg.trim().is_empty() {
             return;
         }
@@ -92,7 +98,7 @@ impl Community {
             .core
             .call_op(
                 &format!("{plattform}.sendMessage"),
-                json!({ "message": msg, "__von": { "action": "Community-Befehle" } }),
+                json!({ "message": msg, "__von": { "action": von } }),
             )
             .await
         {
@@ -147,6 +153,7 @@ impl Community {
         } else {
             self.with_credits(|c| ((), c.on_event(ev)));
         }
+        self.state.lock().offline.ereignis(ev);
         let cfg = self.config();
         let a = &ev.args;
         let arg = |k: &str| a.get(k).map(value_to_text).unwrap_or_default();
@@ -217,6 +224,7 @@ impl Community {
                     role,
                 )
                 .await;
+                self.offline_chat(ev, &login, &display);
             }
             ("Twitch" | "YouTube" | "Kick", kind) => {
                 let pc = &cfg.points;
@@ -274,6 +282,10 @@ impl Community {
             .get(cmd)
             .is_none_or(|t| t.elapsed() >= Duration::from_secs(secs.max(0) as u64));
         if ok {
+            if st.command_used.len() > 1000 {
+                let tag = Duration::from_secs(24 * 3600);
+                st.command_used.retain(|_, t| t.elapsed() < tag);
+            }
             st.command_used.insert(cmd.to_string(), Instant::now());
         }
         ok
@@ -447,13 +459,18 @@ impl Community {
             .await
     }
 
-    async fn stream_info(&self) -> Option<Value> {
-        let id = self.broadcaster_id().await?;
-        let r = self
-            .helix("/streams", json!({ "user_id": id }))
+    /// Angaben zum laufenden Stream, `None` = offline. Fehler = nicht zu ermitteln.
+    async fn stream_abfragen(&self) -> Result<Option<Value>> {
+        let id = self
+            .broadcaster_id()
             .await
-            .ok()?;
-        r["data"].get(0).cloned()
+            .ok_or_else(|| anyhow!("Twitch ist nicht verbunden"))?;
+        let r = self.helix("/streams", json!({ "user_id": id })).await?;
+        Ok(r["data"].get(0).cloned())
+    }
+
+    async fn stream_info(&self) -> Option<Value> {
+        self.stream_abfragen().await.ok().flatten()
     }
 
     async fn current_game(&self) -> String {
@@ -846,9 +863,17 @@ pub fn start(core: &CoreRef) -> Arc<Community> {
         let mut n = 0u32;
         loop {
             tick.tick().await;
-            if n.is_multiple_of(5) {
-                let live = me.stream_info().await.is_some();
-                let was = std::mem::replace(&mut me.state.lock().live, live);
+            let unbekannt = !me.state.lock().offline.bekannt();
+            // Ist Twitch kurz nicht erreichbar, gilt der letzte Stand weiter
+            if (n.is_multiple_of(5) || unbekannt)
+                && let Ok(stream) = me.stream_abfragen().await
+            {
+                let live = stream.is_some();
+                let was = {
+                    let mut st = me.state.lock();
+                    st.offline.twitch(live);
+                    std::mem::replace(&mut st.live, live)
+                };
                 if live != was {
                     tracing::info!("Stream ist {}", if live { "live" } else { "offline" });
                 }
@@ -863,6 +888,7 @@ pub fn start(core: &CoreRef) -> Arc<Community> {
     follower::start(core, zaehler.clone());
     auswertung::start(core, zaehler);
     aktivitaeten::start(core);
+    offline::start(core, &c);
     c
 }
 

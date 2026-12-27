@@ -28,7 +28,7 @@ const ANDERER_BOT: Duration = Duration::from_secs(20);
 const ECHO_WARTEN: Duration = Duration::from_secs(5);
 
 /// Bots, die oft selbst auf Follows, Raids usw. antworten
-const BOTS: &[&str] = &[
+pub const BOTS: &[&str] = &[
     "streamelements",
     "streamlabs",
     "nightbot",

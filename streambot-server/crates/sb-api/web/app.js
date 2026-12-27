@@ -84,6 +84,7 @@ const SEITEN = {
   kanalpunkte: ['Belohnungen anlegen und festlegen, was sie auslösen.', 'kanalpunkte'],
   timer: ['Actions regelmäßig oder zu festen Zeiten starten.', 'timer'],
   globals: ['Werte, die sich deine Actions merken.', 'variablen'],
+  offline: ['Was der Bot im Chat macht, solange du nicht streamst.', 'offline'],
   aktivitaeten: ['Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat.', 'aktivitaeten'],
   auswertung: ['Wie dein Stream läuft und gelaufen ist.', 'auswertung'],
   community: ['Punkte, Zitate, Discord und Nutzergruppen.', 'community'],
@@ -4343,7 +4344,7 @@ $('#gruppe-neu').onclick = versuch(async () => {
 
 const befehleTeil = () => teilVon('befehle') === 'panel' ? ladeBefehlePanel() : ladeBefehle();
 const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
-const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
+const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
 const start = location.hash.slice(1).split('/')[0];

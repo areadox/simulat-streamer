@@ -54,7 +54,7 @@ fn kopfzahl(r: &reqwest::Response, name: &str) -> Option<u64> {
 }
 
 /// Eine ESI-Anfrage. Ergebnis: Antwort und Anzahl der Seiten.
-async fn esi(
+pub(crate) async fn esi(
     core: &CoreRef,
     pfad: &str,
     inhalt: Option<&Value>,
@@ -142,7 +142,7 @@ async fn esi_geduldig(
 }
 
 /// Trefferliste zu einem Teil des Namens: genaue Treffer zuerst, dann Wortanfänge, dann der Rest.
-fn passende<'a>(liste: &'a [(i64, String)], q: &str) -> Vec<&'a (i64, String)> {
+pub(crate) fn passende<'a>(liste: &'a [(i64, String)], q: &str) -> Vec<&'a (i64, String)> {
     let q = q.to_lowercase();
     let worte: Vec<&str> = q.split_whitespace().collect();
     if worte.is_empty() {
@@ -215,7 +215,7 @@ async fn liste_holen(core: &CoreRef) -> Result<Vec<(i64, String)>, EsiFehler> {
 }
 
 /// Namensliste, falls schon da. Fehlt sie oder ist sie alt, wird sie im Hintergrund geladen.
-async fn liste(core: &CoreRef) -> Option<Liste> {
+pub(crate) async fn liste(core: &CoreRef) -> Option<Liste> {
     let datei = core.config.data_dir.join(LISTE_DATEI);
     if GEGENSTAENDE.lock().liste.is_none()
         && let Ok(text) = tokio::fs::read(&datei).await
@@ -422,7 +422,7 @@ async fn bild(core: &CoreRef, v: &Value) -> Result<Value> {
 }
 
 /// Angaben zu einem Charakter für die Charakter-Anzeige.
-async fn charakter(core: &CoreRef, v: &Value) -> Result<Value> {
+pub(crate) async fn charakter(core: &CoreRef, v: &Value) -> Result<Value> {
     let id = v["id"].as_i64().filter(|i| *i > 0);
     let id = id.ok_or_else(|| anyhow!("Charakter fehlt"))?;
     let (c, _) = esi(core, &format!("/characters/{id}"), None).await?;
@@ -434,7 +434,7 @@ async fn charakter(core: &CoreRef, v: &Value) -> Result<Value> {
         Ok(json!({ "id": id, "name": g["name"], "kuerzel": g["ticker"] }))
     };
     Ok(json!({
-        "id": id, "name": c["name"], "sicherheit": c["security_status"],
+        "id": id, "name": c["name"], "geburtstag": c["birthday"], "sicherheit": c["security_status"],
         "corp": gruppe("corporations", &c["corporation_id"]).await?,
         "allianz": gruppe("alliances", &c["alliance_id"]).await?,
     }))

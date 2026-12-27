@@ -24,6 +24,7 @@
     <button data-tab="kanalpunkte">Kanalpunkte</button>
     <button data-tab="timer">Timer</button>
     <button data-tab="globals">Variablen</button>
+    <button data-tab="offline">Offline-Tools</button>
     <h2>Zuschauer</h2>
     <button data-tab="aktivitaeten">Aktivitäten</button>
     <button data-tab="auswertung">Auswertung</button>
@@ -353,6 +354,18 @@
     <p class="hinweis">Damit ein Timer etwas tut, wähle in einer Action als Trigger „Timer abgelaufen“ und dort seinen Namen.</p>
   </section>
 
+  <!-- Offline-Tools: Karten baut offline.js -->
+  <section id="offline" class="tab">
+    <p class="hinweis"><span id="ot-stand"></span> Gehst du live, schalten sich alle Tools von selbst ab und nach dem Stream wieder ein. Der Bot läuft auf dem Server, OBS muss dafür nicht offen sein.</p>
+    <div id="ot-liste"></div>
+    <form id="ot-probe" class="karte" hidden>
+      <h2>Ausprobieren</h2>
+      <p class="hinweis">Zeigt, was der Bot antworten würde. Im Chat erscheint dabei nichts.</p>
+      <div class="zeile"><input id="ot-text" aria-label="Nachricht im Chat" placeholder="z. B. !stream" autocomplete="off"><button class="primaer">Fragen</button></div>
+      <p id="ot-antwort" role="status"></p>
+    </form>
+  </section>
+
   <!-- Aktivitäten -->
   <section id="aktivitaeten" class="tab">
     <div class="karte akt-filter">
@@ -599,6 +612,7 @@
 <script src="ueber.js"></script>
 <script src="app.js"></script>
 <script src="editor.js"></script>
+<script src="offline.js"></script>
 <script src="hilfe.js"></script>
 <script src="obsadressen.js"></script>
 </body>

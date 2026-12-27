@@ -13,6 +13,7 @@ pub mod files;
 pub mod model;
 pub mod module_ops;
 pub mod netz;
+pub mod offline;
 pub mod overlay_ops;
 pub mod sb_codes;
 pub mod sbimport;
@@ -82,6 +83,8 @@ pub struct Core {
     pub bus: Bus,
     pub http: reqwest::Client,
     ops: RwLock<HashMap<String, (OpFn, String)>>,
+    /// Spiele-Module der Offline-Tools
+    offline: RwLock<Vec<&'static offline::Modul>>,
     script: OnceLock<Arc<dyn ScriptRunner>>,
     queues: Mutex<HashMap<String, engine::QueueHandle>>,
     /// letzte Action-Läufe (für den Verlauf in der Oberfläche)
@@ -109,6 +112,7 @@ impl Core {
             bus: Bus::default(),
             http,
             ops: RwLock::new(HashMap::new()),
+            offline: RwLock::default(),
             script: OnceLock::new(),
             queues: Mutex::new(HashMap::new()),
             history: Mutex::new(std::collections::VecDeque::new()),

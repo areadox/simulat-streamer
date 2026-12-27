@@ -882,3 +882,26 @@ body.db-voll > main { max-width: none; padding: 12px; }
 /* Zweiter Faktor: QR-Code braucht hellen Rand */
 .zf-bild { background: #fff; padding: 8px; border-radius: 8px; width: fit-content; }
 .zf-bild svg { display: block; width: 220px; height: 220px; }
+
+/* Offline-Tools */
+.ot-karte { margin-bottom: 14px; max-width: 900px; }
+.ot-kopf { display: flex; gap: 12px; align-items: flex-start; }
+.ot-kopf > div { flex: 1; min-width: 0; }
+.ot-kopf h2, .ot-kopf p { margin: 0; }
+.ot-symbol { font-size: 28px; line-height: 1; }
+.ot-karte > .knoepfe { margin-top: 12px; }
+.ot-karte .formular { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 6px; }
+.ot-karte .formular h3 { margin: 12px 0 0; font-size: 15px; color: var(--accent); }
+.ot-karte .formular p { margin: 0; }
+.ot-eintrag { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+.ot-paar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
+.formular label.ot-befehl { grid-template-columns: 130px 1fr; align-items: center; gap: 10px; }
+#ot-probe { max-width: 900px; }
+#ot-probe .zeile { display: flex; gap: 8px; }
+#ot-probe input { flex: 1; min-width: 0; }
+#ot-antwort { min-height: 1.4em; margin: 10px 0 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .ot-eintrag, .ot-paar { grid-template-columns: 1fr; }
+  .ot-eintrag { border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .formular label.ot-befehl { grid-template-columns: 100px 1fr; }
+}

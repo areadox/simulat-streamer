@@ -93,6 +93,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Soundboard', 'Sounds mit GIFs per Knopf, Chatbefehl oder Kanalpunkte. ' + link('soundboard', 'Mehr')],
         ['Multistream', 'Gleichzeitig auf Twitch, YouTube und Kick, mit eigener Tonspur pro Plattform. ' + link('multistream', 'Mehr')],
         ['Timer', 'Actions regelmäßig auslösen. ' + link('timer', 'Mehr')],
+        ['Offline-Tools', 'Info-Bot und Spiele-Bots für den Chat, solange kein Stream läuft. ' + link('offline', 'Mehr')],
         ['Aktivitäten', 'Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat, mit Filtern. ' + link('aktivitaeten', 'Mehr')],
         ['Auswertung', 'Wie läuft der Stream? Zuschauer, Chat, Titel und Kategorie im Verlauf. ' + link('auswertung', 'Mehr')],
         ['Community', 'Punkte, Zitate, Discord, Nutzergruppen. ' + link('community', 'Mehr')],
@@ -309,6 +310,26 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       ${tabelle(['Cron', 'Bedeutung'], [[c('0 */15 * * * *'), 'alle 15 Minuten (Sekunde 0)'], [c('0 0 20 * * Fri'), 'freitags um 20:00'], [c('0 30 * * * *'), 'jede Stunde um :30']])}
       <p>In der Action den Trigger <b>Timer abgelaufen</b> wählen und den Timer auswählen. Argumente: ${c('timerName')}, ${c('timerId')}, ${c('timerInterval')}.</p>
       ${tipp('Soll ein Timer nur während des Streams laufen? Am Anfang der Action eine Bedingung auf eine Variable prüfen, die eine zweite Action bei <i>Stream startet</i> / <i>Stream endet</i> setzt.')}` },
+
+    { id: 'offline', gruppe: 'Actions bauen', titel: 'Offline-Tools', text: `
+      <p>Der Bot läuft auf dem Server und nicht in OBS. Er liest deinen Chat also auch mit, wenn du nicht streamst und dein PC aus ist. Im Tab <i>Offline-Tools</i> installierst du, was er dort tun soll. <b>Entfernen</b> löscht ein Tool samt Einstellungen wieder.</p>
+      <p>Sobald du live gehst, schalten sich alle Offline-Tools von selbst ab, nach dem Stream wieder ein. Deine eigenen Befehle, Timer und Actions laufen im Stream wie gewohnt.</p>
+      <h3>Info-Bot</h3>
+      <ul>
+        <li><b>Fragen und Antworten</b>: Trag Befehle wie ${c('!discord')} oder ganze Fragen wie ${c('wann streamst du')} ein und dazu die Antwort.</li>
+        <li><b>Nächster Stream</b>: ${c('{naechster}')} liest den nächsten Termin aus deinem Zeitplan bei Twitch. Den pflegst du im Creator Dashboard unter <i>Einstellungen → Kanal → Zeitplan</i>.</li>
+        <li><b>Begrüßung</b>: Wer schreibt, während kein Stream läuft, bekommt auf Wunsch eine Nachricht. Sie ist zuerst ausgeschaltet.</li>
+      </ul>
+      <h3>EVE Online</h3>
+      ${tabelle(['Befehl', 'Antwort'], [
+        [c('!preis PLEX') + ', ' + c('!preis 100 Tritanium'), 'günstigstes Angebot und höchstes Gebot in Jita, bei PLEX auf dem gemeinsamen Markt'],
+        [c('!pilot Name'), 'Corporation, Allianz und Sicherheitsstatus. Auch mit @ und dem Namen eines Zuschauers. Ohne Namen kommt der gemerkte Pilot, sonst der, den du eingetragen hast'],
+        [c('!ichbin Name'), 'merkt sich den Piloten des Zuschauers. Mit einem anderen Namen ändert er ihn, mit „weg“ löscht er ihn'],
+        [c('!system Jita'), 'Sicherheit, Sprünge und Abschüsse der letzten Stunde'],
+        [c('!eve'), 'ob der Spielserver läuft und wie viele Piloten online sind'],
+      ])}
+      <p>Eine Anmeldung bei EVE Online ist dafür nicht nötig. Die Befehle kannst du umbenennen oder einzeln ausschalten.</p>
+      ${tipp('Mit <b>Ausprobieren</b> unten auf der Seite siehst du die Antwort, ohne dass etwas im Chat erscheint.')}` },
 
     { id: 'variablen', gruppe: 'Actions bauen', titel: 'Globale Variablen', text: `
       <p>Globale Variablen behalten ihren Wert über Actions hinweg, z. B. für Zähler. <b>Dauerhafte</b> Variablen überstehen einen Neustart, <b>flüchtige</b> nicht.</p>

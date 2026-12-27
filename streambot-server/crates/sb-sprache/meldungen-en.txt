@@ -797,3 +797,22 @@ Die Adresse muss mit https:// oder http:// anfangen => The address must start wi
 Für einen anderen Server bitte das Passwort neu eingeben => For a different server, please enter the password again
 Zweiter Ort für die Sicherungen. Ergebnis: {url, benutzer, zeit, fehler} => Second location for the backups. Result: {url, benutzer, zeit, fehler}
 Zweiten Ort für die Sicherungen einstellen (WebDAV). {url (leer = aus), benutzer?, passwort? (leer = unverändert)} => Set the second location for the backups (WebDAV). {url (empty = off), benutzer?, passwort? (empty = unchanged)}
+# Offline-Tools
+Marktpreise, Piloten, Sonnensysteme und Serverstatus aus EVE Online per Chatbefehl. => Market prices, pilots, solar systems and server status from EVE Online by chat command.
+EVE Online gehört CCP hf. Die Daten kommen aus der öffentlichen Schnittstelle von CCP. => EVE Online belongs to CCP hf. The data comes from the public interface of CCP.
+Günstigstes Angebot und höchstes Gebot in Jita, auch mit Menge davor => Lowest offer and highest bid in Jita, also with an amount in front
+Corporation, Allianz und Sicherheitsstatus eines Piloten; ohne Namen der gemerkte, sonst deiner => Corporation, alliance and security status of a pilot; without a name the remembered one, otherwise yours
+Sicherheit, Sprünge und Abschüsse eines Sonnensystems in der letzten Stunde => Security, jumps and kills of a solar system in the last hour
+Ob der EVE-Server läuft und wie viele Piloten online sind => Whether the EVE server is running and how many pilots are online
+Dein Pilot (genauer Name) => Your pilot (exact name)
+Das Tool ist nicht installiert => The tool is not installed
+Unbekanntes Tool {} => Unknown tool {}
+Unbekannter Befehl {} => Unknown command {}
+Offline-Tools mit Einstellungen (null = nicht installiert) und ob gerade ein Stream läuft. => Offline tools with settings (null = not installed) and whether a stream is running right now.
+Ein Offline-Tool installieren. {id: infobot oder ein Spiele-Modul} => Install an offline tool. {id: infobot or a game module}
+Ein Offline-Tool samt Einstellungen entfernen. {id} => Remove an offline tool and its settings. {id}
+Einstellungen eines installierten Offline-Tools ändern. {id, einst}. Nicht genannte Felder bleiben. => Change the settings of an installed offline tool. {id, einst}. Fields not named stay.
+Was die Offline-Tools auf eine Nachricht antworten würden, ohne in den Chat zu schreiben. {text} => What the offline tools would answer to a message, without writing in chat. {text}
+Antwort des EVE-Moduls der Offline-Tools. {befehl: preis|pilot|ich|system|status, eingabe?, felder?, gemerkt?, von?} => Answer of the EVE module of the offline tools. {befehl: preis|pilot|ich|system|status, eingabe?, felder?, gemerkt?, von?}
+Merkt sich den Piloten eines Zuschauers; mit „weg“ dahinter wird er gelöscht => Remembers the pilot of a viewer; with “weg” behind it the pilot is deleted
+Den gemerkten Spielnamen eines Zuschauers löschen. {id, schluessel} => Delete the remembered in-game name of a viewer. {id, schluessel}

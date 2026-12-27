@@ -5,6 +5,7 @@
 //! aus dem Heimnetz heraus). Bilder aus EVE Online stehen in [`eve`], Spiel und Erfolge aus Steam in [`steam`].
 
 mod eve;
+mod eve_chat;
 mod eve_konto;
 mod steam;
 
@@ -269,6 +270,7 @@ pub fn start(core: &CoreRef) -> Arc<Medien> {
     });
     m.publish_status();
     eve::start(core);
+    eve_chat::start(core);
     eve_konto::start(core);
     steam::start(core);
 
