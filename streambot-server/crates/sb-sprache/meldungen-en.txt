@@ -760,3 +760,5 @@ Dateiname des Sounds => File name of the sound
 Name des Overlays => Name of the overlay
 Den eigenen Alert „{}“ gibt es nicht => Your own alert “{}” does not exist
 Kein Sound gewählt => No sound selected
+Was Zuschauer getan haben, das Neueste zuerst. {arten? (Liste: follow, sub, resub, geschenkt, bits, raid, punkte, spende), quellen? (Liste, z. B. Twitch), suche?, seit? (Unix-Sekunden oder "stream"), ohneTests?, vor? (nr, zum Blättern), anzahl?} => What viewers did, newest first. {arten? (types, a list: follow, sub, resub, geschenkt (gifted subs), bits, raid, punkte (channel points), spende (donation)), quellen? (sources, a list, e.g. Twitch), suche? (search), seit? (since, Unix seconds or "stream"), ohneTests? (without tests), vor? (nr, for paging), anzahl? (count)}
+Aktivitäten löschen. {nurTests? (true = nur die Test-Ereignisse)} => Delete activity. {nurTests? (true = only the test events)}

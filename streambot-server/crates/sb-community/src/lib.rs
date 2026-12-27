@@ -1,5 +1,6 @@
 //! Community-Funktionen: Zuschauerpunkte, Zitate, Discord-Webhooks und Nutzergruppen.
 
+pub mod aktivitaeten;
 pub mod auswertung;
 mod config;
 mod credits;
@@ -850,6 +851,7 @@ pub fn start(core: &CoreRef) -> Arc<Community> {
     let zaehler = zaehler::start(core);
     follower::start(core, zaehler.clone());
     auswertung::start(core, zaehler);
+    aktivitaeten::start(core);
     c
 }
 

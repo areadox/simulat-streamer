@@ -754,3 +754,36 @@ aside input { width: 100%; }
   .as-fuss span { display: none; }
   .as-fuss [data-spaeter] { margin-right: auto; }
 }
+
+/* Aktivitäten */
+.akt-filter { display: grid; gap: 12px; margin-bottom: 14px; }
+.akt-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.akt-reihe > .hinweis { width: 42px; }
+.akt-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; }
+.akt-chip { padding: 5px 12px; border-radius: 16px; font-size: 14px; background: transparent; }
+.akt-chip small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.akt-chip[aria-pressed="true"] { border-color: var(--accent); background: rgba(5, 217, 232, .14); }
+#akt-suche { flex: 1 1 260px; }
+.akt-liste { list-style: none; margin: 0 0 14px; padding: 0; }
+.akt-tag { color: var(--muted); font-size: 13px; padding: 16px 0 6px; }
+.akt-zeile { --art: var(--muted); display: grid; grid-template-columns: 48px 140px minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 9px 12px; background: var(--panel); border-left: 3px solid var(--art); border-bottom: 1px solid var(--border); }
+.akt-follow { --art: #3987e5; }
+.akt-sub, .akt-resub { --art: #a970ff; }
+.akt-geschenkt { --art: #e667af; }
+.akt-punkte { --art: #05d9e8; }
+.akt-bits { --art: #e0a526; }
+.akt-spende { --art: #2fae7a; }
+.akt-raid { --art: #ee6a4d; }
+.akt-zeit, .akt-quelle { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.akt-art { color: var(--art); font-size: 13px; }
+.akt-was { overflow-wrap: anywhere; }
+.akt-was q { display: block; color: var(--muted); margin-top: 2px; }
+.akt-test { font-size: 12px; padding: 0 7px; border-radius: 10px; border: 1px solid var(--border); color: var(--muted); }
+.akt-neu { animation: akt-neu 2.5s ease-out; }
+@keyframes akt-neu { from { background: var(--panel2); } }
+@media (prefers-reduced-motion: reduce) { .akt-neu { animation: none; } }
+@media (max-width: 700px) {
+  .akt-zeile { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .akt-was { grid-column: 2 / -1; }
+  .akt-quelle { grid-row: 1; grid-column: 3; }
+}

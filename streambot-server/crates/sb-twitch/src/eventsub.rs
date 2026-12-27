@@ -245,6 +245,12 @@ impl Twitch {
             self.first_words.lock().clear();
         }
         let mut events = crate::mapping::map(typ, event);
+        // nur bei `twitch.testEvent` gesetzt
+        if event["isTest"] == true {
+            for ev in &mut events {
+                ev.args.insert("isTest".into(), json!(true));
+            }
+        }
         // Hype Train: eigenes Ereignis, wenn eine neue Stufe erreicht wird
         if typ.starts_with("channel.hype_train.") {
             let level = event["level"].as_i64().unwrap_or(0);

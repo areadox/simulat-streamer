@@ -321,8 +321,9 @@ fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
             async move {
                 let user = Some(p(&v, "user")).filter(|u| !u.is_empty()).unwrap_or_else(|| "TestUser".into());
                 let amount = v.get("amount").and_then(|a| a.as_i64().or_else(|| a.as_str()?.parse().ok())).unwrap_or(1);
-                let (typ, ev) = mapping::sample(&p(&v, "type"), &user, amount, &p(&v, "recipient"), &p(&v, "tier"))
+                let (typ, mut ev) = mapping::sample(&p(&v, "type"), &user, amount, &p(&v, "recipient"), &p(&v, "tier"))
                     .ok_or_else(|| anyhow::anyhow!("Unbekannter Test-Typ {}", p(&v, "type")))?;
+                ev["isTest"] = true.into();
                 t.handle_notification(&typ, &ev);
                 Ok(Value::Null)
             }
