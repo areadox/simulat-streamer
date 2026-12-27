@@ -248,7 +248,7 @@ impl ksni::Tray for Symbol {
             ..Default::default()
         }
     }
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _token: Option<String>) {
         klick(Befehl::Oeffnen);
     }
     fn menu(&self) -> Vec<MenuItem<Self>> {
@@ -258,14 +258,14 @@ impl ksni::Tray for Symbol {
                 Zeile::Strich => MenuItem::Separator,
                 Zeile::Punkt(b, label) => StandardItem {
                     label,
-                    activate: Box::new(move |_| klick(b)),
+                    activate: Box::new(move |_, _| klick(b)),
                     ..Default::default()
                 }
                 .into(),
                 Zeile::Haken(b, label, checked) => CheckmarkItem {
                     label,
                     checked,
-                    activate: Box::new(move |_| klick(b)),
+                    activate: Box::new(move |_, _| klick(b)),
                     ..Default::default()
                 }
                 .into(),
