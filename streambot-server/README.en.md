@@ -108,6 +108,8 @@ After that, `update` is enough on the VM: it fetches the new state, rebuilds the
 
 On the first `update` (as root, with systemd), the service `streambot-update.path` is also set up. After that, the admin can also start the update in the web interface under *Users & update*. For this the container merely places an empty file in `data/update/`, and the service then runs `update.sh`. It does not read any content from the file, and the container gets no further rights (no Docker socket). Switching it off: `systemctl disable --now streambot-update.path`.
 
+The setting *Automatic updates* is there too: off, just tell me (default) or install automatically, if you like only within a time window. While anyone is streaming or recording with OBS, it waits.
+
 Overlays from another web server also work: append `?host=<server-ip>&port=8080&passwort=…` to the URL. The actions are then available via *Overview → Restore (import)* with [`scripts/areadox-overlays.json`](scripts/areadox-overlays.json).
 
 ### 6. Sounds

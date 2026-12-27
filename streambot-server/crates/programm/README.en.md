@@ -37,7 +37,7 @@ Double-clicking the icon next to the clock opens the web interface; on a Mac it 
 
 - **Language:** On a German system everything is in German, otherwise in English. You can set this in `einstellungen.env` with `STREAMBOT_SPRACHE=de` or `en`; the web interface has *Sprache / Language* in the menu for this.
 - **Access:** The program can only be reached on this PC and therefore needs no login. *Reachable in the home network* only works once a login password has been set under *Overview → My account*.
-- **Updates:** The program checks twice a day and shows what is new. It is only installed at the press of a button, under *Users & update*. If macOS asks whether Simulat-Streamer may manage apps, please allow it.
+- **Updates:** The program checks every six hours and shows what is new. It is installed at the press of a button under *Users & update*, or by itself if *Automatic updates* is switched on there. If macOS asks whether Simulat-Streamer may manage apps, please allow it.
 - **Kick and Ko-fi:** Install [Tailscale](https://tailscale.com/download) on the PC and switch on the card *Address for Kick and Ko-fi* in the *Services* tab.
 - **Streamer.bot on the same PC:** Both use port 8080. You can enter a different one in `einstellungen.env` (`STREAMBOT_WS_PORT`).
 

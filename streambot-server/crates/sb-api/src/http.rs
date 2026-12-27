@@ -1,5 +1,6 @@
 //! Weboberfläche und HTTP-API (`/api/...`), geschützt mit dem Admin-Passwort.
 
+use crate::autoupdate::Automatik;
 use crate::{overlay_weg, overlays};
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -286,6 +287,7 @@ pub fn router(host: Arc<Host>) -> Router {
         )
         .route("/api/programm", post(programm_einstellen))
         .route("/api/update", get(update_status).post(update_anfordern))
+        .route("/api/update/automatik", axum::routing::put(update_automatik))
         .route(
             "/api/users/{name}",
             axum::routing::put(update_user).delete(delete_user),
@@ -1013,7 +1015,7 @@ pub(crate) fn require_admin(inst: &Instance) -> ApiResult<()> {
 // Der Container legt nur leere Auftragsdateien in data/update/ ab. Ein Systemdienst auf dem Host
 // (eingerichtet von update.sh) achtet darauf und führt update.sh aus; er liest keinen Inhalt.
 
-fn update_dir(host: &Host) -> std::path::PathBuf {
+pub(crate) fn update_dir(host: &Host) -> std::path::PathBuf {
     host.config.data_dir.join("update")
 }
 
@@ -1043,6 +1045,7 @@ async fn update_status(
     let log = zeilen[zeilen.len().saturating_sub(200)..].join("\n");
     Ok(Json(json!({
         "eingerichtet": stand.get("dienst").is_some(),
+        "automatik": Automatik::lesen(&host),
         "stand": stand,
         "wartet": {
             "starten": dir.join("starten").exists(),
@@ -1082,6 +1085,18 @@ async fn update_anfordern(
         .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     tracing::info!("Update-Auftrag „{datei}“ von {}", inst.user.read().name);
     Ok(Json(json!({ "ok": true })))
+}
+
+async fn update_automatik(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+    Json(a): Json<Automatik>,
+) -> ApiResult<StatusCode> {
+    require_admin(&inst)?;
+    a.pruefen()
+        .map_err(|e| ApiError(StatusCode::BAD_REQUEST, e.to_string()))?;
+    a.speichern(&host)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 // ---------- Programm für Windows, Mac und Linux ----------
