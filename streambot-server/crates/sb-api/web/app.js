@@ -3647,6 +3647,7 @@ async function ladeUpdate() {
       der nur auf einen Auftrag von hier wartet und dann <code>update</code> startet. Der Server bekommt dadurch keine weiteren Rechte auf der VM.</p>`;
     return u;
   }
+  updateAutomatik(u.automatik);
   const s = u.stand, l = s.update || {};
   const laeuft = u.wartet.starten || l.zustand === 'laeuft';
   if (laeuft) updateLief = true;
@@ -3692,13 +3693,40 @@ async function ladeUpdate() {
   if (laeuft || u.wartet.pruefen) nochmal(3000);
   return u;
 }
+// Einstellung „Automatische Updates“. Nur einmal zeichnen, damit eine Eingabe nicht verloren geht,
+// während der Stand darüber neu geladen wird.
+function updateAutomatik(a) {
+  const box = $('#update-automatik');
+  if (box.childElementCount) return;
+  box.innerHTML = `<div class="up-box up-auto"><h4>Automatische Updates</h4>
+    <label><input type="radio" name="up-modus" value="aus"> <span><b>Aus</b><small>Nachgesehen wird nur, wenn du auf „Nach Neuerungen sehen“ klickst.</small></span></label>
+    <label><input type="radio" name="up-modus" value="melden"> <span><b>Nur Bescheid sagen</b><small>Alle 6 Stunden nachsehen und Neuerungen auf der Übersicht anzeigen. Installiert wird per Knopf.</small></span></label>
+    <label><input type="radio" name="up-modus" value="automatisch"> <span><b>Automatisch installieren</b><small>Wartet, solange jemand streamt oder mit OBS aufnimmt.</small></span></label>
+    <div class="up-wann">
+      <label>Wann <select id="up-wann"><option value="jederzeit">zu jeder Uhrzeit</option><option value="fenster">nur zu bestimmter Uhrzeit</option></select></label>
+      <span class="up-fenster"><label>von <input type="time" id="up-von"></label> <label>bis <input type="time" id="up-bis"></label></span>
+      <p class="hinweis">${netz.programm ? 'Das Programm startet dabei kurz neu. Es muss zu dieser Zeit laufen.' : 'Der Server wird dabei neu gebaut und startet am Ende kurz neu.'}</p>
+    </div>
+    <button id="up-speichern">Speichern</button></div>`;
+  const modus = () => box.querySelector('[name=up-modus]:checked').value;
+  const zeigen = () => {
+    box.querySelector('.up-wann').hidden = modus() !== 'automatisch';
+    box.querySelector('.up-fenster').hidden = $('#up-wann').value !== 'fenster';
+  };
+  box.querySelector(`[name=up-modus][value=${a.modus}]`).checked = true;
+  $('#up-wann').value = a.jederzeit ? 'jederzeit' : 'fenster';
+  $('#up-von').value = a.von; $('#up-bis').value = a.bis;
+  box.onchange = zeigen;
+  zeigen();
+  $('#up-speichern').onclick = versuch(async () => {
+    await api('PUT', 'update/automatik', { modus: modus(), jederzeit: $('#up-wann').value === 'jederzeit', von: $('#up-von').value, bis: $('#up-bis').value });
+    toast('Gespeichert');
+  });
+}
 // Hinweis auf der Übersicht, wenn es Neuerungen gibt (nur Admins)
 async function updateHinweis() {
   if (!ich || !ich.admin) return;
   const u = await api('GET', 'update').catch(() => null);
-  // höchstens alle 6 Stunden von selbst nachsehen lassen
-  if (u && u.eingerichtet && !u.wartet.pruefen && !u.wartet.starten && Date.now() - new Date(u.stand.geprueft).getTime() > 6 * 3600e3)
-    api('POST', 'update', { aktion: 'pruefen' }).catch(() => {});
   const n = u && u.eingerichtet ? updateNeues(u.stand.neu || []).length : 0;
   $('#ue-update').innerHTML = n ? `<div class="ue-hinweis">Für den Server gibt es ${n} Neuerung${n === 1 ? '' : 'en'}. <button id="ue-update-knopf">Ansehen und updaten</button></div>` : '';
   if (n) $('#ue-update-knopf').onclick = () => zumTab('benutzer');
