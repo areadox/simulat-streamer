@@ -74,6 +74,7 @@ $('#menue-knopf').onclick = () => menueZeigen(!$('header').classList.contains('o
 // Kopf jeder Seite: ein Satz, wofür sie da ist, und die passende Hilfeseite
 const SEITEN = {
   uebersicht: ['Was verbunden ist und was gerade passiert.', 'start'],
+  dashboard: ['Alles, was du im Stream brauchst, auf einer Seite. Du bestimmst, was drauf ist.', 'dashboard'],
   dienste: ['Alle Dienste verbinden, ein- und ausschalten.', 'dienste'],
   overlays: ['Was im Stream eingeblendet wird.', 'overlays'],
   soundboard: ['Sounds, Bilder und GIFs auf Knopfdruck.', 'soundboard'],
@@ -477,6 +478,7 @@ function formDialog(titel, felder, werte) {
       }
       resolve(out);
     };
+    d.returnValue = '';   // sonst gilt Esc nach einem früheren „Speichern“ auch als Speichern
     d.showModal();
   });
 }
@@ -4189,7 +4191,7 @@ $('#gruppe-neu').onclick = versuch(async () => {
 
 const befehleTeil = () => teilVon('befehle') === 'panel' ? ladeBefehlePanel() : ladeBefehle();
 const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
-const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
+const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
 const start = location.hash.slice(1).split('/')[0];

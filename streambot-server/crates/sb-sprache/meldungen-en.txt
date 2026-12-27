@@ -762,3 +762,13 @@ Den eigenen Alert „{}“ gibt es nicht => Your own alert “{}” does not exi
 Kein Sound gewählt => No sound selected
 Was Zuschauer getan haben, das Neueste zuerst. {arten? (Liste: follow, sub, resub, geschenkt, bits, raid, punkte, spende), quellen? (Liste, z. B. Twitch), suche?, seit? (Unix-Sekunden oder "stream"), ohneTests?, vor? (nr, zum Blättern), anzahl?} => What viewers did, newest first. {arten? (types, a list: follow, sub, resub, geschenkt (gifted subs), bits, raid, punkte (channel points), spende (donation)), quellen? (sources, a list, e.g. Twitch), suche? (search), seit? (since, Unix seconds or "stream"), ohneTests? (without tests), vor? (nr, for paging), anzahl? (count)}
 Aktivitäten löschen. {nurTests? (true = nur die Test-Ereignisse)} => Delete activity. {nurTests? (true = only the test events)}
+Das Dashboard wurde in einem anderen Fenster geändert => The dashboard was changed in another window
+Ungültiges Dashboard => Invalid dashboard
+Das Dashboard ist zu groß => The dashboard is too large
+Seiten und Kacheln des Dashboards. => Pages and tiles of the dashboard.
+Dashboard speichern. {seiten, stand (aus dashboard.get)} => Save the dashboard. {seiten (pages), stand (version, from dashboard.get)}
+Laufende oder letzte Umfrage mit Stimmen, null wenn es keine gab. => Running or last poll with votes, null if there was none.
+Laufende oder letzte Vorhersage mit Einsätzen, null wenn es keine gab. => Running or last prediction with the points bet, null if there was none.
+Werbeplan des Kanals: {next_ad_at, last_ad_at, duration, preroll_free_time, snooze_count} => Ad schedule of the channel: {next_ad_at, last_ad_at, duration, preroll_free_time, snooze_count}
+Welche Chat-Modi gerade an sind. => Which chat modes are currently on.
+Die letzten Chatnachrichten aller Plattformen. {ab? (nur neuere als diese Nummer)} => The latest chat messages of all platforms. {ab? (only newer than this number)}

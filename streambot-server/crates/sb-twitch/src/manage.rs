@@ -93,21 +93,27 @@ impl Twitch {
     }
 
     async fn active(&self, path: &str) -> Result<Value> {
-        let b = self.broadcaster_id()?;
-        let r = self
-            .call(
-                Method::GET,
-                path,
-                &[("broadcaster_id", b), ("first", "1".into())],
-                None,
-            )
-            .await?;
-        let item = r["data"][0].clone();
+        let item = self.letzte(path).await?;
         let st = item["status"].as_str().unwrap_or("");
         if item.is_null() || !matches!(st, "ACTIVE" | "LOCKED") {
             bail!("Gerade läuft nichts");
         }
         Ok(item)
+    }
+
+    /// Laufende oder zuletzt beendete Umfrage bzw. Vorhersage, `null` wenn es noch keine gab.
+    async fn letzte(&self, path: &str) -> Result<Value> {
+        let b = self.broadcaster_id()?;
+        let q = [("broadcaster_id", b), ("first", "1".into())];
+        let r = self.call(Method::GET, path, &q, None).await?;
+        Ok(r["data"][0].clone())
+    }
+
+    /// Nächste geplante Werbung und wie lange noch keine Preroll-Werbung läuft.
+    async fn werbeplan(&self) -> Result<Value> {
+        let q = [("broadcaster_id", self.broadcaster_id()?)];
+        let r = self.call(Method::GET, "/channels/ads", &q, None).await?;
+        Ok(r["data"][0].clone())
     }
 
     pub async fn end_poll(&self, id: &str, archive: bool) -> Result<Value> {
@@ -286,6 +292,14 @@ impl Twitch {
         Ok(r["data"][0].clone())
     }
 
+    /// Welche Chat-Modi gerade an sind (emote_mode, subscriber_mode, slow_mode, follower_mode …).
+    async fn chat_modi(&self) -> Result<Value> {
+        let r = self
+            .call(Method::GET, "/chat/settings", &self.mod_query()?, None)
+            .await?;
+        Ok(r["data"][0].clone())
+    }
+
     async fn role_change(&self, path: &str, login: &str, add: bool) -> Result<()> {
         let login = login.trim().trim_start_matches('@');
         if login.is_empty() || login.contains('%') {
@@ -433,6 +447,27 @@ pub fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
     reg(
         core,
         tw,
+        "twitch.getPoll",
+        "Laufende oder letzte Umfrage mit Stimmen, null wenn es keine gab.",
+        |t, _| async move { t.letzte("/polls").await },
+    );
+    reg(
+        core,
+        tw,
+        "twitch.getPrediction",
+        "Laufende oder letzte Vorhersage mit Einsätzen, null wenn es keine gab.",
+        |t, _| async move { t.letzte("/predictions").await },
+    );
+    reg(
+        core,
+        tw,
+        "twitch.adSchedule",
+        "Werbeplan des Kanals: {next_ad_at, last_ad_at, duration, preroll_free_time, snooze_count}",
+        |t, _| async move { t.werbeplan().await },
+    );
+    reg(
+        core,
+        tw,
         "twitch.endPoll",
         "Umfrage beenden. {id? (leer = laufende), archive?}",
         |t, v| async move {
@@ -536,6 +571,13 @@ pub fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
         "twitch.chatSettings",
         "Chat-Modi. {emoteOnly?, subscriberOnly?, uniqueChat?, slowMode? (Sek., 0 = aus), followerMode? (Min., false = aus)}",
         |t, v| async move { t.chat_settings(&v).await },
+    );
+    reg(
+        core,
+        tw,
+        "twitch.getChatSettings",
+        "Welche Chat-Modi gerade an sind.",
+        |t, _| async move { t.chat_modi().await },
     );
     for (name, path, add, desc) in [
         (

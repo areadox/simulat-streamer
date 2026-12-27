@@ -50,6 +50,7 @@ static EVE_JS: Seite = seite!("eve.js");
 static BEFEHLEPANEL_JS: Seite = seite!("befehlepanel.js");
 static AUSWERTUNG_JS: Seite = seite!("auswertung.js");
 static AKTIVITAETEN_JS: Seite = seite!("aktivitaeten.js");
+static DASHBOARD_JS: Seite = seite!("dashboard.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
 static UEBER_JS: Seite = seite!("ueber.js");
 /// Startpunkt für eigene Overlays, zum Herunterladen in der Hilfe
@@ -198,6 +199,12 @@ pub fn router(host: Arc<Host>) -> Router {
             "/aktivitaeten.js",
             get(|h: HeaderMap| async move {
                 AKTIVITAETEN_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/dashboard.js",
+            get(|h: HeaderMap| async move {
+                DASHBOARD_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
@@ -700,6 +707,7 @@ async fn export(Extension(core): Extension<CoreRef>) -> impl IntoResponse {
         "timers": *core.store.timers(),
         "globals": core.store.globals(true),
         "community": core.store.community_export().unwrap_or(Value::Null),
+        "dashboard": sb_core::dashboard::lesen(&core.store)["seiten"],
     });
     (
         [(
@@ -949,6 +957,8 @@ struct ImportBody {
     globals: std::collections::BTreeMap<String, Value>,
     #[serde(default)]
     community: Option<Value>,
+    #[serde(default)]
+    dashboard: Option<Value>,
 }
 
 async fn import(
@@ -971,6 +981,9 @@ async fn import(
         Some(c) if c.is_object() => core.store.community_import(c)?,
         _ => Value::Null,
     };
+    if let Some(d) = b.dashboard.as_ref().filter(|d| d.is_array()) {
+        sb_core::dashboard::speichern(&core.store, d, None)?;
+    }
     Ok(Json(json!({
         "actions": b.actions.len(),
         "commands": b.commands.len(),
@@ -1280,6 +1293,7 @@ mod tests {
             ("befehlepanel.js", &BEFEHLEPANEL_JS),
             ("auswertung.js", &AUSWERTUNG_JS),
             ("aktivitaeten.js", &AKTIVITAETEN_JS),
+            ("dashboard.js", &DASHBOARD_JS),
             ("assistent.js", &ASSISTENT_JS),
             ("ueber.js", &UEBER_JS),
             ("vorlage-overlay.html", &VORLAGE_OVERLAY),
