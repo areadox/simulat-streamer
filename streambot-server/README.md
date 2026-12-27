@@ -17,7 +17,7 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 | Actions | Trigger, Sub-Actions, Warteschlangen (anhalten, fortsetzen, Wartende verwerfen), Action-Verlauf mit Dauer und Fehlerschritt, Platzhalter `%argument%` und `~globaleVariable~` |
 | Sub-Actions | Warten, Log, Argument setzen, globale Variablen, Action starten, Wenn/Sonst (mit echtem Regex), Schleife, Zufällig einer davon, Abbruch, Zufallszahl, URL abrufen, Datei lesen/schreiben, JSON an Overlays, Sound abspielen, Skript, jede Modul-Funktion über `call` |
 | Skripte | JavaScript statt C#, mit `CPH`-Objekt (`SendMessage`, `WebsocketBroadcastJson`, `GetGlobalVar`, `PlaySound`, `TwitchPollCreate`, `TwitchTimeoutUser` …) |
-| Befehle | `!befehl` mit Aliasen, Rechten (Alle bis Nur Kanal) und Cooldowns; Liste aller aktiven Chatbefehle als Text für ein Twitch-Panel |
+| Befehle | `!befehl` mit Aliasen, Rechten (Alle bis Nur Kanal) und Cooldowns; Liste aller aktiven Chatbefehle als öffentliche Seite oder Text für ein Twitch-Panel |
 | Timer | Abstand in Sekunden oder Cron-Ausdruck |
 | Twitch | Anmeldung per Code (ohne Browser auf dem Server), Kanal- und Bot-Konto, Chat lesen und schreiben, Follow, Sub, Resub, Gift-Sub, Gift-Bomb, Bits, Raid, Kanalpunkte, Stream online/offline, First Words, Kanal-Update, Umfragen, Vorhersagen, Hype Train (mit Stufenaufstieg), Werbepausen, Ziele, Bann/Timeout, Mods und VIPs, Shoutouts (gegeben/bekommen), gelöschte Nachrichten. Aktionen: Chat, Shoutout, Ankündigung, Titel/Spiel, Umfrage und Vorhersage starten/beenden, Bann/Timeout/Entbannen, Nachricht löschen, Chat leeren, Chat-Modi, VIP/Mod vergeben, Werbung, Clip, Marker, Raid, beliebige Helix-Aufrufe |
 | Community | Zuschauerpunkte (Chat, Zuschauzeit, Boni für Follow/Sub/Bits/Raid) mit Bestenliste und `!punkte`/`!top`, Zitate mit `!zitat` (Suche, `add`, `del`), Nutzergruppen, Discord-Webhooks und automatische Live-Meldung |
@@ -147,7 +147,7 @@ StreamElements und Streamlabs verbindet der Server selbst nach draußen, dafür 
 
 ### Adresse für Kick und Ko-fi (Tailscale Funnel)
 
-Im Heimnetz schaltet der Admin unter *Dienste* die Karte **Adresse für Kick und Ko-fi** ein, meldet sich über den angezeigten Link bei Tailscale an (kostenloses Konto) und erlaubt Funnel. Mehr ist nicht nötig, auch keine Portfreigabe. Öffentlich wird nur der Webhook-Port `8092`, die Weboberfläche bleibt im Heimnetz.
+Im Heimnetz schaltet der Admin unter *Dienste* die Karte **Adresse für Kick und Ko-fi** ein, meldet sich über den angezeigten Link bei Tailscale an (kostenloses Konto) und erlaubt Funnel. Mehr ist nicht nötig, auch keine Portfreigabe. Öffentlich wird nur der Webhook-Port `8092` (Kick, Ko-fi und, wenn eingeschaltet, die Seite mit den Chatbefehlen), die Weboberfläche bleibt im Heimnetz.
 
 Tailscale läuft in einem eigenen Container (`tailscale/dienst.sh`), der ausgeschaltet nur wartet. Server und Container tauschen sich über Dateien in `data/tailscale/` aus, der Server bekommt keinen Zugriff auf Docker. Ein Cloudflare-Tunnel oder eine Portfreigabe auf `8092` geht weiterhin.
 

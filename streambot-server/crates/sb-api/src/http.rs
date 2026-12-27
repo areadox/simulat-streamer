@@ -375,6 +375,15 @@ pub fn router(host: Arc<Host>) -> Router {
             "/api/internet",
             get(crate::internet::status).post(crate::internet::schalten),
         )
+        .route("/api/befehlsliste", get(crate::befehlsliste::liste))
+        .route(
+            "/api/befehlsseite",
+            get(crate::befehlsliste::stand).put(crate::befehlsliste::schalten),
+        )
+        .route(
+            "/api/befehlsseite/vorschau",
+            get(crate::befehlsliste::vorschau),
+        )
         .route("/api/programm", post(programm_einstellen))
         .route("/api/update", get(update_status).post(update_anfordern))
         .route("/api/update/automatik", axum::routing::put(update_automatik))

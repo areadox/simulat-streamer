@@ -17,7 +17,7 @@ Not affiliated with the official Streamer.bot project.
 | Actions | triggers, sub-actions, queues (pause, resume, discard waiting ones), action history with duration and failed step, placeholders `%argument%` and `~globalVariable~` |
 | Sub-actions | wait, log, set argument, global variables, start action, if/else (with real regex), loop, one of these at random, abort, random number, fetch URL, read/write file, JSON to overlays, play sound, script, every module function via `call` |
 | Scripts | JavaScript instead of C#, with a `CPH` object (`SendMessage`, `WebsocketBroadcastJson`, `GetGlobalVar`, `PlaySound`, `TwitchPollCreate`, `TwitchTimeoutUser` …) |
-| Commands | `!command` with aliases, permissions (everyone up to channel only) and cooldowns; list of all active chat commands as text for a Twitch panel |
+| Commands | `!command` with aliases, permissions (everyone up to channel only) and cooldowns; list of all active chat commands as a public page or text for a Twitch panel |
 | Timers | interval in seconds or cron expression |
 | Twitch | sign-in by code (without a browser on the server), channel and bot account, reading and writing chat, follow, sub, resub, gift sub, gift bomb, bits, raid, channel points, stream online/offline, first words, channel update, polls, predictions, Hype Train (with level-ups), ad breaks, goals, ban/timeout, mods and VIPs, shoutouts (given/received), deleted messages. Actions: chat, shoutout, announcement, title/game, start/end poll and prediction, ban/timeout/unban, delete message, clear chat, chat modes, grant VIP/mod, ads, clip, marker, raid, any Helix calls |
 | Community | viewer points (chat, watch time, bonuses for follow/sub/bits/raid) with leaderboard and `!punkte`/`!top`, quotes with `!zitat` (search, `add`, `del`), user groups, Discord webhooks and automatic live message |
@@ -147,7 +147,7 @@ The server connects to StreamElements and Streamlabs itself, so nothing has to b
 
 ### Address for Kick and Ko-fi (Tailscale Funnel)
 
-On the home network, the admin switches on the card **Address for Kick and Ko-fi** under *Services*, signs in to Tailscale via the link shown (free account) and allows Funnel. Nothing else is necessary, not even port forwarding. Only the webhook port `8092` becomes public; the web interface stays on the home network.
+On the home network, the admin switches on the card **Address for Kick and Ko-fi** under *Services*, signs in to Tailscale via the link shown (free account) and allows Funnel. Nothing else is necessary, not even port forwarding. Only the webhook port `8092` becomes public (Kick, Ko-fi and, if switched on, the page with the chat commands); the web interface stays on the home network.
 
 Tailscale runs in a separate container (`tailscale/dienst.sh`), which just waits when switched off. Server and container exchange information via files in `data/tailscale/`; the server gets no access to Docker. A Cloudflare tunnel or port forwarding to `8092` still works.
 

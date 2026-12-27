@@ -2,6 +2,7 @@
 //! Weboberfläche und HTTP-API.
 
 mod autoupdate;
+mod befehlsliste;
 pub mod http;
 mod internet;
 mod overlay_weg;
