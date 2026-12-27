@@ -900,6 +900,16 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
 
     let me = m.clone();
     core.register_op(
+        "chat.verlauf",
+        "Die letzten Chatnachrichten aller Plattformen. {ab? (nur neuere als diese Nummer)}",
+        move |_, v| {
+            let me = me.clone();
+            async move { Ok(me.dockchat_web(v["ab"].as_u64().unwrap_or(0)).await) }
+        },
+    );
+
+    let me = m.clone();
+    core.register_op(
         "streamende.abspannFertig",
         "Abspann-Overlay meldet: Rolltext ist durch (für „Stream nach dem Abspann beenden“).",
         move |_, _| {

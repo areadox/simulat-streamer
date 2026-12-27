@@ -84,6 +84,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
 
     { id: 'oberflaeche', gruppe: 'Los geht’s', titel: 'Die Weboberfläche', text: () => tabelle(['Tab', 'Wofür'], [
         ['Übersicht', 'Auf einen Blick: Kacheln für Twitch, OBS, Overlays und Dienste, letzte Ereignisse, Test-Ereignis, Mein Konto, Sichern'],
+        ['Dashboard', 'Deine eigene Seite für den Stream: Chat, Titel, OBS, Umfragen und mehr als Kacheln. ' + link('dashboard', 'Mehr')],
         ['Dienste', 'Alle Dienste an einer Stelle: Status, an/aus, Einstellungen. ' + link('dienste', 'Mehr')],
         ['Overlays', 'Fertige Overlays installieren, alle zusammen im Bild anordnen, eigene hochladen. ' + link('overlays', 'Mehr')],
         ['Actions', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr')],
@@ -101,6 +102,24 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Über & Fehler melden', 'Von wem das Programm ist, <a href="#ueber">Fehler melden</a>, verwendete Open-Source-Software'],
         ['Benutzer', 'Nur für Admins: weitere Streamer anlegen. ' + link('benutzer', 'Mehr')],
       ]) },
+
+    { id: 'dashboard', gruppe: 'Los geht’s', titel: 'Dashboard', text: `
+      <p>Im Tab <i>Dashboard</i> stellst du dir zusammen, was du beim Streamen brauchst: Chat, Stream-Infos, Zahlen, OBS, Umfragen, Werbung, Soundboard, Notizen und mehr.</p>
+      <h3>Einrichten</h3>
+      <ol class="wiki-schritte">
+        <li>Klick auf <b>Anpassen</b>. Mit <b>+ Kachel</b> kommt etwas dazu, ✕ entfernt eine Kachel, ⚙ öffnet ihre Einstellungen.</li>
+        <li>Zieh Kacheln an der Titelzeile an ihren Platz und ändere unten rechts die Größe.</li>
+        <li><b>Fertig</b> beendet das Anpassen. Gespeichert wird von selbst, auf dem Server, also für alle deine Geräte.</li>
+      </ol>
+      <p>Mit <b>+ Seite</b> legst du weitere Dashboards an, zum Beispiel eins für die Vorbereitung und eins für den Stream. <b>Eigenes Fenster</b> öffnet die Seite ohne Menü, praktisch für den zweiten Bildschirm.</p>
+      <h3>Das Creator Dashboard von Twitch</h3>
+      <p>Twitch verbietet es, sein Creator Dashboard in andere Seiten einzubauen. Darum gibt es zwei Wege:</p>
+      <ul>
+        <li>Die wichtigsten Funktionen daraus sind eigene Kacheln: Titel und Kategorie, Chat mit Löschen und Timeout, Aktivitäten, Clip, Marker, Raid, Werbung, Umfrage und Vorhersage.</li>
+        <li>Die Kachel <b>Twitch Creator Dashboard</b> öffnet die Original-Seiten als eigene Fenster.</li>
+      </ul>
+      <p>Den Twitch-Player und den Original-Chat erlaubt Twitch nur auf Seiten mit https oder unter <code>localhost</code>. Sonst öffnen sie sich als Fenster.</p>
+      ${tipp('Umfragen, Vorhersagen und Werbung gibt es bei Twitch nur für Affiliates und Partner.')}` },
 
     // Verbindungen
     { id: 'twitch', gruppe: 'Verbindungen', titel: 'Twitch verbinden', text: `

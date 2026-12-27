@@ -63,7 +63,7 @@ impl Verlauf {
                 };
                 self.dazu(json!({
                     "art": "text", "p": p, "zeit": ev.timestamp.timestamp(),
-                    "id": arg("msgId"), "nutzer": arg("userId"), "name": arg("user"),
+                    "id": arg("msgId"), "nutzer": arg("userId"), "name": arg("user"), "login": arg("userName"),
                     "farbe": arg("color"), "betrag": betrag, "text": arg("message"),
                     "rolle": ev.args.get("role").and_then(Value::as_i64).unwrap_or(1),
                     "fragmente": ev.data["message"]["fragments"],
@@ -277,6 +277,17 @@ impl Multistream {
                 tokio::time::sleep(if an { SAMMELN } else { Duration::from_secs(1) }).await;
             }
         }
+    }
+
+    /// Chat für die Weboberfläche: alles nach Nummer `ab`. Hinweise fürs Dock bleiben draußen.
+    pub(crate) async fn dockchat_web(&self, ab: u64) -> Value {
+        let (mut liste, nummer) = {
+            let v = self.dockchat.verlauf.lock();
+            // nach einem Neustart des Servers fängt die Zählung wieder von vorn an
+            (v.ab(if ab > v.nummer { 0 } else { ab }), v.nummer)
+        };
+        liste.retain(|e| e["art"] != "hinweis");
+        json!({ "liste": liste, "nummer": nummer, "kanaele": self.dockchat_kanaele().await })
     }
 
     /// Verbundene Plattformen: liest = Nachrichten kommen an, schreibt = Senden geht gerade

@@ -12,6 +12,7 @@
   <button id="menue-knopf" aria-label="Menü" aria-expanded="false" aria-controls="tabs">☰ <span id="menue-titel">Übersicht</span></button>
   <nav id="tabs">
     <button data-tab="uebersicht" class="aktiv">Übersicht</button>
+    <button data-tab="dashboard">Dashboard</button>
     <button data-tab="dienste">Dienste</button>
     <h2>Im Stream</h2>
     <button data-tab="overlays">Overlays</button>
@@ -99,6 +100,16 @@
       <span class="hinweis" id="ue-version"></span>
       <span class="hinweis">von Areadox · <a style="color:inherit" href="#ueber">Fehler melden</a> · <a style="color:inherit" href="https://github.com/areadox/simulat-streamer" target="_blank" rel="noopener">Quellcode</a> (AGPL-3.0)</span>
     </div>
+  </section>
+
+  <!-- Dashboard: Kacheln baut dashboard.js -->
+  <section id="dashboard" class="tab">
+    <div class="db-leiste">
+      <div id="db-seiten" class="db-seiten" role="group" aria-label="Seiten"></div>
+      <div id="db-knoepfe" class="db-knoepfe"></div>
+    </div>
+    <p id="db-tipp" class="hinweis" hidden>Kachel an der Titelzeile ziehen, unten rechts die Größe ändern. Mit der Tastatur: Titelzeile anwählen, Pfeiltasten verschieben, mit Umschalt ändern sie die Größe. Alles wird gleich gespeichert.</p>
+    <div id="db-raster" class="db-raster"></div>
   </section>
 
   <!-- Dienste -->
@@ -578,6 +589,7 @@
 <script src="dienste.js"></script>
 <script src="aktivitaeten.js"></script>
 <script src="auswertung.js"></script>
+<script src="dashboard.js"></script>
 <script src="assistent.js"></script>
 <script src="befehlepanel.js"></script>
 <script src="ueber.js"></script>

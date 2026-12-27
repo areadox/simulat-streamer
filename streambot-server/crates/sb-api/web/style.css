@@ -787,3 +787,89 @@ aside input { width: 100%; }
   .akt-was { grid-column: 2 / -1; }
   .akt-quelle { grid-row: 1; grid-column: 3; }
 }
+
+/* Dashboard */
+.db-leiste { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.db-seiten, .db-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+.db-knoepfe { margin-left: auto; }
+.db-seiten [aria-pressed="true"], .db-tasten [aria-pressed="true"] { border-color: var(--accent); background: rgba(5, 217, 232, .14); }
+.db-raster { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 40px; gap: 10px; }
+.db-raster.leer::after { content: "—"; color: var(--muted); }
+.db-kachel { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+.db-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 6px; }
+.db-kopf h2 { margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-werkzeug { display: none; gap: 4px; flex: none; }
+.db-inhalt { flex: 1; min-height: 0; overflow: auto; padding: 2px 12px 12px; }
+.db-inhalt p { margin: 0 0 8px; }
+.db-inhalt h3 { margin: 12px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.db-inhalt h3:first-child { margin-top: 0; }
+.db-inhalt.db-randlos { padding: 0; overflow: hidden; }
+.db-inhalt iframe, .db-inhalt .db-notizen { display: block; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; resize: none; }
+.db-inhalt .db-notizen { font: inherit; background: transparent; padding: 4px 12px 12px; }
+.db-fehler { margin: 0 12px 6px; color: var(--err); font-size: 13px; }
+.db-fehler:empty { display: none; }
+.db-griff { display: none; position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); }
+.bearbeiten .db-kachel { border-style: dashed; border-color: var(--muted); }
+.bearbeiten .db-kachel.zieht { border-color: var(--accent); z-index: 2; box-shadow: 0 6px 24px #000a; }
+.bearbeiten .db-kopf { cursor: move; touch-action: none; user-select: none; background: var(--panel2); }
+.bearbeiten .db-kopf:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bearbeiten .db-werkzeug { display: flex; }
+.bearbeiten .db-griff { display: block; }
+.bearbeiten .db-inhalt { pointer-events: none; opacity: .6; }
+.db-form { display: grid; gap: 8px; }
+.db-form label { display: grid; gap: 3px; color: var(--muted); font-size: 13px; }
+.db-form textarea { min-height: 0; font: inherit; }
+.db-form button { justify-self: start; }
+.db-tasten { display: flex; flex-wrap: wrap; gap: 6px; }
+.db-tasten + .hinweis { margin-top: 10px; }
+.db-tasten button { max-width: 100%; overflow-wrap: anywhere; }
+.db-tasten button img { height: 1.4em; vertical-align: -.35em; }
+.db-tasten .db-an { border-color: var(--err); color: var(--err); }
+.db-tasten .db-stumm { color: var(--muted); border-style: dashed; }
+.db-zahlen { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px 14px; }
+.db-zahlen span { display: block; color: var(--muted); font-size: 12px; }
+.db-zahlen b { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.db-inhalt.db-spalte { display: flex; flex-direction: column; overflow: hidden; }
+.db-chat { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere; font-size: 14px; }
+.db-chat li { position: relative; padding: 3px 4px; border-radius: 4px; }
+.db-chat li:hover, .db-chat li:focus-within { background: var(--panel2); }
+.db-chat small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.db-chat .db-emote { height: 1.7em; vertical-align: -.5em; }
+.db-chat-leer { position: absolute; }
+.db-p { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.db-p.twitch { background: #a970ff; } .db-p.youtube { background: #e34948; } .db-p.kick { background: #53fc18; }
+.db-betrag { background: var(--accent2); color: #fff; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+.db-mod { position: absolute; right: 2px; top: 1px; display: flex; gap: 2px; opacity: 0; }
+.db-mod button { padding: 0 6px; font-size: 12px; line-height: 20px; }
+.db-chat li:hover .db-mod, .db-mod:focus-within { opacity: 1; }
+@media (hover: none) { .db-mod { position: static; display: inline-flex; margin-left: 6px; opacity: .7; } }
+.db-senden { display: flex; gap: 6px; padding-top: 8px; }
+.db-senden input { flex: 1; min-width: 0; }
+.db-akt .akt-zeile { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 6px 10px; }
+.db-akt .akt-art { display: none; }
+.db-akt .akt-was { grid-column: auto; }
+.db-akt .akt-quelle { grid-column: 3; grid-row: 1; }
+.db-lauf:not(:empty) { margin-bottom: 14px; }
+.db-lauf h3 { font-size: 15px; color: var(--text); }
+.db-balken { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin-bottom: 6px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.db-balken > i { position: absolute; inset: 0 auto 0 0; background: rgba(169, 112, 255, .25); }
+.db-balken > :not(i) { position: relative; }
+.db-balken span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.db-balken small { color: var(--muted); }
+.db-auswahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.db-auswahl button { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; text-align: left; align-content: start; }
+.db-auswahl button span { grid-row: 1 / 3; font-size: 20px; }
+.db-auswahl small { color: var(--muted); line-height: 1.35; }
+dialog:has(.db-auswahl) { width: min(900px, 95vw); }
+.db-wahl { border: 1px solid var(--border); border-radius: 6px; max-height: 45vh; overflow: auto; display: grid; gap: 6px; padding: 8px 12px; }
+.db-wahl legend { color: var(--muted); font-size: 13px; }
+/* ohne Menü, z. B. auf dem zweiten Bildschirm */
+body.db-voll { grid-template-columns: minmax(0, 1fr); }
+body.db-voll > header, body.db-voll .seitenkopf { display: none; }
+body.db-voll > main { max-width: none; padding: 12px; }
+@media (max-width: 900px) {
+  .db-raster { display: flex; flex-direction: column; }
+  .db-kachel { flex: none; }
+  .bearbeiten .db-griff { display: none; }
+  .bearbeiten .db-kopf { cursor: default; touch-action: auto; }
+}

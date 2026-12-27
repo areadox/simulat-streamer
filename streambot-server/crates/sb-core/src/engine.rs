@@ -759,6 +759,7 @@ fn str_param(p: &Value, key: &str) -> Result<String> {
 pub(crate) fn register_core_ops(core: &CoreRef) {
     crate::files::register_file_ops(core);
     crate::sound::register_sound_ops(core);
+    crate::dashboard::register(core);
     crate::overlay_ops::register(core);
     crate::module_ops::register(core);
     crate::doppelt::register(core);

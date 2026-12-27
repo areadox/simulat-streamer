@@ -4,6 +4,7 @@
 pub mod commands;
 pub mod community;
 pub mod config;
+pub mod dashboard;
 pub mod doppelt;
 pub mod einstellungen;
 pub mod engine;

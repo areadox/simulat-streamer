@@ -83,17 +83,21 @@ const ladeAktivitaeten = (() => {
   })();
 
   // ---------- Liste ----------
-  function zeichne(neuAb) {
-    let vorher = '';
-    const zeilen = eintraege.map(e => {
-      const [was, dazu] = satz(e), heute = tag(e.t), kopf = heute === vorher ? '' : `<li class="akt-tag">${esc(heute)}</li>`;
-      vorher = heute;
-      const art = ARTEN.find(a => a.arten.includes(e.art)), quelle = QUELLEN.find(q => q.id === e.quelle);
-      return `${kopf}<li class="akt-zeile akt-${esc(e.art)}${e.nr > neuAb ? ' akt-neu' : ''}">
+  function zeile(e, neu) {
+    const [was, dazu] = satz(e);
+    const art = ARTEN.find(a => a.arten.includes(e.art)), quelle = QUELLEN.find(q => q.id === e.quelle);
+    return `<li class="akt-zeile akt-${esc(e.art)}${neu ? ' akt-neu' : ''}">
         <span class="akt-zeit">${esc(uhr(e.t))}</span>
         <span class="akt-art">${esc(art ? art.name : e.art)}</span>
         <div class="akt-was"><b>${esc(e.name || 'Anonym')}</b> ${esc(was)}${dazu ? ` <span class="hinweis">· ${esc(dazu)}</span>` : ''}${e.test ? ' <span class="akt-test">Test</span>' : ''}${e.text ? `<q>${esc(e.text)}</q>` : ''}</div>
         <span class="akt-quelle">${esc(quelle ? quelle.name : e.quelle)}</span></li>`;
+  }
+  function zeichne(neuAb) {
+    let vorher = '';
+    const zeilen = eintraege.map(e => {
+      const heute = tag(e.t), kopf = heute === vorher ? '' : `<li class="akt-tag">${esc(heute)}</li>`;
+      vorher = heute;
+      return kopf + zeile(e, e.nr > neuAb);
     });
     const gefiltert = filter.arten.length || filter.quellen.length || filter.zeit !== 'alles' || !filter.tests || suche;
     $('#akt-liste').innerHTML = zeilen.join('') || (gefiltert
@@ -161,5 +165,7 @@ const ladeAktivitaeten = (() => {
   });
   document.addEventListener('visibilitychange', nachladen);
 
-  return async () => { einrichten(); chips($('#akt-quellen'), QUELLEN, 'quellen'); await neu(); };
+  const laden = async () => { einrichten(); chips($('#akt-quellen'), QUELLEN, 'quellen'); await neu(); };
+  // auch für die Kachel im Dashboard
+  return Object.assign(laden, { zeile, ARTEN });
 })();
