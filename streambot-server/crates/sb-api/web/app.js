@@ -1317,7 +1317,7 @@ function msVideoInfo() {
   const ziele = (msCfg.ziele || []).filter(z => z.an);
   let text;
   if (v.modus === 'obs') {
-    text = 'OBS nimmt Encoder, Auflösung und Bitrate aus <i>Einstellungen → Ausgabe → Streaming</i>. Läuft der normale Stream nicht, legt das Plugin einen eigenen Encoder mit denselben Werten an.';
+    text = 'OBS nimmt Encoder, Auflösung und Bitrate aus <i>Einstellungen → Ausgabe → Streaming</i>. Läuft der normale Stream nicht, legt das Plugin einen eigenen Encoder mit denselben Werten an. Steht dort HEVC oder AV1, sendet es trotzdem H.264.';
   } else if (v.modus === 'auto') {
     const grenzen = ziele.map(z => MS_MAX_BITRATE[z.plattform]).filter(Boolean);
     const max = grenzen.length ? Math.min(...grenzen) : 6000;
@@ -1392,10 +1392,13 @@ async function msStatus() {
   const warn = st.eingang === 'live' && msCfg && msCfg.ziele.some(z => z.an && Math.max(z.tonspur, z.plattform === 'twitch' ? z.vodspur || 0 : 0) > st.tonspuren)
     ? st.quelle === 'rtmp' ? '<p class="ms-warn">Mit Streamschlüssel kommt nur Tonspur 1 an, ein Ziel will aber eine andere Spur oder eine VOD-Spur. Stelle unter Ziele Spur 1 ein oder nimm das Plugin.</p>'
     : `<p class="ms-warn">OBS schickt nur ${st.tonspuren} Tonspur(en), ein Ziel will eine höhere. Bitte unter Ziele speichern, während OBS verbunden ist, und den Multistream neu starten.</p>` : '';
+  const codec = ((st.video || '').split(' ')[1] || '').toLowerCase();
+  const falsch = ['hevc', 'av1'].includes(codec)
+    ? `<p class="ms-warn">OBS sendet ${codec === 'av1' ? 'AV1' : 'HEVC'}, die Plattformen brauchen H.264. Wähle unter Übertragung „Eigene Werte“ und speichere, oder installiere das neueste OBS-Plugin.</p>` : '';
   const knopf = st.eingang === 'live' ? '<button id="ms-stopp" class="gefahr">■ Multistream stoppen</button>'
     : st.eingang === 'test' ? '<button id="ms-stopp">■ Test beenden</button>'
     : st.eingang === 'wartet' ? '<span><button id="ms-test" title="Bild und Ton nur bis zum Server schicken, nicht an die Plattformen">Test</button> <button id="ms-start" class="primaer">▶ Multistream starten</button></span>' : '';
-  $('#ms-status').innerHTML = `<div class="ms-zeile"><span><b>Eingang:</b> ${text}</span>${knopf}</div>${warn}`;
+  $('#ms-status').innerHTML = `<div class="ms-zeile"><span><b>Eingang:</b> ${text}</span>${knopf}</div>${warn}${falsch}`;
   msVorschau(st.eingang === 'test' || st.eingang === 'live');
   if ($('#ms-start')) $('#ms-start').onclick = versuch(() => msStartStopp(true));
   if ($('#ms-test')) $('#ms-test').onclick = versuch(async () => { await op('multistream.start', { test: true }); toast('Test startet …'); setTimeout(() => msStatus().catch(() => {}), 2500); });

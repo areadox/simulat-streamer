@@ -48,7 +48,7 @@ try {
   $ich = Api me
   Pruefe 'WebSocket-Passwort ist gesetzt' ($ich.wsPassword.Length -eq 32)
   $offen = Get-NetTCPConnection -State Listen -OwningProcess (Get-Process simulat-streamer).Id
-  Pruefe 'drei Ports, nur auf diesem PC' ($offen.Count -eq 3 -and -not ($offen | Where-Object LocalAddress -ne '127.0.0.1'))
+  Pruefe 'vier Ports, nur auf diesem PC' ($offen.Count -eq 4 -and -not ($offen | Where-Object LocalAddress -ne '127.0.0.1'))
   Pruefe 'fremder Name wird abgelehnt' ((Code 'Host: boese.example') -eq '403')
   Pruefe 'Programm steht als solches in der API' ((Api internet).programm)
   Pruefe 'Laufwerk mitten im Pfad wird abgelehnt' ((Code 'X: 1' "$url/o/$($ich.overlayPath.Split('/')[2])/a/C:x") -eq '400')

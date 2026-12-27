@@ -1110,6 +1110,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     eingang::anmelden(&m);
     core.spawn_task(m.clone().laufen(rtmp_rx));
     core.spawn_task(m.clone().melden());
+    core.spawn_task(m.clone().plugin_nachziehen());
     core.spawn_task(m.clone().ende_laufen());
     core.spawn_task(m.clone().dockchat_sammeln());
     core.spawn_task(m.clone().dockchat_melden());
@@ -1356,6 +1357,27 @@ impl Multistream {
                     )
                 }
                 Err(e)
+            }
+        }
+    }
+
+    /// Bei jeder Verbindung mit OBS die gespeicherten Werte schicken. Sonst behielte das Plugin alte,
+    /// wenn beim Speichern OBS aus war, und benutzte sie bei einem Start aus dem Dock.
+    async fn plugin_nachziehen(self: Arc<Self>) {
+        use tokio::sync::broadcast::error::RecvError;
+        let mut rx = self.core.bus.subscribe();
+        loop {
+            match rx.recv().await {
+                Ok(ev) if ev.source == "Obs" && ev.kind == "Connected" => {}
+                Ok(_) | Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Closed) => return,
+            }
+            let c = self.einstellungen();
+            if !c.an || c.obs_host.is_empty() {
+                continue;
+            }
+            if let Err(e) = self.plugin_einstellen().await {
+                tracing::debug!("Multistream: Plugin nicht eingestellt: {e}");
             }
         }
     }

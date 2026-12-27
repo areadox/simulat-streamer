@@ -9,6 +9,7 @@ Copyright (C) 2026 areadox – GPL-2.0-or-later (siehe plugin-main.c)
 #include <obs-frontend-api.h>
 #include <util/platform.h>
 #include <util/dstr.h>
+#include <util/config-file.h>
 #include "intern.h"
 
 static obs_output_t *ausgabe = NULL;
@@ -83,12 +84,54 @@ static const char *hardware_encoder(void)
 	return NULL;
 }
 
-static obs_encoder_t *encoder_anlegen(const char *id, obs_data_t *s)
+/* `aufloesung` z. B. „1664x936“, leer = wie die Ausgabe von OBS. Vor obs_encoder_set_video aufrufen. */
+static void groesse_setzen(obs_encoder_t *e, const char *aufloesung)
+{
+	struct obs_video_info ovi;
+	uint32_t breite = 0, hoehe = 0;
+	if (aufloesung && sscanf(aufloesung, "%ux%u", &breite, &hoehe) == 2 && breite && hoehe &&
+	    obs_get_video_info(&ovi) && (breite != ovi.output_width || hoehe != ovi.output_height))
+		obs_encoder_set_scaled_size(e, breite, hoehe);
+}
+
+/* Größe aus „Ausgabe → Erweitert → Streaming → Ausgabe umskalieren“, sonst leer. OBS setzt sie erst
+ * beim Start des Streams am Encoder, deshalb steht sie nicht in dessen Einstellungen. */
+static const char *groesse_vom_stream(void)
+{
+	config_t *c = obs_frontend_get_profile_config();
+	const char *modus = c ? config_get_string(c, "Output", "Mode") : NULL;
+	if (!modus || strcmp(modus, "Advanced") != 0)
+		return "";
+	/* ab OBS 31 ist es ein Filter (0 = aus), davor ein Häkchen, das danach stehen bleibt */
+	const bool an = config_has_user_value(c, "AdvOut", "RescaleFilter")
+				? config_get_int(c, "AdvOut", "RescaleFilter") != 0
+				: config_get_bool(c, "AdvOut", "Rescale");
+	const char *g = an ? config_get_string(c, "AdvOut", "RescaleRes") : NULL;
+	return g ? g : "";
+}
+
+static obs_encoder_t *encoder_anlegen(const char *id, obs_data_t *s, const char *aufloesung)
 {
 	obs_encoder_t *e = obs_video_encoder_create(id, "streambot_ms_video", s, NULL);
-	if (e)
+	if (e) {
+		groesse_setzen(e, aufloesung);
 		obs_encoder_set_video(e, obs_get_video());
+	}
 	return e;
+}
+
+/* H.264 mit fester Bitrate, wie es alle Plattformen annehmen */
+static obs_data_t *h264_werte(const char *id, int bitrate)
+{
+	obs_data_t *s = obs_encoder_defaults(id);
+	if (!s)
+		s = obs_data_create();
+	obs_data_set_string(s, "rate_control", "CBR");
+	obs_data_set_int(s, "bitrate", bitrate);
+	obs_data_set_int(s, "keyint_sec", 2);
+	if (strcmp(id, "obs_x264") == 0)
+		obs_data_set_string(s, "preset", "veryfast");
+	return s;
 }
 
 /* Der Video-Encoder von OBS „Stream“ (nur Vorlage, Referenz freigeben) */
@@ -108,11 +151,30 @@ static obs_encoder_t *stream_encoder(void)
 }
 
 /* Modus „obs“: den Encoder vom Stream mitbenutzen, wenn er läuft (kein zweites Kodieren),
- * sonst einen eigenen mit denselben Einstellungen. */
+ * sonst einen eigenen mit denselben Einstellungen. Steht dort HEVC oder AV1, entsteht ein eigener
+ * mit H.264, denn der Server kopiert das Bild nur, und Twitch und Kick nehmen nichts anderes. */
 static obs_encoder_t *encoder_wie_obs(void)
 {
 	obs_encoder_t *vorlage = stream_encoder();
+	const char *aufloesung = groesse_vom_stream();
 	if (vorlage) {
+		const char *codec = obs_encoder_get_codec(vorlage);
+		if (codec && strcmp(codec, "h264") != 0) {
+			obs_data_t *alt = obs_encoder_get_settings(vorlage);
+			const int bitrate = (int)obs_data_get_int(alt, "bitrate");
+			obs_data_release(alt);
+			const char *hw = hardware_encoder();
+			const char *neu = hw ? hw : "obs_x264";
+			obs_data_t *s = h264_werte(neu, bitrate >= 500 ? bitrate : 6000);
+			obs_encoder_t *e = encoder_anlegen(neu, s, aufloesung);
+			obs_log(LOG_INFO, "Stream in OBS steht auf %s, sende H.264 mit %s", codec, neu);
+			snprintf(video_info, sizeof(video_info),
+				 TXT("%s, %lld kbit/s (H.264 statt %s)", "%s, %lld kbit/s (H.264 instead of %s)"), neu,
+				 obs_data_get_int(s, "bitrate"), codec);
+			obs_data_release(s);
+			obs_encoder_release(vorlage);
+			return e;
+		}
 		if (obs_encoder_video(vorlage)) {
 			snprintf(video_info, sizeof(video_info),
 				 TXT("Encoder vom laufenden Stream (%s)", "encoder of the running stream (%s)"),
@@ -121,7 +183,7 @@ static obs_encoder_t *encoder_wie_obs(void)
 		}
 		obs_data_t *s = obs_encoder_get_settings(vorlage);
 		const char *id = obs_encoder_get_id(vorlage);
-		obs_encoder_t *e = encoder_anlegen(id, s);
+		obs_encoder_t *e = encoder_anlegen(id, s, aufloesung);
 		snprintf(video_info, sizeof(video_info),
 			 TXT("%s, %lld kbit/s (wie Stream)", "%s, %lld kbit/s (like the stream)"), id,
 			 obs_data_get_int(s, "bitrate"));
@@ -149,24 +211,14 @@ static obs_encoder_t *encoder_eigene_werte(void)
 	if (!id)
 		id = "obs_x264";
 
-	obs_data_t *s = obs_encoder_defaults(id);
-	if (!s)
-		s = obs_data_create();
-	obs_data_set_string(s, "rate_control", "CBR");
-	obs_data_set_int(s, "bitrate", v->bitrate);
-	obs_data_set_int(s, "keyint_sec", 2);
-	if (strcmp(id, "obs_x264") == 0)
-		obs_data_set_string(s, "preset", "veryfast");
+	obs_data_t *s = h264_werte(id, v->bitrate);
 	obs_encoder_t *e = obs_video_encoder_create(id, "streambot_ms_video", s, NULL);
 	obs_data_release(s);
 	if (!e)
 		return NULL;
 
 	struct obs_video_info ovi;
-	uint32_t breite = 0, hoehe = 0;
-	if (v->aufloesung[0] && sscanf(v->aufloesung, "%ux%u", &breite, &hoehe) == 2 && obs_get_video_info(&ovi) &&
-	    (breite != ovi.output_width || hoehe != ovi.output_height))
-		obs_encoder_set_scaled_size(e, breite, hoehe);
+	groesse_setzen(e, v->aufloesung);
 	if (v->fps > 0 && obs_get_video_info(&ovi) && ovi.fps_den) {
 		const uint32_t basis = ovi.fps_num / ovi.fps_den;
 		if (basis > (uint32_t)v->fps && basis % (uint32_t)v->fps == 0)
@@ -187,12 +239,8 @@ static obs_encoder_t *video_encoder_holen(void)
 	if (e)
 		return e;
 	obs_log(LOG_INFO, "kein Encoder nach Einstellung möglich, nutze x264 mit 6000 kbit/s");
-	obs_data_t *s = obs_data_create();
-	obs_data_set_string(s, "rate_control", "CBR");
-	obs_data_set_int(s, "bitrate", 6000);
-	obs_data_set_int(s, "keyint_sec", 2);
-	obs_data_set_string(s, "preset", "veryfast");
-	e = encoder_anlegen("obs_x264", s);
+	obs_data_t *s = h264_werte("obs_x264", 6000);
+	e = encoder_anlegen("obs_x264", s, strcmp(cfg.video.modus, "obs") == 0 ? "" : cfg.video.aufloesung);
 	obs_data_release(s);
 	snprintf(video_info, sizeof(video_info), "obs_x264, 6000 kbit/s (%s)", TXT("Ersatz", "fallback"));
 	return e;
