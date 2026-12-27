@@ -12,6 +12,7 @@
 mod passwort;
 mod sperre;
 mod tresor;
+pub mod zweitfaktor;
 
 use anyhow::{Context, Result, anyhow, bail};
 use parking_lot::{Mutex, RwLock};
@@ -63,6 +64,8 @@ pub struct Instance {
     pub clients: AtomicUsize,
     /// Beim letzten Login war das Passwort kürzer, als es der Internetbetrieb verlangt.
     pub passwort_schwach: AtomicBool,
+    /// Zeitschritt des zuletzt benutzten Einmalcodes, siehe [`zweitfaktor`]
+    letzter_code: Mutex<i64>,
 }
 
 impl Instance {
@@ -98,6 +101,8 @@ pub struct Host {
     pub sperre: Sperre,
     /// eigene Bremse für die Passwortabfrage beim Schlüssel-Download
     pub schluessel_sperre: Sperre,
+    /// Bremse gegen das Durchprobieren von Einmalcodes
+    pub code_sperre: Sperre,
     /// schon geprüfte Anmeldungen, damit nicht jede Anfrage den langsamen Hash rechnet
     geprueft: Mutex<std::collections::HashSet<String>>,
     geheim: String,
@@ -142,6 +147,7 @@ impl Host {
             instances: RwLock::new(BTreeMap::new()),
             sperre: Sperre::default(),
             schluessel_sperre: Sperre::default(),
+            code_sperre: Sperre::default(),
             geprueft: Mutex::default(),
             geheim: random_b64(32),
         });
@@ -155,6 +161,7 @@ impl Host {
         for user in host.load_users()? {
             host.start_instance(user)?;
         }
+        host.zweitfaktor_notausgang()?;
         Ok(host)
     }
 
@@ -287,6 +294,7 @@ impl Host {
             core,
             clients: AtomicUsize::new(0),
             passwort_schwach: AtomicBool::new(false),
+            letzter_code: Mutex::new(0),
         });
         if let Some(old) = self.instances.write().insert(name, inst.clone()) {
             old.core.stop();

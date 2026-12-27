@@ -146,7 +146,7 @@ const WS_ART = location.protocol === 'https:' ? 'wss' : 'ws';
 
 async function ladeIch() {
   [ich] = await Promise.all([api('GET', 'me'), ladeNetz()]);
-  $('#ich').hidden = ich.openMode;
+  $('#ich').hidden = $('#zweitfaktor-knopf').hidden = ich.openMode;
   $('#ich').textContent = ich.display === ich.name ? `angemeldet als ${ich.name}` : `angemeldet als ${ich.display} (${ich.name})`;
   $('#tab-benutzer').hidden = !ich.admin;
   $('#tab-benutzer').textContent = ich.admin ? 'Benutzer & Update' : 'Benutzer';
@@ -172,6 +172,47 @@ $('#konto-knopf').onclick = versuch(async () => {
 });
 
 $('#ich').onclick = () => $('#konto-knopf').click();
+
+// Zweiter Faktor: nach dem Passwort ein Code aus einer Authenticator-App
+$('#zweitfaktor-knopf').onclick = versuch(async () => {
+  await ladeIch();
+  const an = ich.zweitfaktor;
+  const neu = an ? null : await api('POST', 'zweitfaktor/neu');
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dialog';
+  dlg.innerHTML = `<form><h2>Zweiter Faktor</h2>
+    ${an ? `<p>Der zweite Faktor ist eingeschaltet. Zum Ausschalten einen aktuellen Code aus der App eingeben.</p>
+    <p class="hinweis">Für ein neues App-Passwort ausschalten und wieder einschalten.</p>`
+    : `<p>Zusätzlich zum Passwort fragt die Weboberfläche dann einen Code aus einer Authenticator-App ab, je Browser alle 30 Tage. Das lohnt sich vor allem, wenn der Server im Internet steht.</p>
+    <p>Diesen QR-Code mit der App scannen:</p>
+    <div class="zf-bild">${neu.bild}</div>
+    <p class="hinweis">Oder von Hand eintragen: <code>${esc(neu.geheim.replace(/(.{4})(?=.)/g, '$1 '))}</code></p>`}
+    <label>Code aus der App <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+    <div class="knoepfe"><button class="primaer">${an ? 'Ausschalten' : 'Einschalten'}</button><button type="button" id="zf-zu">Abbrechen</button></div></form>`;
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.querySelector('#zf-zu').onclick = () => dlg.close();
+  dlg.querySelector('form').onsubmit = versuch(async e => {
+    e.preventDefault();
+    const code = e.target.code.value;
+    if (an) {
+      await api('DELETE', 'zweitfaktor', { code });
+      toast('Der zweite Faktor ist ausgeschaltet');
+      dlg.close();
+    } else {
+      const r = await api('POST', 'zweitfaktor', { geheim: neu.geheim, code });
+      dlg.innerHTML = `<h2>Zweiter Faktor eingeschaltet</h2>
+        <p>Programme können keinen Code eingeben. Trage im Stream-Deck-Plugin statt deines Passworts dieses App-Passwort ein. Es wird nur jetzt angezeigt:</p>
+        <p><code>${esc(r.appPasswort)}</code></p>
+        <p class="hinweis">Handy verloren? Auf dem Server eine leere Datei <code>zweitfaktor-aus</code> in den Ordner <code>schluessel/</code> legen und neu starten.</p>
+        <div class="knoepfe"><button class="primaer" id="zf-kopieren">Kopieren</button><button id="zf-zu">Schließen</button></div>`;
+      dlg.querySelector('#zf-zu').onclick = () => dlg.close();
+      dlg.querySelector('#zf-kopieren').onclick = () => kopieren(r.appPasswort);
+    }
+    await ladeIch();
+  });
+});
 $('#assistent-knopf').onclick = versuch(() => asStarten());
 
 // ---------- Übersicht ----------
@@ -1812,6 +1853,7 @@ async function schluesselLaden() {
 // ---------- Tägliche Sicherungen ----------
 $('#sicherungen-knopf').onclick = versuch(async () => {
   const liste = await op('core.backups', {});
+  let ziel = await op('core.backupZiel', {});
   const dlg = document.createElement('dialog');
   dlg.className = 'dialog';
   const zeilen = () => liste.map(b => `<tr><td>${esc(b.name.replace(/^streambot-|\.db$/g, ''))}</td><td>${groesse(b.size)}</td><td><a class="knopf" href="api/backups/${encodeURIComponent(b.name)}" download>Herunterladen</a></td></tr>`).join('')
@@ -1821,15 +1863,38 @@ $('#sicherungen-knopf').onclick = versuch(async () => {
     ${ich.admin ? `<div class="knoepfe"><button id="sich-schluessel">Schlüssel herunterladen</button></div>
     <p class="hinweis">Einmal herunterladen und an einem anderen Ort als die Sicherungen aufbewahren. Ohne ihn lassen sich die Zugänge aus einer Sicherung nicht mehr lesen.</p>` : ''}
     <table class="tabelle"><thead><tr><th>Tag</th><th>Größe</th><th></th></tr></thead><tbody id="sich-liste">${zeilen()}</tbody></table>
+    <h3>Zweiter Ort</h3>
+    <p class="hinweis" id="sich-ziel"></p>
+    <div class="knoepfe"><button id="sich-ort">Zweiten Ort einstellen</button></div>
     <div class="knoepfe"><button id="sich-jetzt" class="primaer">Jetzt sichern</button><button id="sich-zu">Schließen</button></div>`;
+  const zielZeigen = () => {
+    dlg.querySelector('#sich-ziel').textContent = !ziel.url ? 'Geht die Festplatte des Servers kaputt, sind auch die Sicherungen weg. Der Server kann jede Sicherung zusätzlich auf ein NAS oder in eine Cloud legen (WebDAV, z. B. Nextcloud).'
+      : ziel.fehler ? 'Letzter Versuch fehlgeschlagen: ' + ziel.fehler
+      : ziel.zeit ? 'Zuletzt übertragen: ' + new Date(ziel.zeit).toLocaleString(document.documentElement.lang) : 'Eingestellt, die nächste Sicherung wird übertragen.';
+  };
+  zielZeigen();
   document.body.appendChild(dlg);
   dlg.showModal();
   dlg.addEventListener('close', () => dlg.remove());
   dlg.querySelector('#sich-zu').onclick = () => dlg.close();
   if (ich.admin) dlg.querySelector('#sich-schluessel').onclick = versuch(schluesselLaden);
+  dlg.querySelector('#sich-ort').onclick = versuch(async () => {
+    const r = await formDialog('Zweiter Ort für Sicherungen', [
+      { name: 'url', label: 'WebDAV-Adresse des Ordners (leer = aus), z. B. https://cloud.example.de/remote.php/dav/files/anna/Sicherungen' },
+      { name: 'benutzer', label: 'Benutzername' },
+      { name: 'passwort', type: 'password', label: 'Passwort (leer lassen für unverändert)' },
+    ], { url: ziel.url || '', benutzer: ziel.benutzer || '' });
+    if (!r) return;
+    ziel = await op('core.backupZielSetzen', r);
+    zielZeigen();
+    toast(ziel.url ? 'Gespeichert. Mit „Jetzt sichern“ kannst du es ausprobieren.' : 'Der zweite Ort ist ausgeschaltet');
+  });
   dlg.querySelector('#sich-jetzt').onclick = versuch(async () => {
     const name = await op('core.backupNow', {});
-    toast('Gesichert: ' + name);
+    ziel = await op('core.backupZiel', {});
+    zielZeigen();
+    if (ziel.fehler) toast('Gesichert, aber nicht am zweiten Ort: ' + ziel.fehler, true);
+    else toast('Gesichert: ' + name);
     liste.splice(0, liste.length, ...(await op('core.backups', {})));
     dlg.querySelector('#sich-liste').innerHTML = zeilen();
   });
@@ -1838,7 +1903,8 @@ $('#sicherungen-knopf').onclick = versuch(async () => {
 // ---------- Hilfe ----------
 // ---------- Overlays ----------
 const groesse = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
-const overlayBasis = () => location.origin + ich.overlayPath;
+// Auf Wunsch laufen die Overlays auf einem eigenen Port, getrennt von dieser Oberfläche
+const overlayBasis = () => (ich.overlayPort ? `${location.protocol}//${location.hostname}:${ich.overlayPort}` : location.origin) + ich.overlayPath;
 // Fertige OBS-Adresse: Verbindung, Benutzerpfad und ggf. Passwort stehen schon drin
 function overlayUrl(pfad) {
   const ws = (status.modules && status.modules.websocket) || {};

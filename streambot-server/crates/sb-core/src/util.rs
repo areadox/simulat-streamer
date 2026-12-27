@@ -62,6 +62,48 @@ pub fn value_to_text(v: &serde_json::Value) -> String {
     }
 }
 
+/// Feld `k` aus den Parametern einer Funktion als Text, leer wenn es fehlt.
+pub fn p(v: &serde_json::Value, k: &str) -> String {
+    v.get(k).map(value_to_text).unwrap_or_default()
+}
+
+/// So viel dürfen „URL abrufen“ und Skripte auf einmal laden.
+pub const MAX_ABRUF: usize = 10 << 20;
+
+/// Antwort laden, aber abbrechen, sobald sie größer als `max` Bytes ist.
+pub async fn begrenzt_laden(mut r: reqwest::Response, max: usize) -> Result<Vec<u8>> {
+    let zu_gross = || anyhow::anyhow!("Antwort zu groß (max. {} MB)", max >> 20);
+    if r.content_length().is_some_and(|n| n > max as u64) {
+        return Err(zu_gross());
+    }
+    let mut daten = Vec::new();
+    while let Some(teil) = r.chunk().await? {
+        if daten.len() + teil.len() > max {
+            return Err(zu_gross());
+        }
+        daten.extend_from_slice(&teil);
+    }
+    Ok(daten)
+}
+
+pub async fn begrenzt_text(r: reqwest::Response, max: usize) -> Result<String> {
+    let daten = begrenzt_laden(r, max).await?;
+    let daten = daten.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&daten);
+    Ok(String::from_utf8_lossy(daten).into_owned())
+}
+
+/// Funktion eines Moduls anmelden: `op!(core, modul, "name", "Beschreibung", |modul, params| …)`
+#[macro_export]
+macro_rules! op {
+    ($core:expr, $modul:expr, $name:expr, $desc:expr, |$m:ident, $v:ident| $body:expr) => {{
+        let modul = $modul.clone();
+        $core.register_op($name, $desc, move |_, $v| {
+            let $m = modul.clone();
+            async move { $body }
+        });
+    }};
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

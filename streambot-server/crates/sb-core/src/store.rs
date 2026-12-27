@@ -57,6 +57,9 @@ impl Store {
     fn init(conn: Connection, tresor: Arc<Tresor>) -> Result<Self> {
         conn.execute_batch(
             "PRAGMA journal_mode=WAL;
+             -- Nicht jede Chatnachricht einzeln auf die Platte zwingen: Bei einem Stromausfall fehlen
+             -- höchstens die letzten Punkte, beschädigt wird nichts. Zugänge: siehe `set_setting`.
+             PRAGMA synchronous=NORMAL;
              CREATE TABLE IF NOT EXISTS documents (
                 kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL,
                 PRIMARY KEY (kind, id));
@@ -346,11 +349,16 @@ impl Store {
         let geheim = self
             .tresor
             .zu(&EINSTELLUNGEN.zweck(key), &serde_json::to_string(value)?)?;
-        self.db.lock().execute(
+        let db = self.db.lock();
+        // sofort auf die Platte: Neue Anmelde-Token ersetzen die alten, sie dürfen nie verloren gehen
+        db.execute_batch("PRAGMA synchronous=FULL")?;
+        let r = db.execute(
             "INSERT INTO settings (key, value) VALUES (?1, ?2)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             params![key, geheim],
-        )?;
+        );
+        db.execute_batch("PRAGMA synchronous=NORMAL")?;
+        r?;
         Ok(())
     }
 

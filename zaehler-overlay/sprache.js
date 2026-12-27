@@ -33,6 +33,7 @@
     "Keine Verbindung ✘ – neuer Versuch in 3 s": "No connection ✘ – trying again in 3 s",
   };
 
+  // >>> vorlage sprache.js: nicht hier ändern, sondern in vorlagen/
   const imStream = document.currentScript.hasAttribute('data-stream');
   const adresse = new URLSearchParams(location.search).get('sprache');
   let wahl = (document.cookie.match(/(?:^|; )sprache=(de|en)/) || [])[1] || '';
@@ -93,4 +94,5 @@
   for (const f of ['confirm', 'alert']) { const alt = window[f].bind(window); window[f] = s => alt(t(s)); }
   document.documentElement.lang = 'en';
   gehe(document.documentElement);
+  // <<< vorlage sprache.js
 })();

@@ -9,12 +9,17 @@ pub struct Config {
     /// Ordner für den Schlüssel, mit dem Zugänge verschlüsselt sind. Gehört nicht in den Datenordner;
     /// ohne Angabe liegt er trotzdem dort (`schluessel/`), z. B. beim Entwickeln.
     pub schluessel_dir: Option<PathBuf>,
+    /// Hierhin schreibt `update.sh` sein Ergebnis; ohne Angabe `<data>/update` (Programm).
+    pub stand_dir: Option<PathBuf>,
     /// Ordner, auf den Skripte und Datei-Sub-Actions zugreifen dürfen.
     pub files_dir: PathBuf,
     /// Port des Streamer.bot-kompatiblen WebSocket-Servers.
     pub ws_port: u16,
     /// Port der Weboberfläche und HTTP-API.
     pub http_port: u16,
+    /// Eigener Port für die Overlays. Damit laufen sie im Browser getrennt von der Weboberfläche und
+    /// kommen nicht an deren Anmeldung; nötig nur, wenn Leute mitbenutzen, denen man nicht traut.
+    pub overlay_port: Option<u16>,
     /// Port nur für eingehende Webhooks (Ko-fi). Darf ins Internet freigegeben werden.
     pub webhook_port: u16,
     /// Port, auf dem OBS mit einem Streamschlüssel senden kann (RTMP).
@@ -54,6 +59,12 @@ fn env(name: &str, default: &str) -> String {
 }
 
 impl Config {
+    /// Port der Overlays, wie ihn Browser und OBS erreichen: Im Internet nimmt ihn Caddy auf 8443 an.
+    pub fn overlay_port_aussen(&self) -> Option<u16> {
+        self.overlay_port
+            .map(|p| if self.internet { 8443 } else { p })
+    }
+
     /// Ordner mit dem Schlüssel für die gespeicherten Zugänge.
     pub fn schluessel_ordner(&self) -> PathBuf {
         self.schluessel_dir
@@ -77,9 +88,15 @@ impl Config {
                 .ok()
                 .filter(|d| !d.trim().is_empty())
                 .map(PathBuf::from),
+            stand_dir: std::env::var_os("STREAMBOT_STAND_DIR").map(PathBuf::from),
             files_dir,
             ws_port: env("STREAMBOT_WS_PORT", "8080").parse().unwrap_or(8080),
             http_port: env("STREAMBOT_HTTP_PORT", "8091").parse().unwrap_or(8091),
+            overlay_port: env("STREAMBOT_OVERLAY_PORT", "")
+                .trim()
+                .parse()
+                .ok()
+                .filter(|p| *p != 0),
             webhook_port: env("STREAMBOT_WEBHOOK_PORT", "8092")
                 .parse()
                 .unwrap_or(8092),

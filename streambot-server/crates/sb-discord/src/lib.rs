@@ -10,6 +10,8 @@
 use anyhow::{Result, anyhow, bail};
 use futures_util::{SinkExt, StreamExt};
 use parking_lot::Mutex;
+use sb_core::op;
+use sb_core::util::p;
 use sb_core::{Args, CoreRef, Event};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -76,11 +78,22 @@ pub struct Discord {
     restart: Notify,
 }
 
-fn p(v: &Value, k: &str) -> String {
-    match v.get(k) {
-        Some(Value::String(s)) => s.clone(),
-        Some(Value::Null) | None => String::new(),
-        Some(x) => x.to_string(),
+/// Nutzer-ID zu genau diesem Namen. Die Suche von Discord liefert auch ähnliche Namen, eine Rolle darf
+/// aber nie an die falsche Person gehen. Anzeigenamen können mehrere haben, der Nutzername ist eindeutig.
+fn genauer_nutzer(l: &[Value], name: &str) -> Result<String> {
+    let gleich = |a: String| a.to_lowercase() == name.to_lowercase();
+    if let Some(m) = l.iter().find(|m| gleich(p(&m["user"], "username"))) {
+        return Ok(p(&m["user"], "id"));
+    }
+    let mut treffer = l
+        .iter()
+        .filter(|m| gleich(p(&m["user"], "global_name")) || gleich(p(m, "nick")));
+    match (treffer.next(), treffer.next()) {
+        (Some(m), None) => Ok(p(&m["user"], "id")),
+        (None, _) => bail!("Discord-Nutzer „{name}“ nicht gefunden"),
+        _ => bail!(
+            "Mehrere Discord-Nutzer heißen „{name}“, bitte den Nutzernamen oder die ID angeben"
+        ),
     }
 }
 
@@ -359,34 +372,23 @@ impl Discord {
         }
         let g = self.need_guild()?;
         let q: String = u
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() {
-                    c.to_string()
+            .bytes()
+            .map(|b| {
+                if b.is_ascii_alphanumeric() {
+                    (b as char).to_string()
                 } else {
-                    format!("%{:02X}", c as u32 & 0xff)
+                    format!("%{b:02X}")
                 }
             })
             .collect();
         let v = self
             .api(
                 reqwest::Method::GET,
-                &format!("/guilds/{g}/members/search?limit=10&query={q}"),
+                &format!("/guilds/{g}/members/search?limit=100&query={q}"),
                 None,
             )
             .await?;
-        let l = v.as_array().cloned().unwrap_or_default();
-        let passt = |m: &Value| {
-            let user = &m["user"];
-            [p(user, "username"), p(user, "global_name"), p(m, "nick")]
-                .iter()
-                .any(|n| n.eq_ignore_ascii_case(u))
-        };
-        l.iter()
-            .find(|m| passt(m))
-            .or(l.first())
-            .map(|m| p(&m["user"], "id"))
-            .ok_or_else(|| anyhow!("Discord-Nutzer „{u}“ nicht gefunden"))
+        genauer_nutzer(v.as_array().map_or(&[], Vec::as_slice), u)
     }
 
     fn nachricht_body(v: &Value) -> Result<Value> {
@@ -812,16 +814,6 @@ pub fn start(core: &CoreRef) -> Arc<Discord> {
     d
 }
 
-macro_rules! op {
-    ($core:expr, $d:expr, $name:expr, $desc:expr, |$m:ident, $v:ident| $body:expr) => {{
-        let d2 = $d.clone();
-        $core.register_op($name, $desc, move |_, $v| {
-            let $m = d2.clone();
-            async move { $body }
-        });
-    }};
-}
-
 fn register_ops(core: &CoreRef, d: &Arc<Discord>) {
     op!(
         core,
@@ -1025,6 +1017,21 @@ fn register_ops(core: &CoreRef, d: &Arc<Discord>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nutzer_nur_genau() {
+        let m = |id: &str, name: &str, anzeige: &str| json!({ "user": { "id": id, "username": name, "global_name": anzeige } });
+        let l = [
+            m("1", "maxi", "Max"),
+            m("2", "anna", "Zoë"),
+            m("3", "ben", "Zwilling"),
+            m("4", "tom", "Zwilling"),
+        ];
+        assert_eq!(genauer_nutzer(&l, "Maxi").unwrap(), "1");
+        assert_eq!(genauer_nutzer(&l, "ZOË").unwrap(), "2");
+        assert!(genauer_nutzer(&l, "ma").is_err());
+        assert!(genauer_nutzer(&l, "Zwilling").is_err());
+    }
 
     #[test]
     fn befehlsnamen() {

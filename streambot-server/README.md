@@ -107,7 +107,7 @@ sudo ln -sf "$(pwd)/update.sh" /usr/local/bin/update
 
 Danach reicht auf der VM `update`: holt den neuen Stand, baut den Container neu und startet ihn. `update --immer` baut auch ohne Änderungen neu.
 
-Beim ersten `update` (als root, mit systemd) richtet sich außerdem der Dienst `streambot-update.path` ein. Danach kann der Admin das Update auch in der Weboberfläche unter *Benutzer & Update* starten. Der Container legt dafür nur eine leere Datei in `data/update/` ab, und der Dienst führt dann `update.sh` aus. Er liest keinen Inhalt aus der Datei, und der Container bekommt keine weiteren Rechte (kein Docker-Socket). Abschalten: `systemctl disable --now streambot-update.path`.
+Beim ersten `update` (als root, mit systemd) richtet sich außerdem der Dienst `streambot-update.path` ein. Danach kann der Admin das Update auch in der Weboberfläche unter *Benutzer & Update* starten. Der Container legt dafür nur eine leere Datei in `data/update/` ab, und der Dienst führt dann `update.sh` aus. Er liest keinen Inhalt aus der Datei, sein Ergebnis steht in `stand/` (für den Container nur lesbar), und der Container bekommt keine weiteren Rechte (kein Docker-Socket). Abschalten: `systemctl disable --now streambot-update.path`.
 
 Dort steht auch die Einstellung *Automatische Updates*: aus, nur Bescheid sagen (Vorgabe) oder automatisch installieren, auf Wunsch nur in einem Zeitfenster. Solange jemand streamt oder mit OBS aufnimmt, wartet die Automatik.
 

@@ -6,7 +6,8 @@
 use anyhow::{Result, anyhow, bail};
 use futures_util::{SinkExt, StreamExt};
 use parking_lot::Mutex;
-use sb_core::util::{sha256_b64, value_to_text};
+use sb_core::op;
+use sb_core::util::{p, sha256_b64};
 use sb_core::{CoreRef, Event, args};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -378,10 +379,6 @@ where
     }
 }
 
-fn p(v: &Value, k: &str) -> String {
-    v.get(k).map(value_to_text).unwrap_or_default()
-}
-
 pub fn start(core: &CoreRef) -> Arc<Obs> {
     let obs = Arc::new(Obs {
         core: core.clone(),
@@ -395,16 +392,6 @@ pub fn start(core: &CoreRef) -> Arc<Obs> {
     register_ops(core, &obs);
     obs.spawn();
     obs
-}
-
-macro_rules! op {
-    ($core:expr, $obs:expr, $name:expr, $desc:expr, |$o:ident, $v:ident| $body:expr) => {{
-        let o2 = $obs.clone();
-        $core.register_op($name, $desc, move |_, $v| {
-            let $o = o2.clone();
-            async move { $body }
-        });
-    }};
 }
 
 fn register_ops(core: &CoreRef, obs: &Arc<Obs>) {

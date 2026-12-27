@@ -43,6 +43,15 @@ impl Core {
                 .with_context(|| format!("Datei {rel} schreiben"))?;
             tokio::fs::rename(&tmp, &p).await?;
         }
+        // offene Overlays laden ihre Einstellungen darauf neu, statt ständig nachzufragen
+        if p.file_name().is_some_and(|n| n == "einstellungen.json") {
+            let pfad = rel.replace('\\', "/");
+            self.bus.publish(crate::Event::new(
+                "Dateien",
+                "Einstellungen",
+                crate::args! { "pfad" => pfad },
+            ));
+        }
         Ok(())
     }
 

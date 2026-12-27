@@ -879,3 +879,6 @@ body.db-voll > main { max-width: none; padding: 12px; }
   .bearbeiten .db-griff { display: none; }
   .bearbeiten .db-kopf { cursor: default; touch-action: auto; }
 }
+/* Zweiter Faktor: QR-Code braucht hellen Rand */
+.zf-bild { background: #fff; padding: 8px; border-radius: 8px; width: fit-content; }
+.zf-bild svg { display: block; width: 220px; height: 220px; }

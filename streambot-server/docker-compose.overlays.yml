@@ -1,0 +1,15 @@
+# Overlays auf einem eigenen Port, getrennt von der Weboberfläche. Nötig nur, wenn Leute mitbenutzen,
+# denen du nicht vertraust. Einschalten: in der .env
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.overlays.yml
+# setzen und „update --immer“ aufrufen. Im Heimnetz muss dann Port 8093 erreichbar sein, im
+# Internetbetrieb Port 8443 (TCP). Alte Overlay-Adressen leitet der Server dorthin um.
+services:
+  streambot:
+    ports:
+      - "${STREAMBOT_BIND:-}8093:8093"
+    environment:
+      STREAMBOT_OVERLAY_PORT: 8093
+
+  caddy:
+    volumes:
+      - ./caddy-overlays:/etc/caddy-overlays:ro
