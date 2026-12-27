@@ -18,8 +18,49 @@ use sb_host::{Host, Instance};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
-use tokio::sync::mpsc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+use tokio::sync::{Notify, mpsc};
+
+/// So viel darf für eine Verbindung liegen bleiben. Wer mehr nicht abholt, hängt und wird getrennt;
+/// Overlays verbinden sich danach von selbst neu.
+const MAX_OFFEN: usize = 8 << 20;
+/// Lebenszeichen: Jeder Browser und jede WebSocket-Bibliothek antwortet darauf von selbst.
+const PING: Duration = Duration::from_secs(30);
+/// So lange ohne irgendeine Nachricht (auch keine Antwort auf [`PING`]) gilt die Gegenseite als weg.
+const STILLE: Duration = Duration::from_secs(90);
+
+/// Ausgehende Nachrichten einer Verbindung mit begrenztem Rückstand.
+#[derive(Clone)]
+struct Ausgang {
+    tx: mpsc::UnboundedSender<String>,
+    /// Bytes, die noch nicht verschickt sind
+    offen: Arc<AtomicUsize>,
+    voll: Arc<Notify>,
+}
+
+impl Ausgang {
+    fn neu() -> (Self, mpsc::UnboundedReceiver<String>) {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let a = Ausgang {
+            tx,
+            offen: Default::default(),
+            voll: Default::default(),
+        };
+        (a, rx)
+    }
+
+    /// `false`, wenn die Verbindung beendet ist oder zu weit zurückliegt. Eine einzelne große
+    /// Antwort geht immer, es zählt nur, was davor noch wartet.
+    fn send(&self, text: String) -> bool {
+        if self.offen.load(Ordering::Relaxed) > MAX_OFFEN {
+            self.voll.notify_one();
+            return false;
+        }
+        self.offen.fetch_add(text.len(), Ordering::Relaxed);
+        self.tx.send(text).is_ok()
+    }
+}
 
 /// Ereignisse, die `GetEvents` meldet (Auswahl, wächst mit den Modulen).
 pub fn known_events() -> Value {
@@ -129,11 +170,30 @@ fn instance_id(core: &CoreRef) -> String {
 /// Benutzer gibt – von selbst.
 async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
     let (mut sink, mut stream) = socket.split();
-    let (tx, mut rx) = mpsc::unbounded_channel::<String>();
-    let writer = tokio::spawn(async move {
-        while let Some(text) = rx.recv().await {
-            if sink.send(Message::Text(text.into())).await.is_err() {
-                break;
+    let (tx, mut rx) = Ausgang::neu();
+    let (offen, voll) = (tx.offen.clone(), tx.voll.clone());
+    let mut writer = tokio::spawn(async move {
+        let senden = async {
+            let mut ping = tokio::time::interval(PING);
+            ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                let (msg, laenge) = tokio::select! {
+                    text = rx.recv() => match text {
+                        Some(t) => { let n = t.len(); (Message::Text(t.into()), n) }
+                        None => break,
+                    },
+                    _ = ping.tick() => (Message::Ping(Default::default()), 0),
+                };
+                if sink.send(msg).await.is_err() {
+                    break;
+                }
+                offen.fetch_sub(laenge, Ordering::Relaxed);
+            }
+        };
+        tokio::select! {
+            _ = senden => {}
+            _ = voll.notified() => {
+                tracing::warn!("WebSocket: Ein Overlay oder Programm holt seine Nachrichten nicht mehr ab, Verbindung getrennt");
             }
         }
     });
@@ -142,7 +202,7 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
         Some(name) => match host.get(name) {
             Some(i) => Some(i),
             None => {
-                let _ = tx.send(json!({ "status": "error", "error": format!("Benutzer {name} nicht gefunden") }).to_string());
+                tx.send(json!({ "status": "error", "error": format!("Benutzer {name} nicht gefunden") }).to_string());
                 drop(tx);
                 let _ = writer.await;
                 return;
@@ -182,7 +242,7 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
                             let c = client.lock();
                             c.authenticated && c.wants(&ev)
                         };
-                        if send && tx.send(ev.to_ws_json().to_string()).is_err() {
+                        if send && !tx.send(ev.to_ws_json().to_string()) {
                             break;
                         }
                     }
@@ -216,16 +276,27 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
         forward = Some(bind(i));
         bound = Some(i.clone());
     }
-    let _ = tx.send(hello.to_string());
+    tx.send(hello.to_string());
 
-    while let Some(Ok(msg)) = stream.next().await {
+    let mut writer_fertig = false;
+    loop {
+        let msg = tokio::select! {
+            m = tokio::time::timeout(STILLE, stream.next()) => match m {
+                Ok(Some(Ok(m))) => m,
+                _ => break,
+            },
+            _ = &mut writer => {
+                writer_fertig = true;
+                break;
+            }
+        };
         let text = match msg {
             Message::Text(t) => t.to_string(),
             Message::Close(_) => break,
             _ => continue,
         };
         let Ok(req) = serde_json::from_str::<Value>(&text) else {
-            let _ = tx.send(json!({ "status": "error", "error": "Ungültiges JSON" }).to_string());
+            tx.send(json!({ "status": "error", "error": "Ungültiges JSON" }).to_string());
             continue;
         };
         let id = req.get("id").cloned().unwrap_or(Value::Null);
@@ -265,7 +336,7 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
                     err(&id, "Authentication failed")
                 }
             };
-            let _ = tx.send(reply.to_string());
+            tx.send(reply.to_string());
             continue;
         }
 
@@ -276,14 +347,21 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
             _ if request == "GetInfo" => ok(&id, json!({ "info": hello["info"] })),
             _ => err(&id, "Authentication required"),
         };
-        let _ = tx.send(reply.to_string());
+        tx.send(reply.to_string());
     }
 
     if let Some(f) = forward {
         f.abort();
     }
     drop(tx);
-    let _ = writer.await;
+    // den Rest noch verschicken, aber nicht auf eine tote Gegenseite warten
+    if !writer_fertig
+        && tokio::time::timeout(Duration::from_secs(5), &mut writer)
+            .await
+            .is_err()
+    {
+        writer.abort();
+    }
     if let Some(i) = bound {
         i.clients.fetch_sub(1, Ordering::Relaxed);
         update_status(&i);
@@ -517,5 +595,21 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
         }
         "" => err(&id, "Feld „request“ fehlt"),
         other => err(&id, format!("Request {other} wird noch nicht unterstützt")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn rueckstand_ist_begrenzt() {
+        let (a, mut rx) = Ausgang::neu();
+        // eine große Antwort geht, danach ist Schluss, bis sie abgeholt ist
+        assert!(a.send("x".repeat(MAX_OFFEN + 1)));
+        assert!(!a.send("y".into()));
+        a.voll.notified().await;
+        assert_eq!(rx.recv().await.unwrap().len(), MAX_OFFEN + 1);
+        assert!(rx.try_recv().is_err());
     }
 }
