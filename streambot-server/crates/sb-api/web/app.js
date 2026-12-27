@@ -1092,7 +1092,7 @@ const MS_PLATTFORMEN = {
   kick: { name: 'Kick', url: 'rtmps://fa723fc1b171.global-contribute.live-video.net:443/app/', hilfe: 'Stream-URL und Key: Kick Dashboard → Settings → Stream URL & Key (URL dort prüfen)' },
   eigen: { name: 'Eigene', url: '', hilfe: 'rtmp://, rtmps:// oder srt://' },
 };
-let msCfg = null, msTimer = null;
+let msCfg = null, msTimer = null, msRtmp = null;
 const msZustand = { test: ['test', 'Test'], aus: ['aus', 'aus'], wartet: ['wartet', 'wartet auf OBS'], verbindet: ['verbindet', 'verbindet …'], live: ['an', 'live'], fehler: ['fehler', 'Fehler'] };
 const msMarke = (z, text) => `<span class="ms-marke ${esc((msZustand[z] || ['aus'])[0])}">${esc(text || (msZustand[z] || [, z])[1])}</span>`;
 
@@ -1115,6 +1115,7 @@ async function ladeMultistream() {
   $('#ms-pass').placeholder = msCfg.passphraseGesetzt ? 'gespeichert (leer lassen = behalten)' : '';
   msZieleZeigen();
   msObs();
+  op('multistream.rtmp').then(r => { msRtmp = r; msRtmpZeigen(); }).catch(e => toast(e.message, true));
   siLaden().catch(e => toast(e.message, true));
   await msStatus();
   clearInterval(msTimer);
@@ -1189,7 +1190,47 @@ function msObs() {
   $('#ms-url-kopie').onclick = versuch(async () => { await kopieren(url); toast('Adresse kopiert'); });
   $('#ms-dock-kopie').onclick = versuch(async () => { await kopieren(dockUrl); toast('Dock-Adresse kopiert'); });
 }
-['#ms-host', '#ms-port', '#ms-latenz', '#ms-pass'].forEach(s => $(s).oninput = () => msCfg && msObs());
+// Ohne Plugin: OBS sendet mit Streamschlüssel an den Server wie an eine Plattform
+function msRtmpZeigen() {
+  if (!msRtmp) return;
+  const el = $('#ms-rtmp');
+  if (msRtmp.internet) {
+    el.innerHTML = `<h3>Ohne Plugin: mit Streamschlüssel</h3>
+      <p class="hinweis">Das geht nur, wenn der Server im Heimnetz steht. OBS überträgt den Schlüssel unverschlüsselt, im Internet könnte ihn jemand mitlesen. Nimm hier das Plugin.</p>`;
+    return;
+  }
+  const host = $('#ms-host').value.trim() || location.hostname;
+  const server = `rtmp://${host}${msRtmp.port === 1935 ? '' : ':' + msRtmp.port}/live`;
+  el.innerHTML = `<h3>Ohne Plugin: mit Streamschlüssel</h3>
+    <p>OBS sendet dann mit „Stream starten“ an diesen Server, so wie sonst an Twitch.</p>
+    ${msRtmp.fehler ? `<p class="ms-warn">Der Eingang läuft gerade nicht: ${esc(msRtmp.fehler)}</p>` : ''}
+    <div class="formular ms-schluessel">
+      <label>Server <span class="ms-feld"><input id="ms-rtmp-server" readonly value="${esc(server)}"><button class="klein" id="ms-rtmp-server-kopie">Kopieren</button></span></label>
+      <label>Streamschlüssel <span class="ms-feld"><input id="ms-rtmp-key" type="password" readonly autocomplete="off" value="${esc(msRtmp.key)}"><button class="klein" id="ms-rtmp-zeigen">Anzeigen</button><button class="klein" id="ms-rtmp-key-kopie">Kopieren</button><button class="klein gefahr" id="ms-rtmp-neu">Neu erzeugen</button></span></label>
+    </div>
+    <ol>
+      <li>In OBS <b>Einstellungen → Stream</b> öffnen und als Plattform <b>Benutzerdefiniert</b> wählen. Server und Streamschlüssel von oben eintragen.</li>
+      <li>Unter <b>Einstellungen → Ausgabe</b> den Modus <b>Erweitert</b> wählen und beim Streaming das <b>Keyframe-Intervall</b> auf <b>2 s</b> stellen. Twitch, YouTube und Kick erwarten das, und OBS setzt es hier nicht von selbst.</li>
+      <li>Unter <b>Ziele</b> muss <b>Multistream eingeschaltet</b> angehakt sein und <b>Zusammen mit „Stream starten“</b> nicht, sonst sendet das Plugin zusätzlich.</li>
+      <li><b>Stream starten</b> in OBS schickt den Stream sofort an alle eingeschalteten Ziele.</li>
+    </ol>
+    <p class="hinweis">So kommt nur <b>Tonspur 1</b> an. Ziele mit einer anderen Spur bekommen keinen Stream, und Twitch bekommt keine eigene VOD-Spur. Bild und Bitrate stellst du in OBS ein (H.264), der Test geht nur mit dem Plugin.</p>
+    <p class="hinweis">Wer den Schlüssel kennt, kann auf deinen Kanälen live gehen. Zeig ihn nicht im Stream.</p>`;
+  $('#ms-rtmp-server-kopie').onclick = versuch(async () => { await kopieren(server); toast('Adresse kopiert'); });
+  $('#ms-rtmp-key-kopie').onclick = versuch(async () => { await kopieren(msRtmp.key); toast('Streamschlüssel kopiert'); });
+  $('#ms-rtmp-zeigen').onclick = () => {
+    const f = $('#ms-rtmp-key'), zu = f.type === 'password';
+    f.type = zu ? 'text' : 'password';
+    $('#ms-rtmp-zeigen').textContent = zu ? 'Verbergen' : 'Anzeigen';
+  };
+  $('#ms-rtmp-neu').onclick = versuch(async () => {
+    if (!confirm('Neuen Streamschlüssel erzeugen? Der alte geht dann nicht mehr, du musst den neuen in OBS eintragen.')) return;
+    msRtmp = await op('multistream.rtmp', { neu: true });
+    msRtmpZeigen();
+    toast('Neuer Streamschlüssel erzeugt');
+  });
+}
+['#ms-host', '#ms-port', '#ms-latenz', '#ms-pass'].forEach(s => $(s).oninput = () => { if (msCfg) { msObs(); msRtmpZeigen(); } });
 
 async function msPluginZeigen() {
   const el = $('#ms-plugin');
@@ -1313,7 +1354,7 @@ MS_EIGENE_FELDER.forEach(id => $(id).addEventListener('input', () => {
 }));
 $('#ms-abitrate').addEventListener('input', msVideoInfo);
 
-// Test: Standbild jede Sekunde, Pegel viermal pro Sekunde
+// Standbild vom Eingang jede Sekunde, im Test dazu die Pegel viermal pro Sekunde
 let msVorschauTimer = null, msPegelTimer = null;
 function msVorschau(an) {
   const img = $('#ms-vorschau');
@@ -1345,15 +1386,17 @@ async function msStatus() {
   else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte mit dem Knopf rechts oder in OBS.' + (st.fehler ? `<p class="ms-warn">${esc(st.fehler)}</p>` : '');
   else if (st.eingang === 'test') text = msMarke('test', 'Test von OBS') + ` Kommt an: ${esc(st.video || '?')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}. Es wird nichts an die Plattformen gesendet.`
     + '<div class="ms-pegel">' + msPegelHtml(st.pegel) + '</div>';
-  else if (st.eingang === 'live') text = msMarke('live') + ` OBS sendet seit ${esc(seit)} · ${esc(st.video || '')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}`;
+  else if (st.eingang === 'live') text = msMarke('live') + ` OBS sendet seit ${esc(seit)} · ${esc(st.video || '')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}`
+    + (st.fps ? ` · ${Math.round(st.fps * 100) / 100} fps` : '') + (st.bitrate ? ` · ${st.bitrate} kbit/s` : '') + (st.quelle === 'rtmp' ? ' · mit Streamschlüssel' : '');
   else text = msMarke('fehler') + ' ' + esc(st.fehler);
   const warn = st.eingang === 'live' && msCfg && msCfg.ziele.some(z => z.an && Math.max(z.tonspur, z.plattform === 'twitch' ? z.vodspur || 0 : 0) > st.tonspuren)
-    ? `<p class="ms-warn">OBS schickt nur ${st.tonspuren} Tonspur(en), ein Ziel will eine höhere. Bitte unter Ziele speichern, während OBS verbunden ist, und den Multistream neu starten.</p>` : '';
+    ? st.quelle === 'rtmp' ? '<p class="ms-warn">Mit Streamschlüssel kommt nur Tonspur 1 an, ein Ziel will aber eine andere Spur oder eine VOD-Spur. Stelle unter Ziele Spur 1 ein oder nimm das Plugin.</p>'
+    : `<p class="ms-warn">OBS schickt nur ${st.tonspuren} Tonspur(en), ein Ziel will eine höhere. Bitte unter Ziele speichern, während OBS verbunden ist, und den Multistream neu starten.</p>` : '';
   const knopf = st.eingang === 'live' ? '<button id="ms-stopp" class="gefahr">■ Multistream stoppen</button>'
     : st.eingang === 'test' ? '<button id="ms-stopp">■ Test beenden</button>'
     : st.eingang === 'wartet' ? '<span><button id="ms-test" title="Bild und Ton nur bis zum Server schicken, nicht an die Plattformen">Test</button> <button id="ms-start" class="primaer">▶ Multistream starten</button></span>' : '';
   $('#ms-status').innerHTML = `<div class="ms-zeile"><span><b>Eingang:</b> ${text}</span>${knopf}</div>${warn}`;
-  msVorschau(st.eingang === 'test');
+  msVorschau(st.eingang === 'test' || st.eingang === 'live');
   if ($('#ms-start')) $('#ms-start').onclick = versuch(() => msStartStopp(true));
   if ($('#ms-test')) $('#ms-test').onclick = versuch(async () => { await op('multistream.start', { test: true }); toast('Test startet …'); setTimeout(() => msStatus().catch(() => {}), 2500); });
   if ($('#ms-stopp')) $('#ms-stopp').onclick = versuch(() => msStartStopp(false));

@@ -59,7 +59,7 @@ Das Skript fragt zuerst nach der Sprache (Deutsch/English), dann, **wo der Serve
 |---|---|---|
 | Adresse | `http://<server-ip>:8091/` | `https://<deine-domain>/`, Zertifikat automatisch |
 | Voraussetzung | keine | Domain, die auf den Server zeigt |
-| Offene Ports | 8080, 8091, 8092 im Heimnetz | nur 80 und 443 (TCP), dazu 9000–9009 (UDP) für Multistream |
+| Offene Ports | 8080, 8091, 8092, 1935 im Heimnetz | nur 80 und 443 (TCP), dazu 9000–9009 (UDP) für Multistream |
 | Passwörter | mindestens 8 Zeichen beim Einrichten | mindestens 12 Zeichen, WebSocket- und SRT-Passwort Pflicht |
 
 Den Standort änderst du später mit einem erneuten Aufruf, Daten und Einstellungen bleiben. Ohne Skript geht es auch: `.env.example` nach `.env` kopieren, ausfüllen und `docker compose up -d --build` (Heimnetz).
@@ -159,6 +159,8 @@ Neue Funktionen brauchen manchmal weitere Twitch-Berechtigungen. Dann zeigt die 
 ## Multistream
 
 OBS schickt einen Stream mit mehreren Tonspuren per SRT an den Server (UDP-Port 9000, pro Benutzer ein eigener Port 9000–9009). Der Server leitet ihn ohne neu zu kodieren mit FFmpeg an Twitch, YouTube, Kick oder eigene RTMP/SRT-Ziele weiter; pro Ziel wählst du die Tonspur.  Für Twitch gibt es zusätzlich eine VOD-Spur wie in OBS (eigener RTMP-Sender in `sb-multistream/src/rtmp.rs`, sendet die Spur als `additionalMedia`). Einrichtung im Tab *Multistream* und im Wiki. Achtung: Von zu Hause braucht jedes Ziel eigenen Upload.
+
+Ohne Plugin geht es im Heimnetz auch mit Streamschlüssel: OBS sendet per RTMP (TCP-Port 1935, `STREAMBOT_RTMP_PORT`) an `rtmp://<server-ip>/live`, der Schlüssel steht im Tab *Multistream → OBS einrichten*. Ein Port für alle Benutzer, der Schlüssel entscheidet. Es kommt nur eine Tonspur an, nur H.264. Im Internetbetrieb ist dieser Eingang aus, weil RTMP unverschlüsselt ist (`sb-multistream/src/eingang.rs`).
 
 ## Von Streamer.bot umsteigen
 

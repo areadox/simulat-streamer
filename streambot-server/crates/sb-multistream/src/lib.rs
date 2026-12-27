@@ -6,6 +6,7 @@
 //! Aufbau mit FFmpeg:
 //! - Eingang: `ffmpeg -i srt://0.0.0.0:<port>?mode=listener` verteilt den Stream unverändert
 //!   per UDP (MPEG-TS) an lokale Ports, einen pro Ziel.
+//!   Statt per SRT kann OBS auch per RTMP mit Streamschlüssel senden, siehe `eingang.rs`.
 //! - Pro Ziel ein eigenes `ffmpeg`, das Bild + gewählte Tonspur per RTMP(S) weiterschickt.
 //!   Fällt ein Ziel aus, laufen die anderen weiter; es wird nach ein paar Sekunden neu verbunden.
 //! - Stoppt der Benutzer den Multistream, wird der Stream bei den Plattformen abgemeldet. Reißt nur
@@ -13,6 +14,7 @@
 
 pub mod chat;
 mod dockchat;
+pub mod eingang;
 mod emotes;
 mod ende;
 mod ffmpeg;
@@ -34,8 +36,8 @@ use serde_json::{Value, json};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::sync::watch;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 
 const SETTINGS_KEY: &str = "multistream.config";
@@ -88,6 +90,9 @@ pub struct Einstellungen {
     /// Mit welchen Werten OBS an den Server sendet (gilt für alle Ziele, der Server kopiert nur)
     #[serde(default)]
     pub video: VideoWerte,
+    /// Streamschlüssel, mit dem OBS per RTMP an diesen Server sendet
+    #[serde(default)]
+    pub rtmp_key: String,
 }
 
 impl Einstellungen {
@@ -252,6 +257,7 @@ impl Default for Einstellungen {
             obs_host: String::new(),
             mit_stream: false,
             video: VideoWerte::default(),
+            rtmp_key: String::new(),
         }
     }
 }
@@ -272,13 +278,25 @@ struct Zustand {
     ffmpeg: bool,
     /// aus | wartet | live | fehler
     eingang: String,
+    /// Woher der laufende Stream kommt: srt (Plugin) | rtmp (Streamschlüssel)
+    quelle: String,
     seit: Option<DateTime<Utc>>,
     tonspuren: u32,
     video: String,
+    fps: f64,
+    /// Gemessen am Eingang, Bild und Ton zusammen, in kbit/s
+    bitrate: u32,
     fehler: String,
     /// Testmodus: momentane Lautheit (LUFS) pro Tonspur
     pegel: Vec<Option<f64>>,
     ziele: Vec<ZielStatus>,
+}
+
+/// Wodurch ein Durchgang endet.
+enum Ende {
+    Fertig(Result<()>),
+    Geaendert,
+    Rtmp(eingang::Verbindung),
 }
 
 pub struct Multistream {
@@ -286,8 +304,10 @@ pub struct Multistream {
     info: Arc<streaminfo::StreamInfo>,
     zustand: Mutex<Zustand>,
     neu: watch::Sender<u64>,
-    /// Testmodus: Datei mit dem letzten Standbild vom Eingang
+    /// Datei mit dem letzten Standbild vom Eingang
     vorschau: Mutex<Option<std::path::PathBuf>>,
+    /// Hierher gibt der RTMP-Eingang eine geprüfte Verbindung ab
+    rtmp_tx: mpsc::Sender<eingang::Verbindung>,
     ende: ende::Ende,
     dockchat: dockchat::DockChat,
     /// OBS läuft nicht auf Deutsch (meldet das Plugin): Meldungen für das Dock auf Englisch schicken
@@ -347,6 +367,16 @@ impl Multistream {
         }
     }
 
+    /// Der eigene Streamschlüssel; fehlt er oder ist `neu` gesetzt, entsteht ein neuer.
+    fn rtmp_schluessel(&self, neu: bool) -> Result<String> {
+        let mut e = self.einstellungen();
+        if neu || e.rtmp_key.is_empty() {
+            e.rtmp_key = format!("live_{}", uuid::Uuid::new_v4().simple());
+            self.core.store.set_setting(SETTINGS_KEY, &e)?;
+        }
+        Ok(e.rtmp_key)
+    }
+
     fn status_json(&self) -> Value {
         json!(*self.zustand.lock())
     }
@@ -377,8 +407,13 @@ impl Multistream {
         self.core.bus.publish(Event::new("Multistream", kind, args));
     }
 
+    /// Kann gerade ein neuer Stream anfangen?
+    fn frei(&self) -> bool {
+        matches!(self.zustand.lock().eingang.as_str(), "wartet" | "fehler")
+    }
+
     /// Hauptschleife: wartet auf OBS, startet die Ziele, beginnt nach dem Ende von vorn.
-    async fn laufen(self: Arc<Self>) {
+    async fn laufen(self: Arc<Self>, mut rtmp_rx: mpsc::Receiver<eingang::Verbindung>) {
         let ok = ffmpeg()
             .arg("-version")
             .stdout(Stdio::null())
@@ -392,6 +427,8 @@ impl Multistream {
             tracing::warn!("Multistream: ffmpeg nicht gefunden");
         }
         let mut rx = self.neu.subscribe();
+        // Verbindung mit Streamschlüssel, die der nächste Durchgang benutzt
+        let mut rtmp: Option<eingang::Verbindung> = None;
         loop {
             let cfg = self.einstellungen();
             let aktive: Vec<Ziel> = cfg
@@ -406,9 +443,12 @@ impl Multistream {
                 } else {
                     "aus".into()
                 };
+                s.quelle.clear();
                 s.seit = None;
                 s.tonspuren = 0;
                 s.video.clear();
+                s.fps = 0.0;
+                s.bitrate = 0;
                 s.pegel.clear();
                 s.fehler.clear();
                 s.ziele = cfg
@@ -422,6 +462,7 @@ impl Multistream {
                     .collect();
             });
             if !cfg.an || !ok {
+                rtmp = None;
                 // auf neue Einstellungen warten
                 if rx.changed().await.is_err() {
                     return;
@@ -431,21 +472,48 @@ impl Multistream {
             // Werden die Ziele verworfen, brechen sie ab, ohne sich abzumelden
             let mut ziel_aufgaben = JoinSet::new();
             let beendet = watch::Sender::new(Vec::new());
-            tokio::select! {
-                r = self.clone().durchgang(&cfg, &aktive, &mut ziel_aufgaben, &beendet) => {
-                    if let Err(e) = r {
-                        let msg = schwaerzen(&e.to_string(), &cfg.ziele);
-                        tracing::warn!("Multistream: {msg}");
-                        self.setze(|s| { s.eingang = "fehler".into(); s.fehler = msg; });
-                        tokio::time::sleep(Duration::from_secs(5)).await;
+            let quelle = rtmp.take();
+            let per_rtmp = quelle.is_some();
+            let ende = {
+                let lauf =
+                    self.clone()
+                        .durchgang(&cfg, &aktive, quelle, &mut ziel_aufgaben, &beendet);
+                tokio::pin!(lauf);
+                loop {
+                    tokio::select! {
+                        r = &mut lauf => break Ende::Fertig(r),
+                        _ = rx.changed() => break Ende::Geaendert,
+                        Some(v) = rtmp_rx.recv() => {
+                            // Kam gerade etwas anderes zuvor, soll dessen Stream nicht abreißen
+                            if !per_rtmp && self.frei() {
+                                break Ende::Rtmp(v);
+                            }
+                        }
                     }
                 }
-                _ = rx.changed() => {
+            };
+            match ende {
+                Ende::Fertig(Ok(())) => {}
+                Ende::Fertig(Err(e)) => {
+                    let msg = schwaerzen(&e.to_string(), &cfg.ziele);
+                    tracing::warn!("Multistream: {msg}");
+                    self.setze(|s| {
+                        s.eingang = "fehler".into();
+                        s.fehler = msg;
+                    });
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                }
+                Ende::Geaendert => {
                     tracing::info!("Multistream: Einstellungen geändert, starte neu");
                     if self.zustand.lock().eingang == "live" {
                         let weg = weggefallen(&aktive, &self.einstellungen());
                         ziele_beenden(&mut ziel_aufgaben, &beendet, weg).await;
                     }
+                }
+                // Der wartende SRT-Eingang ist damit zu, OBS schickt schon per RTMP
+                Ende::Rtmp(v) => {
+                    rtmp = Some(v);
+                    continue;
                 }
             }
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -457,6 +525,7 @@ impl Multistream {
         self: Arc<Self>,
         cfg: &Einstellungen,
         ziele: &[Ziel],
+        rtmp: Option<eingang::Verbindung>,
         ziel_aufgaben: &mut JoinSet<String>,
         beendet: &watch::Sender<Vec<String>>,
     ) -> Result<()> {
@@ -477,7 +546,7 @@ impl Multistream {
         if !cfg.passphrase.is_empty() {
             srt.push_str(&format!("&passphrase={}", cfg.passphrase));
         }
-        // ein Port mehr für die Pegelmessung im Testmodus
+        // ein Port mehr zum Mitlesen: Vorschau und Bitrate, im Testmodus auch die Pegel
         let mon_port = freier_udp_port()?;
         let tee = ports
             .iter()
@@ -485,17 +554,35 @@ impl Multistream {
             .map(|p| format!("[f=mpegts:onfail=ignore]udp://127.0.0.1:{p}?pkt_size=1316"))
             .collect::<Vec<_>>()
             .join("|");
-        tracing::info!("Multistream: warte auf OBS (SRT, UDP-Port {})", cfg.port);
+        let mut cmd = ffmpeg();
+        cmd.args(["-hide_banner", "-nostats", "-loglevel", "info"]);
+        if rtmp.is_some() {
+            cmd.args(["-f", "flv", "-i", "pipe:0"])
+                .stdin(Stdio::piped());
+        } else {
+            tracing::info!("Multistream: warte auf OBS (SRT, UDP-Port {})", cfg.port);
+            cmd.arg("-i").arg(&srt).stdin(Stdio::null());
+        }
         let mut kind = starten(
-            ffmpeg()
-                .args(["-hide_banner", "-nostats", "-loglevel", "info", "-i"])
-                .arg(&srt)
-                .args(["-map", "0", "-c", "copy", "-f", "tee"])
+            cmd.args(["-map", "0", "-c", "copy", "-f", "tee"])
                 .arg(&tee)
-                .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::piped()),
         )?;
+        let quelle = if rtmp.is_some() { "rtmp" } else { "srt" };
+        // Nur beim Weg mit Streamschlüssel: hat OBS den Stream selbst abgemeldet?
+        let mut abgemeldet = None;
+        if let Some(mut v) = rtmp {
+            abgemeldet = Some(v.abgemeldet.clone());
+            let mut eingabe = kind.stdin.take().expect("stdin");
+            tokio::spawn(async move {
+                while let Some(d) = v.daten.recv().await {
+                    if eingabe.write_all(&d).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
         let mut zeilen = BufReader::new(kind.stderr.take().expect("stderr")).lines();
         let mut gestartet = false;
         let mut im_eingang = false;
@@ -516,18 +603,30 @@ impl Multistream {
                         .find(|t| t.contains('x') && t.split('x').all(|n| n.parse::<u32>().is_ok()))
                         .unwrap_or("")
                         .to_string();
-                    self.setze(|s| s.video = format!("{aufl} {codec}").trim().to_string());
+                    let fps = info
+                        .split(", ")
+                        .find_map(|t| t.trim().strip_suffix(" fps")?.parse().ok())
+                        .unwrap_or(0.0);
+                    self.setze(|s| {
+                        s.video = format!("{aufl} {codec}").trim().to_string();
+                        s.fps = fps;
+                    });
                 }
             } else if !gestartet && (z.starts_with("Output #0") || z.starts_with("Press [q]")) {
                 im_eingang = false;
                 gestartet = true;
-                let tonspuren = self.zustand.lock().tonspuren;
+                let tonspuren = {
+                    let mut s = self.zustand.lock();
+                    s.quelle = quelle.into();
+                    s.tonspuren
+                };
                 // Testmodus des Plugins: nur bis zum Server, nichts an die Plattformen
-                test = self
-                    .plugin("status", json!({}))
-                    .await
-                    .map(|v| v["test"].as_bool() == Some(true))
-                    .unwrap_or(false);
+                test = quelle == "srt"
+                    && self
+                        .plugin("status", json!({}))
+                        .await
+                        .map(|v| v["test"].as_bool() == Some(true))
+                        .unwrap_or(false);
                 if test {
                     self.setze(|s| {
                         s.eingang = "test".into();
@@ -556,6 +655,11 @@ impl Multistream {
                 let mut a = Args::new();
                 a.insert("tonspuren".into(), json!(tonspuren));
                 self.ereignis("Started", a);
+                let me = self.clone();
+                ziel_aufgaben.spawn(async move {
+                    me.mitlesen(mon_port).await;
+                    String::new()
+                });
                 for (ziel, port) in ziele.iter().zip(&ports) {
                     let me = self.clone();
                     let ziel = ziel.clone();
@@ -577,7 +681,11 @@ impl Multistream {
             tracing::info!("Multistream: OBS getrennt");
             if !test {
                 self.ereignis("Stopped", Args::new());
-                if self.absichtlich_gestoppt().await {
+                let absicht = match &abgemeldet {
+                    Some(a) => a.load(std::sync::atomic::Ordering::Acquire),
+                    None => self.absichtlich_gestoppt().await,
+                };
+                if absicht {
                     let alle = ziele.iter().map(|z| z.id.clone()).collect();
                     ziele_beenden(ziel_aufgaben, beendet, alle).await;
                 } else {
@@ -652,7 +760,7 @@ impl Multistream {
             "-y",
         ])
         .arg(&bild);
-        *self.vorschau.lock() = Some(bild.clone());
+        let _vorschau = Vorschau::neu(&self, &bild);
         let kind = starten(
             cmd.stdin(Stdio::null())
                 .stdout(Stdio::null())
@@ -670,11 +778,56 @@ impl Multistream {
             }
         }
         let _ = kind.wait().await;
-        *self.vorschau.lock() = None;
-        let _ = tokio::fs::remove_file(&bild).await;
     }
 
-    /// Letztes Standbild vom Eingang (nur im Test) als data:-URL.
+    /// Während des Streams: Bitrate messen und ein Standbild für die Vorschau schreiben. Dekodiert
+    /// werden nur Schlüsselbilder (OBS schickt etwa alle 2 s eins), das kostet kaum Rechenzeit.
+    async fn mitlesen(self: Arc<Self>, port: u16) {
+        const TAKT: Duration = Duration::from_secs(2);
+        let bild = std::env::temp_dir().join(format!("streambot-vorschau-{port}.jpg"));
+        let _vorschau = Vorschau::neu(&self, &bild);
+        let kind = starten(
+            ffmpeg()
+                .args(["-hide_banner", "-nostats", "-loglevel", "error"])
+                .args(["-skip_frame", "nokey", "-i"])
+                .arg(format!(
+                    "udp://127.0.0.1:{port}?fifo_size=200000&overrun_nonfatal=1&timeout=10000000"
+                ))
+                .args(["-map", "0", "-c", "copy", "-f", "mpegts", "pipe:1"])
+                .args(["-map", "0:v:0", "-vf", "scale=640:-2", "-fps_mode", "vfr"])
+                .args(["-q:v", "5", "-update", "1", "-y"])
+                .arg(&bild)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null()),
+        );
+        let Ok(mut kind) = kind else { return };
+        let mut aus = kind.stdout.take().expect("stdout");
+        let mut puffer = vec![0u8; 64 * 1024];
+        let mut bytes = 0usize;
+        let mut seit = tokio::time::Instant::now();
+        let mut erste = true;
+        while let Ok(n) = aus.read(&mut puffer).await {
+            if n == 0 {
+                break;
+            }
+            bytes += n;
+            let dauer = seit.elapsed();
+            if dauer >= TAKT {
+                // Am Anfang kommt aufgestautes auf einmal, das wäre zu viel
+                if !erste {
+                    let kbit = (bytes as f64 * 8.0 / 1000.0 / dauer.as_secs_f64()).round() as u32;
+                    self.setze(|s| s.bitrate = kbit);
+                }
+                erste = false;
+                bytes = 0;
+                seit = tokio::time::Instant::now();
+            }
+        }
+        let _ = kind.wait().await;
+    }
+
+    /// Letztes Standbild vom Eingang als data:-URL.
     async fn vorschau_bild(&self) -> Value {
         let pfad = self.vorschau.lock().clone();
         let Some(pfad) = pfad else {
@@ -701,7 +854,14 @@ impl Multistream {
         loop {
             self.setze_ziel(&ziel.id, "verbindet", "");
             let url = ziel_url(&ziel);
-            if ziel.vodspur > 0 && ziel.plattform == "twitch" && url.starts_with("rtmp") {
+            // Mit Streamschlüssel schickt OBS nur eine Tonspur. Ein Ziel soll nicht ausfallen, nur
+            // weil die zusätzliche VOD-Spur fehlt.
+            let (per_rtmp, spuren) = {
+                let s = self.zustand.lock();
+                (s.quelle == "rtmp", s.tonspuren)
+            };
+            let vod = ziel.vodspur > 0 && !(per_rtmp && ziel.vodspur > spuren);
+            if vod && ziel.plattform == "twitch" && url.starts_with("rtmp") {
                 let text = match self.vod_durchgang(&ziel, port, &alle, &beendet).await {
                     Ok(()) => "Stream abgemeldet".to_string(),
                     Err(e) => schwaerzen(&e.to_string(), &alle),
@@ -738,6 +898,7 @@ impl Multistream {
             let mut zeilen = BufReader::new(kind.stderr.take().expect("stderr")).lines();
             let eingabe = kind.stdin.take().expect("stdin");
             let mut fehler = String::new();
+            let mut spur_fehlt = false;
             let mut live = false;
             let laufen = async {
                 while let Ok(Some(zeile)) = zeilen.next_line().await {
@@ -745,8 +906,18 @@ impl Multistream {
                     if !live && (z.starts_with("Output #0") || z.starts_with("Press [q]")) {
                         live = true;
                         self.setze_ziel(&ziel.id, "live", "");
+                    } else if spur_fehlt {
+                        // was FFmpeg danach noch meldet, sind nur Folgen davon
                     } else if z.contains("matches no streams") {
-                        fehler = format!("OBS schickt keine Tonspur {}", ziel.tonspur);
+                        spur_fehlt = true;
+                        fehler = if per_rtmp {
+                            format!(
+                                "Mit Streamschlüssel schickt OBS nur Tonspur 1, eingestellt ist Spur {}",
+                                ziel.tonspur
+                            )
+                        } else {
+                            format!("OBS schickt keine Tonspur {}", ziel.tonspur)
+                        };
                     } else if z.contains("rror") || z.contains("failed") || z.contains("refused") {
                         fehler = schwaerzen(z, &alle);
                     }
@@ -788,6 +959,29 @@ impl Multistream {
         tokio::time::timeout(Duration::from_secs(5), ende)
             .await
             .is_ok()
+    }
+}
+
+/// Standbild vom Eingang; verschwindet mit der Aufgabe, die es schreibt.
+struct Vorschau {
+    ms: Arc<Multistream>,
+    datei: std::path::PathBuf,
+}
+
+impl Vorschau {
+    fn neu(ms: &Arc<Multistream>, datei: &std::path::Path) -> Self {
+        *ms.vorschau.lock() = Some(datei.to_path_buf());
+        Vorschau {
+            ms: ms.clone(),
+            datei: datei.to_path_buf(),
+        }
+    }
+}
+
+impl Drop for Vorschau {
+    fn drop(&mut self) {
+        *self.ms.vorschau.lock() = None;
+        let _ = std::fs::remove_file(&self.datei);
     }
 }
 
@@ -883,12 +1077,16 @@ fn ohne_keys(c: &Einstellungen) -> Value {
     }
     v["passphraseGesetzt"] = json!(!c.passphrase.is_empty());
     v["passphrase"] = json!("");
+    if let Some(o) = v.as_object_mut() {
+        o.remove("rtmpKey");
+    }
     v["videoWirksam"] = json!(video_wirksam(c));
     v
 }
 
 pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let (tx, _) = watch::channel(0u64);
+    let (rtmp_tx, rtmp_rx) = mpsc::channel(1);
     let info = streaminfo::start(core);
     chat::start(core, info.clone());
     let m = Arc::new(Multistream {
@@ -897,6 +1095,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         zustand: Mutex::new(Zustand::default()),
         neu: tx,
         vorschau: Mutex::new(None),
+        rtmp_tx,
         ende: ende::Ende::neu(),
         dockchat: Default::default(),
         dock_englisch: Default::default(),
@@ -905,7 +1104,11 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         m.srt_passwort_sicherstellen();
     }
     m.veroeffentlichen();
-    core.spawn_task(m.clone().laufen());
+    if let Err(e) = m.rtmp_schluessel(false) {
+        tracing::error!("Streamschlüssel nicht gespeichert: {e:#}");
+    }
+    eingang::anmelden(&m);
+    core.spawn_task(m.clone().laufen(rtmp_rx));
     core.spawn_task(m.clone().melden());
     core.spawn_task(m.clone().ende_laufen());
     core.spawn_task(m.clone().dockchat_sammeln());
@@ -961,6 +1164,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
             async move {
                 let alt = me.einstellungen();
                 let mut neu: Einstellungen = serde_json::from_value(v.clone())?;
+                neu.rtmp_key = alt.rtmp_key.clone();
                 if neu.passphrase.is_empty() && v["passphraseLoeschen"].as_bool() != Some(true) {
                     neu.passphrase = alt.passphrase.clone();
                 }
@@ -1025,10 +1229,22 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let me = m.clone();
     core.register_op(
         "multistream.vorschau",
-        "Standbild vom Eingang (nur im Test, jede Sekunde neu).",
+        "Letztes Standbild vom Eingang.",
         move |_, _| {
             let me = me.clone();
             async move { Ok(me.vorschau_bild().await) }
+        },
+    );
+    let me = m.clone();
+    core.register_op(
+        "multistream.rtmp",
+        "Adresse und Streamschlüssel, mit denen OBS ohne Plugin an den Server sendet. {neu?: true = neuen Schlüssel erzeugen}",
+        move |_, v| {
+            let me = me.clone();
+            async move {
+                let key = me.rtmp_schluessel(v["neu"].as_bool() == Some(true))?;
+                Ok(eingang::auskunft(&me.core.config, &key))
+            }
         },
     );
     let me = m.clone();
@@ -1095,7 +1311,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let me = m.clone();
     core.register_op(
         "multistream.stop",
-        "Multistream beenden: das OBS-Plugin trennt die Verbindung.",
+        "Multistream beenden: OBS hört auf, an den Server zu senden.",
         move |_, _| {
             let me = me.clone();
             async move { me.obs_stop().await }
@@ -1279,6 +1495,10 @@ impl Multistream {
     }
 
     async fn obs_stop(&self) -> Result<Value> {
+        if self.zustand.lock().quelle == "rtmp" {
+            self.obs("StopStream", json!({})).await?;
+            return Ok(json!({ "ok": true }));
+        }
         self.plugin("stop", json!({})).await?;
         Ok(json!({ "ok": true }))
     }

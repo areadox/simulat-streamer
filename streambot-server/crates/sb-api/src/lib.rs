@@ -32,6 +32,10 @@ pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
     ws::start(host.clone()).await?;
     http::start(host.clone()).await?;
     webhook::start(host.clone()).await?;
+    // Im Internet bliebe der Streamschlüssel auf dem Weg lesbar (RTMP ist unverschlüsselt)
+    if !host.config.internet {
+        sb_multistream::eingang::start(host.lausch_adresse(host.config.rtmp_port)).await;
+    }
     autoupdate::start(host);
     Ok(())
 }

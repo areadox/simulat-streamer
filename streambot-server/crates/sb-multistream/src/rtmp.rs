@@ -1,5 +1,6 @@
 //! Kleiner RTMP-Sender (nur „publish“), damit wir Twitch die VOD-Spur so schicken können
 //! wie OBS: als zusätzliche Datennachrichten („additionalMedia“), die FFmpeg nicht erzeugen kann.
+//! Den Empfang (`Empfang`, AMF, Chunks) benutzt auch der Eingang mit Streamschlüssel (`eingang.rs`).
 
 use anyhow::{Context, Result, anyhow, bail};
 use std::collections::HashMap;
@@ -12,7 +13,7 @@ use tokio::time::timeout;
 pub trait Strom: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Strom for T {}
 
-const CHUNK: usize = 4096;
+pub(crate) const CHUNK: usize = 4096;
 const CSID: u32 = 4;
 
 // ---------------------------------------------------------------- AMF0
@@ -93,9 +94,13 @@ pub fn amf_schreiben(out: &mut Vec<u8>, v: &Amf) {
     }
 }
 
+/// So tief dürfen Objekte und Listen ineinander stecken (die Daten können von Fremden kommen).
+const AMF_TIEFE: usize = 16;
+
 struct Leser<'a> {
     d: &'a [u8],
     p: usize,
+    tiefe: usize,
 }
 
 impl Leser<'_> {
@@ -131,6 +136,15 @@ impl Leser<'_> {
         }
     }
     fn wert(&mut self) -> Result<Amf> {
+        if self.tiefe >= AMF_TIEFE {
+            bail!("AMF zu tief verschachtelt");
+        }
+        self.tiefe += 1;
+        let v = self.wert_innen();
+        self.tiefe -= 1;
+        v
+    }
+    fn wert_innen(&mut self) -> Result<Amf> {
         let t = self.nimm(1)?[0];
         Ok(match t {
             0 => {
@@ -167,7 +181,7 @@ impl Leser<'_> {
 }
 
 pub fn amf_lesen(d: &[u8]) -> Vec<Amf> {
-    let mut l = Leser { d, p: 0 };
+    let mut l = Leser { d, p: 0, tiefe: 0 };
     let mut out = Vec::new();
     while l.p < d.len() {
         match l.wert() {
@@ -236,20 +250,45 @@ struct Kopf {
     erweitert: bool,
 }
 
-struct Empfang<R> {
+pub(crate) struct Empfang<R> {
     r: R,
     groesse: usize,
     koepfe: HashMap<u32, Kopf>,
     teile: HashMap<u32, Vec<u8>>,
+    /// Längere Nachrichten beenden die Verbindung.
+    pub max_laenge: usize,
+    /// Empfangene Bytes, läuft über wie im Protokoll vorgesehen
+    pub empfangen: u32,
 }
+
+/// So viele Nachrichten dürfen gleichzeitig angefangen sein. OBS und die Plattformen brauchen 2 bis 4.
+const KANAELE: usize = 16;
 
 pub struct Nachricht {
     pub typ: u8,
+    pub ts: u32,
     pub daten: Vec<u8>,
 }
 
 impl<R: AsyncRead + Unpin> Empfang<R> {
+    pub fn neu(r: R) -> Self {
+        Empfang {
+            r,
+            groesse: 128,
+            koepfe: HashMap::new(),
+            teile: HashMap::new(),
+            max_laenge: 0xFF_FFFF,
+            empfangen: 0,
+        }
+    }
+
+    /// Der Datenstrom selbst, für den Handshake
+    pub fn roh(&mut self) -> &mut R {
+        &mut self.r
+    }
+
     async fn u8(&mut self) -> Result<u8> {
+        self.empfangen = self.empfangen.wrapping_add(1);
         Ok(self.r.read_u8().await?)
     }
     async fn be(&mut self, n: usize) -> Result<u32> {
@@ -260,7 +299,7 @@ impl<R: AsyncRead + Unpin> Empfang<R> {
         Ok(v)
     }
 
-    async fn naechste(&mut self) -> Result<Nachricht> {
+    pub async fn naechste(&mut self) -> Result<Nachricht> {
         loop {
             let b = self.u8().await?;
             let fmt = b >> 6;
@@ -274,6 +313,11 @@ impl<R: AsyncRead + Unpin> Empfang<R> {
             };
             let mut k = self.koepfe.get(&csid).cloned().unwrap_or_default();
             let neu = !self.teile.contains_key(&csid);
+            if neu && self.teile.len() >= KANAELE
+                || self.koepfe.len() >= 4 * KANAELE && !self.koepfe.contains_key(&csid)
+            {
+                bail!("zu viele Kanäle");
+            }
             if fmt <= 2 {
                 let t = self.be(3).await?;
                 k.erweitert = t == 0xFF_FFFF;
@@ -305,10 +349,14 @@ impl<R: AsyncRead + Unpin> Empfang<R> {
                     k.ts = k.ts.wrapping_add(k.delta);
                 }
             }
+            if k.laenge > self.max_laenge {
+                bail!("Nachricht zu lang");
+            }
             let teil = self.teile.entry(csid).or_default();
-            let n = (k.laenge - teil.len()).min(self.groesse);
+            let n = k.laenge.saturating_sub(teil.len()).min(self.groesse);
             let mut buf = vec![0u8; n];
             self.r.read_exact(&mut buf).await?;
+            self.empfangen = self.empfangen.wrapping_add(n as u32);
             teil.extend_from_slice(&buf);
             let fertig = teil.len() >= k.laenge;
             self.koepfe.insert(csid, k.clone());
@@ -317,14 +365,21 @@ impl<R: AsyncRead + Unpin> Empfang<R> {
                 if k.typ == 1 && daten.len() >= 4 {
                     self.groesse = (u32::from_be_bytes([daten[0], daten[1], daten[2], daten[3]])
                         & 0x7FFF_FFFF) as usize;
+                    if self.groesse == 0 {
+                        bail!("ungültige Chunk-Größe");
+                    }
                 }
-                return Ok(Nachricht { typ: k.typ, daten });
+                return Ok(Nachricht {
+                    typ: k.typ,
+                    ts: k.ts,
+                    daten,
+                });
             }
         }
     }
 }
 
-fn chunks(typ: u8, ts: u32, sid: u32, daten: &[u8]) -> Vec<u8> {
+pub(crate) fn chunks(typ: u8, ts: u32, sid: u32, daten: &[u8]) -> Vec<u8> {
     let erw = ts >= 0xFF_FFFF;
     let mut out = Vec::with_capacity(daten.len() + 16 + daten.len() / CHUNK * 5);
     out.push(CSID as u8);
@@ -392,7 +447,7 @@ async fn oeffnen(a: &Adresse) -> Result<Box<dyn Strom>> {
     Ok(Box::new(s))
 }
 
-fn befehl(teile: &[Amf]) -> Vec<u8> {
+pub(crate) fn befehl(teile: &[Amf]) -> Vec<u8> {
     let mut d = Vec::new();
     for t in teile {
         amf_schreiben(&mut d, t);
@@ -421,12 +476,7 @@ impl Sender {
             .context("Server antwortet nicht (Handshake)")??;
         w.write_all(&s[1..1537]).await?;
 
-        let mut e = Empfang {
-            r,
-            groesse: 128,
-            koepfe: HashMap::new(),
-            teile: HashMap::new(),
-        };
+        let mut e = Empfang::neu(r);
 
         // Chunk-Größe setzen
         w.write_all(&steuer(1, &(CHUNK as u32).to_be_bytes()))
@@ -555,7 +605,7 @@ impl Sender {
     }
 }
 
-fn steuer(typ: u8, daten: &[u8]) -> Vec<u8> {
+pub(crate) fn steuer(typ: u8, daten: &[u8]) -> Vec<u8> {
     let mut out = vec![2u8];
     out.extend_from_slice(&[0, 0, 0]);
     out.extend_from_slice(&(daten.len() as u32).to_be_bytes()[1..]);
@@ -578,7 +628,7 @@ fn status_code(n: &Nachricht) -> Option<String> {
 }
 
 /// Auf Ping-Anfragen antworten.
-async fn pong<W: AsyncWrite + Unpin>(n: &Nachricht, w: &mut W) -> Result<()> {
+pub(crate) async fn pong<W: AsyncWrite + Unpin>(n: &Nachricht, w: &mut W) -> Result<()> {
     if n.typ == 4 && n.daten.len() >= 6 && n.daten[0] == 0 && n.daten[1] == 6 {
         let mut d = vec![0, 7];
         d.extend_from_slice(&n.daten[2..6]);
@@ -794,6 +844,15 @@ mod tests {
         let mut x = Vec::new();
         u29(&mut x, 1 | (300 << 1));
         assert_eq!(x, vec![0x84, 0x59]);
+    }
+
+    #[test]
+    fn verschachtelung_ist_begrenzt() {
+        let mut tief = Vec::new();
+        for _ in 0..200_000 {
+            tief.extend_from_slice(&[0x0A, 0, 0, 0, 1]);
+        }
+        assert!(amf_lesen(&tief).is_empty());
     }
 
     #[test]

@@ -460,13 +460,16 @@ Ungültiger Rechnername => Invalid host name
 Auflösung bitte als Breite x Höhe, z. B. 1920x1080 => Please give the resolution as width x height, e.g. 1920x1080
 Die Breite muss zwischen 320 und 7680 liegen, die Höhe zwischen 240 und 4320. => The width must be between 320 and 7680, the height between 240 and 4320.
 Breite und Höhe müssen gerade Zahlen sein. => Width and height must be even numbers.
-Standbild vom Eingang (nur im Test, jede Sekunde neu). => Still image of the input (only during a test, a new one every second).
+Letztes Standbild vom Eingang. => Latest still image of the input.
 Zustand von Eingang und Zielen. => State of the input and the targets.
 Multistream neu starten (trennt alle Ziele kurz). => Restart the multistream (briefly disconnects all targets).
 Alles für das OBS-Dock: Zustand, Plugin und Ziele (ohne Adressen und Keys). => Everything for the OBS dock: state, plugin and targets (without addresses and keys).
 Zustand des OBS-Plugins „Simulat-Streamer Multistream“. => State of the OBS plugin “Simulat-Streamer Multistream”.
 Multistream starten: das OBS-Plugin „Simulat-Streamer Multistream“ verbindet sich mit dem Server. {test?: true = nur bis zum Server} => Start the multistream: the OBS plugin “Simulat-Streamer Multistream” connects to the server. {test?: true = only as far as the server}
-Multistream beenden: das OBS-Plugin trennt die Verbindung. => End the multistream: the OBS plugin disconnects.
+Multistream beenden: OBS hört auf, an den Server zu senden. => End the multistream: OBS stops sending to the server.
+Adresse und Streamschlüssel, mit denen OBS ohne Plugin an den Server sendet. {neu?: true = neuen Schlüssel erzeugen} => Address and stream key with which OBS sends to the server without the plugin. {neu?: true = create a new key}
+Mit Streamschlüssel schickt OBS nur Tonspur 1, eingestellt ist Spur {} => With a stream key OBS only sends audio track 1, but track {} is set
+OBS sendet kein H.264. Bitte in OBS unter Einstellungen → Ausgabe einen H.264-Encoder wählen. => OBS is not sending H.264. Please choose an H.264 encoder in OBS under Settings → Output.
 OBS ist nicht mit dem Server verbunden (Übersicht → OBS) => OBS is not connected to the server (Overview → OBS)
 Das OBS-Plugin „Simulat-Streamer Multistream“ ist nicht installiert (Anleitung im Tab Multistream) => The OBS plugin “Simulat-Streamer Multistream” is not installed (instructions in the Multistream tab)
 Bitte den Tab Multistream einmal speichern => Please save the Multistream tab once
