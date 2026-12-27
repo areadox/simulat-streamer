@@ -93,7 +93,7 @@ The server serves the overlays itself; no separate web server is needed.
 4. On the overlay’s card, click *Copy address* and add it in OBS as a **browser source**. Server, port, your user path (`endpoint=/u/<name>`) and, if applicable, your WebSocket password are already in the address. This way the overlay finds the right user even without a password. Open the settings pages (`…einstellungen.html`) in a normal browser via *Open*.
 5. Trigger a follow under *Overview → Test event*: the alert overlay should show it.
 
-The addresses look like this: `http://<server-ip>:8091/o/<name>/alert-overlay/follow-alert.html?host=<server-ip>&port=8080&endpoint=/u/<name>` (with a WebSocket password, the path contains `<name>-<key>` instead of `<name>`, and `&passwort=…` is at the end). If the password changes, enter the addresses in OBS again.
+The addresses look like this: `http://<server-ip>:8091/o/<name>/alert-overlay/follow-alert.html?host=<server-ip>&port=8080&endpoint=/u/<name>` (with a WebSocket password, the path contains `<name>-<key>` instead of `<name>`, and `&passwort=…` is at the end). If the password changes, *Overlays → Renew addresses in OBS* enters the new addresses in the browser sources.
 
 The supplied overlays are copied from this repo into the image during the Docker build (`STREAMBOT_BUNDLED_DIR`, `/app/overlays` in the image). At start-up, installed overlays automatically receive the new HTML/JS/CSS files; settings and sounds are kept.
 

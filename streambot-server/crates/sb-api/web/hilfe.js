@@ -377,7 +377,8 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li><b>Alles löschen:</b> Einstellungen, Dateien, Actions und Befehle des Overlays sind endgültig weg.</li>
       </ul>
       <p>Hattest du das Overlay in OBS als eigene Browserquelle, lösche sie dort auch.</p>
-      ${tipp('Ändert sich dein WebSocket-Passwort, musst du die Adressen in OBS neu eintragen.')}` },
+      <h3>Overlay-Passwort</h3>
+      <p><b>Adressen in OBS erneuern</b> oben im Tab erzeugt auf Wunsch ein neues zufälliges Passwort und trägt die neuen Adressen in deine Browserquellen ein. OBS muss dafür verbunden sein. Browser-Docks in OBS und andere Programme änderst du von Hand, die Werte dafür zeigt der Server danach an.</p>` },
 
     { id: 'eigene-overlays', gruppe: 'Overlays & Sounds', titel: 'Eigene Overlays bauen', text: () => `
       <p>Wie viel Arbeit ein eigenes Overlay macht, hängt davon ab, was es werden soll:</p>

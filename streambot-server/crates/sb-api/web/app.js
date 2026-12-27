@@ -157,7 +157,7 @@ $('#konto-knopf').onclick = versuch(async () => {
   if (!ich) await ladeIch();
   const r = await formDialog('Mein Konto', [
     { name: 'display', label: 'Anzeigename' },
-    { name: 'wsPassword', label: 'WebSocket-Passwort für deine Overlays (leer = ohne). Nach einer Änderung die Overlay-Adressen in OBS neu eintragen.' },
+    { name: 'wsPassword', label: 'WebSocket-Passwort für deine Overlays (leer = ohne). Nach einer Änderung hilft dir der Server, die Adressen in OBS zu erneuern.' },
     { name: 'password', type: 'password', label: 'Neues Login-Passwort (leer lassen für unverändert)' },
   ], { display: ich.display, wsPassword: ich.wsPassword || '' });
   if (!r) return;
@@ -165,10 +165,12 @@ $('#konto-knopf').onclick = versuch(async () => {
   if (r.password) {
     body.password = r.password;
   }
+  const wsNeu = body.wsPassword.trim() !== (ich.wsPassword || '');
   await api('PUT', 'me', body);
   toast(body.password ? 'Gespeichert. Bitte mit dem neuen Passwort neu anmelden.' : 'Gespeichert');
   await ladeIch();
   setTimeout(ladeStatus, 1200);
+  if (wsNeu) await obsAdressen();
 });
 
 $('#ich').onclick = () => $('#konto-knopf').click();

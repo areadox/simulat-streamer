@@ -125,6 +125,8 @@
       <button data-teil="zusammen">Alle Overlays zusammen</button>
       <button data-teil="eigene">Eigene Overlays</button>
     </div>
+    <div class="ov-gesamt-link"><button id="ov-obs-adressen">Adressen in OBS erneuern …</button>
+      <span class="hinweis">Trägt Overlay-Passwort und aktuelle Adressen in alle deine Browserquellen ein.</span></div>
     <div class="teil aktiv" id="overlays-fertig">
     <details id="ov-anleitung"><summary>So kommt ein Overlay in OBS</summary>
     <ol class="ov-schritte">
@@ -183,7 +185,7 @@
         <div id="upload-status" class="hinweis"></div>
       </details>
     </div>
-    <p class="hinweis">In den Adressen stehen Server, Port, dein Benutzername und ggf. dein WebSocket-Passwort schon drin. Nach einer Änderung des WebSocket-Passworts die Adressen in OBS neu eintragen. Einstellseiten öffnest du im normalen Browser, nicht in OBS.</p>
+    <p class="hinweis">In den Adressen stehen Server, Port, dein Benutzername und ggf. dein WebSocket-Passwort schon drin. Nach einer Änderung des WebSocket-Passworts hilft oben <b>Adressen in OBS erneuern</b>. Einstellseiten öffnest du im normalen Browser, nicht in OBS.</p>
     <details>
       <summary>Alle Dateien im Dateiordner</summary>
       <table class="tabelle"><thead><tr><th>Datei</th><th>Größe</th><th></th></tr></thead><tbody id="datei-liste"></tbody></table>
@@ -598,5 +600,6 @@
 <script src="app.js"></script>
 <script src="editor.js"></script>
 <script src="hilfe.js"></script>
+<script src="obsadressen.js"></script>
 </body>
 </html>

@@ -104,6 +104,7 @@ static AKTIVITAETEN_JS: Seite = seite!("aktivitaeten.js");
 static DASHBOARD_JS: Seite = seite!("dashboard.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
 static UEBER_JS: Seite = seite!("ueber.js");
+static OBSADRESSEN_JS: Seite = seite!("obsadressen.js");
 /// Abfrage des Einmalcodes nach dem Passwort
 static CODE_HTML: Seite = seite!("code.html");
 /// Startpunkt für eigene Overlays, zum Herunterladen in der Hilfe
@@ -302,6 +303,12 @@ pub fn router(host: Arc<Host>) -> Router {
             "/editor.js",
             get(|h: HeaderMap| async move {
                 EDITOR_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/obsadressen.js",
+            get(|h: HeaderMap| async move {
+                OBSADRESSEN_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
@@ -1432,6 +1439,7 @@ mod tests {
             ("dashboard.js", &DASHBOARD_JS),
             ("assistent.js", &ASSISTENT_JS),
             ("ueber.js", &UEBER_JS),
+            ("obsadressen.js", &OBSADRESSEN_JS),
             ("code.html", &CODE_HTML),
             ("vorlage-overlay.html", &VORLAGE_OVERLAY),
         ] {
