@@ -533,6 +533,11 @@ main { width: 100%; max-width: 1840px; margin: 0 auto; }
 
 .update-liste { margin: 4px 0 10px; padding-left: 20px; max-height: 240px; overflow: auto; }
 .up-box { max-width: 860px; }
+.up-auto { margin: 18px 0 26px; }
+.up-auto > label { display: flex; gap: 8px; align-items: baseline; margin: 8px 0; }
+.up-auto small { display: block; color: var(--muted); }
+.up-wann { margin: 10px 0 12px 26px; }
+.up-fenster { margin-left: 12px; }
 .up-karte { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 14px 16px; margin: 4px 0 14px; }
 .up-karte.ok { border-left-color: var(--ok); color: inherit; }
 .up-karte.fehler { border-left-color: var(--err); color: inherit; }

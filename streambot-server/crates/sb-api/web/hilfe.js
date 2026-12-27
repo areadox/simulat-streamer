@@ -741,6 +741,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       </ul>
       <h3>Update</h3>
       <p>Als Admin im Tab <i>Benutzer & Update</i> auf <b>Jetzt updaten</b> klicken. Du siehst dort die einzelnen Schritte und danach, was neu dabei ist. Auf der VM geht dasselbe mit dem Befehl ${c('update')}.</p>
+      <p>Darunter stellst du unter <b>Automatische Updates</b> ein, ob der Server gar nicht von selbst nachsieht, nur Bescheid sagt oder Neuerungen selbst installiert, auf Wunsch nur zu einer bestimmten Uhrzeit. Solange jemand streamt oder mit OBS aufnimmt, wartet er damit. Klappt ein Update nicht, versucht er es am nächsten Tag noch einmal.</p>
       <p>Daten und Einstellungen bleiben dabei erhalten.</p>` },
 
     { id: 'windows', gruppe: 'Server', titel: 'Programm für Windows, Mac und Linux', text: `
@@ -757,7 +758,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Protokoll ansehen', 'zeigt die Meldungen des Programms, hilfreich bei Fehlern'],
         ['Mit Windows starten / Bei der Anmeldung starten', 'startet das Programm bei jeder Anmeldung, ohne den Browser zu öffnen'],
         ['Im Heimnetz erreichbar', 'normalerweise ist das Programm nur auf diesem PC erreichbar und braucht kein Passwort. Eingeschaltet kommen auch andere Geräte dran, z. B. ein zweiter Streaming-PC. Dafür vorher unter <i>Übersicht → Mein Konto</i> ein Login-Passwort setzen.'],
-        ['Updates', 'öffnet den Tab <i>Benutzer & Update</i>. Installiert wird nur, wenn du es dort anklickst.'],
+        ['Updates', 'öffnet den Tab <i>Benutzer & Update</i>. Installiert wird nur, wenn du es dort anklickst oder die automatischen Updates einschaltest.'],
       ])}
       <h3>Wo liegen meine Daten?</h3>
       ${tabelle(['System', 'Ordner'], [

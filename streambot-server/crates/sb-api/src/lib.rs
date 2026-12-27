@@ -1,6 +1,7 @@
 //! Server nach außen: Streamer.bot-kompatibler WebSocket-Server sowie
 //! Weboberfläche und HTTP-API.
 
+mod autoupdate;
 pub mod http;
 mod internet;
 mod overlay_weg;
@@ -30,6 +31,7 @@ pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
     overlays::refresh_installed(&host);
     ws::start(host.clone()).await?;
     http::start(host.clone()).await?;
-    webhook::start(host).await?;
+    webhook::start(host.clone()).await?;
+    autoupdate::start(host);
     Ok(())
 }

@@ -22,8 +22,6 @@ const DATEIEN: (&str, &str) = ("simulat-streamer-mac.dmg", "stand-mac.json");
 #[cfg(target_os = "linux")]
 const DATEIEN: (&str, &str) = ("simulat-streamer-linux.AppImage", "stand-linux.json");
 const SETUP: &str = DATEIEN.0;
-/// So oft sieht das Programm von selbst nach. Installiert wird nur auf Knopfdruck.
-const TAKT: Duration = Duration::from_secs(12 * 3600);
 
 /// Ein Stand des Programms. `nummer` ist die Zahl der Commits und wächst mit jeder Änderung.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -332,9 +330,8 @@ impl Updater {
         self.stand(None)
     }
 
-    /// Wartet auf Aufträge der Weboberfläche. `installieren` startet den geladenen Installer.
+    /// Wartet auf Aufträge der Weboberfläche und der Automatik (`sb-api/src/autoupdate.rs`). `installieren` startet den geladenen Installer.
     pub async fn laufen(&self, installieren: impl Fn(&Path) -> Result<()>) {
-        let mut zuletzt: Option<Instant> = None;
         loop {
             let auftrag = |n: &str| {
                 let p = self.dir.join(n);
@@ -351,12 +348,11 @@ impl Updater {
                     }
                     Err(e) => self.fehler(&e),
                 }
-            } else if auftrag("pruefen") || zuletzt.is_none_or(|t| t.elapsed() > TAKT) {
-                zuletzt = Some(Instant::now());
-                if let Err(e) = self.pruefen().await {
-                    tracing::warn!("Nach Updates sehen: {e:#}");
-                    let _ = self.stand(None);
-                }
+            } else if auftrag("pruefen")
+                && let Err(e) = self.pruefen().await
+            {
+                tracing::warn!("Nach Updates sehen: {e:#}");
+                let _ = self.stand(None);
             }
             tokio::time::sleep(Duration::from_secs(2)).await;
         }
