@@ -11,7 +11,7 @@ mod steam;
 use anyhow::{Result, anyhow, bail};
 use parking_lot::Mutex;
 use sb_core::CoreRef;
-use sb_core::util::value_to_text;
+use sb_core::util::{begrenzt_laden, p};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -34,10 +34,6 @@ pub struct Medien {
     core: CoreRef,
     /// Adressen aus Suchergebnissen, die heruntergeladen werden dürfen
     erlaubt: Mutex<VecDeque<String>>,
-}
-
-fn p(v: &Value, k: &str) -> String {
-    v.get(k).map(value_to_text).unwrap_or_default()
 }
 
 fn freesound_base() -> String {
@@ -260,15 +256,7 @@ impl Medien {
         if !r.status().is_success() {
             bail!("Download fehlgeschlagen: {}", r.status());
         }
-        if r.content_length()
-            .is_some_and(|n| n as usize > MAX_DOWNLOAD)
-        {
-            bail!("Datei zu groß (max. 25 MB)");
-        }
-        let bytes = r.bytes().await?;
-        if bytes.len() > MAX_DOWNLOAD {
-            bail!("Datei zu groß (max. 25 MB)");
-        }
+        let bytes = begrenzt_laden(r, MAX_DOWNLOAD).await?;
         self.core.write_bytes(ziel, &bytes, false).await?;
         Ok(json!({ "path": ziel, "size": bytes.len() }))
     }

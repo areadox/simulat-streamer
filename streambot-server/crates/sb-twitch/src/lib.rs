@@ -11,7 +11,7 @@ use auth::{Account, PendingLogin, Role};
 use parking_lot::{Mutex, RwLock};
 use reqwest::Method;
 use sb_core::CoreRef;
-use sb_core::util::value_to_text;
+use sb_core::util::{p, value_to_text};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -61,10 +61,6 @@ impl Twitch {
             }),
         );
     }
-}
-
-fn p(v: &Value, k: &str) -> String {
-    v.get(k).map(value_to_text).unwrap_or_default()
 }
 
 /// Twitch-Modul starten und seine Funktionen anmelden.

@@ -138,6 +138,31 @@ pub async fn serve(
     }
 }
 
+/// Laufen die Overlays auf einem eigenen Port, führen die alten Adressen dorthin.
+pub async fn umleiten(
+    State(host): State<Arc<Host>>,
+    headers: HeaderMap,
+    uri: axum::http::Uri,
+) -> Response {
+    let (art, name) = if host.config.internet {
+        ("https", host.config.domain.clone())
+    } else {
+        ("http", host_aus(&headers))
+    };
+    let name = if name.contains(':') {
+        format!("[{name}]")
+    } else {
+        name
+    };
+    let port = host.config.overlay_port_aussen().unwrap_or_default();
+    let ziel = uri.path_and_query().map_or("/", |p| p.as_str());
+    (
+        [(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")],
+        Redirect::temporary(&format!("{art}://{name}:{port}{ziel}")),
+    )
+        .into_response()
+}
+
 fn host_aus(headers: &HeaderMap) -> String {
     headers
         .get(header::HOST)
@@ -939,5 +964,48 @@ mod refresh_tests {
         assert!(text.starts_with("Zeigt den Chat"), "{text}");
         let (_, text) = readme_info(&dir, true);
         assert!(text.starts_with("Shows the chat"), "{text}");
+    }
+}
+
+#[cfg(test)]
+mod vorlagen_tests {
+    use std::path::Path;
+
+    /// Gemeinsamer Code steht in jedem Overlay-Ordner noch einmal, geändert wird er in `vorlagen/`.
+    #[test]
+    fn vorlagen_uebertragen() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        // Einrückung zählt nicht
+        let zeilen = |t: &str| t.lines().map(|z| z.trim().to_string()).collect::<Vec<_>>();
+        let (mut bloecke, mut alt) = (0, Vec::new());
+        let ordner = std::fs::read_dir(&repo).unwrap().flatten();
+        let dateien = ordner
+            .filter(|o| o.file_name().to_string_lossy().ends_with("-overlay"))
+            .flat_map(|o| std::fs::read_dir(o.path()).unwrap().flatten())
+            .map(|d| d.path())
+            .chain([repo.join("streambot-server/crates/sb-api/src/multistream-dock.html")]);
+        for datei in dateien {
+            let Ok(text) = std::fs::read_to_string(&datei) else {
+                continue;
+            };
+            for teil in text.split(">>> vorlage ").skip(1) {
+                let (vorlage, rest) = teil.split_once(':').unwrap();
+                let (_, rest) = rest.split_once('\n').unwrap();
+                let (ist, _) = rest.split_once("<<< vorlage ").unwrap();
+                let soll = std::fs::read_to_string(repo.join("vorlagen").join(vorlage)).unwrap();
+                let mut ist = zeilen(ist);
+                // Kommentarzeichen vor der Endmarke
+                ist.pop();
+                bloecke += 1;
+                if ist != zeilen(&soll) {
+                    alt.push(format!("{}: {vorlage}", datei.display()));
+                }
+            }
+        }
+        assert!(bloecke > 20, "nur {bloecke} Blöcke gefunden");
+        assert!(
+            alt.is_empty(),
+            "bitte `node scripts/vorlagen.mjs` ausführen: {alt:?}"
+        );
     }
 }

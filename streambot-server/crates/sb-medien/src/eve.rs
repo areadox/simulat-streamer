@@ -414,13 +414,7 @@ async fn bild(core: &CoreRef, v: &Value) -> Result<Value> {
     if !r.status().is_success() {
         bail!("Download fehlgeschlagen: {}", r.status());
     }
-    if r.content_length().is_some_and(|n| n as usize > MAX_BILD) {
-        bail!("Das Bild ist zu groß");
-    }
-    let daten = r.bytes().await?;
-    if daten.len() > MAX_BILD {
-        bail!("Das Bild ist zu groß");
-    }
+    let daten = sb_core::util::begrenzt_laden(r, MAX_BILD).await?;
     let (endung, typ) =
         bildtyp(&daten).ok_or_else(|| anyhow!("EVE Online hat kein Bild geliefert"))?;
     Ok(json!({ "endung": endung, "typ": typ,

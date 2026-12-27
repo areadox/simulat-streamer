@@ -8,6 +8,7 @@ mod overlay_weg;
 mod overlays;
 pub mod webhook;
 pub mod ws;
+mod zweitfaktor;
 
 use sb_host::Host;
 use std::sync::Arc;

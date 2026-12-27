@@ -760,7 +760,15 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li>Der neue Benutzer meldet sich an, verbindet Twitch und OBS und installiert seine Overlays.</li>
         <li>Jeder Benutzer bekommt ein zufälliges <b>WebSocket-Passwort</b>. Unter <i>Übersicht → Mein Konto</i> lässt es sich ändern, jedes Passwort darf nur einmal vorkommen.</li>
       </ol>
-      <p>Gelöschte Benutzer verschwinden aus der Liste, ihre Daten bleiben auf dem Server liegen.</p>` },
+      <p>Gelöschte Benutzer verschwinden aus der Liste, ihre Daten bleiben auf dem Server liegen.</p>
+      <h3>Zweiter Faktor</h3>
+      <p>Unter <i>Übersicht → Zweiter Faktor</i> schaltet jeder für sich ein, dass die Weboberfläche nach dem Passwort einen Code aus einer Authenticator-App verlangt, je Browser alle 30 Tage. Empfehlenswert ist das vor allem, wenn der Server im Internet steht.</p>
+      <ul>
+        <li><b>Stream Deck:</b> Das Plugin kann keinen Code eingeben. Trage dort das App-Passwort ein, das beim Einschalten angezeigt wird.</li>
+        <li><b>Handy verloren:</b> auf dem Server eine leere Datei ${c('zweitfaktor-aus')} in den Ordner ${c('schluessel/')} legen und neu starten. Der zweite Faktor ist danach bei allen aus.</li>
+      </ul>
+      <h3>Leute, denen du nicht vertraust</h3>
+      <p>Normalerweise laufen Overlays und Weboberfläche unter derselben Adresse. Ein böswilliger Benutzer könnte ein Overlay hochladen, das deine Anmeldung ausnutzt, sobald du es öffnest. Benutzen Fremde deinen Server mit, trage in der ${c('.env')} die Zeile ${c('COMPOSE_FILE=docker-compose.yml:docker-compose.overlays.yml')} ein und führe ${c('update --immer')} aus. Die Overlays laufen dann getrennt auf Port 8093, im Internetbetrieb auf 8443. Alte Adressen leitet der Server um. Ein laufender Subathon-Timer fängt dabei neu an.</p>` },
 
     { id: 'sichern', gruppe: 'Server', titel: 'Sichern und Umziehen', text: `
       ${tipp('Beim Programm für den PC liegt alles in einem Ordner, siehe ' + link('windows', 'Programm für Windows, Mac und Linux') + '. Statt der Docker-Befehle unten beendest und startest du dort einfach das Programm.')}
@@ -768,6 +776,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li><b>Export:</b> <i>Übersicht → Sichern (Export)</i> speichert Actions, Befehle, Timer, dauerhafte Variablen, Zuschauer mit Punkten, Zitate, Nutzergruppen und die Community-Einstellungen als JSON-Datei. Tokens und Passwörter sind nicht dabei.</li>
         <li><b>Import:</b> <i>Übersicht → Einspielen (Import)</i>. Auch fertige Pakete wie ${c('scripts/areadox-overlays.json')}.</li>
         <li><b>Tägliche Sicherung:</b> Der Server sichert deine komplette Datenbank einmal am Tag (kurz nach dem Start, dann alle 24 Stunden) nach ${c('data/users/&lt;name&gt;/backups/')} und hebt 7 Tage auf. Unter <i>Übersicht → Tägliche Sicherungen</i> lädst du sie herunter oder legst sofort eine an.</li>
+        <li><b>Zweiter Ort:</b> Unter <i>Übersicht → Tägliche Sicherungen → Zweiten Ort einstellen</i> trägst du einen WebDAV-Ordner ein, z. B. auf einem NAS oder in einer Nextcloud. Jede Sicherung landet dann zusätzlich dort, auch dort bleiben 7 Tage.</li>
         <li><b>Sicherung zurückspielen:</b> Server stoppen (${c('docker compose stop')}), in ${c('data/users/&lt;name&gt;/')} die Dateien ${c('streambot.db-wal')} und ${c('streambot.db-shm')} löschen, die Sicherung als ${c('streambot.db')} dorthin kopieren, Server starten.</li>
         <li><b>Alles sichern:</b> den Ordner ${c('streambot-server/data/')} auf der VM kopieren. Darin liegen die Datenbanken aller Benutzer, die Overlays und Sounds liegen in ${c('overlay-server/overlays/')}.</li>
         <li><b>Schlüssel sichern:</b> Stream-Keys, Tokens und Passwörter stehen nur verschlüsselt in Datenbank und Sicherungen. Der Schlüssel dazu ist die Datei ${c('streambot-server/schluessel/streambot.key')}. Lade sie als Admin einmal unter <i>Übersicht → Tägliche Sicherungen → Schlüssel herunterladen</i> herunter; die geladene Datei ist mit einem eigenen Passwort geschützt. Bewahre sie an einem anderen Ort als die Sicherungen auf. Ohne sie lassen sich die Zugänge aus einer Sicherung nicht mehr lesen.</li>

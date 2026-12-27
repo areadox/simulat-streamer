@@ -137,15 +137,8 @@ impl Emotes {
             Some(u) => url.replacen("https:/", u, 1),
             None => url.to_string(),
         };
-        let mut r = self.http.get(&url).send().await?.error_for_status()?;
-        let mut daten = Vec::new();
-        while let Some(teil) = r.chunk().await? {
-            daten.extend_from_slice(&teil);
-            if daten.len() > MAX_BYTES {
-                bail!("zu groß");
-            }
-        }
-        Ok(daten)
+        let r = self.http.get(&url).send().await?.error_for_status()?;
+        sb_core::util::begrenzt_laden(r, MAX_BYTES).await
     }
 
     async fn holen_json(&self, url: String) -> Result<Value> {

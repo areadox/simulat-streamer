@@ -1827,6 +1827,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "26c301690eb006f320690710c034b16ae9951e083276b5c0adc6dce26be3d1ae"
 
 [[package]]
+name = "qrcode"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
+
+[[package]]
 name = "quick-error"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2279,8 +2285,10 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "chrono",
+ "flate2",
  "futures-util",
  "parking_lot",
+ "qrcode",
  "sb-core",
  "sb-host",
  "sb-multistream",
@@ -2375,6 +2383,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "parking_lot",
+ "rand 0.9.5",
  "rusqlite",
  "sb-community",
  "sb-core",
@@ -2388,6 +2397,7 @@ dependencies = [
  "sb-twitch",
  "serde",
  "serde_json",
+ "sha1 0.10.7",
  "tokio",
  "tracing",
  "uuid",

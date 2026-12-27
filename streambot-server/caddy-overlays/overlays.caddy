@@ -1,0 +1,8 @@
+# Overlays unter derselben Domain, aber eigenem Port: für den Browser eine andere Herkunft
+{$STREAMBOT_DOMAIN}:8443 {
+	header -Server
+	handle /o/* {
+		encode
+		reverse_proxy 127.0.0.1:8093
+	}
+}

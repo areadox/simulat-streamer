@@ -5,11 +5,13 @@
 #
 # Beim ersten Aufruf richtet das Skript außerdem einen kleinen Systemdienst ein, damit der Admin
 # das Update auch aus der Weboberfläche starten kann. Der Container legt dafür nur eine leere Datei
-# in data/update/ ab; der Dienst liest daraus nichts und führt immer nur dieses Skript aus.
+# in data/update/ ab; der Dienst liest daraus nichts und führt immer nur dieses Skript aus. Sein
+# Ergebnis schreibt er nach stand/: Den Ordner kann der Container nur lesen, sonst könnte ein
+# übernommener Container darüber Dateien des Hosts überschreiben lassen.
 #
 #   update            Update holen und neu bauen (falls es etwas Neues gibt)
 #   update --immer    auch ohne Neuerungen neu bauen
-#   update --pruefen  nur nachsehen, ob es Neues gibt (schreibt data/update/stand.json)
+#   update --pruefen  nur nachsehen, ob es Neues gibt (schreibt stand/stand.json)
 #   update --dienst   wird vom Systemdienst aufgerufen
 #
 # Im Terminal erscheinen die Texte in der Sprache aus der .env (STREAMBOT_SPRACHE=de oder en). Die
@@ -28,7 +30,8 @@ fi
 trap 'rm -f "$STREAMBOT_KOPIE"' EXIT
 cd "$ORDNER"
 
-UPD="$ORDNER/data/update"
+UPD="$ORDNER/stand"
+AUFTRAG="$ORDNER/data/update"
 DIENST_VERSION=1
 
 # Text für JSON maskieren
@@ -58,7 +61,7 @@ im_terminal() {
 dauer() { if [ "$1" -lt 60 ]; then echo "$1 s"; else printf '%d min %02d s' $(($1 / 60)) $(($1 % 60)); fi; }
 
 # schritt "Text" befehl …: im Terminal läuft der Befehl still mit Laufzeitanzeige, seine Ausgabe
-# landet in data/update/terminal.log; bei einem Fehler werden die letzten Zeilen gezeigt.
+# landet in stand/terminal.log; bei einem Fehler werden die letzten Zeilen gezeigt.
 schritt() {
   local text="$1"; shift
   if [ -z "$SCHOEN" ]; then
@@ -90,7 +93,7 @@ schritt() {
   return "$code"
 }
 
-# data/update/stand.json schreiben: aktueller Stand, neue Commits, letztes Update
+# stand/stand.json schreiben: aktueller Stand, neue Commits, letztes Update
 stand_schreiben() {
   local zustand="$1" meldung="$2" vorher="${3:-}" nachher="${4:-}"
   mkdir -p "$UPD"
@@ -126,7 +129,7 @@ pruefen() {
 # Systemdienst für Updates aus der Weboberfläche einrichten (nur als root mit systemd)
 einrichten() {
   [ "$(id -u)" = 0 ] && [ -d /run/systemd/system ] || return 0
-  mkdir -p "$UPD"
+  mkdir -p "$UPD" "$AUFTRAG"
   local pfad="/etc/systemd/system/streambot-update.path"
   local dienst="/etc/systemd/system/streambot-update.service"
   local p_inhalt s_inhalt
@@ -134,8 +137,8 @@ einrichten() {
 Description=Streambot-Server: Update aus der Weboberfläche
 
 [Path]
-PathExists=$UPD/starten
-PathExists=$UPD/pruefen
+PathExists=$AUFTRAG/starten
+PathExists=$AUFTRAG/pruefen
 Unit=streambot-update.service
 
 [Install]
@@ -202,8 +205,8 @@ case "${1:-}" in
     ;;
   --dienst)
     # vom Systemdienst: nur auf das Vorhandensein der Dateien achten, ihr Inhalt zählt nicht
-    if [ -e "$UPD/starten" ]; then
-      rm -f "$UPD/starten" "$UPD/pruefen"
+    if [ -e "$AUFTRAG/starten" ]; then
+      rm -f "$AUFTRAG/starten" "$AUFTRAG/pruefen"
       V="$(git rev-parse --short HEAD)"
       stand_schreiben laeuft "Update läuft …" "$V" ""
       if aktualisieren > "$UPD/log.txt" 2>&1; then
@@ -214,8 +217,8 @@ case "${1:-}" in
         stand_schreiben fehler "$(tail -n 3 "$UPD/log.txt" | tr '\n' ' ')" "$V" "$(git rev-parse --short HEAD)"
       fi
       einrichten >> "$UPD/log.txt" 2>&1 || true
-    elif [ -e "$UPD/pruefen" ]; then
-      rm -f "$UPD/pruefen"
+    elif [ -e "$AUFTRAG/pruefen" ]; then
+      rm -f "$AUFTRAG/pruefen"
       pruefen
     fi
     ;;

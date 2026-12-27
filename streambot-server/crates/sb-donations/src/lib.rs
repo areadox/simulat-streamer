@@ -11,6 +11,8 @@
 use anyhow::{Result, anyhow, bail};
 use futures_util::{SinkExt, StreamExt};
 use parking_lot::Mutex;
+use sb_core::op;
+use sb_core::util::p;
 use sb_core::{Args, CoreRef, Event};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -70,14 +72,6 @@ pub struct Donations {
     seen: Mutex<VecDeque<String>>,
     /// Letzter Aufruf der Ko-fi-Adresse seit dem Serverstart: {zeit, ok, info}
     kofi_zuletzt: Mutex<Option<Value>>,
-}
-
-fn p(v: &Value, k: &str) -> String {
-    match v.get(k) {
-        Some(Value::String(s)) => s.clone(),
-        Some(Value::Null) | None => String::new(),
-        Some(x) => x.to_string(),
-    }
 }
 
 fn amount_of(v: &Value) -> f64 {
@@ -513,16 +507,6 @@ pub fn start(core: &CoreRef) -> Arc<Donations> {
     d
 }
 
-macro_rules! op {
-    ($core:expr, $d:expr, $name:expr, $desc:expr, |$m:ident, $v:ident| $body:expr) => {{
-        let d2 = $d.clone();
-        $core.register_op($name, $desc, move |_, $v| {
-            let $m = d2.clone();
-            async move { $body }
-        });
-    }};
-}
-
 fn register_ops(core: &CoreRef, d: &Arc<Donations>) {
     op!(
         core,
@@ -629,7 +613,7 @@ fn register_ops(core: &CoreRef, d: &Arc<Donations>) {
         d,
         "donations.kofiWebhook",
         "Intern: Ko-fi-Webhook verarbeiten. {data}",
-        |m, v| { m.kofi_webhook(&v["data"]) }
+        |m, v| m.kofi_webhook(&v["data"])
     );
 }
 

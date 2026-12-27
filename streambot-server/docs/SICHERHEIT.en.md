@@ -32,16 +32,18 @@ As of 24 December 2026. The source code of the server, Docker setup and web inte
 | Viewer text with `~name~` could print global variables (2026-12-27) | medium | Inserted text is not searched for placeholders again | always |
 | The login lockout did not apply to many simultaneous attempts (2026-12-27) | medium | The lockout is checked again right before every attempt | always |
 | Viewer text could trigger `@everyone` through Discord webhooks and alter JSON or addresses (2026-12-27) | low to medium | Values are escaped, `@everyone` only counts when the streamer writes it | always |
+| The update service wrote as root into a folder the container also writes to (2026-12-27) | low | It now writes to `stand/`, which is read-only for the container | always |
+| Roles given through the Discord bot could go to the wrong person with similar names (2026-12-27) | low | Only exact matches count | always |
 
 ## Still open
 
-1. **Users are not strictly separated.** Overlays of all users run under the same address as the web interface. A malicious user could upload an overlay that works with the admin's rights when the admin opens it. This would also give them access to the key for the credentials, because an admin may change passwords without the old one. The solution would be a second domain just for overlays.
-2. **No two-factor sign-in.** The password is the only protection.
+1. **Users are not strictly separated by default.** Overlays of all users run under the same address as the web interface. A malicious user could upload an overlay that works with the admin's rights when the admin opens it. If people you do not trust use the server, add `COMPOSE_FILE=docker-compose.yml:docker-compose.overlays.yml` to `.env` and run `update --immer`: the overlays then run on a port of their own (home network 8093, internet 8443) and cannot reach the sign-in of the web interface. The overlays of different users still share one address.
+2. **Two-factor sign-in is optional.** Everyone switches it on for themselves under *Overview → Two-factor sign-in*. It protects the web interface. The WebSocket for overlays has its own password, and the app password for the Stream Deck may start actions and call functions, but cannot change users, files or the sign-in.
 3. **The encryption of the credentials has limits.** It protects if only `data/`, a database or a backup falls into the wrong hands. Anyone who has root on the server or the whole disk (including a VM image) will also find the key there. Disk encryption at the hosting provider helps against this.
    - Actions, scripts, variables, points and quotes are not encrypted. So do not write tokens directly into scripts or variables. The values in `.env` are in plain text too.
    - Only an admin can download the key, after entering the password again, and the file is encrypted with its own password (Argon2id). On the home network, these passwords travel over http just like the login: anyone who can read the network traffic there could intercept them.
    - Copies and VM images from before the conversion still contain the credentials in plain text.
-4. **Backups are only on the same server.** Copy the folder `data/` somewhere else regularly, and `schluessel/` once to a third place.
+4. **By default, backups are only on the same server.** A second location (WebDAV, e.g. NAS or Nextcloud) can be set under *Overview → Daily backups*. It receives the database of each user who switches this on. Overlays, sounds and the user list are not included, so copy `data/` and `overlay-server/overlays/` regularly. Copy `schluessel/` once to a third place.
 5. **Containers run as root**, though with heavily restricted rights.
 6. **Programs without `wss`** cannot connect in internet operation, e.g. the giveaway tool. OBS overlays, the Stream Deck plugin and the dock work via https.
 7. **The time library `chrono` is no longer maintained.** No vulnerability is known, but it should be replaced at some point.

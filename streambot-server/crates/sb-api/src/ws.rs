@@ -80,6 +80,7 @@ pub fn known_events() -> Value {
                  "RewardRedemption", "StreamOnline", "StreamOffline", "ChannelUpdate", "UserBanned", "UserTimedOut"],
         "Obs": ["Connected", "Disconnected", "SceneChanged", "StreamingStarted", "StreamingStopped", "RecordingStarted", "RecordingStopped", "Event"],
         "Custom": ["CodeTrigger"],
+        "Dateien": ["Einstellungen"],
         "StreamElements": ["Tip"],
         "Streamlabs": ["Donation"],
         "Kofi": ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"],

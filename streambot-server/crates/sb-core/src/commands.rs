@@ -132,8 +132,25 @@ impl crate::Core {
         if busy(&g_key, cmd.global_cooldown) || busy(&u_key, cmd.user_cooldown) {
             return false;
         }
-        cds.insert(g_key, now);
-        cds.insert(u_key, now);
+        if cds.len() > 1000 {
+            // abgelaufene Einträge wegräumen, sonst wächst die Liste mit jedem Zuschauer
+            let l = self.store.commands();
+            cds.retain(|(id, user), t| {
+                l.iter().find(|c| c.id == *id).is_some_and(|c| {
+                    let secs = match user {
+                        Some(_) => c.user_cooldown,
+                        None => c.global_cooldown,
+                    };
+                    now.duration_since(*t) < Duration::from_secs(secs)
+                })
+            });
+        }
+        if cmd.global_cooldown > 0 {
+            cds.insert(g_key, now);
+        }
+        if cmd.user_cooldown > 0 {
+            cds.insert(u_key, now);
+        }
         true
     }
 }

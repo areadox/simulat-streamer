@@ -1,7 +1,7 @@
 //! Weboberfläche und HTTP-API (`/api/...`), geschützt mit dem Admin-Passwort.
 
 use crate::autoupdate::Automatik;
-use crate::{overlay_weg, overlays};
+use crate::{overlay_weg, overlays, zweitfaktor};
 use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
@@ -24,17 +24,68 @@ use tokio_stream::StreamExt;
 use tokio_stream::wrappers::BroadcastStream;
 use uuid::Uuid;
 
+/// Text der Weboberfläche mit Kennung und fertig gepackter Fassung, damit der Browser ihn nur bei
+/// Änderungen neu lädt.
+struct Fassung {
+    text: std::borrow::Cow<'static, str>,
+    gepackt: axum::body::Bytes,
+    kennung: String,
+}
+
+impl Fassung {
+    fn neu(text: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        use std::io::Write;
+        let text = text.into();
+        let mut z = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+        z.write_all(text.as_bytes()).expect("schreibt in den RAM");
+        Fassung {
+            gepackt: z.finish().expect("schreibt in den RAM").into(),
+            // schwach: gepackt und ungepackt haben dieselbe Kennung
+            kennung: format!("W/\"{}\"", sb_core::util::sha256_b64(&text)),
+            text,
+        }
+    }
+
+    fn antwort(&'static self, typ: &'static str, kopf: &HeaderMap) -> Response {
+        let feld = |n| kopf.get(n).and_then(|v| v.to_str().ok()).unwrap_or("");
+        let immer = [
+            (header::ETAG, self.kennung.as_str()),
+            (header::CACHE_CONTROL, "no-cache"),
+            (header::VARY, "Cookie, Accept-Language, Accept-Encoding"),
+        ];
+        // Caddy hängt beim Packen etwas an die Kennung an, darum nur den Anfang vergleichen
+        let kern = self.kennung.trim_start_matches("W/").trim_end_matches('"');
+        if feld(header::IF_NONE_MATCH).contains(kern) {
+            return (StatusCode::NOT_MODIFIED, immer).into_response();
+        }
+        let typ = [(header::CONTENT_TYPE, typ)];
+        let gzip = feld(header::ACCEPT_ENCODING)
+            .split(',')
+            .any(|t| t.split(';').next().is_some_and(|n| n.trim() == "gzip") && !t.contains("q=0"));
+        if gzip {
+            let packung = [(header::CONTENT_ENCODING, "gzip")];
+            return (immer, typ, packung, self.gepackt.clone()).into_response();
+        }
+        (immer, typ, &*self.text).into_response()
+    }
+}
+
 /// Dateien der Weboberfläche, deutsch wie im Quelltext und englisch über `web/en.txt`.
 struct Seite {
-    de: &'static str,
-    en: LazyLock<String>,
+    de: LazyLock<Fassung>,
+    en: LazyLock<Fassung>,
 }
 
 macro_rules! seite {
     ($name:literal) => {
         Seite {
-            de: include_str!(concat!("../web/", $name)),
-            en: LazyLock::new(|| englische_seite($name, include_str!(concat!("../web/", $name)))),
+            de: LazyLock::new(|| Fassung::neu(include_str!(concat!("../web/", $name)))),
+            en: LazyLock::new(|| {
+                Fassung::neu(englische_seite(
+                    $name,
+                    include_str!(concat!("../web/", $name)),
+                ))
+            }),
         }
     };
 }
@@ -53,6 +104,8 @@ static AKTIVITAETEN_JS: Seite = seite!("aktivitaeten.js");
 static DASHBOARD_JS: Seite = seite!("dashboard.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
 static UEBER_JS: Seite = seite!("ueber.js");
+/// Abfrage des Einmalcodes nach dem Passwort
+static CODE_HTML: Seite = seite!("code.html");
 /// Startpunkt für eigene Overlays, zum Herunterladen in der Hilfe
 static VORLAGE_OVERLAY: Seite = seite!("vorlage-overlay.html");
 
@@ -61,20 +114,13 @@ fn englische_seite(name: &str, de: &str) -> String {
 }
 
 impl Seite {
-    fn antwort(&'static self, typ: &'static str, kopf: &HeaderMap) -> impl IntoResponse + use<> {
-        let text = if will_englisch(kopf) {
-            self.en.as_str()
+    fn antwort(&'static self, typ: &'static str, kopf: &HeaderMap) -> Response {
+        let sprache = if will_englisch(kopf) {
+            &self.en
         } else {
-            self.de
+            &self.de
         };
-        (
-            [
-                (header::CONTENT_TYPE, typ),
-                (header::CACHE_CONTROL, "no-cache"),
-                (header::VARY, "Cookie, Accept-Language"),
-            ],
-            text,
-        )
+        sprache.antwort(typ, kopf)
     }
 }
 
@@ -133,9 +179,11 @@ async fn sprache(req: Request, next: Next) -> Response {
     }
 }
 
-const STYLE_CSS: &str = include_str!("../web/style.css");
+static STYLE_CSS: LazyLock<Fassung> =
+    LazyLock::new(|| Fassung::neu(include_str!("../web/style.css")));
 /// Fremde Bestandteile mit Lizenztexten, erzeugt von `scripts/lizenzen.mjs`
-const LIZENZEN: &str = include_str!("../web/lizenzen.txt");
+static LIZENZEN: LazyLock<Fassung> =
+    LazyLock::new(|| Fassung::neu(include_str!("../web/lizenzen.txt")));
 
 pub struct ApiError(pub StatusCode, pub String);
 
@@ -157,7 +205,32 @@ fn not_found(what: &str) -> ApiError {
     ApiError(StatusCode::NOT_FOUND, format!("{what} nicht gefunden"))
 }
 
+/// Nur die Overlays, für den eigenen Port (`STREAMBOT_OVERLAY_PORT`).
+fn overlay_router(host: Arc<Host>) -> Router {
+    // Die Weboberfläche liest von hier Einstellungen; auch „gibt es nicht“ muss bei ihr ankommen
+    let lesbar = |mut r: Response| async {
+        r.headers_mut().insert(
+            header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            header::HeaderValue::from_static("*"),
+        );
+        r
+    };
+    Router::new()
+        .route("/o/{key}/{*path}", get(overlays::serve))
+        .layer(middleware::map_response(lesbar))
+        .layer(middleware::from_fn_with_state(
+            host.clone(),
+            nur_eigener_name,
+        ))
+        .with_state(host)
+}
+
 pub fn router(host: Arc<Host>) -> Router {
+    let overlays = if host.config.overlay_port.is_some() {
+        get(overlays::umleiten)
+    } else {
+        get(overlays::serve)
+    };
     Router::new()
         .route(
             "/",
@@ -239,21 +312,11 @@ pub fn router(host: Arc<Host>) -> Router {
         )
         .route(
             "/lizenzen.txt",
-            get(|| async {
-                (
-                    [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
-                    LIZENZEN,
-                )
-            }),
+            get(|h: HeaderMap| async move { LIZENZEN.antwort("text/plain; charset=utf-8", &h) }),
         )
         .route(
             "/style.css",
-            get(|| async {
-                (
-                    [(header::CONTENT_TYPE, "text/css; charset=utf-8")],
-                    STYLE_CSS,
-                )
-            }),
+            get(|h: HeaderMap| async move { STYLE_CSS.antwort("text/css; charset=utf-8", &h) }),
         )
         .route("/favicon.ico", get(|| async { StatusCode::NO_CONTENT }))
         .route("/api/status", get(status))
@@ -287,6 +350,12 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/api/backups/{name}", get(download_backup))
         .route("/api/schluessel", post(schluessel_kopie))
         .route("/api/me", get(me).put(update_me))
+        .route("/api/zweitfaktor/neu", post(zweitfaktor::neu))
+        .route(
+            "/api/zweitfaktor",
+            post(zweitfaktor::einschalten).delete(zweitfaktor::ausschalten),
+        )
+        .route(zweitfaktor::ANMELDEN, post(zweitfaktor::anmelden))
         .route("/api/users", get(list_users).post(create_user))
         .route(
             "/api/internet",
@@ -316,7 +385,7 @@ pub fn router(host: Arc<Host>) -> Router {
         .layer(middleware::from_fn(schutz))
         .layer(middleware::from_fn(sprache))
         // ohne Anmeldung: Overlays für OBS
-        .route("/o/{key}/{*path}", get(overlays::serve))
+        .route("/o/{key}/{*path}", overlays)
         .layer(middleware::from_fn_with_state(
             host.clone(),
             nur_eigener_name,
@@ -331,6 +400,16 @@ pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
         tracing::warn!("Weboberfläche ohne Passwort! STREAMBOT_ADMIN_PASSWORD setzen.");
     }
     tracing::info!("Weboberfläche auf http://{addr}/");
+    if let Some(port) = host.config.overlay_port {
+        let listener = crate::lauschen(host.lausch_adresse(port)).await?;
+        tracing::info!("Overlays getrennt von der Weboberfläche auf Port {port}");
+        let app = overlay_router(host.clone());
+        tokio::spawn(async move {
+            if let Err(e) = axum::serve(listener, app).await {
+                tracing::error!("HTTP-Server für Overlays beendet: {e}");
+            }
+        });
+    }
     let app = router(host);
     tokio::spawn(async move {
         if let Err(e) = axum::serve(
@@ -398,6 +477,10 @@ fn besucher(host: &Host, headers: &HeaderMap, verbindung: SocketAddr) -> IpAddr 
         .unwrap_or(verbindung.ip())
 }
 
+/// Adresse des Besuchers für die Bremsen, von `auth` eingetragen.
+#[derive(Clone, Copy)]
+pub struct Besucher(pub IpAddr);
+
 /// Plätze für die langsamen Passwort-Hashes.
 static PLAETZE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 
@@ -414,12 +497,22 @@ async fn auth(
         .and_then(|h| h.strip_prefix("Basic "))
         .and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok())
         .and_then(|b| String::from_utf8(b).ok());
+    let ip = besucher(&host, &headers, verbindung);
     let mut inst = host.open_mode();
+    let mut app = false;
+    if inst.is_none()
+        && let Some(creds) = &creds
+        && let Some((name, pw)) = creds.split_once(':')
+        && host.sperre.gesperrt(ip).is_none()
+        && let Some(i) = host.app_login(name.trim(), pw)
+    {
+        inst = Some(i);
+        app = true;
+    }
     if inst.is_none()
         && let Some(creds) = creds
         && let Some((name, pw)) = creds.split_once(':')
     {
-        let ip = besucher(&host, &headers, verbindung);
         if let Some(rest) = host.sperre.gesperrt(ip) {
             return zu_viele_versuche(rest);
         }
@@ -446,7 +539,27 @@ async fn auth(
         drop(platz);
     }
     match inst {
+        Some(_) if app && !zweitfaktor::fuer_apps(req.method(), req.uri().path()) => ApiError(
+            StatusCode::FORBIDDEN,
+            "Das App-Passwort gilt nur für Programme wie das Stream-Deck-Plugin".into(),
+        )
+        .into_response(),
+        Some(inst)
+            if !app
+                && req.uri().path() != zweitfaktor::ANMELDEN
+                && !zweitfaktor::bekannt(&inst, &headers) =>
+        {
+            if req.uri().path() == "/" {
+                return CODE_HTML.antwort("text/html; charset=utf-8", &headers);
+            }
+            ApiError(
+                StatusCode::FORBIDDEN,
+                "Einmalcode nötig, bitte die Seite neu laden".into(),
+            )
+            .into_response()
+        }
         Some(inst) => {
+            req.extensions_mut().insert(Besucher(ip));
             req.extensions_mut().insert(inst.core.clone());
             req.extensions_mut().insert(inst);
             next.run(req).await
@@ -1042,9 +1155,19 @@ pub(crate) fn update_dir(host: &Host) -> std::path::PathBuf {
     host.config.data_dir.join("update")
 }
 
+/// Wo das Ergebnis des letzten Updates liegt. Ein `update.sh` von früher schreibt noch nach
+/// `data/update/`.
+fn stand_dir(host: &Host) -> std::path::PathBuf {
+    host.config
+        .stand_dir
+        .clone()
+        .filter(|d| d.join("stand.json").exists())
+        .unwrap_or_else(|| update_dir(host))
+}
+
 /// `stand.json` von update.sh bzw. vom Programm; `Null`, wenn es sie nicht gibt.
 pub(crate) fn update_stand(host: &Host) -> Value {
-    std::fs::read_to_string(update_dir(host).join("stand.json"))
+    std::fs::read_to_string(stand_dir(host).join("stand.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or(Value::Null)
@@ -1057,7 +1180,7 @@ async fn update_status(
     require_admin(&inst)?;
     let dir = update_dir(&host);
     let stand = update_stand(&host);
-    let log = std::fs::read_to_string(dir.join("log.txt")).unwrap_or_default();
+    let log = std::fs::read_to_string(stand_dir(&host).join("log.txt")).unwrap_or_default();
     let zeilen: Vec<&str> = log.lines().collect();
     // für die Schritt-Anzeige: Überschriften des Skripts und wie viele Pakete schon übersetzt sind
     let schritte: Vec<&str> = zeilen
@@ -1164,6 +1287,8 @@ async fn me(
         inst.passwort_schwach
             .load(std::sync::atomic::Ordering::Relaxed)
     );
+    v["overlayPort"] = json!(host.config.overlay_port_aussen());
+    v["zweitfaktor"] = json!(inst.zweitfaktor_an());
     v["userCount"] = json!(host.instances().len());
     Json(v)
 }
@@ -1266,6 +1391,7 @@ mod tests {
     #[test]
     fn lizenzen_vollstaendig() {
         let bekannt: std::collections::HashSet<&str> = LIZENZEN
+            .text
             .lines()
             .map(|z| z.strip_prefix("- ").unwrap_or(z))
             .map(|z| z.split(" | ").next().unwrap_or(z))
@@ -1306,10 +1432,11 @@ mod tests {
             ("dashboard.js", &DASHBOARD_JS),
             ("assistent.js", &ASSISTENT_JS),
             ("ueber.js", &UEBER_JS),
+            ("code.html", &CODE_HTML),
             ("vorlage-overlay.html", &VORLAGE_OVERLAY),
         ] {
             let mut u = Uebersetzer::neu(&WEB_TABELLE);
-            assert_ne!(u.datei(name, s.de), s.de);
+            assert_ne!(u.datei(name, &s.de.text), s.de.text);
             // Kennungen, Code und Namen sehen auch wie Texte aus; hier zählt, was deutsch ist
             fehlt.extend(u.fehlt.into_iter().filter(|t| {
                 t.contains(|c| "äöüßÄÖÜ„".contains(c))

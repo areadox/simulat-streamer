@@ -13,7 +13,7 @@ pub use config::*;
 pub use credits::Credits;
 use parking_lot::Mutex;
 use sb_core::community::{ViewerDelta, norm_login};
-use sb_core::util::value_to_text;
+use sb_core::util::{p, value_to_text};
 use sb_core::{CoreRef, Event};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -41,9 +41,6 @@ struct State {
     credits: Option<Credits>,
 }
 
-fn p(v: &Value, k: &str) -> String {
-    v.get(k).map(value_to_text).unwrap_or_default()
-}
 fn num(v: &Value, k: &str) -> Option<i64> {
     v.get(k).and_then(|x| {
         x.as_i64()
@@ -183,9 +180,17 @@ impl Community {
                 }
                 let give = {
                     let mut st = self.state.lock();
+                    let cd = Duration::from_secs(cfg.points.message_cooldown.max(0) as u64);
+                    // Abgelaufenes wegräumen, sonst wachsen die Listen mit jedem Zuschauer
+                    if st.message_points.len() > 1000 {
+                        st.message_points.retain(|_, t| t.elapsed() < cd);
+                    }
+                    if st.active.len() > 1000 {
+                        let da = Duration::from_secs(cfg.points.active_minutes.max(1) as u64 * 60);
+                        st.active.retain(|_, (t, _, _)| t.elapsed() < da);
+                    }
                     st.active
                         .insert(login.clone(), (Instant::now(), id.clone(), display.clone()));
-                    let cd = Duration::from_secs(cfg.points.message_cooldown.max(0) as u64);
                     let ok = st
                         .message_points
                         .get(&login)

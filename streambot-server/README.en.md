@@ -107,7 +107,7 @@ sudo ln -sf "$(pwd)/update.sh" /usr/local/bin/update
 
 After that, `update` is enough on the VM: it fetches the new state, rebuilds the container and starts it. `update --immer` (always) rebuilds even without changes.
 
-On the first `update` (as root, with systemd), the service `streambot-update.path` is also set up. After that, the admin can also start the update in the web interface under *Users & update*. For this the container merely places an empty file in `data/update/`, and the service then runs `update.sh`. It does not read any content from the file, and the container gets no further rights (no Docker socket). Switching it off: `systemctl disable --now streambot-update.path`.
+On the first `update` (as root, with systemd), the service `streambot-update.path` is also set up. After that, the admin can also start the update in the web interface under *Users & update*. For this the container merely places an empty file in `data/update/`, and the service then runs `update.sh`. It does not read any content from the file, its result is stored in `stand/` (read-only for the container), and the container gets no further rights (no Docker socket). Switching it off: `systemctl disable --now streambot-update.path`.
 
 The setting *Automatic updates* is there too: off, just tell me (default) or install automatically, if you like only within a time window. While anyone is streaming or recording with OBS, it waits.
 

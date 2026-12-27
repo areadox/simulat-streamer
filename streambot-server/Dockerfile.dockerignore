@@ -3,5 +3,6 @@
 **/target
 streambot-server/data
 streambot-server/schluessel
+streambot-server/stand
 streambot-server/.env
 overlay-server/overlays

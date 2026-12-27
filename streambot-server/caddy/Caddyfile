@@ -29,3 +29,6 @@
 		reverse_proxy 127.0.0.1:{$STREAMBOT_HTTP_PORT}
 	}
 }
+
+# nur mit docker-compose.overlays.yml vorhanden
+import /etc/caddy-overlays/*.caddy

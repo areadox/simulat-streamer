@@ -16,6 +16,7 @@ pub mod netz;
 pub mod overlay_ops;
 pub mod sb_codes;
 pub mod sbimport;
+mod sicherungsort;
 pub mod sound;
 pub mod store;
 pub mod timers;
@@ -227,12 +228,15 @@ impl Core {
         // alte Sicherungen aufräumen
         let mut alle = self.list_backups();
         alle.sort_by(|a, b| b["name"].as_str().cmp(&a["name"].as_str()));
+        let mut weg = Vec::new();
         for alt in alle.iter().skip(7) {
             if let Some(n) = alt["name"].as_str() {
                 let _ = std::fs::remove_file(dir.join(n));
+                weg.push(n.to_string());
             }
         }
         tracing::info!("Sicherung {name} angelegt");
+        self.an_zweiten_ort(&dir.join(&name), &name, &weg).await;
         Ok(name)
     }
 

@@ -3,7 +3,7 @@
 use crate::CoreRef;
 use crate::event::{Args, Event};
 use crate::model::{Action, CompareOp, SubAction, SubActionEntry, Trigger};
-use crate::util::value_to_text;
+use crate::util::{MAX_ABRUF, begrenzt_text, value_to_text};
 use crate::vars::{substitute, substitute_json, substitute_url, substitute_value};
 use anyhow::{Context, Result, anyhow, bail};
 use parking_lot::Mutex;
@@ -582,7 +582,8 @@ impl crate::Core {
             } => {
                 let url = substitute_url(url, &ctx.args, &self.store);
                 self.url_erlaubt(&url)?;
-                let text = self.http.get(url).send().await?.text().await?;
+                let r = self.http.get(url).send().await?;
+                let text = begrenzt_text(r, MAX_ABRUF).await?;
                 let v = if *parse_json {
                     serde_json::from_str(&text).unwrap_or(Value::String(text))
                 } else {
@@ -766,6 +767,7 @@ fn str_param(p: &Value, key: &str) -> Result<String> {
 /// Eingebaute Funktionen, die Sub-Action `call`, Skripte und die API nutzen können.
 pub(crate) fn register_core_ops(core: &CoreRef) {
     crate::files::register_file_ops(core);
+    crate::sicherungsort::register_ops(core);
     crate::sound::register_sound_ops(core);
     crate::dashboard::register(core);
     crate::overlay_ops::register(core);
@@ -1038,7 +1040,7 @@ pub(crate) fn register_core_ops(core: &CoreRef) {
             }
             let resp = req.send().await?;
             let status = resp.status().as_u16();
-            let text = resp.text().await?;
+            let text = begrenzt_text(resp, MAX_ABRUF).await?;
             Ok(json!({ "status": status, "body": text }))
         },
     );
