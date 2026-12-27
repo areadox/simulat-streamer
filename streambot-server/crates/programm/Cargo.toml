@@ -43,7 +43,7 @@ libc = "0.2"
 sb-multistream.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-ksni = "0.3"
+ksni = "0.4"
 png = "0.18"
 
 [target.'cfg(target_os = "macos")'.dependencies]
