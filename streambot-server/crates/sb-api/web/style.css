@@ -711,7 +711,10 @@ aside input { width: 100%; }
 .ms-ziele td, #befehl-liste td, #timer-liste td, #global-liste td { vertical-align: middle; }
 @media (max-width: 800px) { #befehl-liste td, #timer-liste td { white-space: nowrap; } }
 .bp-spalten { display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 20px; align-items: start; }
-.bp-spalten .karte { position: sticky; top: 16px; }
+.bp-rechts { display: grid; gap: 14px; }
+.bp-bilder { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }
+.bp-bilder > div { display: grid; gap: 8px; justify-items: start; align-content: start; }
+.bp-bilder img { width: 320px; max-width: 100%; border: 1px solid var(--border); }
 .bp-spalten .karte h3 { margin: 0 0 8px; }
 .bp-spalten textarea { min-height: 260px; box-sizing: border-box; }
 .bp-tabelle { margin-top: 0; }
@@ -720,7 +723,7 @@ aside input { width: 100%; }
 .bp-tabelle td:last-child { width: 55%; }
 .bp-tabelle td:last-child input { width: 100%; box-sizing: border-box; }
 .bp-gruppe th { padding-top: 16px; }
-@media (max-width: 1100px) { .bp-spalten { grid-template-columns: minmax(0, 1fr); } .bp-spalten .karte { position: static; } }
+@media (max-width: 1100px) { .bp-spalten { grid-template-columns: minmax(0, 1fr); } }
 
 /* Einrichtungs-Assistent */
 .as-dialog { width: min(760px, 95vw); padding: 20px 24px 6px; }

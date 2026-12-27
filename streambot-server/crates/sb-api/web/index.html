@@ -225,17 +225,26 @@
       <p class="hinweis">Alle Chatbefehle, die gerade eingeschaltet sind, auch die von Community, Soundboard und Overlays. Haken und Beschreibungen werden gleich gespeichert.</p>
       <div class="bp-spalten">
         <table class="tabelle bp-tabelle"><thead><tr><th></th><th>Befehl</th><th>Beschreibung</th></tr></thead><tbody id="bp-liste"></tbody></table>
+        <div class="bp-rechts">
+        <label class="check"><input type="checkbox" id="bp-kurz"> Kurzfassung ohne Beschreibungen</label>
+        <div class="karte">
+          <h3>Bild für das Panel</h3>
+          <div id="bp-bilder" class="bp-bilder"></div>
+          <label>Höchste Bildhöhe <select id="bp-hoehe"><option value="600">600 Pixel</option><option value="300">300 Pixel</option></select></label>
+          <p class="hinweis">Wird die Liste höher, entstehen mehrere Bilder, eins je Panel. Nimmt Twitch ein Bild nicht an, stell 300 Pixel ein.</p>
+          <p class="hinweis">Lade das Bild bei Twitch in einem Panel über „Bild hinzufügen“ hoch. Ein Link auf das Bild geht dort nicht. Ändern sich deine Befehle, lade es neu hoch.</p>
+        </div>
         <div class="karte">
           <h3>Text für das Panel</h3>
           <textarea id="bp-text" readonly aria-label="Text für das Panel"></textarea>
           <p class="hinweis" id="bp-laenge"></p>
-          <label class="check"><input type="checkbox" id="bp-kurz"> Kurzfassung ohne Beschreibungen</label>
           <div class="knoepfe"><button id="bp-kopieren" class="primaer">Text kopieren</button> <a class="knopf" id="bp-twitch" target="_blank" rel="noopener">Kanal bei Twitch öffnen</a></div>
           <ol class="hinweis">
             <li>Auf deiner Kanalseite bei Twitch unter „Über mich“ die Option „Panels bearbeiten“ einschalten.</li>
             <li>Ein Text-Panel anlegen oder öffnen und den Text bei der Beschreibung einfügen.</li>
           </ol>
           <p class="hinweis">Twitch erlaubt Programmen nicht, Panels zu ändern. Ändern sich deine Befehle, füge den Text dort neu ein.</p>
+        </div>
         </div>
       </div>
     </div>

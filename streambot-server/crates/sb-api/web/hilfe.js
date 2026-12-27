@@ -284,7 +284,8 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       ${tipp('Eingebaute Befehle wie !punkte, !top und !zitat kommen aus dem Tab <i>Community</i> und müssen nicht angelegt werden. Siehe ' + link('community', 'Community') + '.')}
       <h3>Liste für das Twitch-Panel</h3>
       <p>Unter <i>Befehle → Für das Twitch-Panel</i> stehen alle eingeschalteten Chatbefehle, auch die aus Community, Soundboard und Overlays. Haken setzen, Beschreibungen anpassen, <b>Text kopieren</b> und bei Twitch in ein Text-Panel einfügen. Befehle für Moderatoren sind erst einmal abgewählt.</p>
-      <p>Selbst ins Panel schreiben kann der Server nicht, weil Twitch das Programmen nicht erlaubt.</p>` },
+      <p>Unter <b>Bild für das Panel</b> gibt es dieselbe Liste als fertiges Bild zum Hochladen. Ist sie zu lang für ein Panel, entstehen mehrere Bilder.</p>
+      <p>Selbst ins Panel schreiben kann der Server nicht, weil Twitch das Programmen nicht erlaubt. Auch ein hochgeladenes Bild aktualisiert sich nicht von selbst.</p>` },
 
     { id: 'kanalpunkte', gruppe: 'Actions bauen', titel: 'Kanalpunkte', text: `
       <p>Im Tab <i>Kanalpunkte</i> siehst du alle Belohnungen deines Kanals.</p>
