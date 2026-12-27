@@ -226,24 +226,27 @@
       <div class="bp-spalten">
         <table class="tabelle bp-tabelle"><thead><tr><th></th><th>Befehl</th><th>Beschreibung</th></tr></thead><tbody id="bp-liste"></tbody></table>
         <div class="bp-rechts">
-        <label class="check"><input type="checkbox" id="bp-kurz"> Kurzfassung ohne Beschreibungen</label>
         <div class="karte">
-          <h3>Bild für das Panel</h3>
-          <div id="bp-bilder" class="bp-bilder"></div>
-          <label>Höchste Bildhöhe <select id="bp-hoehe"><option value="600">600 Pixel</option><option value="300">300 Pixel</option></select></label>
-          <p class="hinweis">Wird die Liste höher, entstehen mehrere Bilder, eins je Panel. Nimmt Twitch ein Bild nicht an, stell 300 Pixel ein.</p>
-          <p class="hinweis">Lade das Bild bei Twitch in einem Panel über „Bild hinzufügen“ hoch. Ein Link auf das Bild geht dort nicht. Ändern sich deine Befehle, lade es neu hoch.</p>
+          <h3>Öffentliche Befehlsseite</h3>
+          <p class="hinweis">Eine Seite mit den angehakten Befehlen, die sich von selbst aktualisiert. Zuschauer öffnen sie mit einem Klick auf dein Panel.</p>
+          <label class="check"><input type="checkbox" id="bp-seite-an"> Seite für alle sichtbar machen</label>
+          <p class="hinweis" id="bp-seite-stand"></p>
+          <div class="knoepfe"><button id="bp-seite-kopieren" class="primaer" hidden>Adresse kopieren</button> <a class="knopf" href="api/befehlsseite/vorschau" target="_blank" rel="noopener">Vorschau</a></div>
+          <img id="bp-bild" width="320" height="100" alt="Panel-Bild: Chatbefehle, hier klicken für alle Befehle">
+          <div class="knoepfe"><a class="knopf" id="bp-bild-laden" download="twitch-panel.png">Bild herunterladen</a></div>
+          <ol class="hinweis">
+            <li>Auf deiner Kanalseite bei Twitch unter „Über mich“ die Option „Panels bearbeiten“ einschalten.</li>
+            <li>In einem neuen Text-Panel das Bild hochladen und die Adresse als Link des Bilds eintragen.</li>
+          </ol>
+          <p class="hinweis">Das Bild nennt keine einzelnen Befehle, du musst es also nie neu hochladen. Neue Befehle für Zuschauer sind gleich angehakt und erscheinen von selbst auf der Seite. Von außen erreichbar ist nur sie, nicht deine Weboberfläche.</p>
         </div>
         <div class="karte">
           <h3>Text für das Panel</h3>
           <textarea id="bp-text" readonly aria-label="Text für das Panel"></textarea>
           <p class="hinweis" id="bp-laenge"></p>
+          <label class="check"><input type="checkbox" id="bp-kurz"> Kurzfassung ohne Beschreibungen</label>
           <div class="knoepfe"><button id="bp-kopieren" class="primaer">Text kopieren</button> <a class="knopf" id="bp-twitch" target="_blank" rel="noopener">Kanal bei Twitch öffnen</a></div>
-          <ol class="hinweis">
-            <li>Auf deiner Kanalseite bei Twitch unter „Über mich“ die Option „Panels bearbeiten“ einschalten.</li>
-            <li>Ein Text-Panel anlegen oder öffnen und den Text bei der Beschreibung einfügen.</li>
-          </ol>
-          <p class="hinweis">Twitch erlaubt Programmen nicht, Panels zu ändern. Ändern sich deine Befehle, füge den Text dort neu ein.</p>
+          <p class="hinweis">Ohne Befehlsseite: Füge den Text in einem Text-Panel bei der Beschreibung ein. Twitch erlaubt Programmen nicht, Panels zu ändern. Ändern sich deine Befehle, füge den Text dort neu ein.</p>
         </div>
         </div>
       </div>

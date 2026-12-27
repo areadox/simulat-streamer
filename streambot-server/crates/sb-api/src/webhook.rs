@@ -1,8 +1,9 @@
-//! Eigener Port nur für eingehende Webhooks (Ko-fi und Kick).
+//! Eigener Port für alles, was aus dem Internet erreichbar sein darf: eingehende Webhooks (Ko-fi und
+//! Kick) und die öffentliche Seite mit den Chatbefehlen.
 //!
 //! Dieser Port darf ins Internet freigegeben werden (z. B. über eine Portweiterleitung oder einen
-//! Cloudflare-Tunnel): Er kennt nur `/kofi/<schlüssel>` und
-//! `POST /kick/<schlüssel>`, die Weboberfläche ist hier nicht
+//! Cloudflare-Tunnel): Er kennt nur `/kofi/<schlüssel>`,
+//! `POST /kick/<schlüssel>` und `/befehle/<schlüssel>` (erst nach dem Einschalten), die Weboberfläche ist hier nicht
 //! erreichbar. Der Schlüssel ist pro Benutzer zufällig; zusätzlich wird bei
 //! Ko-fi der „Verification Token“ und bei Kick die Signatur geprüft.
 
@@ -19,7 +20,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Benutzer zum geheimen Schlüssel in der Adresse. `feld` = Pfad in der Einstellung `name`.
-fn find(host: &Host, name: &str, feld: &str, key: &str) -> Option<Arc<Instance>> {
+pub(crate) fn find(host: &Host, name: &str, feld: &str, key: &str) -> Option<Arc<Instance>> {
     if key.len() < 10 {
         return None;
     }
@@ -117,6 +118,7 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/", get(|| async { "Simulat-Streamer: Webhooks" }))
         .route("/kofi/{key}", post(kofi).get(kofi_pruefen))
         .route("/kick/{key}", post(kick))
+        .route("/befehle/{key}", get(crate::befehlsliste::oeffentlich))
         .with_state(host)
 }
 

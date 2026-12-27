@@ -17,8 +17,8 @@
 		reverse_proxy 127.0.0.1:{$STREAMBOT_WS_PORT}
 	}
 
-	# Webhooks von Ko-fi und Kick
-	@webhooks path /kofi/* /kick/*
+	# Webhooks von Ko-fi und Kick, öffentliche Befehlsseite
+	@webhooks path /kofi/* /kick/* /befehle/*
 	handle @webhooks {
 		reverse_proxy 127.0.0.1:{$STREAMBOT_WEBHOOK_PORT}
 	}

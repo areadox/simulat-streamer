@@ -183,7 +183,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
     { id: 'internet', gruppe: 'Verbindungen', titel: 'Aus dem Internet erreichbar', text: `
       <p>Es gibt zwei Wege. Welcher passt, hängt davon ab, wo der Server steht.</p>
       <h3>Server im Heimnetz: nur Kick und Ko-fi</h3>
-      <p>Kick und Ko-fi schicken Ereignisse an eine öffentliche https-Adresse. Die bekommst du kostenlos mit Tailscale Funnel. Von außen erreichbar ist dann nur der Webhook-Port 8092, der nichts anderes kann. Weboberfläche und Overlays bleiben im Heimnetz, am Router musst du nichts öffnen.</p>
+      <p>Kick und Ko-fi schicken Ereignisse an eine öffentliche https-Adresse. Die bekommst du kostenlos mit Tailscale Funnel. Von außen erreichbar ist dann nur der Webhook-Port 8092 mit diesen Adressen und, wenn du sie einschaltest, der öffentlichen Befehlsseite. Weboberfläche und Overlays bleiben im Heimnetz, am Router musst du nichts öffnen.</p>
       <ol class="wiki-schritte">
         <li>Als Admin im Tab <i>Dienste</i> die Karte <b>Adresse für Kick und Ko-fi</b> einschalten.</li>
         <li>Nach ein paar Sekunden erscheint <i>Bei Tailscale anmelden</i>. Dort einloggen oder ein kostenloses Konto anlegen und auf <i>Connect</i> klicken.</li>
@@ -284,8 +284,8 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       ${tipp('Eingebaute Befehle wie !punkte, !top und !zitat kommen aus dem Tab <i>Community</i> und müssen nicht angelegt werden. Siehe ' + link('community', 'Community') + '.')}
       <h3>Liste für das Twitch-Panel</h3>
       <p>Unter <i>Befehle → Für das Twitch-Panel</i> stehen alle eingeschalteten Chatbefehle, auch die aus Community, Soundboard und Overlays. Haken setzen, Beschreibungen anpassen, <b>Text kopieren</b> und bei Twitch in ein Text-Panel einfügen. Befehle für Moderatoren sind erst einmal abgewählt.</p>
-      <p>Unter <b>Bild für das Panel</b> gibt es dieselbe Liste als fertiges Bild zum Hochladen. Ist sie zu lang für ein Panel, entstehen mehrere Bilder.</p>
-      <p>Selbst ins Panel schreiben kann der Server nicht, weil Twitch das Programmen nicht erlaubt. Auch ein hochgeladenes Bild aktualisiert sich nicht von selbst.</p>` },
+      <p><b>Öffentliche Befehlsseite:</b> Einschalten, Bild herunterladen, bei Twitch in ein Panel hochladen und die Adresse der Seite als Link eintragen. Zuschauer sehen dort die angehakten Befehle, immer auf dem neuesten Stand. Dafür braucht der Server eine Adresse im Internet, siehe ${link('internet', 'Aus dem Internet erreichbar')}.</p>
+      <p>Selbst ins Panel schreiben kann der Server nicht, weil Twitch das Programmen nicht erlaubt.</p>` },
 
     { id: 'kanalpunkte', gruppe: 'Actions bauen', titel: 'Kanalpunkte', text: `
       <p>Im Tab <i>Kanalpunkte</i> siehst du alle Belohnungen deines Kanals.</p>
@@ -617,7 +617,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       </ol>
       <p>YouTube erlaubt nur eine begrenzte Zahl Abfragen am Tag. Der Server fragt in langen Streams deshalb seltener nach: Anfangs kommen Nachrichten sofort, nach etwa 2,5 Stunden mit bis zu 10 Sekunden Verzögerung, nach 4,5 Stunden auch später. Nach ungefähr 8 Stunden ist Schluss, bis sich das Kontingent morgens gegen 9 Uhr wieder füllt.</p>
       <h3>Kick</h3>
-      <p>Kick schickt den Chat nur an eine Adresse, die aus dem Internet erreichbar ist. Freigegeben wird dafür nur der Webhook-Port 8092, der nichts anderes kann als Ereignisse von Ko-fi und Kick annehmen. Jede Nachricht von Kick ist signiert, der Server prüft das.</p>
+      <p>Kick schickt den Chat nur an eine Adresse, die aus dem Internet erreichbar ist. Freigegeben wird dafür nur der Webhook-Port 8092, der nur Ereignisse von Ko-fi und Kick annimmt und die öffentliche Befehlsseite zeigt, wenn du sie einschaltest. Jede Nachricht von Kick ist signiert, der Server prüft das.</p>
       <ol>
         <li>Im Tab <i>Dienste</i> die <b>Adresse für Kick und Ko-fi</b> einschalten, siehe ${link('internet', 'Aus dem Internet erreichbar')}. Steht der Server selbst im Internet, entfällt das.</li>
         <li>Auf kick.com unter <i>Einstellungen → Developer</i> deine App bearbeiten: <b>Webhooks einschalten</b>, als Adresse die eintragen, die im Tab <i>Multistream</i> bei Kick steht (mit ${c('/kick/')} in der Mitte). Dazu die Rechte zum Schreiben im Chat und zum Abonnieren von Ereignissen anhaken.</li>
@@ -730,7 +730,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       </ol>
       ${tipp('StreamElements und Streamlabs verbindet der Server von sich aus. Dafür muss nichts im Router freigegeben werden.')}
       <h3>Ko-fi</h3>
-      <p>Ko-fi meldet Spenden per <b>Webhook</b>: Ko-fi ruft eine Adresse bei dir auf. Dafür muss der Server aus dem Internet erreichbar sein, aber <b>nur</b> der Webhook-Port <b>8092</b>. Dort gibt es nichts außer der Ko-fi-Adresse; Weboberfläche und Overlays bleiben im Heimnetz.</p>
+      <p>Ko-fi meldet Spenden per <b>Webhook</b>: Ko-fi ruft eine Adresse bei dir auf. Dafür muss der Server aus dem Internet erreichbar sein, aber <b>nur</b> der Webhook-Port <b>8092</b>. Dort gibt es nur die Adressen für Ko-fi und Kick und, wenn eingeschaltet, die öffentliche Befehlsseite; Weboberfläche und Overlays bleiben im Heimnetz.</p>
       <ol class="wiki-schritte">
         <li>Auf Ko-fi: <i>Settings → More → API</i> → <i>Advanced</i> öffnen und den <b>Verification Token</b> kopieren.</li>
         <li>Bei Ko-fi auf <i>Einrichten</i>, Token einfügen, speichern. Dort steht auch der geheime Pfad, z. B. ${c('/kofi/abc123…')}.</li>

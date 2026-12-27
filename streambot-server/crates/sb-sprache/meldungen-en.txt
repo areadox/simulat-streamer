@@ -816,3 +816,27 @@ Was die Offline-Tools auf eine Nachricht antworten würden, ohne in den Chat zu 
 Antwort des EVE-Moduls der Offline-Tools. {befehl: preis|pilot|ich|system|status, eingabe?, felder?, gemerkt?, von?} => Answer of the EVE module of the offline tools. {befehl: preis|pilot|ich|system|status, eingabe?, felder?, gemerkt?, von?}
 Merkt sich den Piloten eines Zuschauers; mit „weg“ dahinter wird er gelöscht => Remembers the pilot of a viewer; with “weg” behind it the pilot is deleted
 Den gemerkten Spielnamen eines Zuschauers löschen. {id, schluessel} => Delete the remembered in-game name of a viewer. {id, schluessel}
+# Befehlsliste (sb-api/src/befehlsliste.rs)
+Zeigt deinen Stand: {} => Shows your balance: {}
+Zeigt die Bestenliste => Shows the leaderboard
+Zufälliges Zitat, auch mit Nummer oder Suchwort => Random quote, also with a number or search word
+Zitat speichern: Text - Person => Save a quote: text - person
+Zitat mit dieser Nummer löschen => Delete the quote with this number
+Brummbyte winkt dir zu => Brummbyte waves at you
+Brummbyte tanzt => Brummbyte dances
+Brummbyte umarmt dich => Brummbyte hugs you
+Brummbyte brummt => Brummbyte hums
+Subathon steuern: start, pause, add 10m, minus 5m … => Control the subathon: start, pause, add 10m, minus 5m …
+Nur wenn kein Stream läuft => Only when no stream is running
+{e} (nur wenn kein Stream läuft) => {e} (only when no stream is running)
+Chatbefehle => Chat commands
+Gerade gibt es keine Chatbefehle. => There are no chat commands right now.
+Für alle => For everyone
+Für Abonnenten => For subscribers
+Für VIPs => For VIPs
+Für Moderatoren => For moderators
+Nur für den Kanal => Channel only
+Eigene Befehle => Your own commands
+Punkte => Points
+Zitate => Quotes
+Info-Bot => Info bot
