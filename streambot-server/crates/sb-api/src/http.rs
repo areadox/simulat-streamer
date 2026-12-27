@@ -48,6 +48,7 @@ static DIENSTE_JS: Seite = seite!("dienste.js");
 static EVE_JS: Seite = seite!("eve.js");
 static BEFEHLEPANEL_JS: Seite = seite!("befehlepanel.js");
 static AUSWERTUNG_JS: Seite = seite!("auswertung.js");
+static AKTIVITAETEN_JS: Seite = seite!("aktivitaeten.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
 static UEBER_JS: Seite = seite!("ueber.js");
 /// Startpunkt für eigene Overlays, zum Herunterladen in der Hilfe
@@ -190,6 +191,12 @@ pub fn router(host: Arc<Host>) -> Router {
             "/auswertung.js",
             get(|h: HeaderMap| async move {
                 AUSWERTUNG_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/aktivitaeten.js",
+            get(|h: HeaderMap| async move {
+                AKTIVITAETEN_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
@@ -1257,6 +1264,7 @@ mod tests {
             ("eve.js", &EVE_JS),
             ("befehlepanel.js", &BEFEHLEPANEL_JS),
             ("auswertung.js", &AUSWERTUNG_JS),
+            ("aktivitaeten.js", &AKTIVITAETEN_JS),
             ("assistent.js", &ASSISTENT_JS),
             ("ueber.js", &UEBER_JS),
             ("vorlage-overlay.html", &VORLAGE_OVERLAY),

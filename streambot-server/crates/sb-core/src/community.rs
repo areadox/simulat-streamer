@@ -85,6 +85,44 @@ pub struct Follower {
     pub seit: i64,
 }
 
+/// Ein Eintrag der Aktivitäten: Follow, Sub, eingelöste Kanalpunkte …
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Aktivitaet {
+    pub nr: i64,
+    /// Unix-Sekunden
+    pub t: i64,
+    /// `Twitch`, `YouTube`, `Kick`, `Kofi` …
+    pub quelle: String,
+    pub art: String,
+    /// leer = anonym
+    pub name: String,
+    pub wert: f64,
+    pub waehrung: String,
+    pub titel: String,
+    pub text: String,
+    pub test: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct AktivitaetenFilter {
+    /// `None` = alle
+    pub arten: Option<Vec<String>>,
+    /// `None` = alle
+    pub quellen: Option<Vec<String>>,
+    pub suche: String,
+    /// ab hier (Unix-Sekunden)
+    pub seit: i64,
+    pub ohne_tests: bool,
+    /// nur Einträge vor dieser Nummer
+    pub vor: Option<i64>,
+    pub anzahl: usize,
+}
+
+/// So viele Aktivitäten bleiben gespeichert
+const MAX_AKTIVITAETEN: i64 = 20_000;
+const AKTIVITAETEN_WO: &str = "t >= ?1 AND (?2 = '' OR instr(suche, ?2) > 0)
+    AND (?3 IS NULL OR quelle IN (SELECT value FROM json_each(?3))) AND NOT (?4 AND test)";
+
 const FOLLOWER_KANAL: &str = "follower.kanal";
 /// So viele Einträge bleiben in der Liste der Entfolgten
 const MAX_ENTFOLGT: i64 = 500;
@@ -168,6 +206,88 @@ impl Store {
             })?
             .collect::<rusqlite::Result<_>>()?;
         Ok(l)
+    }
+
+    // ---------- Aktivitäten ----------
+    pub fn aktivitaet_merken(&self, a: &Aktivitaet) -> Result<()> {
+        let db = self.db.lock();
+        // SQLite kennt Groß und Klein nur ohne Umlaute, darum klein geschrieben daneben ablegen
+        let suche = format!("{}\n{}\n{}", a.name, a.titel, a.text).to_lowercase();
+        db.execute(
+            "INSERT INTO aktivitaeten (t, quelle, art, name, wert, waehrung, titel, text, test, suche)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                a.t, a.quelle, a.art, a.name, a.wert, a.waehrung, a.titel, a.text, a.test, suche
+            ],
+        )?;
+        db.execute(
+            "DELETE FROM aktivitaeten WHERE nr <= ?1",
+            [db.last_insert_rowid() - MAX_AKTIVITAETEN],
+        )?;
+        Ok(())
+    }
+
+    /// Das Neueste zuerst; `true` = es gibt noch ältere.
+    pub fn aktivitaeten(&self, f: &AktivitaetenFilter) -> Result<(Vec<Aktivitaet>, bool)> {
+        let db = self.db.lock();
+        let mut stmt = db.prepare(&format!(
+            "SELECT nr, t, quelle, art, name, wert, waehrung, titel, text, test FROM aktivitaeten
+             WHERE {AKTIVITAETEN_WO} AND (?5 IS NULL OR art IN (SELECT value FROM json_each(?5)))
+                AND (?6 IS NULL OR nr < ?6) ORDER BY nr DESC LIMIT ?7"
+        ))?;
+        let json = |l: &Option<Vec<String>>| l.as_ref().map(serde_json::to_string).transpose();
+        let mut l = stmt
+            .query_map(
+                params![
+                    f.seit,
+                    f.suche.to_lowercase(),
+                    json(&f.quellen)?,
+                    f.ohne_tests,
+                    json(&f.arten)?,
+                    f.vor,
+                    f.anzahl as i64 + 1
+                ],
+                |r| {
+                    Ok(Aktivitaet {
+                        nr: r.get(0)?,
+                        t: r.get(1)?,
+                        quelle: r.get(2)?,
+                        art: r.get(3)?,
+                        name: r.get(4)?,
+                        wert: r.get(5)?,
+                        waehrung: r.get(6)?,
+                        titel: r.get(7)?,
+                        text: r.get(8)?,
+                        test: r.get(9)?,
+                    })
+                },
+            )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mehr = l.len() > f.anzahl;
+        l.truncate(f.anzahl);
+        Ok((l, mehr))
+    }
+
+    /// Wie viele Einträge es je Art gibt, ohne den Filter nach Art.
+    pub fn aktivitaeten_je_art(&self, f: &AktivitaetenFilter) -> Result<HashMap<String, i64>> {
+        let quellen = f.quellen.as_ref().map(serde_json::to_string).transpose()?;
+        let db = self.db.lock();
+        let mut stmt = db.prepare(&format!(
+            "SELECT art, COUNT(*) FROM aktivitaeten WHERE {AKTIVITAETEN_WO} GROUP BY art"
+        ))?;
+        Ok(stmt
+            .query_map(
+                params![f.seit, f.suche.to_lowercase(), quellen, f.ohne_tests],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn aktivitaeten_leeren(&self, nur_tests: bool) -> Result<usize> {
+        Ok(self
+            .db
+            .lock()
+            .execute("DELETE FROM aktivitaeten WHERE test OR NOT ?1", [nur_tests])?)
     }
 
     // ---------- Zuschauer ----------

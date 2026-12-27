@@ -77,7 +77,11 @@ impl Store {
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, seit INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS entfolgt (
                 nr INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, id TEXT NOT NULL,
-                name TEXT NOT NULL, seit INTEGER NOT NULL, konto INTEGER NOT NULL);",
+                name TEXT NOT NULL, seit INTEGER NOT NULL, konto INTEGER NOT NULL);
+             CREATE TABLE IF NOT EXISTS aktivitaeten (
+                nr INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, quelle TEXT NOT NULL,
+                art TEXT NOT NULL, name TEXT NOT NULL, wert REAL NOT NULL, waehrung TEXT NOT NULL,
+                titel TEXT NOT NULL, text TEXT NOT NULL, test INTEGER NOT NULL, suche TEXT NOT NULL);",
         )?;
         let store = Store {
             db: Mutex::new(conn),
@@ -302,6 +306,14 @@ impl Store {
                 |r| r.get(0),
             )
             .optional()?)
+    }
+
+    /// Start des laufenden oder letzten Streams in Unix-Sekunden.
+    pub fn letzter_streamstart(&self) -> Result<Option<i64>> {
+        Ok(self
+            .db
+            .lock()
+            .query_row("SELECT MAX(start) FROM auswertung", [], |r| r.get(0))?)
     }
 
     pub fn auswertung_loeschen(&self, start: i64) -> Result<bool> {

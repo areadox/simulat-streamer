@@ -24,6 +24,7 @@
     <button data-tab="timer">Timer</button>
     <button data-tab="globals">Variablen</button>
     <h2>Zuschauer</h2>
+    <button data-tab="aktivitaeten">Aktivitäten</button>
     <button data-tab="auswertung">Auswertung</button>
     <button data-tab="community">Community</button>
     <h2>Server</h2>
@@ -61,7 +62,7 @@
     <div class="ue-zahlen" id="ue-zahlen"></div>
     <div class="ue-spalten">
       <div class="karte">
-        <div class="karte-kopf"><h2>Letzte Ereignisse</h2><a href="#log" id="ue-zum-log">alle im Live-Log →</a></div>
+        <div class="karte-kopf"><h2>Letzte Ereignisse</h2><span><a href="#aktivitaeten">Aktivitäten der Zuschauer →</a> &nbsp; <a href="#log" id="ue-zum-log">alle im Live-Log →</a></span></div>
         <ul id="ue-ereignisse" class="ue-ereignisse"><li class="hinweis">Noch nichts passiert. Probier rechts ein Test-Ereignis aus.</li></ul>
       </div>
       <div class="karte">
@@ -337,6 +338,25 @@
     <p class="hinweis">Damit ein Timer etwas tut, wähle in einer Action als Trigger „Timer abgelaufen“ und dort seinen Namen.</p>
   </section>
 
+  <!-- Aktivitäten -->
+  <section id="aktivitaeten" class="tab">
+    <div class="karte akt-filter">
+      <div class="akt-reihe"><span class="hinweis">Zeige</span><div id="akt-arten" class="akt-chips" role="group" aria-label="Art"></div></div>
+      <div class="akt-reihe"><span class="hinweis">Von</span><div id="akt-quellen" class="akt-chips" role="group" aria-label="Plattform"></div></div>
+      <div class="akt-reihe">
+        <input id="akt-suche" type="search" placeholder="Name, Belohnung oder Nachricht suchen …">
+        <select id="akt-zeit" aria-label="Zeitraum"><option value="alles">Gesamter Zeitraum</option><option value="stream">Seit dem letzten Streamstart</option><option value="heute">Heute</option><option value="woche">Letzte 7 Tage</option></select>
+        <label><input type="checkbox" id="akt-tests"> Test-Ereignisse zeigen</label>
+      </div>
+    </div>
+    <ul id="akt-liste" class="akt-liste"></ul>
+    <div class="knoepfe">
+      <button id="akt-mehr" hidden>Ältere laden</button>
+      <button id="akt-tests-weg" class="rechts">Test-Ereignisse löschen</button>
+      <button id="akt-leeren" class="gefahr">Alles löschen</button>
+    </div>
+  </section>
+
   <!-- Auswertung -->
   <section id="auswertung" class="tab">
     <div id="aw-inhalt"><p class="hinweis">Wird geladen …</p></div>
@@ -555,6 +575,7 @@
 <div id="toast" popover="manual"></div>
 <script src="eve.js"></script>
 <script src="dienste.js"></script>
+<script src="aktivitaeten.js"></script>
 <script src="auswertung.js"></script>
 <script src="assistent.js"></script>
 <script src="befehlepanel.js"></script>

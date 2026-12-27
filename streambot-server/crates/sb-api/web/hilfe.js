@@ -92,6 +92,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Soundboard', 'Sounds mit GIFs per Knopf, Chatbefehl oder Kanalpunkte. ' + link('soundboard', 'Mehr')],
         ['Multistream', 'Gleichzeitig auf Twitch, YouTube und Kick, mit eigener Tonspur pro Plattform. ' + link('multistream', 'Mehr')],
         ['Timer', 'Actions regelmäßig auslösen. ' + link('timer', 'Mehr')],
+        ['Aktivitäten', 'Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat, mit Filtern. ' + link('aktivitaeten', 'Mehr')],
         ['Auswertung', 'Wie läuft der Stream? Zuschauer, Chat, Titel und Kategorie im Verlauf. ' + link('auswertung', 'Mehr')],
         ['Community', 'Punkte, Zitate, Discord, Nutzergruppen. ' + link('community', 'Mehr')],
         ['Variablen', 'Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
@@ -587,6 +588,18 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Alerts', 'Follows, Subs und Gift-Subs von Kick sowie Mitgliedschaften und Super Chats von YouTube lösen die passenden Alerts aus. Neue YouTube-Abonnenten meldet YouTube nicht.'],
       ])}
       <p>In Actions: ${c('youtube.sendMessage')}, ${c('kick.sendMessage')} und ${c('chat.sendMessage')} (alle Plattformen), im Skript ${c('CPH.SendMessageToAll(text)')}.</p>` },
+
+    { id: 'aktivitaeten', gruppe: 'Community', titel: 'Aktivitäten', text: `
+      <p>Der Tab <i>Aktivitäten</i> listet auf, was deine Zuschauer tun: folgen, abonnieren, Subs verschenken, Kanalpunkte einlösen, Bits schicken, spenden und raiden. Neues erscheint sofort oben, und die Liste bleibt auch nach einem Neustart erhalten.</p>
+      <ul>
+        <li><b>Zeige:</b> Klick an, was dich interessiert, auch mehreres zugleich. Die Zahl daneben sagt, wie viele Einträge es gibt. <i>Alles</i> hebt die Auswahl auf.</li>
+        <li><b>Von:</b> nur bestimmte Plattformen oder Spendendienste.</li>
+        <li><b>Suche:</b> findet Namen, Belohnungen und mitgeschickte Nachrichten.</li>
+        <li><b>Zeitraum:</b> zum Beispiel nur seit dem letzten Streamstart.</li>
+      </ul>
+      <p>Die Auswahl merkt sich dein Browser. Gespeichert werden die letzten 20.000 Einträge, und zwar ab dem Update, das diese Liste mitgebracht hat. Was in der Zeit passiert, in der der Server aus ist, fehlt.</p>
+      <p>Von Twitch kommen nur Belohnungen, die du selbst angelegt hast. Die eingebauten wie „Nachricht hervorheben“ stehen nicht in der Liste.</p>
+      ${tipp('Test-Ereignisse aus der Übersicht sind mit „Test“ markiert. Du kannst sie ausblenden oder löschen.')}` },
 
     { id: 'auswertung', gruppe: 'Community', titel: 'Auswertung', text: `
       <p>Der Tab <i>Auswertung</i> zeigt, wie dein Stream gerade läuft, zusammengezählt über Twitch, YouTube und Kick. Er startet und endet von selbst mit dem Stream und aktualisiert sich laufend.</p>

@@ -168,7 +168,16 @@ impl Donations {
         true
     }
 
-    fn emit(&self, source: &str, kind: &str, args: Args) {
+    fn emit(&self, source: &str, kind: &str, mut args: Args) {
+        // Kennung aus `donations.testEvent`
+        let test = ["tipId", "donationId", "messageId"].iter().any(|k| {
+            args.get(*k)
+                .and_then(Value::as_str)
+                .is_some_and(|id| id.starts_with("test-"))
+        });
+        if test {
+            args.insert("isTest".into(), json!(true));
+        }
         tracing::info!(
             "Spende {source}.{kind}: {} {}",
             args.get("user").and_then(|v| v.as_str()).unwrap_or(""),
