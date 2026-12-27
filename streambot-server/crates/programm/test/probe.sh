@@ -95,7 +95,7 @@ else
   lauscht() { ss -ltnpH | grep "pid=$(pid),"; }
 fi
 lauscht
-pruefe 'drei Ports, nur auf diesem Computer' [ "$(lauscht | grep -c '127\.0\.0\.1:')" = 3 -a "$(lauscht | wc -l)" -eq 3 ]
+pruefe 'vier Ports, nur auf diesem Computer' [ "$(lauscht | grep -c '127\.0\.0\.1:')" = 4 -a "$(lauscht | wc -l)" -eq 4 ]
 pruefe 'fremder Name wird abgelehnt' code 403 -H 'Host: boese.example' "$url/"
 pruefe 'Programm und System stehen in der API' hat internet ".programm and .system == \"$([ "$mac" ] && echo macos || echo linux)\""
 pruefe 'Twitch-Client-ID ist eingebaut' hat status .modules.twitch.configured

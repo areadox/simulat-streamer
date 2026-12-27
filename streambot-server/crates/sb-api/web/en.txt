@@ -536,7 +536,7 @@ nicht gefunden => not found
 Multistream startet … => Multistream is starting …
 Multistream gestoppt => Multistream stopped
 Spur {}: => Track {}:
-OBS nimmt Encoder, Auflösung und Bitrate aus <i>Einstellungen → Ausgabe → Streaming</i>. Läuft der normale Stream nicht, legt das Plugin einen eigenen Encoder mit denselben Werten an. => OBS takes encoder, resolution and bitrate from <i>Settings → Output → Streaming</i>. If the normal stream is not running, the plugin creates its own encoder with the same values.
+OBS nimmt Encoder, Auflösung und Bitrate aus <i>Einstellungen → Ausgabe → Streaming</i>. Läuft der normale Stream nicht, legt das Plugin einen eigenen Encoder mit denselben Werten an. Steht dort HEVC oder AV1, sendet es trotzdem H.264. => OBS takes encoder, resolution and bitrate from <i>Settings → Output → Streaming</i>. If the normal stream is not running, the plugin creates its own encoder with the same values. If HEVC or AV1 is set there, it still sends H.264.
 Gesendet wird mit <b>{}, 60 fps, {} kbit/s</b> (H.264, Keyframe alle 2 s). => Sent with <b>{}, 60 fps, {} kbit/s</b> (H.264, keyframe every 2 s).
 <br><small>Empfehlungen: Twitch bis 6000, Kick bis 8000, YouTube 1080p60 bis 12000 kbit/s. Die niedrigste gilt, weil alle dasselbe Bild bekommen.</small> => <br><small>Recommendations: Twitch up to 6000, Kick up to 8000, YouTube 1080p60 up to 12000 kbit/s. The lowest applies because all receive the same picture.</small>
 OBS-Ausgabeauflösung => OBS output resolution
@@ -3140,3 +3140,4 @@ Steht der Server im Heimnetz, kann OBS auch wie an eine Plattform senden. Unter 
 Verbergen => Hide
 Neu erzeugen => Create new
 Kopieren => Copy
+OBS sendet {}, die Plattformen brauchen H.264. Wähle unter Übertragung „Eigene Werte“ und speichere, oder installiere das neueste OBS-Plugin. => OBS is sending {}, the platforms need H.264. Choose “Custom values” under Transmission and save, or install the latest OBS plugin.
