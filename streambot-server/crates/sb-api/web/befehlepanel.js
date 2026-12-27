@@ -48,10 +48,10 @@ const ladeBefehlePanel = (() => {
       dazu('zitat-weg', [z + ' del'], 'Zitat mit dieser Nummer löschen', ZITAT_ROLLE[qc.editRole] || 'moderator', 'Zitate');
     }
     if (offline.infobot && offline.infobot.an) {
-      for (const e of offline.infobot.eintraege) dazu('info:' + e.frage, einzeln(e.frage).filter(f => f.startsWith('!')), 'Nur wenn kein Stream läuft', 'everyone', 'Info-Bot');
+      for (const e of offline.infobot.eintraege.filter(x => x.an)) dazu('info:' + e.frage, einzeln(e.frage).filter(f => f.startsWith('!')), 'Nur wenn kein Stream läuft', 'everyone', 'Info-Bot');
     }
     for (const m of offline.module.filter(x => x.einst && x.einst.an)) {
-      for (const b of m.befehle) dazu(`${m.id}:${b.id}`, einzeln(m.einst.befehle[b.id]), `${b.description} (nur wenn kein Stream läuft)`, 'everyone', m.name);
+      for (const b of m.befehle.filter(x => !m.einst.aus.includes(x.id))) dazu(`${m.id}:${b.id}`, einzeln(m.einst.befehle[b.id]), `${b.description} (nur wenn kein Stream läuft)`, 'everyone', m.name);
     }
     if (da('soundboard-overlay')) {
       for (const e of (await sbdLaden()).eintraege) {

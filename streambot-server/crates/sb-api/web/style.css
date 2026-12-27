@@ -893,9 +893,10 @@ body.db-voll > main { max-width: none; padding: 12px; }
 .ot-karte .formular { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 6px; }
 .ot-karte .formular h3 { margin: 12px 0 0; font-size: 15px; color: var(--accent); }
 .ot-karte .formular p { margin: 0; }
-.ot-eintrag { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+.ot-eintrag { display: grid; grid-template-columns: auto 1fr 1.4fr auto; gap: 8px; align-items: end; margin-bottom: 8px; }
 .ot-paar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
-.formular label.ot-befehl { grid-template-columns: 130px 1fr; align-items: center; gap: 10px; }
+.ot-eintrag > .schalter { align-self: end; margin-bottom: 7px; }
+.ot-befehl { display: grid; grid-template-columns: auto 130px 1fr; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
 #ot-probe { max-width: 900px; }
 #ot-probe .zeile { display: flex; gap: 8px; }
 #ot-probe input { flex: 1; min-width: 0; }
@@ -903,5 +904,5 @@ body.db-voll > main { max-width: none; padding: 12px; }
 @media (max-width: 640px) {
   .ot-eintrag, .ot-paar { grid-template-columns: 1fr; }
   .ot-eintrag { border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-  .formular label.ot-befehl { grid-template-columns: 100px 1fr; }
+  .ot-befehl { grid-template-columns: auto 90px 1fr; }
 }

@@ -8,7 +8,9 @@ const ladeOffline = (() => {
   let daten = null, befehle = [], offen = '';
 
   const wahl = (einst, sperre) => `<label>${sperre} <input type="number" name="abstand" min="0" max="3600" value="${einst.abstand}"></label>`;
-  const eintrag = e => `<div class="ot-eintrag">
+  // speichert beim Umschalten gleich das ganze Formular
+  const schalter = (an, name) => `<label class="schalter" title="${an ? 'ausschalten' : 'einschalten'}"><input type="checkbox" data-wahl aria-label="${esc(name)} an oder aus" ${an ? 'checked' : ''}><i></i></label>`;
+  const eintrag = e => `<div class="ot-eintrag">${schalter(e.an !== false, e.frage || 'Frage')}
       <label>Befehle oder Fragen, mit Komma getrennt <input data-frage value="${esc(e.frage)}" placeholder="!discord, wo ist dein discord"></label>
       <label>Antwort <input data-antwort value="${esc(e.antwort)}" maxlength="450" placeholder="@{user} Hier geht es zum Discord: https://…"></label>
       <button type="button" class="klein gefahr" data-zeile-weg aria-label="Frage entfernen" title="Frage entfernen">✕</button></div>`;
@@ -33,10 +35,11 @@ const ladeOffline = (() => {
       <h3>Allgemein</h3>
       ${wahl(i, 'Sekunden, bis dieselbe Frage wieder beantwortet wird')}`;
 
+  const befehlAn = (m, id) => !!m.einst.befehle[id] && !m.einst.aus.includes(id);
   const modulFormular = m => `
       <h3>Chatbefehle</h3>
-      <p class="hinweis">Ein leeres Feld schaltet den Befehl aus.</p>
-      ${m.befehle.map(b => `<label class="ot-befehl"><input data-befehl="${esc(b.id)}" value="${esc(m.einst.befehle[b.id])}" maxlength="30"><span>${esc(b.description)}</span></label>`).join('')}
+      <p class="hinweis">Mit dem Schalter wählst du aus, welche Befehle es im Chat gibt. Die Wörter kannst du ändern.</p>
+      ${m.befehle.map(b => `<div class="ot-befehl">${schalter(befehlAn(m, b.id), m.einst.befehle[b.id])}<input data-befehl="${esc(b.id)}" value="${esc(m.einst.befehle[b.id])}" maxlength="30" aria-label="${esc(b.description)}"><span>${esc(b.description)}</span></div>`).join('')}
       ${m.felder.map(f => `<label>${esc(f.description)} <input data-feld="${esc(f.id)}" value="${esc(m.einst.felder[f.id] || '')}" maxlength="100"></label>`).join('')}
       <h3>Allgemein</h3>
       ${wahl(m.einst, 'Sekunden, bis derselbe Zuschauer einen Befehl wieder benutzen kann')}
@@ -51,7 +54,7 @@ const ladeOffline = (() => {
 
   // Wörter, auf die auch ein eigener Befehl oder ein anderes Tool hört: sonst kommen zwei Antworten
   function doppelte(t) {
-    const worte = x => !x.einst ? [] : (x.id === INFOBOT ? x.einst.eintraege.flatMap(e => e.frage.split(',')) : Object.values(x.einst.befehle))
+    const worte = x => !x.einst ? [] : (x.id === INFOBOT ? x.einst.eintraege.filter(e => e.an).flatMap(e => e.frage.split(',')) : x.befehle.filter(b => befehlAn(x, b.id)).map(b => x.einst.befehle[b.id]))
       .map(w => w.trim().toLowerCase()).filter(w => w.startsWith('!'));
     const fremd = new Set([...befehle.filter(b => b.enabled).flatMap(b => b.commands.map(c => c.trim().toLowerCase())),
       ...tools().filter(x => x.id !== t.id).flatMap(worte)]);
@@ -100,6 +103,7 @@ const ladeOffline = (() => {
     });
     const form = q('form');
     if (!form) return;
+    form.addEventListener('change', e => { if (e.target.matches('[data-wahl]')) form.requestSubmit(); });
     const zeilen = () => form.querySelectorAll('[data-zeile-weg]').forEach(b => b.onclick = () => b.closest('.ot-eintrag').remove());
     zeilen();
     // nur die Zeile entfernen, damit Eingaben im Formular stehen bleiben
@@ -120,13 +124,13 @@ const ladeOffline = (() => {
         Object.assign(einst, {
           ohnePlan: f.ohnePlan.value.trim(), gruss: f.gruss.checked, grussText: f.grussText.value.trim(),
           grussStunden: Math.max(1, zahl('grussStunden')), grussNach: zahl('grussNach'),
-          eintraege: [...form.querySelectorAll('.ot-eintrag')].map(z => ({ frage: z.querySelector('[data-frage]').value.trim(), antwort: z.querySelector('[data-antwort]').value.trim() })),
+          eintraege: [...form.querySelectorAll('.ot-eintrag')].map(z => ({ an: z.querySelector('[data-wahl]').checked, frage: z.querySelector('[data-frage]').value.trim(), antwort: z.querySelector('[data-antwort]').value.trim() })),
         });
         if (einst.eintraege.some(x => !x.frage !== !x.antwort)) throw new Error('Bitte zu jeder Frage auch eine Antwort eintragen');
         if (einst.gruss && !einst.grussText) throw new Error('Der Text für die Begrüßung fehlt');
       } else {
         const lies = a => Object.fromEntries([...form.querySelectorAll(`[data-${a}]`)].map(i => [i.dataset[a], i.value.trim()]));
-        Object.assign(einst, { befehle: lies('befehl'), felder: lies('feld') });
+        Object.assign(einst, { befehle: lies('befehl'), aus: [...form.querySelectorAll('.ot-befehl')].filter(z => !z.querySelector('[data-wahl]').checked).map(z => z.querySelector('[data-befehl]').dataset.befehl), felder: lies('feld') });
       }
       daten = await op('offline.speichern', { id: t.id, einst });
       zeichnen();

@@ -328,7 +328,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         [c('!system Jita'), 'Sicherheit, Sprünge und Abschüsse der letzten Stunde'],
         [c('!eve'), 'ob der Spielserver läuft und wie viele Piloten online sind'],
       ])}
-      <p>Eine Anmeldung bei EVE Online ist dafür nicht nötig. Die Befehle kannst du umbenennen oder einzeln ausschalten.</p>
+      <p>Eine Anmeldung bei EVE Online ist dafür nicht nötig. Die Befehle kannst du umbenennen und mit dem Schalter davor einzeln an- und abwählen.</p>
       ${tipp('Mit <b>Ausprobieren</b> unten auf der Seite siehst du die Antwort, ohne dass etwas im Chat erscheint.')}` },
 
     { id: 'variablen', gruppe: 'Actions bauen', titel: 'Globale Variablen', text: `

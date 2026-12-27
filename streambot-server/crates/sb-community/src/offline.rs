@@ -83,17 +83,35 @@ struct Infobot {
     gruss_nach: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 struct Eintrag {
+    an: bool,
     /// Befehle (`!discord`) oder Wortfolgen (`wann streamst du`), mit Komma getrennt
     frage: String,
     antwort: String,
 }
 
+impl Default for Eintrag {
+    fn default() -> Self {
+        Eintrag {
+            an: true,
+            frage: String::new(),
+            antwort: String::new(),
+        }
+    }
+}
+
+impl Infobot {
+    fn aktive(&self) -> impl Iterator<Item = &Eintrag> {
+        self.eintraege.iter().filter(|e| e.an)
+    }
+}
+
 impl Default for Infobot {
     fn default() -> Self {
         let e = |frage: &str, antwort: &str| Eintrag {
+            an: true,
             frage: frage.into(),
             antwort: antwort.into(),
         };
@@ -124,6 +142,8 @@ struct Spiel {
     abstand: i64,
     /// Befehl → Wort im Chat, leer = aus; fehlt er, gilt die Vorgabe des Moduls
     befehle: BTreeMap<String, String>,
+    /// abgewählte Befehle
+    aus: Vec<String>,
     felder: BTreeMap<String, String>,
 }
 
@@ -133,6 +153,7 @@ impl Default for Spiel {
             an: true,
             abstand: 5,
             befehle: BTreeMap::new(),
+            aus: Vec::new(),
             felder: BTreeMap::new(),
         }
     }
@@ -141,6 +162,18 @@ impl Default for Spiel {
 impl Spiel {
     fn wort<'a>(&'a self, b: &'a sb_core::offline::Befehl) -> &'a str {
         self.befehle.get(b.id).map_or(b.vorgabe, |w| w.trim())
+    }
+
+    /// Alle angewählten Befehle mit ihrem Wort im Chat
+    fn aktive<'a>(
+        &'a self,
+        m: &'static Modul,
+    ) -> impl Iterator<Item = (&'static sb_core::offline::Befehl, &'a str)> {
+        m.befehle
+            .iter()
+            .filter(|b| !self.aus.iter().any(|a| a == b.id))
+            .map(|b| (b, self.wort(b)))
+            .filter(|(_, w)| !w.is_empty())
     }
 }
 
@@ -354,7 +387,7 @@ impl Community {
     /// Erster Befehl jedes Eintrags und die Befehle der eingeschalteten Spiele-Module
     fn befehlsliste(&self, d: &Daten) -> String {
         let mut l: Vec<String> = Vec::new();
-        for e in d.infobot.iter().flat_map(|i| &i.eintraege) {
+        for e in d.infobot.iter().flat_map(|i| i.aktive()) {
             l.extend(
                 e.frage
                     .split(',')
@@ -367,12 +400,7 @@ impl Community {
             let Some(s) = d.module.get(m.id).filter(|s| s.an) else {
                 continue;
             };
-            l.extend(
-                m.befehle
-                    .iter()
-                    .map(|b| s.wort(b).to_string())
-                    .filter(|w| !w.is_empty()),
-            );
+            l.extend(s.aktive(m).map(|(_, w)| w.to_string()));
         }
         l.join(" ")
     }
@@ -506,7 +534,7 @@ impl Community {
             if !s.an {
                 continue;
             }
-            let Some(b) = m.befehle.iter().find(|b| passt_befehl(s.wort(b), text)) else {
+            let Some((b, _)) = s.aktive(m).find(|(_, w)| passt_befehl(w, text)) else {
                 continue;
             };
             let sperre = format!("offline:{}:{}:{}", m.id, b.id, wer.schluessel());
@@ -523,7 +551,7 @@ impl Community {
         // Ohne eigenes Bot-Konto schreibt der Server als Kanal: dort zählen nur Befehle,
         // sonst könnte er sich selbst antworten
         if (befehl || !kanal)
-            && let Some(e) = i.eintraege.iter().find(|e| passt(&e.frage, text))
+            && let Some(e) = i.aktive().find(|e| passt(&e.frage, text))
         {
             if self.cooldown_ok(&format!("offline:info:{}", e.frage), i.abstand) {
                 let a = kurz(&self.info_text(d, &e.antwort, display).await);
@@ -549,14 +577,14 @@ impl Community {
         let d = self.offline_daten();
         for m in self.core.offline_module() {
             if let Some(s) = d.module.get(m.id)
-                && let Some(b) = m.befehle.iter().find(|b| passt_befehl(s.wort(b), text))
+                && let Some((b, _)) = s.aktive(m).find(|(_, w)| passt_befehl(w, text))
             {
                 let a = self.spiel_antwort(m, s, b.id, text, None).await;
                 return json!({ "tool": m.id, "antwort": kurz(&format!("@TestUser {a}")) });
             }
         }
-        let e = d.infobot.iter().flat_map(|i| &i.eintraege);
-        match e.into_iter().find(|e| passt(&e.frage, text)) {
+        let mut e = d.infobot.iter().flat_map(|i| i.aktive());
+        match e.find(|e| passt(&e.frage, text)) {
             Some(e) => {
                 let a = self.info_text(&d, &e.antwort, "TestUser").await;
                 json!({ "tool": INFOBOT, "antwort": kurz(&a) })
@@ -726,6 +754,8 @@ pub(crate) fn start(core: &CoreRef, c: &Arc<Community>) {
                         for w in s.befehle.values_mut() {
                             *w = als_befehl(w);
                         }
+                        // leeres Feld: wieder das vorgegebene Wort, abgewählt wird mit dem Schalter
+                        s.befehle.retain(|_, w| !w.is_empty());
                     }
                     Ok(())
                 })
