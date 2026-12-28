@@ -1,5 +1,6 @@
 // Tab „Befehle“ → „Für das Twitch-Panel“: holt alle Chatbefehle, die gerade etwas auslösen
-// (src/befehlsliste.rs), und baut daraus einen Text zum Einfügen und ein Bild für den Link zur öffentlichen Seite. Twitch hat keine Schnittstelle, um Panels von außen zu ändern.
+// (src/befehlsliste.rs), und baut daraus einen Text zum Einfügen und ein Bild für den Link
+// zur öffentlichen Seite. Twitch hat keine Schnittstelle, um Panels von außen zu ändern.
 'use strict';
 
 const ladeBefehlePanel = (() => {
@@ -81,11 +82,12 @@ const ladeBefehlePanel = (() => {
   }
 
   function zeichnen() {
-    $('#bp-liste').innerHTML = GRUPPEN.map(([recht, name]) => {
-      const l = liste.filter(b => b.recht === recht);
-      return !l.length ? '' : `<tr class="bp-gruppe"><th colspan="3">${name}</th></tr>` + l.map(b => `<tr>
+    // dieselben Bereiche wie auf der öffentlichen Seite
+    $('#bp-liste').innerHTML = [...new Set(liste.map(b => b.bereich))].map(name => {
+      const l = liste.filter(b => b.bereich === name);
+      return `<tr class="bp-gruppe"><th colspan="3">${esc(name)}</th></tr>` + l.map(b => `<tr>
         <td><input type="checkbox" id="bp-an-${esc(b.id)}" data-bp-an="${esc(b.id)}" ${gewaehlt(b) ? 'checked' : ''}></td>
-        <td><label for="bp-an-${esc(b.id)}"><b>${esc(b.namen.join(', '))}</b><br><small class="hinweis">${esc(b.quelle)}</small></label></td>
+        <td><label for="bp-an-${esc(b.id)}"><b>${esc(b.namen.join(', '))}</b><br><small class="hinweis">${esc([b.quelle, b.recht === 'everyone' ? '' : GRUPPEN.find(([r]) => r === b.recht)[1]].filter(Boolean).join(' · '))}</small></label></td>
         <td><input data-bp-text="${esc(b.id)}" value="${esc(merk.text[b.id] || '')}" placeholder="${esc(b.text || 'Beschreibung')}" aria-label="Beschreibung für ${esc(b.namen[0])}"></td></tr>`).join('');
     }).join('') || '<tr><td colspan="3" class="hinweis">Gerade ist kein Chatbefehl eingeschaltet.</td></tr>';
     $('#bp-liste').querySelectorAll('[data-bp-an]').forEach(c => c.onchange = () => { merk.an[c.dataset.bpAn] = c.checked; merken(); });

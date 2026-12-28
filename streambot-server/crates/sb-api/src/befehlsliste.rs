@@ -35,25 +35,54 @@ pub struct Eintrag {
     /// Text kommt vom Server und nicht vom Streamer, lässt sich also übersetzen
     #[serde(skip)]
     vorgabe: bool,
+    /// antwortet nur, solange kein Stream läuft
+    offline: bool,
 }
 
 impl Eintrag {
-    fn uebersetzt(mut self) -> Self {
-        if self.vorgabe {
-            self.text = sb_sprache::uebersetzen(&self.text);
+    /// Platz und Name des Bereichs, in dem Zuschauer den Befehl suchen würden. Jedes Spiele-Modul der
+    /// Offline-Tools bekommt seinen eigenen.
+    fn bereich(&self) -> (u8, &str) {
+        match self.quelle.as_str() {
+            "Eigene Befehle" | "Werbung" => (0, "Allgemein"),
+            "Punkte" | "Zitate" => (1, "Punkte und Zitate"),
+            "Soundboard" | "Alerts" => (2, "Sounds und Alerts"),
+            "Maskottchen" => (3, "Brummbyte"),
+            "Subathon" => (4, "Subathon"),
+            INFOBOT => (5, "Infos"),
+            modul => (6, modul),
         }
-        self.quelle = sb_sprache::uebersetzen(&self.quelle);
-        self
+    }
+
+    /// Für die Weboberfläche: mit Bereich, und der Text sagt selbst, wann der Befehl gilt
+    fn als_json(&self, en: bool) -> Value {
+        let t = |s: &str| sprache(s, en);
+        let mut v = json!(self);
+        v["bereich"] = json!(t(self.bereich().1));
+        v["quelle"] = json!(t(&self.quelle));
+        if self.offline {
+            v["text"] = json!(t(&if self.text.is_empty() {
+                NUR_OFFLINE.to_string()
+            } else {
+                format!("{} (nur wenn kein Stream läuft)", self.text)
+            }));
+        } else if self.vorgabe {
+            v["text"] = json!(t(&self.text));
+        }
+        v
     }
 }
 
-const GRUPPEN: [(Permission, &str); 5] = [
-    (Permission::Everyone, "Für alle"),
-    (Permission::Subscriber, "Für Abonnenten"),
-    (Permission::Vip, "Für VIPs"),
-    (Permission::Moderator, "Für Moderatoren"),
-    (Permission::Broadcaster, "Nur für den Kanal"),
-];
+const INFOBOT: &str = "Info-Bot";
+const NUR_OFFLINE: &str = "Nur wenn kein Stream läuft";
+
+fn sprache(s: &str, en: bool) -> String {
+    if en {
+        sb_sprache::uebersetzen(s)
+    } else {
+        s.to_string()
+    }
+}
 
 fn einzeln(s: &str) -> Vec<String> {
     s.split(',')
@@ -115,6 +144,7 @@ pub async fn sammeln(core: &CoreRef) -> anyhow::Result<Vec<Eintrag>> {
                 recht,
                 quelle: quelle.into(),
                 vorgabe,
+                offline: false,
             });
         }
     };
@@ -209,14 +239,7 @@ pub async fn sammeln(core: &CoreRef) -> anyhow::Result<Vec<Eintrag>> {
                 .into_iter()
                 .filter(|f| f.starts_with('!'))
                 .collect();
-            dazu(
-                format!("info:{frage}"),
-                namen,
-                "Nur wenn kein Stream läuft",
-                true,
-                Everyone,
-                "Info-Bot",
-            );
+            dazu(format!("info:{frage}"), namen, "", true, Everyone, INFOBOT);
         }
     }
     for m in liste(&offline["module"])
@@ -232,7 +255,7 @@ pub async fn sammeln(core: &CoreRef) -> anyhow::Result<Vec<Eintrag>> {
             dazu(
                 format!("{}:{id}", wort(&m["id"])),
                 einzeln(&wort(&m["einst"]["befehle"][&id])),
-                &format!("{} (nur wenn kein Stream läuft)", wort(&b["description"])),
+                &wort(&b["description"]),
                 true,
                 Everyone,
                 &wort(&m["name"]),
@@ -340,6 +363,11 @@ pub async fn sammeln(core: &CoreRef) -> anyhow::Result<Vec<Eintrag>> {
             "Subathon",
         );
     }
+    for e in &mut l {
+        e.offline = e.bereich().0 >= 5;
+    }
+    // innerhalb eines Bereichs zuerst, was alle dürfen; sonst bleibt die Reihenfolge
+    l.sort_by_key(|e| (e.bereich().0, e.recht));
     Ok(l)
 }
 
@@ -347,13 +375,10 @@ pub async fn sammeln(core: &CoreRef) -> anyhow::Result<Vec<Eintrag>> {
 pub async fn liste(
     Extension(core): Extension<CoreRef>,
     kopf: HeaderMap,
-) -> ApiResult<Json<Vec<Eintrag>>> {
+) -> ApiResult<Json<Vec<Value>>> {
+    let en = will_englisch(&kopf);
     let l = sammeln(&core).await?;
-    Ok(Json(if will_englisch(&kopf) {
-        l.into_iter().map(Eintrag::uebersetzt).collect()
-    } else {
-        l
-    }))
+    Ok(Json(l.iter().map(|e| e.als_json(en)).collect()))
 }
 
 // ---------- Öffentliche Seite ----------
@@ -524,53 +549,71 @@ async fn seite(inst: &Instance, en: bool) -> anyhow::Result<String> {
 }
 
 fn html(liste: Vec<Eintrag>, auswahl: &Value, kanal: Option<&str>, en: bool) -> String {
-    let t = |s: &str| {
-        if en {
-            sb_sprache::uebersetzen(s)
-        } else {
-            s.to_string()
-        }
-    };
+    let t = |s: &str| esc(&sprache(s, en));
     let titel = match kanal {
-        Some(k) => format!("{} · {k}", t("Chatbefehle")),
+        Some(k) => format!("{} · {}", t("Chatbefehle"), esc(k)),
         None => t("Chatbefehle"),
     };
-    let mut inhalt = String::new();
-    for (recht, name) in GRUPPEN {
-        let zeilen: String = liste
-            .iter()
-            .filter(|b| b.recht == recht)
-            // ohne eigene Wahl wie in der Weboberfläche: alles für Zuschauer, nichts für Mods
-            .filter(|b| {
-                auswahl["an"][&b.id]
-                    .as_bool()
-                    .unwrap_or(recht < Permission::Moderator)
-            })
-            .map(|b| {
-                let text = match auswahl["text"][&b.id].as_str() {
-                    Some(x) => beschreibung(x),
-                    None if b.vorgabe => esc(&t(&b.text)),
-                    None => esc(&b.text),
-                };
-                let namen: Vec<String> = b
-                    .namen
-                    .iter()
-                    .map(|n| format!("<code>{}</code>", esc(n)))
-                    .collect();
-                format!("<li><b>{}</b><span>{text}</span></li>", namen.join(" "))
-            })
-            .collect();
-        if !zeilen.is_empty() {
-            inhalt += &format!("<h2>{}</h2><ul>{zeilen}</ul>", esc(&t(name)));
-        }
+    // ohne eigene Wahl wie in der Weboberfläche: alles für Zuschauer, nichts für Mods
+    let sichtbar: Vec<&Eintrag> = liste
+        .iter()
+        .filter(|b| {
+            auswahl["an"][&b.id]
+                .as_bool()
+                .unwrap_or(b.recht < Permission::Moderator)
+        })
+        .collect();
+    let bereiche: Vec<&[&Eintrag]> = sichtbar
+        .chunk_by(|a, b| a.bereich() == b.bereich())
+        .collect();
+    let (mut inhalt, mut sprung) = (String::new(), String::new());
+    for (i, l) in bereiche.iter().enumerate() {
+        let name = t(l[0].bereich().1);
+        sprung += &format!("<a href=\"#b{i}\">{name}</a>");
+        let hinweis = if l[0].offline {
+            format!("<p>{}</p>", t(NUR_OFFLINE))
+        } else {
+            String::new()
+        };
+        let zeilen: String = l.iter().map(|b| zeile(b, auswahl, en)).collect();
+        inhalt +=
+            &format!("<section id=\"b{i}\"><h2>{name}</h2>{hinweis}<ul>{zeilen}</ul></section>");
     }
     if inhalt.is_empty() {
-        inhalt = format!("<p>{}</p>", esc(&t("Gerade gibt es keine Chatbefehle.")));
+        inhalt = format!("<p>{}</p>", t("Gerade gibt es keine Chatbefehle."));
+    } else if bereiche.len() > 2 {
+        inhalt = format!("<nav>{sprung}</nav>{inhalt}");
     }
     include_str!("befehlsseite.html")
         .replace("{sprache}", if en { "en" } else { "de" })
-        .replace("{titel}", &esc(&titel))
+        .replace("{titel}", &titel)
         .replace("{inhalt}", &inhalt)
+}
+
+fn zeile(b: &Eintrag, auswahl: &Value, en: bool) -> String {
+    let text = match auswahl["text"][&b.id].as_str() {
+        Some(x) => beschreibung(x),
+        None if b.vorgabe => esc(&sprache(&b.text, en)),
+        None => esc(&b.text),
+    };
+    let wer = match b.recht {
+        Permission::Everyone => "",
+        Permission::Subscriber => "nur Abonnenten",
+        Permission::Vip => "nur VIPs",
+        Permission::Moderator => "nur Moderatoren",
+        Permission::Broadcaster => "nur für den Kanal",
+    };
+    let wer = if wer.is_empty() {
+        String::new()
+    } else {
+        format!(" <small>{}</small>", esc(&sprache(wer, en)))
+    };
+    let namen: String = b
+        .namen
+        .iter()
+        .map(|n| format!("<code>{}</code> ", esc(n)))
+        .collect();
+    format!("<li><b>{namen}</b><span>{text}{wer}</span></li>")
 }
 
 #[cfg(test)]
@@ -585,6 +628,7 @@ mod tests {
             recht,
             quelle: "Punkte".into(),
             vorgabe: true,
+            offline: false,
         }
     }
 
@@ -601,6 +645,25 @@ mod tests {
         assert!(h.contains("!alle") && h.contains("!modan") && h.contains("A&lt;b&gt;"));
         assert!(!h.contains("!weg") && !h.contains("!mod<") && !h.contains("<script"));
         assert!(html(l, &w, None, true).contains("Shows the leaderboard"));
+    }
+
+    #[test]
+    fn seite_trennt_nach_bereichen() {
+        let mut l = vec![
+            e("a", "!top", "", Permission::Everyone),
+            e("b", "!horn", "", Permission::Subscriber),
+            e("c", "!preis", "Preis", Permission::Everyone),
+        ];
+        l[1].quelle = "Soundboard".into();
+        l[2].quelle = "EVE Online".into();
+        l[2].offline = true;
+        let h = html(l.clone(), &Value::Null, None, false);
+        assert_eq!(h.matches("<section").count(), 3);
+        assert!(h.contains("<a href=\"#b2\">EVE Online</a>") && h.contains("nur Abonnenten"));
+        assert_eq!(h.matches(NUR_OFFLINE).count(), 1);
+        let v = l[2].als_json(false);
+        assert_eq!(v["text"], "Preis (nur wenn kein Stream läuft)");
+        assert_eq!(v["bereich"], "EVE Online");
     }
 
     #[test]
