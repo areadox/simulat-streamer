@@ -15,6 +15,8 @@ use tokio::sync::Notify;
 
 const MAX_PREISE: usize = 100;
 const MAX_ASSETS: usize = 50_000;
+/// Beschreibung unter den Preisen
+const MAX_TEXT: usize = 2000;
 /// So viele Treffer bekommt die Weboberfläche auf einmal
 const MAX_TREFFER: usize = 200;
 const ANTWORT_ZEIT: Duration = Duration::from_secs(6);
@@ -30,9 +32,14 @@ struct Preis {
     location: Option<String>,
 }
 
+fn kurz(t: &str, max: usize) -> String {
+    t.chars().take(max).collect()
+}
+
 impl Preis {
     fn sauber(mut self) -> Self {
-        self.name = self.name.trim().chars().take(200).collect();
+        self.name = kurz(self.name.trim(), 200);
+        self.location = self.location.map(|o| kurz(&o, 200));
         self.quantity = self.quantity.max(1);
         self
     }
@@ -113,8 +120,19 @@ impl Core {
             .ok_or_else(|| anyhow!("Erst mit ToolAnmelden vorstellen"))?;
         let mut m = Meldung::deserialize(v)?;
         m.preise.truncate(MAX_PREISE);
+        for x in &mut m.preise {
+            x.name = kurz(&x.name, 200);
+            x.location = x.location.take().map(|o| kurz(&o, 200));
+        }
+        m.text = kurz(&m.text, MAX_TEXT);
+        m.eve.charakter = kurz(&m.eve.charakter, 100);
+        m.eve.stand = kurz(&m.eve.stand, 300);
         if let Some(a) = &mut m.assets {
             a.truncate(MAX_ASSETS);
+            for x in a {
+                x.name = kurz(&x.name, 200);
+                x.location = kurz(&x.location, 200);
+            }
         }
         {
             let mut i = self.giveaway_preise.innen.lock();

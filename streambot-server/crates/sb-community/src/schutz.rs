@@ -314,8 +314,14 @@ fn ist_emoji(c: char) -> bool {
 }
 
 /// Selbst nichts zu sehen: Hautton, Variante, unsichtbarer Verbinder
+/// Zeichen ohne Breite. In ein Wort gesetzt sieht es für Zuschauer aus wie vorher, für Filter nicht.
+fn ist_unsichtbar(c: char) -> bool {
+    matches!(c as u32, 0x00AD | 0x034F | 0x061C | 0x115F..=0x1160 | 0x17B4..=0x17B5 | 0x180B..=0x180F
+        | 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x206F | 0x3164 | 0xFEFF | 0xFFA0 | 0xE0000..=0xE0FFF)
+}
+
 fn ist_beiwerk(c: char) -> bool {
-    matches!(c as u32, 0x1F3FB..=0x1F3FF | 0xFE00..=0xFE0F | 0x200B..=0x200D | 0x20E3 | 0xE0000..=0xE007F)
+    matches!(c as u32, 0x1F3FB..=0x1F3FF | 0xFE00..=0xFE0F | 0x20E3) || ist_unsichtbar(c)
 }
 
 /// YouTube schickt eigene Emotes als `:name:` im Text
@@ -323,6 +329,8 @@ static YT_EMOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r":[A-Za-z_][\w-]
 
 struct Text {
     ganz: String,
+    /// `ganz` ohne unsichtbare Zeichen
+    sichtbar: String,
     /// ohne Emotes und Erwähnungen
     nur_text: String,
     emotes: usize,
@@ -361,6 +369,7 @@ impl Text {
         }
         Text {
             ganz: text.to_string(),
+            sichtbar: text.chars().filter(|c| !ist_unsichtbar(*c)).collect(),
             nur_text: nur,
             emotes: emotes + (flaggen + 1) / 2,
         }
@@ -456,8 +465,16 @@ fn inhalt(f: &Fertig, t: &Text, links_erlaubt: bool) -> Option<&'static str> {
         let Some(x) = f.filter(id) else { return false };
         match *id {
             "werbung" => werbe_bot(&t.ganz),
-            "woerter" => f.woerter.as_ref().is_some_and(|r| r.is_match(&t.ganz)),
-            "links" => !links_erlaubt && links(&t.ganz).iter().any(|l| !link_erlaubt(l, &f.seiten)),
+            "woerter" => f.woerter.as_ref().is_some_and(|r| {
+                // auch mit ihnen, sonst fände man gesperrte zusammengesetzte Emojis nicht
+                r.is_match(&t.sichtbar) || r.is_match(&t.ganz)
+            }),
+            "links" => {
+                !links_erlaubt
+                    && links(&t.sichtbar)
+                        .iter()
+                        .any(|l| !link_erlaubt(l, &f.seiten))
+            }
             "gross" => t.geschrei(x.wert, x.wert2),
             "zeichen" => t.zeichen_spam(x.wert),
             "emotes" => t.emotes as i64 > x.wert,
@@ -506,6 +523,7 @@ impl Stand {
         }
         let norm = text
             .to_lowercase()
+            .replace(ist_unsichtbar, "")
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
@@ -920,6 +938,32 @@ mod tests {
         assert!(t(&"█░".repeat(20)).zeichen_spam(15));
         assert_eq!(t("😂 ❤️ 👨‍👩‍👧 👍🏽 🇩🇪").emotes, 5);
         assert_eq!(Text::neu("hi :lol: :_ich:", &Value::Null, true).emotes, 2);
+    }
+
+    #[test]
+    fn unsichtbare_zeichen() {
+        let mut e = Einst::default();
+        for (id, eintrag) in [("woerter", "mist"), ("links", "twitch.tv")] {
+            let x = e.filter.get_mut(id).unwrap();
+            x.an = true;
+            x.liste = vec![eintrag.into()];
+        }
+        let f = Fertig::neu(e);
+        for (text, soll) in [
+            ("so ein mi\u{200B}st", Some("woerter")),
+            ("so ein m\u{AD}ist", Some("woerter")),
+            ("komm auf disc\u{2060}ord.g\u{200C}g/abc", Some("links")),
+            ("👨\u{200D}👩\u{200D}👧 hallo", None),
+        ] {
+            assert_eq!(inhalt(&f, &t(text), false), soll, "{text}");
+        }
+        let (mut st, jetzt) = (Stand::default(), Instant::now());
+        assert_eq!(st.takt(&f, "a", "kauf mein zeug", jetzt), None);
+        assert_eq!(st.takt(&f, "a", "kauf mein zeug \u{E0000}", jetzt), None);
+        assert_eq!(
+            st.takt(&f, "a", "kauf mein\u{200B} zeug", jetzt),
+            Some("wiederholung")
+        );
     }
 
     #[test]

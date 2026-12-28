@@ -543,7 +543,11 @@ impl Multistream {
             match ende {
                 Ende::Fertig(Ok(())) => {}
                 Ende::Fertig(Err(e)) => {
-                    let msg = schwaerzen(&e.to_string(), &cfg.ziele);
+                    let mut msg = schwaerzen(&e.to_string(), &cfg.ziele);
+                    // FFmpeg nennt in Fehlern die ganze Adresse, auch mit dem SRT-Passwort
+                    if !cfg.passphrase.is_empty() {
+                        msg = msg.replace(&cfg.passphrase, "•••");
+                    }
                     tracing::warn!("Multistream: {msg}");
                     self.setze(|s| {
                         s.eingang = "fehler".into();

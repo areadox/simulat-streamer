@@ -208,9 +208,14 @@ pub fn update_status(inst: &Instance) {
     );
 }
 
+/// Reicht für die EVE-Assets des Giveaway-Tools, die größte Nachricht, die es gibt
+const MAX_NACHRICHT: usize = 16 << 20;
+
 async fn upgrade(State(host): State<Arc<Host>>, uri: Uri, ws: WebSocketUpgrade) -> Response {
     let path = uri.path().to_string();
-    ws.on_upgrade(move |socket| handle(host, path, socket))
+    ws.max_message_size(MAX_NACHRICHT)
+        .max_frame_size(MAX_NACHRICHT)
+        .on_upgrade(move |socket| handle(host, path, socket))
 }
 
 pub fn info(core: &CoreRef) -> Value {
