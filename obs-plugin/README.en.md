@@ -65,7 +65,7 @@ OBS 31 or newer (Linux: 30 or newer), obs-websocket switched on and connected to
   state of every target (reported by the server every 2 seconds) and has a start/stop button.
 - **Checklist:** If something is still open before the start, the start button in the dock (and the entry
   in the Tools menu) shows the checklist from the server first. “Start anyway” always works. You enter the
-  items in Simulat-Streamer under Multistream → Checklist. Hotkey and “Start Streaming” do not ask.
+  items in Simulat-Streamer under “Checklist”. Hotkey and “Start Streaming” do not ask.
 - **Chat:** The “Chat” tab in the dock shows the chat of Twitch, YouTube and Kick together. At the
   bottom you write to all of them or to one platform. Emotes from Twitch, Kick, 7TV, BetterTTV
   and FrankerFaceZ appear as images, custom emojis of YouTube channels as text. Switch it on and off:

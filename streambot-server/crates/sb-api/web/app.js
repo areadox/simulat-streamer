@@ -78,6 +78,7 @@ const SEITEN = {
   dienste: ['Alle Dienste verbinden, ein- und ausschalten.', 'dienste'],
   overlays: ['Was im Stream eingeblendet wird.', 'overlays'],
   soundboard: ['Sounds, Bilder und GIFs auf Knopfdruck.', 'soundboard'],
+  checkliste: ['Was vor dem Livegehen zu tun ist.', 'checkliste'],
   multistream: ['Titel ändern und gleichzeitig auf mehreren Plattformen streamen.', 'multistream'],
   streamplan: ['Wann du streamst, so wie es auf deinem Twitch-Kanal steht.', 'streamplan'],
   actions: ['Was passieren soll, wenn etwas passiert.', 'actions'],
@@ -1163,7 +1164,6 @@ async function ladeMultistream() {
   msObs();
   op('multistream.rtmp').then(r => { msRtmp = r; msRtmpZeigen(); }).catch(e => toast(e.message, true));
   siLaden().catch(e => toast(e.message, true));
-  checklisteTeil().catch(e => toast(e.message, true));
   await msStatus();
   clearInterval(msTimer);
   msTimer = setInterval(() => { if ($('#multistream').classList.contains('aktiv')) msStatus().catch(() => {}); else clearInterval(msTimer); }, 3000);
@@ -4390,9 +4390,8 @@ $('#st-test').onsubmit = versuch(async e => {
 });
 
 const befehleTeil = () => ({ panel: ladeBefehlePanel, together: ladeTogether }[teilVon('befehle')] || ladeBefehle)();
-const checklisteTeil = async () => { if (teilVon('multistream') === 'checkliste') await Startcheck.zeigen(); };
-const teilLaden = { multistream: checklisteTeil, befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
-const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), streamplan: () => ladeStreamplan(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, schutz: () => ladeSchutz(), offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
+const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
+const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), streamplan: () => ladeStreamplan(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, checkliste: () => Startcheck.zeigen(), multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, schutz: () => ladeSchutz(), offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
 const start = location.hash.slice(1).split('/')[0];

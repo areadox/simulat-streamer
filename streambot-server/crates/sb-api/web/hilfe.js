@@ -620,7 +620,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li>Oben im Tab <b>Multistream starten</b> (oder in OBS: <i>Werkzeuge → Simulat-Streamer Multistream starten/stoppen</i>, Hotkey, oder zusammen mit „Stream starten“, wenn angehakt). Oben steht dann „live“, wie viele Tonspuren ankommen, und bei jedem Ziel sein Zustand.</li>
         <li><b>Testen:</b> im Dock in OBS „Test: nur bis zum Server senden“ (oder im Tab „Test“). Der Server zeigt dann, welches Bild ankommt und wie laut jede Tonspur ist, und sendet nichts an die Plattformen.</li>
         <li><b>Titel, Spiel und Tags</b> unter <i>Titel und Spiel</i> eintragen und „Für alle übernehmen“. Twitch geht über die normale Twitch-Anmeldung, YouTube und Kick verbindest du einmalig unter „YouTube und Kick verbinden“ (mit Schritt-für-Schritt-Anleitung). OBS-Dock und Stream Deck setzen YouTube und Kick nur, wenn das Ziel in der Liste eingeschaltet ist.</li>
-        <li><b>Checkliste:</b> unter <i>Checkliste</i> trägst du ein, was vor dem Stream zu tun ist. Startest du den Multistream im Tab oder im Dock in OBS, erscheint sie, solange noch etwas offen ist. OBS, Ziele, Titel, Twitch und Mikrofon prüft der Server selbst. Hotkey, Stream Deck, Actions und „Stream starten“ in OBS starten ohne Nachfrage.</li>
+        <li><b>Checkliste:</b> Ist vor dem Start noch etwas offen, erscheint deine ${link('checkliste', 'Checkliste')}.</li>
         <li><b>Dock in OBS:</b> unter <i>Docks → Simulat-Streamer Multistream</i> einschalten. Dort siehst du Live-Zeit, Bitrate, Tonspuren und die Ziele und hast einen Start/Stopp-Knopf. Im Reiter <i>Chat</i> liest du Twitch, YouTube und Kick zusammen und schreibst zurück. Brauchst du ihn nicht, schalte ihn im Reiter <i>Einstellungen</i> aus.</li>
         <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> (bzw. <i>Multistream beenden</i>) anlegen.</li>
       </ol>
@@ -636,6 +636,11 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>Actions können auf die Trigger ${c('Multistream.Started')} und ${c('Multistream.Stopped')} reagieren.</p>
       <p>Das eigene Plugin gibt es, weil OBS über „Stream starten“ nur eine Tonspur senden kann. Das Plugin schickt alle Tonspuren über eine Verbindung und benutzt den Video-Encoder aus <i>Einstellungen → Ausgabe → Streaming</i>.</p>
       ${tipp('Die Aufnahme bleibt frei, du kannst ganz normal aufnehmen.')}` },
+
+    { id: 'checkliste', gruppe: 'Overlays & Sounds', titel: 'Checkliste', text: `
+      <p>Im Tab <i>Checkliste</i> trägst du ein, was vor dem Stream zu tun ist, und hakst es ab. Startest du den Multistream in der Weboberfläche oder im Dock in OBS, erscheint sie, solange noch etwas offen ist. <b>Trotzdem starten</b> geht immer.</p>
+      <p>OBS, Ziele, Titel, Twitch und Mikrofon prüft der Server selbst. Sobald der Stream läuft, sind alle Haken wieder weg, sonst nach 12 Stunden.</p>
+      <p>Hotkey, Stream Deck, Actions und „Stream starten“ in OBS starten ohne Nachfrage.</p>` },
 
     { id: 'plattformchat', gruppe: 'Overlays & Sounds', titel: 'Chat von YouTube und Kick', text: `
       <p>Der Server liest neben Twitch auch den Chat von YouTube und Kick. Befehle, Punkte, Soundboard, Alerts und das Overlay <i>Chat</i> funktionieren dann auf allen drei Plattformen. Antworten gehen automatisch in den Chat, aus dem der Befehl kam.</p>
