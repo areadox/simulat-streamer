@@ -778,6 +778,7 @@ pub(crate) fn register_core_ops(core: &CoreRef) {
     crate::sicherungsort::register_ops(core);
     crate::sound::register_sound_ops(core);
     crate::dashboard::register(core);
+    crate::fernsteuerung::register(core);
     crate::overlay_ops::register(core);
     crate::module_ops::register(core);
     crate::doppelt::register(core);

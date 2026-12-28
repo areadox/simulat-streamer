@@ -20,18 +20,18 @@ const DN_WEB = {
   freesound: 'https://freesound.org', klipy: 'https://klipy.com', eve: 'https://developers.eveonline.com', steam: 'https://steamcommunity.com',
 };
 // Eigene Programme, die sich mit `ToolAnmelden` am WebSocket melden (sb-api/src/ws.rs). Ein neues
-// Tool ist eine Zeile hier. Optional: `einst` (öffnet Einstellungen auf dem Server) und
-// `inhalt(tool, offline)` (HTML unter dem Stand; offline = Antwort von offline.liste).
+// Tool ist eine Zeile hier. Optional: `einst` (öffnet Einstellungen auf dem Server), `steuern`
+// (Bedienung aus fernsteuerung.js) und `inhalt(tool, offline)` (HTML unter dem Stand; offline = Antwort von offline.liste).
 const DN_TOOLS = [
-  { id: 'giveaway_tool', name: 'Giveaway-Tool', repo: 'areadox/giveaway_tool', ab: '0.0.19',
+  { id: 'giveaway_tool', steuern: fsGiveaway, name: 'Giveaway-Tool', repo: 'areadox/giveaway_tool', ab: '0.0.19',
     text: 'Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server.', inhalt: dnGiveaway },
-  { id: 'jellyfin_overlay', name: 'Jellyfin Stream Music', repo: 'areadox/jellyfin_overlay', ab: '0.0.6', einst: dnMusik,
+  { id: 'jellyfin_overlay', steuern: fsMusik, name: 'Jellyfin Stream Music', repo: 'areadox/jellyfin_overlay', ab: '0.0.6', einst: dnMusik,
     text: 'Spielt Musik von Jellyfin, Emby, Plex oder Navidrome im Stream. Songwünsche aus dem Chat und mit Kanalpunkten, dazu das laufende Lied für Befehle, Actions und Overlays.', inhalt: dnMusikInhalt },
   { id: 'kanalwache', name: 'Kanalwache', repo: 'areadox/Kanalwache', ab: '0.0.48',
     text: 'Meldet, wenn einer deiner Lieblingskanäle live geht. Dafür gibt es bei Actions den Trigger „Kanalwache: Lieblingskanal ist live“.' },
   { id: 'chatgameoverlay', name: 'ChatGameOverlay', repo: 'areadox/ChatGameOverlay', ab: '0.0.12',
     text: 'Chat als durchsichtiges Fenster über dem Spiel. Der Server liefert dazu den Chat von YouTube und Kick, den du oben unter „Plattformen“ einschaltest.' },
-  { id: 'chat_collection', name: 'Chat-Collection', repo: 'areadox/streamer-hilfen', ab: '0.0.13',
+  { id: 'chat_collection', steuern: fsSammlung, name: 'Chat-Collection', repo: 'areadox/streamer-hilfen', ab: '0.0.13',
     text: 'Sammelspiel für den Chat. Mit Server antwortet es ohne eigenes Token, YouTube und Kick spielen mit, und Zuschauer ziehen per Kanalpunkte (Schritt „Overlay-Aktion“).' },
 ];
 const dnSeite = id => `dienste/${id}.html`;
@@ -347,7 +347,7 @@ async function ladeDienste() {
       stand: !x ? 'nicht verbunden' : x.fehler || x.stand || 'verbunden',
       inhalt: `<p class="hinweis">${esc(t.text)}</p>${x && x.version ? `<p class="hinweis">Version ${esc(x.version)}</p>` : ''}${neu ? `<p><b>Neue Version ${esc(neu.release.version)}</b> <a class="knopf klein" href="${esc(neu.release.seite)}" target="_blank" rel="noopener">Herunterladen ↗</a></p>` : ''}${t.inhalt ? t.inhalt(x, offline) : ''}`,
       knopf: t.einst ? 'Einstellungen' : '',
-      extra: `<button data-dn-tool="${esc(t.id)}">${x ? 'Adresse' : 'Verbinden'}</button>`,
+      extra: `${x && t.steuern ? `<button class="primaer" data-dn-steuern="${esc(t.id)}">Steuern</button>` : ''}<button data-dn-tool="${esc(t.id)}">${x ? 'Adresse' : 'Verbinden'}</button>`,
     }, { einst: t.einst });
   });
 
@@ -411,6 +411,7 @@ async function ladeDienste() {
     }
   });
   box.querySelectorAll('[data-dn-einst]').forEach(b => b.onclick = danach(() => dnAktionen[b.dataset.dnEinst].einst()));
+  box.querySelectorAll('[data-dn-steuern]').forEach(b => b.onclick = danach(() => { const t = DN_TOOLS.find(t => t.id === b.dataset.dnSteuern); return fsDialog(t.name, t.steuern); }));
   box.querySelectorAll('[data-dn-tool]').forEach(b => b.onclick = danach(() => dnToolVerbinden(DN_TOOLS.find(t => t.id === b.dataset.dnTool))));
   box.querySelectorAll('[data-dn-an]').forEach(c => c.onchange = () => { c.disabled = true; danach(() => dnAktionen[c.dataset.dnAn].an(c.checked))(); });
   box.querySelectorAll('[data-dn-login]').forEach(b => b.onclick = danach(() => op('twitch.startLogin', { role: b.dataset.dnLogin })));
