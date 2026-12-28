@@ -79,6 +79,7 @@ struct Dock {
 	uint64_t info_gesendet = 0;
 	QPushButton *knopf = nullptr;
 	QPushButton *testKnopf = nullptr;
+	QPushButton *checkKnopf = nullptr;
 	QLabel *test = nullptr;
 	QLabel *ziele = nullptr;
 	/* Stream-Ende mit dem Abspann (Raid, Beenden) */
@@ -947,6 +948,180 @@ QWidget *chat_reiter(Dock *d)
 	return seite;
 }
 
+/* ---------- Checkliste vor dem Livegehen ---------- */
+
+struct Punkt {
+	QString id, text, hinweis;
+	bool ok;
+};
+struct Check {
+	bool an = false;
+	std::vector<Punkt> punkte, automatisch;
+	int offen() const
+	{
+		auto zaehlen = [](const std::vector<Punkt> &l) {
+			return (int)std::count_if(l.begin(), l.end(), [](const Punkt &p) { return !p.ok; });
+		};
+		return zaehlen(punkte) + zaehlen(automatisch);
+	}
+};
+
+/* Eben gesetzte Haken gelten sofort, die nächste Meldung vom Server kommt erst nach bis zu 2 s */
+struct Haken {
+	bool ok;
+	uint64_t zeit;
+};
+std::map<QString, Haken> eben_gesetzt;
+
+Check check_lesen(obs_data_t *meldung)
+{
+	Check c;
+	obs_data_t *d = meldung ? obs_data_get_obj(meldung, "startcheck") : nullptr;
+	if (!d)
+		return c;
+	c.an = obs_data_get_bool(d, "an");
+	auto liste = [d](const char *name) {
+		std::vector<Punkt> l;
+		obs_data_array_t *a = obs_data_get_array(d, name);
+		const size_t n = a ? obs_data_array_count(a) : 0;
+		for (size_t i = 0; i < n; i++) {
+			obs_data_t *x = obs_data_array_item(a, i);
+			l.push_back({QString::fromUtf8(obs_data_get_string(x, "id")),
+				     QString::fromUtf8(obs_data_get_string(x, "anzeige")),
+				     QString::fromUtf8(obs_data_get_string(x, "hinweis")), obs_data_get_bool(x, "ok")});
+			obs_data_release(x);
+		}
+		obs_data_array_release(a);
+		return l;
+	};
+	c.punkte = liste("punkte");
+	c.automatisch = liste("automatisch");
+	obs_data_release(d);
+	for (Punkt &p : c.punkte) {
+		auto h = eben_gesetzt.find(p.id);
+		if (h != eben_gesetzt.end() && os_gettime_ns() - h->second.zeit < 5000000000ULL)
+			p.ok = h->second.ok;
+	}
+	return c;
+}
+
+Check check_stand()
+{
+	obs_data_t *m = server_meldung();
+	Check c = check_lesen(m);
+	obs_data_release(m);
+	return c;
+}
+
+QString check_html(const std::vector<Punkt> &liste)
+{
+	QString html = "<table cellspacing='0' cellpadding='2'>";
+	for (const Punkt &p : liste) {
+		html += QString("<tr><td style='color:%1'><b>%2</b></td><td>%3")
+				.arg(p.ok ? "#2ecc71" : "#ff5c5c", p.ok ? "✓" : "✗", p.text.toHtmlEscaped());
+		if (!p.hinweis.isEmpty())
+			html += QString("<br><span style='color:#8d93a5'>%1</span>").arg(p.hinweis.toHtmlEscaped());
+		html += "</td></tr>";
+	}
+	return html + "</table>";
+}
+
+void check_fenster()
+{
+	static QPointer<QDialog> offen;
+	if (offen) {
+		offen->raise();
+		offen->activateWindow();
+		return;
+	}
+	const Check c = check_stand();
+	auto *dlg = new QDialog(static_cast<QWidget *>(obs_frontend_get_main_window()));
+	offen = dlg;
+	dlg->setAttribute(Qt::WA_DeleteOnClose);
+	dlg->setWindowTitle(TXT("Simulat-Streamer – Checkliste", "Simulat-Streamer – Checklist"));
+	dlg->setMinimumWidth(420);
+	auto *lay = new QVBoxLayout(dlg);
+	lay->addWidget(new QLabel(TXT("<b style='font-size:16px'>Bereit für den Stream?</b>",
+				      "<b style='font-size:16px'>Ready for the stream?</b>"),
+				  dlg));
+	lay->addWidget(new QLabel(TXT("<b>Das prüft der Server</b>", "<b>Checked by the server</b>"), dlg));
+	auto *automatisch = new QLabel(dlg);
+	automatisch->setTextFormat(Qt::RichText);
+	automatisch->setWordWrap(true);
+	lay->addWidget(automatisch);
+	auto *los = new QPushButton(dlg);
+	auto zeigen = [automatisch, los]() {
+		const Check stand = check_stand();
+		/* Meldet sich der Server gerade nicht, bleibt der letzte Stand stehen */
+		if (!stand.an)
+			return;
+		automatisch->setText(check_html(stand.automatisch));
+		const int n = stand.offen();
+		los->setText(n ? QString(TXT("Trotzdem starten (%1 offen)", "Start anyway (%1 open)")).arg(n)
+			       : QString(TXT("▶  Multistream starten", "▶  Start multistream")));
+		los->setStyleSheet(
+			n ? "QPushButton { padding:6px 14px; }"
+			  : "QPushButton { background:#00bcd4; color:#001; font-weight:bold; padding:6px 14px; }");
+	};
+	if (!c.punkte.empty()) {
+		lay->addWidget(new QLabel(TXT("<b>Zum Abhaken</b>", "<b>To tick off</b>"), dlg));
+		auto *inhalt = new QWidget(dlg);
+		auto *il = new QVBoxLayout(inhalt);
+		il->setContentsMargins(0, 0, 0, 0);
+		for (const Punkt &p : c.punkte) {
+			/* „&“ wäre sonst ein Tastenkürzel */
+			auto *cb = new QCheckBox(QString(p.text).replace("&", "&&"), inhalt);
+			cb->setChecked(p.ok);
+			QObject::connect(cb, &QCheckBox::toggled, dlg, [id = p.id, zeigen](bool an) {
+				eben_gesetzt[id] = {an, os_gettime_ns()};
+				sb_ms_haken_senden(id.toUtf8().constData(), an);
+				zeigen();
+			});
+			il->addWidget(cb);
+		}
+		il->addStretch(1);
+		auto *rolle = new QScrollArea(dlg);
+		rolle->setWidgetResizable(true);
+		rolle->setFrameShape(QFrame::NoFrame);
+		rolle->setWidget(inhalt);
+		rolle->setMinimumHeight(std::min(320, inhalt->sizeHint().height() + 4));
+		lay->addWidget(rolle, 1);
+	}
+	auto *hinweis = new QLabel(TXT("Die Liste änderst du in der Weboberfläche unter Multistream → Checkliste.",
+				       "You change the list in the web interface under Multistream → Checklist."),
+				   dlg);
+	hinweis->setWordWrap(true);
+	hinweis->setStyleSheet("color:#8d93a5");
+	lay->addWidget(hinweis);
+	auto *zu = new QPushButton(TXT("Schließen", "Close"), dlg);
+	/* Enter soll nie aus Versehen live gehen */
+	los->setAutoDefault(false);
+	zu->setDefault(true);
+	auto *knoepfe = new QHBoxLayout();
+	knoepfe->addStretch(1);
+	knoepfe->addWidget(zu);
+	knoepfe->addWidget(los);
+	lay->addLayout(knoepfe);
+	QObject::connect(zu, &QPushButton::clicked, dlg, &QDialog::close);
+	QObject::connect(los, &QPushButton::clicked, dlg, [dlg]() {
+		dlg->close();
+		if (!sb_ms_aktiv())
+			sb_ms_starten(false);
+	});
+	auto *timer = new QTimer(dlg);
+	QObject::connect(timer, &QTimer::timeout, dlg, [dlg, zeigen]() {
+		/* inzwischen woanders gestartet (nicht nur im Test) */
+		if (sb_ms_aktiv() && !sb_ms_test())
+			dlg->close();
+		else
+			zeigen();
+	});
+	timer->start(1000);
+	zeigen();
+	dlg->show();
+	dlg->raise();
+}
+
 void aktualisieren(Dock *d)
 {
 	chat_verbindung_pruefen(d);
@@ -1008,6 +1183,11 @@ void aktualisieren(Dock *d)
 	if (test)
 		d->test->setText(test_html(meldung));
 	streaminfo_aktualisieren(d, meldung);
+	const Check check = check_lesen(meldung);
+	d->checkKnopf->setVisible(check.an && !an);
+	d->checkKnopf->setText(check.offen()
+				       ? QString(TXT("Checkliste: %1 offen", "Checklist: %1 open")).arg(check.offen())
+				       : QString(TXT("Checkliste ✓", "Checklist ✓")));
 	obs_data_release(meldung);
 
 	char f[512];
@@ -1029,6 +1209,15 @@ void aktualisieren(Dock *d)
 }
 
 } // namespace
+
+extern "C" void sb_dock_starten(void)
+{
+	const Check c = check_stand();
+	if (c.an && c.offen())
+		check_fenster();
+	else
+		sb_ms_starten(false);
+}
 
 extern "C" void sb_dock_anlegen(void)
 {
@@ -1082,6 +1271,10 @@ extern "C" void sb_dock_anlegen(void)
 		"Schickt Bild und Ton an den Simulat-Streamer, aber nicht an Twitch, YouTube oder Kick. "
 		"Der Server zeigt, was ankommt, und den Pegel jeder Tonspur.",
 		"Sends video and audio to Simulat-Streamer, but not to Twitch, YouTube or Kick. The server shows what arrives and the level of every audio track."));
+	d->checkKnopf = new QPushButton(d->w);
+	d->checkKnopf->setToolTip(TXT("Was vor dem Livegehen noch zu tun ist", "What is left to do before going live"));
+	d->checkKnopf->setVisible(false);
+	QObject::connect(d->checkKnopf, &QPushButton::clicked, d->w, []() { check_fenster(); });
 	d->test = new QLabel(d->w);
 	d->test->setTextFormat(Qt::RichText);
 	d->test->setWordWrap(true);
@@ -1113,6 +1306,7 @@ extern "C" void sb_dock_anlegen(void)
 	lay->addWidget(d->kopf);
 	lay->addWidget(d->info);
 	lay->addWidget(d->knopf);
+	lay->addWidget(d->checkKnopf);
 	lay->addWidget(d->testKnopf);
 	lay->addWidget(d->test);
 	lay->addWidget(d->fehler);
@@ -1138,7 +1332,7 @@ extern "C" void sb_dock_anlegen(void)
 				return;
 			sb_ms_stoppen();
 		} else {
-			sb_ms_starten(false);
+			sb_dock_starten();
 		}
 		aktualisieren(d);
 	});

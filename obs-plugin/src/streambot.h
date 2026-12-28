@@ -50,6 +50,11 @@ bool sb_ms_raid_senden(const char *art, const char *ziel);
 /* Raid-Fenster öffnen (UI-Thread), json = {vorschlaege:[{login,name,spiel,zuschauer,titel}], hinweis, kanal} */
 void sb_raid_fenster_zeigen(const char *json);
 
+/* Checkliste vor dem Livegehen: Punkt abhaken (Vendor-Event „startcheck“) */
+bool sb_ms_haken_senden(const char *id, bool ok);
+/* Startet; ist in der Checkliste noch etwas offen, erst das Fenster dazu zeigen (UI-Thread) */
+void sb_dock_starten(void);
+
 /* Chat: ziel = "alle", "twitch", "youtube" oder "kick" */
 bool sb_ms_chat_senden(const char *ziel, const char *text);
 /* Neues für den Chat-Reiter (UI-Thread), json = {neu, ab, kanaele:[{id,liest,schreibt}], liste:[{n,art,…}]} */

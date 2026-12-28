@@ -91,6 +91,27 @@
     "Raid abgebrochen": "Raid cancelled",
     "Raid fehlgeschlagen: {}": "Raid failed: {}",
     "Start fehlgeschlagen": "Start failed",
+    "Checkliste": "Checklist",
+    "Trotzdem starten ({} offen)": "Start anyway ({} open)",
+    "OBS und Plugin verbunden": "OBS and plugin connected",
+    "Szene: {}": "Scene: {}",
+    "Ziele bereit": "Targets ready",
+    "Multistream ist im Tab ausgeschaltet": "The multistream is switched off in its tab",
+    "Kein Ziel ist eingeschaltet": "No target is switched on",
+    "Adresse oder Stream-Key fehlt: {}": "Address or stream key missing: {}",
+    "Titel und Spiel eingetragen": "Title and game set",
+    "Titel und Spiel fehlen": "Title and game are missing",
+    "Der Titel fehlt": "The title is missing",
+    "Das Spiel fehlt": "The game is missing",
+    "Twitch angemeldet": "Signed in to Twitch",
+    "Nicht angemeldet: Bot, Alerts und Titel gehen dann nicht": "Not signed in: bot, alerts and title will not work",
+    "Mikrofon an": "Microphone on",
+    "Stumm: {}": "Muted: {}",
+    "Ton getestet (Mikrofon, Spiel, Musik)": "Audio tested (microphone, game, music)",
+    "Kamera an und Bild scharf": "Camera on and in focus",
+    "Spiel und alle Programme gestartet": "Game and all programs started",
+    "Handy und Benachrichtigungen stumm": "Phone and notifications muted",
+    "Getränk steht bereit": "Drink is ready",
     "ausgeschaltet": "switched off",
     "eingeschaltet": "switched on",
   };
@@ -189,6 +210,12 @@
   .ziel.mit-grund { flex-wrap:wrap; }
   .zeile { display:flex; justify-content:space-between; gap:8px; color:var(--leise); font-size:12px; padding:2px; }
   .zeile b { color:var(--text); font-weight:600; }
+  .punkte { display:grid; gap:6px; }
+  .punkte label, .punkte div { display:flex; gap:8px; align-items:flex-start; }
+  .punkte input { width:16px; height:16px; margin:1px 0 0; flex:none; }
+  .punkte i { width:16px; flex:none; font-style:normal; font-weight:700; text-align:center; color:var(--rot); }
+  .punkte i.ok { color:var(--gruen); }
+  .punkte small { display:block; color:var(--leise); overflow-wrap:anywhere; }
   .getrennt { color:var(--gelb); font-size:12px; text-align:center; margin-top:8px; }
 </style>
 </head>
@@ -197,6 +224,7 @@
   <div class="info" id="info"></div>
   <div class="fehlertext" id="fehler"></div>
   <button id="knopf" disabled>…</button>
+  <div id="check" hidden><h2>Checkliste</h2><div class="punkte" id="punkte"></div></div>
   <h2>Ziele</h2>
   <div id="ziele"></div>
   <h2>OBS-Plugin</h2>
@@ -240,13 +268,13 @@ const $ = id => document.getElementById(id);
 
 let ws = null, bereit = false, letzte = null, sicherBis = 0, beschaeftigt = false;
 const offen = new Map();
-function anfrage(request) {
+function anfrage(request, daten) {
   return new Promise((ok, fehler) => {
     if (!bereit) return fehler(new Error("Nicht mit dem Simulat-Streamer verbunden"));
     const id = "msdock-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
     const t = setTimeout(() => { offen.delete(id); fehler(new Error("Keine Antwort vom Server")); }, 15000);
     offen.set(id, d => { clearTimeout(t); d.status === "ok" ? ok(d) : fehler(new Error(d.error || "Fehler")); });
-    ws.send(JSON.stringify({ request, id }));
+    ws.send(JSON.stringify({ ...daten, request, id }));
   });
 }
 function verbinden() {
@@ -283,6 +311,34 @@ function dauer(seit) {
 function text(el, t) { el.textContent = t; return el; }
 function neu(tag, cls, t) { const e = document.createElement(tag); if (cls) e.className = cls; if (t != null) e.textContent = t; return e; }
 
+// Checkliste vor dem Livegehen: eigene Punkte zum Abhaken, darunter was der Server prüft
+const offene = c => c && c.an ? c.punkte.concat(c.automatisch).filter(p => !p.ok).length : 0;
+let checkStand = "";
+function checkZeigen(c) {
+  $("check").hidden = !(c && c.an);
+  const stand = JSON.stringify(c || null);
+  if ($("check").hidden || stand === checkStand) return;
+  checkStand = stand;
+  $("punkte").replaceChildren(...c.punkte.map(p => {
+    const zeile = neu("label"), k = neu("input");
+    k.type = "checkbox";
+    k.checked = p.ok;
+    k.addEventListener("change", async () => {
+      p.ok = k.checked;
+      try { await anfrage("SetStartcheck", { punkt: p.id, ok: p.ok }); } catch (e) { text($("fehler"), e.message); }
+      holen();
+    });
+    zeile.append(k, neu("span", "", p.anzeige));
+    return zeile;
+  }), ...c.automatisch.map(p => {
+    const zeile = neu("div"), t = neu("span");
+    t.append(neu("span", "", p.anzeige));
+    if (p.hinweis) t.append(neu("small", "", p.hinweis));
+    zeile.append(neu("i", p.ok ? "ok" : "", p.ok ? "✓" : "✗"), t);
+    return zeile;
+  }));
+}
+
 function zeigen() {
   const d = letzte;
   if (!d) return;
@@ -311,11 +367,14 @@ function zeigen() {
       text(k, sicher ? "Wirklich stoppen? Nochmal klicken" : "■ Multistream stoppen");
       k.disabled = false;
     } else {
+      const n = offene(d.startcheck);
       k.className = "";
-      text(k, "▶ Multistream starten");
+      text(k, n ? "Trotzdem starten (" + n + " offen)" : "▶ Multistream starten");
       k.disabled = !(d.an && st.eingang === "wartet" && pl.installiert);
     }
   }
+
+  checkZeigen(sendet ? null : d.startcheck);
 
   const liste = $("ziele");
   liste.replaceChildren();

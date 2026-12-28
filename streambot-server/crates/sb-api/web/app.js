@@ -1163,6 +1163,7 @@ async function ladeMultistream() {
   msObs();
   op('multistream.rtmp').then(r => { msRtmp = r; msRtmpZeigen(); }).catch(e => toast(e.message, true));
   siLaden().catch(e => toast(e.message, true));
+  checklisteTeil().catch(e => toast(e.message, true));
   await msStatus();
   clearInterval(msTimer);
   msTimer = setInterval(() => { if ($('#multistream').classList.contains('aktiv')) msStatus().catch(() => {}); else clearInterval(msTimer); }, 3000);
@@ -1443,10 +1444,12 @@ async function msStatus() {
     ? `<p class="ms-warn">OBS sendet ${codec === 'av1' ? 'AV1' : 'HEVC'}, die Plattformen brauchen H.264. Wähle unter Übertragung „Eigene Werte“ und speichere, oder installiere das neueste OBS-Plugin.</p>` : '';
   const knopf = st.eingang === 'live' ? '<button id="ms-stopp" class="gefahr">■ Multistream stoppen</button>'
     : st.eingang === 'test' ? '<button id="ms-stopp">■ Test beenden</button>'
-    : st.eingang === 'wartet' ? '<span><button id="ms-test" title="Bild und Ton nur bis zum Server schicken, nicht an die Plattformen">Test</button> <button id="ms-start" class="primaer">▶ Multistream starten</button></span>' : '';
+    : st.eingang === 'wartet' ? `<span><button id="ms-check" title="Was vor dem Livegehen noch zu tun ist">${esc(Startcheck.knopfText())}</button> <button id="ms-test" title="Bild und Ton nur bis zum Server schicken, nicht an die Plattformen">Test</button> <button id="ms-start" class="primaer">▶ Multistream starten</button></span>` : '';
   $('#ms-status').innerHTML = `<div class="ms-zeile"><span><b>Eingang:</b> ${text}</span>${knopf}</div>${warn}${falsch}`;
   msVorschau(st.eingang === 'test' || st.eingang === 'live');
-  if ($('#ms-start')) $('#ms-start').onclick = versuch(() => msStartStopp(true));
+  if ($('#ms-start')) $('#ms-start').onclick = versuch(async () => { if (await Startcheck.darfStarten()) await msStartStopp(true); });
+  if ($('#ms-check')) $('#ms-check').onclick = versuch(async () => { if (await Startcheck.fenster()) await msStartStopp(true); else await Startcheck.auffrischen(); });
+  Startcheck.auffrischen().catch(() => {});
   if ($('#ms-test')) $('#ms-test').onclick = versuch(async () => { await op('multistream.start', { test: true }); toast('Test startet …'); setTimeout(() => msStatus().catch(() => {}), 2500); });
   if ($('#ms-stopp')) $('#ms-stopp').onclick = versuch(() => msStartStopp(false));
   msPluginZeigen().catch(() => {});
@@ -4441,7 +4444,8 @@ $('#st-test').onsubmit = versuch(async e => {
 });
 
 const befehleTeil = () => ({ panel: ladeBefehlePanel, together: ladeTogether }[teilVon('befehle')] || ladeBefehle)();
-const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
+const checklisteTeil = async () => { if (teilVon('multistream') === 'checkliste') await Startcheck.zeigen(); };
+const teilLaden = { multistream: checklisteTeil, befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
 const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), streamplan: () => ladeStreamplan(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, schutz: () => ladeSchutz(), offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
