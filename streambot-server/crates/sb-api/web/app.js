@@ -1160,6 +1160,9 @@ async function ladeMultistream() {
   msVideoLaden();
   $('#ms-pass').value = '';
   $('#ms-pass').placeholder = msCfg.passphraseGesetzt ? 'gespeichert (leer lassen = behalten)' : '';
+  $('#ms-krypt').checked = msCfg.verschluesseln;
+  $('#ms-krypt-zeile').hidden = netz.standort === 'internet'; // dort ist sie Pflicht
+  msKryptZeigen();
   msZieleZeigen();
   msObs();
   op('multistream.rtmp').then(r => { msRtmp = r; msRtmpZeigen(); }).catch(e => toast(e.message, true));
@@ -1167,6 +1170,13 @@ async function ladeMultistream() {
   await msStatus();
   clearInterval(msTimer);
   msTimer = setInterval(() => { if ($('#multistream').classList.contains('aktiv')) msStatus().catch(() => {}); else clearInterval(msTimer); }, 3000);
+}
+
+function msKryptZeigen() {
+  $('#ms-pass-feld').hidden = !$('#ms-krypt').checked;
+  $('#ms-krypt-stand').textContent = msCfg.passphraseGesetzt
+    ? 'Die Verbindung ist verschlüsselt. Das Passwort bekommt das OBS-Plugin vom Server, du musst es nirgends eintragen.'
+    : 'Noch nicht verschlüsselt. Das geschieht von selbst, sobald OBS mit dem Plugin verbunden ist und gerade kein Stream läuft.';
 }
 
 function msZieleZeigen() {
@@ -1204,8 +1214,9 @@ function msObs() {
   const host = $('#ms-host').value.trim() || location.hostname;
   const port = $('#ms-port').value || msCfg.port;
   const lat = Number($('#ms-latenz').value || msCfg.latenz) * 1000;
-  const pass = $('#ms-pass').value || (msCfg.passphraseGesetzt ? 'DEIN-SRT-PASSWORT' : '');
-  const url = `srt://${host}:${port}?mode=caller&latency=${lat}` + (pass ? `&passphrase=${pass}` : '');
+  const pass = $('#ms-krypt').checked && ($('#ms-pass').value || msCfg.passphraseGesetzt);
+  const ohnePass = `srt://${host}:${port}?mode=caller&latency=${lat}`;
+  const url = ohnePass + (pass ? '&passphrase=•••' : '');
   const dockUrl = overlayUrl('multistream-dock.html');
   $('#ms-obs').innerHTML = `<h3>So richtest du OBS ein (einmalig)</h3>
     <div id="ms-plugin" class="ms-zeile"></div>
@@ -1234,7 +1245,11 @@ function msObs() {
     </details>
     <p class="hinweis">Die Aufnahme bleibt frei und du kannst wie gewohnt aufnehmen.</p>
     <p class="hinweis">Läuft der Server bei dir zu Hause, geht jeder Stream einzeln über deine Leitung raus. Rechne mit Bitrate × Anzahl der Ziele an Upload.${netz.programm ? '' : ' Der SRT-Port (UDP) muss in Docker freigegeben sein (siehe Hilfe).'}</p>`;
-  $('#ms-url-kopie').onclick = versuch(async () => { await kopieren(url); toast('Adresse kopiert'); });
+  $('#ms-url-kopie').onclick = versuch(async () => {
+    const p = pass ? $('#ms-pass').value || (await op('multistream.srt')).passphrase : '';
+    await kopieren(ohnePass + (p ? `&passphrase=${p}` : ''));
+    toast(p ? 'Adresse mit Passwort kopiert' : 'Adresse kopiert');
+  });
   $('#ms-dock-kopie').onclick = versuch(async () => { await kopieren(dockUrl); toast('Dock-Adresse kopiert'); });
 }
 // Ohne Plugin: OBS sendet mit Streamschlüssel an den Server wie an eine Plattform
@@ -1250,6 +1265,7 @@ function msRtmpZeigen() {
   const server = `rtmp://${host}${msRtmp.port === 1935 ? '' : ':' + msRtmp.port}/live`;
   el.innerHTML = `<h3>Ohne Plugin: mit Streamschlüssel</h3>
     <p>OBS sendet dann mit „Stream starten“ an diesen Server, so wie sonst an Twitch.</p>
+    <p class="hinweis">Dieser Weg ist nicht verschlüsselt. Wer in deinem Heimnetz mitlesen kann, sieht Bild, Ton und diesen Streamschlüssel. Verschlüsselt sendet das Plugin.</p>
     ${msRtmp.fehler ? `<p class="ms-warn">Der Eingang läuft gerade nicht: ${esc(msRtmp.fehler)}</p>` : ''}
     <div class="formular ms-schluessel">
       <label>Server <span class="ms-feld"><input id="ms-rtmp-server" readonly value="${esc(server)}"><button class="klein" id="ms-rtmp-server-kopie">Kopieren</button></span></label>
@@ -1277,6 +1293,7 @@ function msRtmpZeigen() {
     toast('Neuer Streamschlüssel erzeugt');
   });
 }
+$('#ms-krypt').onchange = () => { if (msCfg) { msKryptZeigen(); msObs(); } };
 ['#ms-host', '#ms-port', '#ms-latenz', '#ms-pass'].forEach(s => $(s).oninput = () => { if (msCfg) { msObs(); msRtmpZeigen(); } });
 
 async function msPluginZeigen() {
@@ -1424,6 +1441,8 @@ function msVorschau(an) {
   }, 250);
 }
 
+const msKryptMarke = st => st.verschluesselt ? ' · <span>🔒 verschlüsselt</span>' : ' · <span>nicht verschlüsselt</span>';
+
 async function msStatus() {
   const st = await op('multistream.status');
   const seit = st.seit ? new Date(st.seit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -1431,10 +1450,10 @@ async function msStatus() {
   if (!st.ffmpeg) text = msMarke('fehler', 'FFmpeg fehlt') + (netz.programm ? ' Es gehört zum Programm. Bitte das Programm noch einmal herunterladen und installieren.' : ' Im Docker-Image ist FFmpeg ab diesem Update dabei. Ohne Docker: <code>apt install ffmpeg</code>.');
   else if (st.eingang === 'aus') text = msMarke('aus') + ' Multistream ist aus oder hat keine Ziele.';
   else if (st.eingang === 'wartet') text = msMarke('wartet') + ' Bereit. Starte mit dem Knopf rechts oder in OBS.' + (st.fehler ? `<p class="ms-warn">${esc(st.fehler)}</p>` : '');
-  else if (st.eingang === 'test') text = msMarke('test', 'Test von OBS') + ` Kommt an: ${esc(st.video || '?')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}. Es wird nichts an die Plattformen gesendet.`
+  else if (st.eingang === 'test') text = msMarke('test', 'Test von OBS') + ` Kommt an: ${esc(st.video || '?')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}. Es wird nichts an die Plattformen gesendet.` + msKryptMarke(st)
     + '<div class="ms-pegel">' + msPegelHtml(st.pegel) + '</div>';
   else if (st.eingang === 'live') text = msMarke('live') + ` OBS sendet seit ${esc(seit)} · ${esc(st.video || '')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}`
-    + (st.fps ? ` · ${Math.round(st.fps * 100) / 100} fps` : '') + (st.bitrate ? ` · ${st.bitrate} kbit/s` : '') + (st.quelle === 'rtmp' ? ' · mit Streamschlüssel' : '');
+    + (st.fps ? ` · ${Math.round(st.fps * 100) / 100} fps` : '') + (st.bitrate ? ` · ${st.bitrate} kbit/s` : '') + (st.quelle === 'rtmp' ? ' · mit Streamschlüssel' : '') + msKryptMarke(st);
   else text = msMarke('fehler') + ' ' + esc(st.fehler);
   const warn = st.eingang === 'live' && msCfg && msCfg.ziele.some(z => z.an && Math.max(z.tonspur, z.plattform === 'twitch' ? z.vodspur || 0 : 0) > st.tonspuren)
     ? st.quelle === 'rtmp' ? '<p class="ms-warn">Mit Streamschlüssel kommt nur Tonspur 1 an, ein Ziel will aber eine andere Spur oder eine VOD-Spur. Stelle unter Ziele Spur 1 ein oder nimm das Plugin.</p>'
@@ -1461,7 +1480,7 @@ async function msStatus() {
 
 $('#ms-ziel-neu').onclick = () => { msCfg.ziele.push({ id: uuid(), name: '', plattform: 'eigen', url: '', key: '', tonspur: 1, an: true }); msZieleZeigen(); };
 $('#ms-speichern').onclick = versuch(async () => {
-  const body = { ...msCfg, an: $('#ms-an').checked, port: Number($('#ms-port').value), latenz: Number($('#ms-latenz').value), passphrase: $('#ms-pass').value, obsHost: $('#ms-host').value.trim() || location.hostname, mitStream: $('#ms-mitstream').checked, video: msVideoWerte() };
+  const body = { ...msCfg, an: $('#ms-an').checked, port: Number($('#ms-port').value), latenz: Number($('#ms-latenz').value), verschluesseln: $('#ms-krypt').checked, passphrase: $('#ms-krypt').checked ? $('#ms-pass').value : '', obsHost: $('#ms-host').value.trim() || location.hostname, mitStream: $('#ms-mitstream').checked, video: msVideoWerte() };
   if (body.an && body.ziele.some(z => z.an && !z.key && !z.keyGesetzt && !/^srt:/.test(z.url))) {
     if (!confirm('Bei mindestens einem eingeschalteten Ziel fehlt der Stream-Key. Trotzdem speichern?')) return;
   }

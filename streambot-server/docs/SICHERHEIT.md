@@ -18,6 +18,7 @@ Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und We
 | Passwörter unbegrenzt ausprobierbar | hoch | Sperre für 15 Minuten nach 10 verschiedenen falschen Passwörtern, Fehlversuche stehen im Log | immer |
 | WebSocket ohne Passwort möglich: Jeder könnte Actions starten | hoch | Jeder Benutzer bekommt ein zufälliges WebSocket-Passwort, leer ist nicht erlaubt | Internet |
 | Multistream-Eingang ohne Passwort: Jeder könnte auf deinen Kanälen senden | hoch | SRT-Passwort wird erzeugt und ist Pflicht | Internet |
+| Bild und Ton vom OBS-Plugin gingen im Heimnetz unverschlüsselt zum Server, und jeder im Netz konnte dorthin senden (28.12.2026) | mittel | Der Server erzeugt das SRT-Passwort von selbst und schickt es dem Plugin, der Eingang nimmt dann nur noch verschlüsselte Streams an. Im Heimnetz reist dieses Passwort über obs-websocket ohne Verschlüsselung, und der Weg mit Streamschlüssel (RTMP) bleibt unverschlüsselt | Heimnetz |
 | Beispiel-Passwort oder gar kein Passwort möglich | hoch | Server startet damit nicht, mindestens 12 Zeichen | Internet |
 | Fremde Webseiten konnten im Browser eines angemeldeten Benutzers Aktionen auslösen (CSRF) | mittel | Anfragen von fremden Seiten werden abgelehnt | immer |
 | Skripte und „URL abrufen“ erreichen interne Adressen, z. B. Zugangsdaten des Hosters (SSRF) | mittel | Interne Adressen gesperrt, auch über Umwege wie Weiterleitungen | Internet |

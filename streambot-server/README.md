@@ -161,7 +161,7 @@ Neue Funktionen brauchen manchmal weitere Twitch-Berechtigungen. Dann zeigt die 
 
 ## Multistream
 
-OBS schickt einen Stream mit mehreren Tonspuren per SRT an den Server (UDP-Port 9000, pro Benutzer ein eigener Port 9000–9009). Der Server leitet ihn ohne neu zu kodieren mit FFmpeg an Twitch, YouTube, Kick oder eigene RTMP/SRT-Ziele weiter; pro Ziel wählst du die Tonspur.  Für Twitch gibt es zusätzlich eine VOD-Spur wie in OBS (eigener RTMP-Sender in `sb-multistream/src/rtmp.rs`, sendet die Spur als `additionalMedia`). Einrichtung im Tab *Multistream* und im Wiki. Achtung: Von zu Hause braucht jedes Ziel eigenen Upload.
+OBS schickt einen Stream mit mehreren Tonspuren per SRT an den Server (UDP-Port 9000, pro Benutzer ein eigener Port 9000–9009). Der Server leitet ihn ohne neu zu kodieren mit FFmpeg an Twitch, YouTube, Kick oder eigene RTMP/SRT-Ziele weiter; pro Ziel wählst du die Tonspur.  Für Twitch gibt es zusätzlich eine VOD-Spur wie in OBS (eigener RTMP-Sender in `sb-multistream/src/rtmp.rs`, sendet die Spur als `additionalMedia`). Die Verbindung vom OBS-Plugin ist verschlüsselt (SRT mit AES): Das Passwort erzeugt der Server, sobald das Plugin erreichbar ist, und schickt es ihm über obs-websocket. Einrichtung im Tab *Multistream* und im Wiki. Achtung: Von zu Hause braucht jedes Ziel eigenen Upload.
 
 Ohne Plugin geht es im Heimnetz auch mit Streamschlüssel: OBS sendet per RTMP (TCP-Port 1935, `STREAMBOT_RTMP_PORT`) an `rtmp://<server-ip>/live`, der Schlüssel steht im Tab *Multistream → OBS einrichten*. Ein Port für alle Benutzer, der Schlüssel entscheidet. Es kommt nur eine Tonspur an, nur H.264. Im Internetbetrieb ist dieser Eingang aus, weil RTMP unverschlüsselt ist (`sb-multistream/src/eingang.rs`).
 

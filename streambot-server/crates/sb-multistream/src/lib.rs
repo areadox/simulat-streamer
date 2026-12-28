@@ -77,6 +77,9 @@ pub struct Einstellungen {
     /// SRT-Passwort (10–79 Zeichen) oder leer
     #[serde(default)]
     pub passphrase: String,
+    /// Fehlt das SRT-Passwort, erzeugt der Server eins, sobald das OBS-Plugin erreichbar ist
+    #[serde(default = "ja")]
+    pub verschluesseln: bool,
     /// SRT-Latenz in Millisekunden
     #[serde(default = "standard_latenz")]
     pub latenz: u32,
@@ -253,6 +256,7 @@ impl Default for Einstellungen {
             an: false,
             port: standard_port(),
             passphrase: String::new(),
+            verschluesseln: true,
             latenz: standard_latenz(),
             ziele: Vec::new(),
             obs_host: String::new(),
@@ -281,6 +285,8 @@ struct Zustand {
     eingang: String,
     /// Woher der laufende Stream kommt: srt (Plugin) | rtmp (Streamschlüssel)
     quelle: String,
+    /// Kommt der laufende Stream verschlüsselt an?
+    verschluesselt: bool,
     seit: Option<DateTime<Utc>>,
     tonspuren: u32,
     video: String,
@@ -312,6 +318,8 @@ pub struct Multistream {
     ende: ende::Ende,
     dockchat: dockchat::DockChat,
     startcheck: startcheck::Startcheck,
+    /// Damit nicht zwei Aufgaben dem Plugin verschiedene SRT-Passwörter schicken
+    einstellen: tokio::sync::Mutex<()>,
     /// OBS läuft nicht auf Deutsch (meldet das Plugin): Meldungen für das Dock auf Englisch schicken
     dock_englisch: std::sync::atomic::AtomicBool,
 }
@@ -347,6 +355,27 @@ fn ziel_url(z: &Ziel) -> String {
     }
 }
 
+fn srt_passwort() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
+}
+
+/// Hat der Eingang gerade jemanden wegen des Passworts abgewiesen? (Zeile von libsrt)
+fn abgewiesen(zeile: &str) -> Option<&'static str> {
+    if !zeile.contains("connection rejected due to") {
+        None
+    } else if zeile.contains("UNSECURE") {
+        Some(
+            "Ein Stream ohne Passwort wurde abgewiesen, dieser Server nimmt nur verschlüsselte an. Mit dem OBS-Plugin: neu starten, während OBS mit dem Server verbunden ist. Ohne Plugin: die Adresse unter „OBS einrichten“ neu kopieren.",
+        )
+    } else if zeile.contains("BADSECRET") {
+        Some(
+            "Ein Stream mit falschem SRT-Passwort wurde abgewiesen. Mit dem OBS-Plugin: neu starten, während OBS mit dem Server verbunden ist. Ohne Plugin: die Adresse unter „OBS einrichten“ neu kopieren.",
+        )
+    } else {
+        None
+    }
+}
+
 fn freier_udp_port() -> Result<u16> {
     let s = std::net::UdpSocket::bind("127.0.0.1:0")?;
     Ok(s.local_addr()?.port())
@@ -362,7 +391,7 @@ impl Multistream {
     fn srt_passwort_sicherstellen(&self) {
         let mut e = self.einstellungen();
         if e.passphrase.is_empty() {
-            e.passphrase = uuid::Uuid::new_v4().simple().to_string();
+            e.passphrase = srt_passwort();
             if let Err(e) = self.core.store.set_setting(SETTINGS_KEY, &e) {
                 tracing::error!("SRT-Passwort nicht gespeichert: {e:#}");
             }
@@ -446,6 +475,7 @@ impl Multistream {
                     "aus".into()
                 };
                 s.quelle.clear();
+                s.verschluesselt = false;
                 s.seit = None;
                 s.tonspuren = 0;
                 s.video.clear();
@@ -620,6 +650,9 @@ impl Multistream {
                 let tonspuren = {
                     let mut s = self.zustand.lock();
                     s.quelle = quelle.into();
+                    // Mit Passwort weist SRT alles Unverschlüsselte ab
+                    s.verschluesselt = quelle == "srt" && !cfg.passphrase.is_empty();
+                    s.fehler.clear();
                     s.tonspuren
                 };
                 // Testmodus des Plugins: nur bis zum Server, nichts an die Plattformen
@@ -673,6 +706,11 @@ impl Multistream {
                         me.ziel_laufen(ziel, port, alle, beendet).await;
                         id
                     });
+                }
+            } else if !gestartet && let Some(text) = abgewiesen(z) {
+                if self.zustand.lock().fehler != text {
+                    tracing::warn!("Multistream: {text}");
+                    self.setze(|s| s.fehler = text.into());
                 }
             } else if z.contains("rror") || z.contains("failed") {
                 letzter_fehler = z.to_string();
@@ -1079,6 +1117,7 @@ fn ohne_keys(c: &Einstellungen) -> Value {
     }
     v["passphraseGesetzt"] = json!(!c.passphrase.is_empty());
     v["passphrase"] = json!("");
+    v["verschluesseln"] = json!(c.verschluesseln || !c.passphrase.is_empty());
     if let Some(o) = v.as_object_mut() {
         o.remove("rtmpKey");
     }
@@ -1101,6 +1140,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         ende: ende::Ende::neu(),
         dockchat: Default::default(),
         startcheck: Default::default(),
+        einstellen: Default::default(),
         dock_englisch: Default::default(),
     });
     if core.config.internet {
@@ -1163,14 +1203,19 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let me = m.clone();
     core.register_op(
         "multistream.setConfig",
-        "Multistream-Einstellungen speichern. {an, port, passphrase?, latenz, ziele: [{id, name, plattform, url, key? (leer = behalten), tonspur, vodspur (nur Twitch, 0 = keine), an}]}",
+        "Multistream-Einstellungen speichern. {an, port, verschluesseln? (false = SRT-Passwort entfernen), passphrase?, latenz, ziele: [{id, name, plattform, url, key? (leer = behalten), tonspur, vodspur (nur Twitch, 0 = keine), an}]}",
         move |_, v| {
             let me = me.clone();
             async move {
                 let alt = me.einstellungen();
                 let mut neu: Einstellungen = serde_json::from_value(v.clone())?;
                 neu.rtmp_key = alt.rtmp_key.clone();
-                if neu.passphrase.is_empty() && v["passphraseLoeschen"].as_bool() != Some(true) {
+                if v.get("verschluesseln").is_none() {
+                    neu.verschluesseln = alt.verschluesseln;
+                }
+                if !neu.verschluesseln {
+                    neu.passphrase.clear();
+                } else if neu.passphrase.is_empty() {
                     neu.passphrase = alt.passphrase.clone();
                 }
                 if neu.passphrase.is_empty() && me.core.config.internet {
@@ -1225,7 +1270,8 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                     Ok(()) => "eingestellt".to_string(),
                     Err(e) => e.to_string(),
                 };
-                let mut v = ohne_keys(&neu);
+                // neu gelesen, weil dabei das SRT-Passwort entstanden sein kann
+                let mut v = ohne_keys(&me.einstellungen());
                 v["plugin"] = json!(plugin);
                 Ok(v)
             }
@@ -1250,6 +1296,15 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                 let key = me.rtmp_schluessel(v["neu"].as_bool() == Some(true))?;
                 Ok(eingang::auskunft(&me.core.config, &key))
             }
+        },
+    );
+    let me = m.clone();
+    core.register_op(
+        "multistream.srt",
+        "SRT-Passwort des Eingangs, um die Adresse ohne Plugin in OBS einzutragen (leer = unverschlüsselt).",
+        move |_, _| {
+            let me = me.clone();
+            async move { Ok(json!({ "passphrase": me.einstellungen().passphrase })) }
         },
     );
     let me = m.clone();
@@ -1387,10 +1442,21 @@ impl Multistream {
         }
     }
 
+    /// Schickt dem Plugin Adresse und Werte. Fehlt noch das SRT-Passwort, bekommt es dabei eins.
+    /// Gespeichert wird es erst, wenn das Plugin es hat: sonst wiese der Eingang OBS ab.
     async fn plugin_einstellen(&self) -> Result<()> {
-        let c = self.einstellungen();
+        let _nacheinander = self.einstellen.lock().await;
+        let mut c = self.einstellungen();
         if c.obs_host.is_empty() {
             bail!("Bitte den Tab Multistream einmal speichern");
+        }
+        // Ein laufender Stream kennt nur die alte Adresse und käme nach einem Abriss nicht wieder
+        let neues_passwort = c.verschluesseln
+            && c.passphrase.is_empty()
+            && !matches!(self.zustand.lock().eingang.as_str(), "live" | "test")
+            && self.plugin("status", json!({})).await?["aktiv"].as_bool() == Some(false);
+        if neues_passwort {
+            c.passphrase = srt_passwort();
         }
         self.plugin(
             "einstellen",
@@ -1403,6 +1469,18 @@ impl Multistream {
             }),
         )
         .await?;
+        if neues_passwort {
+            let mut e = self.einstellungen();
+            // Inzwischen im Tab geändert? Dann schickt das Speichern gleich die neuen Werte.
+            if e.verschluesseln && e.passphrase.is_empty() {
+                e.passphrase = c.passphrase;
+                self.core.store.set_setting(SETTINGS_KEY, &e)?;
+                self.neu.send_modify(|n| *n += 1);
+                tracing::info!("Multistream: Verbindung vom OBS-Plugin ist ab jetzt verschlüsselt");
+                // bis der Eingang mit dem Passwort wieder offen ist
+                tokio::time::sleep(Duration::from_millis(1500)).await;
+            }
+        }
         Ok(())
     }
 
@@ -1558,6 +1636,33 @@ mod tests {
             Some((0, -120.7))
         );
         assert_eq!(pegel_zeile("irgendwas"), None);
+    }
+
+    #[test]
+    fn verschluesselung() {
+        // Einstellungen von vor dem Update: noch ohne Passwort, aber mit dem Wunsch danach
+        let mut c: Einstellungen = serde_json::from_value(json!({ "an": true })).unwrap();
+        assert!(c.verschluesseln && c.passphrase.is_empty());
+        assert!(!srt_adresse(&c, "h").contains("passphrase"));
+        c.passphrase = srt_passwort();
+        assert!((10..=79).contains(&c.passphrase.len()));
+        assert!(srt_adresse(&c, "h").ends_with(&format!("&passphrase={}", c.passphrase)));
+        let v = ohne_keys(&c);
+        assert_eq!(v["passphrase"], "");
+        assert_eq!(v["passphraseGesetzt"], true);
+
+        let zeile = "12:00:00.1/SRT:RcvQ:w1!W:SRT.cn: @1:newConnection: connection rejected due to: INTERNAL REJECTION - ERROR:";
+        assert!(
+            abgewiesen(&format!("{zeile}UNSECURE"))
+                .unwrap()
+                .contains("ohne")
+        );
+        assert!(
+            abgewiesen(&format!("{zeile}BADSECRET"))
+                .unwrap()
+                .contains("falschem")
+        );
+        assert_eq!(abgewiesen("Input #0, mpegts, from 'srt://'"), None);
     }
 
     #[test]
