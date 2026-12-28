@@ -207,6 +207,16 @@ const MODULE: &[Modul] = &[
         aktionen: &[ak("nullen", "Zähler seit Streamstart auf 0", "")],
     },
     Modul {
+        id: "chatcollection",
+        name: "Chat-Collection",
+        seite: "",
+        aktionen: &[
+            ak("ziehen", "Zuschauer zieht ein Item", "").nutzer("%userName%"),
+            ak("test", "Test-Ziehung", ""),
+            ak("entfernen", "Karte entfernen", ""),
+        ],
+    },
+    Modul {
         id: "overlays",
         name: "Overlay ein-/ausblenden",
         seite: "",
@@ -469,6 +479,16 @@ impl Core {
                 let soll = (aktion != "umschalten").then_some(aktion == "an");
                 let an = self.overlay_schalten(pfad, soll).await?;
                 return Ok(json!({ "pfad": pfad, "an": an }));
+            }
+            // eigenes Programm auf dem Streaming-PC, siehe `ToolAnmelden` im WebSocket-Server
+            ("chatcollection", "ziehen" | "test" | "entfernen") => {
+                if aktion == "ziehen" && nutzer.is_empty() {
+                    bail!("Zuschauer fehlt");
+                }
+                if self.status().get("tools").is_none_or(|t| t["chat_collection"].is_null()) {
+                    bail!("Die Chat-Collection ist nicht verbunden (Dienste → Meine Tools)");
+                }
+                self.broadcast_json(&json!({ "chatcollection": { "cmd": aktion, "login": nutzer } }).to_string())
             }
             ("roulette", "drehen") => {
                 return self.roulette_drehen(wert, nutzer).await;

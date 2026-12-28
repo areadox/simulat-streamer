@@ -64,7 +64,7 @@ pub struct OpInfo {
     pub description: String,
 }
 
-/// Code-Trigger der eigenen Tools (Giveaway-Tool), damit sie im Editor gleich auswählbar sind
+/// Code-Trigger der eigenen Tools (Giveaway-Tool, Chat-Collection), damit sie im Editor gleich auswählbar sind
 pub const BEKANNTE_CODE_TRIGGER: &[&str] = &[
     "giveaway_open",
     "giveaway_join",
@@ -76,6 +76,10 @@ pub const BEKANNTE_CODE_TRIGGER: &[&str] = &[
     "giveaway_redraw",
     "giveaway_prize_expired",
     "giveaway_reset",
+    "chatcollection_draw",
+    "chatcollection_new",
+    "chatcollection_shiny",
+    "chatcollection_complete",
 ];
 
 pub struct Core {
