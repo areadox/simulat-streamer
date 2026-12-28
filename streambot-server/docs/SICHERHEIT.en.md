@@ -42,6 +42,7 @@ As of 24 December 2026. The source code of the server, Docker setup and web inte
 | A new user with the name of a deleted one got their data, and open connections of a deleted user stayed open (2026-12-28) | medium | Old data is set aside, connections are closed on deletion | always |
 | One user could take up the multistream port, disk or memory for everyone (2026-12-28) | low | Ports are assigned only once; without admin rights at most 5 GB of files and 16 scripts at a time | always |
 | Scripts and actions, including imported ones, could read the stream key for the OBS input, the SRT password, Discord webhooks and, through OBS, its stream key, or have stored stream keys sent to another address (2026-12-28) | high | Functions for credentials and connections only work in the web interface (`sb-core/src/rechte.rs`) | always |
+| An uploaded overlay from strangers received the WebSocket password and with it all rights (2026-12-28) | high | Newly uploaded overlays get their own address, may only read and run isolated in the browser until the streamer approves them | with WebSocket password |
 
 ## Still open
 
@@ -58,7 +59,7 @@ As of 24 December 2026. The source code of the server, Docker setup and web inte
 4. **By default, backups are only on the same server.** A second location (Nextcloud with its own app password, or WebDAV, e.g. a NAS) can be set under *Overview → Daily backups*. It receives the database of each user who switches this on. Overlays, sounds and the user list are not included, so copy `data/` and `overlay-server/overlays/` regularly. Copy `schluessel/` once to a third place.
 5. **Containers run as root**, though with heavily restricted rights.
 6. **Programs without `wss`** cannot connect in internet operation, e.g. the giveaway tool. OBS overlays, the Stream Deck plugin and the dock work via https.
-7. **Overlays and scripts from strangers are not fully isolated.** Every overlay receives the WebSocket password and can use it to start actions, write to chat and read variables. Scripts may chat, ban, control OBS and change files in the user's own folder, and read overlay addresses of other services stored there.
+7. **Approved overlays and scripts may do a lot.** Newly uploaded overlays may only display, but this only works with a WebSocket password. Approved ones, bundled ones and those uploaded before this change receive it and can use it to start actions, write to chat and read variables. Restricted ones also see the chat and may fetch addresses on the internet. Scripts may chat, ban, control OBS and change files in the user's own folder, and read overlay addresses of other services stored there.
 8. **The time library `chrono` is no longer maintained.** No vulnerability is known, but it should be replaced at some point.
 
 ## What you have to take care of yourself at the hosting provider

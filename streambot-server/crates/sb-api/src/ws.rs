@@ -15,7 +15,7 @@ use axum::response::Response;
 use futures_util::{SinkExt, StreamExt};
 use parking_lot::Mutex;
 use sb_core::gemeinsam::Was;
-use sb_core::util::{random_b64, sha256_b64};
+use sb_core::util::random_b64;
 use sb_core::{Args, CoreRef, Event};
 use sb_host::{Host, Instance};
 use serde_json::{Value, json};
@@ -106,7 +106,23 @@ struct Client {
     gemeinsamer_chat: bool,
     /// Kennung, unter der diese Verbindung Musik meldet (Jellyfin Stream Music)
     musik: Option<String>,
+    /// Hochgeladenes Overlay ohne Freigabe: darf nur lesen (`sb_core::overlay_rechte`)
+    nur_anzeigen: bool,
 }
+
+/// Was ein Overlay ohne Freigabe anfragen darf
+const NUR_LESEN: &[&str] = &[
+    "Subscribe",
+    "UnSubscribe",
+    "GetEvents",
+    "GetInfo",
+    "GetBroadcaster",
+    "GetActiveViewers",
+    "GetCredits",
+    "GetZaehler",
+    "GetSteam",
+    "GetMusik",
+];
 
 impl Client {
     fn wants(&self, ev: &Event) -> bool {
@@ -420,19 +436,25 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
             let found = match &bound {
                 Some(i) => {
                     let pw = i.user.read().ws_password.clone();
-                    (pw.is_empty()
-                        || sha256_b64(&(sha256_b64(&(pw + &salt)) + &challenge)) == given)
+                    (pw.is_empty() || sb_host::ws_antwort(&pw, &salt, &challenge) == given)
                         .then(|| i.clone())
                 }
                 None => host.find_by_ws_auth(&salt, &challenge, given),
             };
+            let nur_anzeigen = found.is_none();
+            let found = found.or_else(|| match &bound {
+                Some(i) => i.ist_anzeige(&salt, &challenge, given).then(|| i.clone()),
+                None => host.find_by_anzeige_auth(&salt, &challenge, given),
+            });
             let reply = match found {
                 Some(i) => {
                     if bound.is_none() {
                         forward = Some(bind(&i));
                         bound = Some(i);
                     }
-                    client.lock().authenticated = true;
+                    let mut c = client.lock();
+                    c.authenticated = true;
+                    c.nur_anzeigen = nur_anzeigen;
                     ok(&id, json!({}))
                 }
                 None => {
@@ -450,7 +472,12 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
             continue;
         }
 
+        let gesperrt = client.lock().nur_anzeigen && !NUR_LESEN.contains(&request);
         let reply = match &bound {
+            _ if gesperrt => err(
+                &id,
+                "Dieses Overlay darf nur anzeigen. Freigeben kannst du es unter Overlays → Eigene Overlays",
+            ),
             Some(inst) if request == "ToolAnmelden" && client.lock().authenticated => {
                 match tool_anmelden(inst, verbindung, &req) {
                     Ok(()) => ok(&id, json!({})),

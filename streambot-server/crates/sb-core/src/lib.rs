@@ -20,6 +20,7 @@ pub mod module_ops;
 pub mod netz;
 pub mod offline;
 pub mod overlay_ops;
+pub mod overlay_rechte;
 pub mod rechte;
 pub mod sb_codes;
 pub mod sbimport;

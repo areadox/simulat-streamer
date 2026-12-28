@@ -11,7 +11,8 @@ const obsAdressen = (() => {
 
   // Ordnername wie in Instance::overlay_key: Benutzername, mit Passwort dazu 16 Zeichen.
   // Auch alte Schlüssel zählen, damit sich vergessene Quellen später noch erneuern lassen.
-  const meinSchluessel = k => k === ich.name || (k.startsWith(ich.name + '-') && /^[A-Za-z0-9]{16}$/.test(k.slice(ich.name.length + 1)));
+  // „nur-…“ steht in der Adresse hochgeladener Overlays, die nur anzeigen dürfen.
+  const meinSchluessel = k => k === ich.name || (k.startsWith(ich.name + '-') && /^([A-Za-z0-9]{16}|nur-[A-Za-z0-9]{32})$/.test(k.slice(ich.name.length + 1)));
 
   // Gehört die Adresse zu diesem Konto? Liefert den Rechner darin, sonst null.
   function meinRechner(url) {

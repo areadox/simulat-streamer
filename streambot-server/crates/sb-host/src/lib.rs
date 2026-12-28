@@ -94,6 +94,48 @@ impl Instance {
             .collect();
         format!("{}-{h}", u.name)
     }
+
+    /// Hochgeladene Overlays, für die festgelegt ist, was sie dürfen
+    pub fn anzeige_seiten(&self) -> Vec<AnzeigeSeite> {
+        let pw = self.user.read().ws_password.clone();
+        self.core
+            .overlay_schluessel(&pw)
+            .into_iter()
+            .map(|(pfad, frei, passwort)| AnzeigeSeite {
+                pfad,
+                frei,
+                passwort,
+            })
+            .collect()
+    }
+
+    /// Ordnername in der Adresse eines Overlays, das nur anzeigen darf. Aus ihm lässt sich der
+    /// [`Instance::overlay_key`] nicht ableiten, die Seite kommt damit nur an ihre eigenen Dateien.
+    pub fn anzeige_key(&self, seite: &AnzeigeSeite) -> String {
+        format!("{}{ANZEIGE}{}", self.name(), seite.passwort)
+    }
+
+    /// Passt die Antwort auf die Challenge zu einem Overlay, das nur anzeigen darf?
+    pub fn ist_anzeige(&self, salt: &str, challenge: &str, given: &str) -> bool {
+        self.anzeige_seiten()
+            .iter()
+            .any(|s| !s.frei && ws_antwort(&s.passwort, salt, challenge) == given)
+    }
+}
+
+/// Trennt Benutzername und Schlüssel in [`Instance::anzeige_key`]
+const ANZEIGE: &str = "-nur-";
+
+pub struct AnzeigeSeite {
+    pub pfad: String,
+    /// inzwischen freigegeben, sie darf alles
+    pub frei: bool,
+    pub passwort: String,
+}
+
+/// Antwort auf die Challenge beim `Authenticate` (Protokoll von Streamer.bot)
+pub fn ws_antwort(passwort: &str, salt: &str, challenge: &str) -> String {
+    sha256_b64(&(sha256_b64(&format!("{passwort}{salt}")) + challenge))
 }
 
 pub struct Host {
@@ -573,6 +615,15 @@ impl Host {
             .find(|i| i.overlay_key() == key)
     }
 
+    /// Sucht die Seite zu einem Schlüssel aus [`Instance::anzeige_key`].
+    pub fn find_by_anzeige_key(&self, key: &str) -> Option<(Arc<Instance>, AnzeigeSeite)> {
+        self.instances().into_iter().find_map(|i| {
+            let k = key.strip_prefix(&format!("{}{ANZEIGE}", i.name()))?;
+            let seite = i.anzeige_seiten().into_iter().find(|s| s.passwort == k)?;
+            Some((i, seite))
+        })
+    }
+
     /// Sucht den Benutzer, dessen WebSocket-Passwort zur Antwort auf die Challenge passt.
     pub fn find_by_ws_auth(
         &self,
@@ -582,8 +633,20 @@ impl Host {
     ) -> Option<Arc<Instance>> {
         self.instances().into_iter().find(|i| {
             let pw = i.user.read().ws_password.clone();
-            !pw.is_empty() && sha256_b64(&(sha256_b64(&(pw + salt)) + challenge)) == given
+            !pw.is_empty() && ws_antwort(&pw, salt, challenge) == given
         })
+    }
+
+    /// Wie [`Host::find_by_ws_auth`] für Overlays, die nur anzeigen dürfen.
+    pub fn find_by_anzeige_auth(
+        &self,
+        salt: &str,
+        challenge: &str,
+        given: &str,
+    ) -> Option<Arc<Instance>> {
+        self.instances()
+            .into_iter()
+            .find(|i| i.ist_anzeige(salt, challenge, given))
     }
 
     pub fn create_user(

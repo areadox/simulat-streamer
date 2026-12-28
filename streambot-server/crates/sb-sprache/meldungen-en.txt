@@ -990,3 +990,4 @@ Ungültiger Wert für „{}“ => Invalid value for “{}”
 Das Programm hat die Verbindung getrennt => The program closed the connection
 Das Programm hat die Änderung nicht bestätigt => The program did not confirm the change
 Zum Schutz deiner Zugangsdaten geht das nur in der Weboberfläche => To protect your credentials, this only works in the web interface
+Dieses Overlay darf nur anzeigen. Freigeben kannst du es unter Overlays → Eigene Overlays => This overlay may only display. You can approve it under Overlays → Your own overlays
