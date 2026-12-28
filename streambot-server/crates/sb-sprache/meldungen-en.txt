@@ -830,6 +830,8 @@ Subathon steuern: start, pause, add 10m, minus 5m … => Control the subathon: s
 Nur wenn kein Stream läuft => Only when no stream is running
 {e} (nur wenn kein Stream läuft) => {e} (only when no stream is running)
 Chatbefehle => Chat commands
+Zuschauer darf kurz Links schreiben, mit Namen dahinter => Lets a viewer post links for a short time, followed by the name
+Chat-Schutz => Chat protection
 Gerade gibt es keine Chatbefehle. => There are no chat commands right now.
 Eigene Befehle => Your own commands
 Punkte => Points
@@ -856,3 +858,19 @@ Termin im Streamplan ändern, bei einer Serie alle Wochen. {id, title?, category
 Termin absagen, bei einer Serie nur den nächsten. {id, canceled? (false = findet doch statt)} => Cancel a stream, for a weekly one only the next. {id, canceled? (false = takes place after all)}
 Termin aus dem Streamplan löschen, bei einer Serie alle Wochen. {id} => Delete a stream from the schedule, a weekly one in all weeks. {id}
 Pause im Streamplan. {from, to, timezone} oder {enabled: false} zum Beenden => Break in the stream schedule. {from, to, timezone} or {enabled: false} to end it
+# Chat-Schutz (sb-community/src/schutz.rs)
+Einstellungen fehlen => Settings are missing
+Die Liste der gesperrten Wörter ist zu groß oder ungültig => The list of blocked words is too large or invalid
+msgId fehlt => msgId is missing
+userId fehlt => userId is missing
+Kick: Zum Löschen und für Timeouts fehlt die Berechtigung, siehe Seite Chat-Schutz => Kick: the permission to delete messages and give timeouts is missing, see the Chat protection page
+Auf YouTube läuft gerade kein Livestream mit Chat => There is currently no live stream with chat on YouTube
+YouTube-Chatnachricht löschen. {msgId} => Delete a YouTube chat message. {msgId}
+Kick-Chatnachricht löschen. {msgId} => Delete a Kick chat message. {msgId}
+YouTube-Timeout. {userId, duration (Sek.), reason?} => YouTube timeout. {userId, duration (sec.), reason?}
+Kick-Timeout. {userId, duration (Sek.), reason?} => Kick timeout. {userId, duration (sec.), reason?}
+Timeout. {user oder userId, duration (Sek.), reason?} => Timeout. {user or userId, duration (sec.), reason?}
+Nutzer bannen. {user oder userId, reason?} => Ban a user. {user or userId, reason?}
+Chat-Schutz: Einstellungen und die zuletzt entfernten Nachrichten. => Chat protection: settings and the most recently removed messages.
+Welcher Filter des Chat-Schutzes bei einem Text anschlägt. {text} => Which filter of the chat protection reacts to a text. {text}
+Chat-Schutz einstellen, auch nur einzelne Felder. {an?, vips?, abos?, ausnahmen?, hinweise?, timeoutAb?, timeoutSekunden?, merkenMinuten?, erlauben?, erlaubenSekunden?, filter?: {links: {an?, sofort?, hinweis?, wert?, wert2?, liste?}, …}} => Set up the chat protection, single fields are fine. {an?, vips?, abos?, ausnahmen?, hinweise?, timeoutAb?, timeoutSekunden?, merkenMinuten?, erlauben?, erlaubenSekunden?, filter?: {links: {an?, sofort?, hinweis?, wert?, wert2?, liste?}, …}}

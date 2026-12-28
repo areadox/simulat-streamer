@@ -283,6 +283,9 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <h3>Cooldown</h3>
       <p>Gesamt (für alle) und pro Nutzer, jeweils in Sekunden.</p>
       ${tipp('Eingebaute Befehle wie !punkte, !top und !zitat kommen aus dem Tab <i>Community</i> und müssen nicht angelegt werden. Siehe ' + link('community', 'Community') + '.')}
+      <h3>Stream Together</h3>
+      <p>Teilst du dir bei Twitch den Chat mit anderen Streamern, bekommt der Bot auch die Nachrichten aus deren Chats. Unter <i>Befehle → Stream Together</i> schaltest du einzeln ein, was er damit darf: anzeigen, Befehle, Punkte, Begrüßung, Actions, Zahlen und Chat-Schutz. Am Anfang zeigt er sie nur an.</p>
+      <p>In Actions steht dann in ${c('%sharedChatSource%')} der Kanal des Mitstreamers, und ${c('isFromSharedChatGuest')} ist ${c('true')}. Mit den Triggern <i>Stream Together: Chat verbunden</i> und <i>Chat getrennt</i> reagierst du auf Anfang und Ende.</p>
       <h3>Liste für das Twitch-Panel</h3>
       <p>Unter <i>Befehle → Für das Twitch-Panel</i> stehen alle eingeschalteten Chatbefehle, auch die aus Community, Soundboard und Overlays. Haken setzen, Beschreibungen anpassen, <b>Text kopieren</b> und bei Twitch in ein Text-Panel einfügen. Befehle für Moderatoren sind erst einmal abgewählt.</p>
       <p><b>Öffentliche Befehlsseite:</b> Einschalten, Bild herunterladen, bei Twitch in ein Panel hochladen und die Adresse der Seite als Link eintragen. Zuschauer sehen dort die angehakten Befehle, immer auf dem neuesten Stand. Dafür braucht der Server eine Adresse im Internet, siehe ${link('internet', 'Aus dem Internet erreichbar')}.</p>
@@ -312,6 +315,28 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       ${tabelle(['Cron', 'Bedeutung'], [[c('0 */15 * * * *'), 'alle 15 Minuten (Sekunde 0)'], [c('0 0 20 * * Fri'), 'freitags um 20:00'], [c('0 30 * * * *'), 'jede Stunde um :30']])}
       <p>In der Action den Trigger <b>Timer abgelaufen</b> wählen und den Timer auswählen. Argumente: ${c('timerName')}, ${c('timerId')}, ${c('timerInterval')}.</p>
       ${tipp('Soll ein Timer nur während des Streams laufen? Am Anfang der Action eine Bedingung auf eine Variable prüfen, die eine zweite Action bei <i>Stream startet</i> / <i>Stream endet</i> setzt.')}` },
+
+    { id: 'chatschutz', gruppe: 'Actions bauen', titel: 'Chat-Schutz', text: `
+      <p>Auf der Seite <i>Chat-Schutz</i> prüft der Bot jede Nachricht bei Twitch, YouTube und Kick, bevor Befehle, Punkte, Actions und das Chat-Overlay sie bekommen. Schlägt ein Filter an, löscht er die Nachricht. Eingeschaltet wird das mit dem Schalter ganz oben.</p>
+      <h3>Die Filter</h3>
+      ${tabelle(['Filter', 'Schlägt an bei'], [
+        ['Werbe-Bots', 'typischen Nachrichten wie „Best viewers on …“'],
+        ['Gesperrte Wörter', 'Wörtern aus deiner Liste. Mit * am Ende auch bei allen Wörtern, die so anfangen'],
+        ['Links', 'Adressen aller Art, auch getarnt wie „seite (dot) com“. Erlaubte Seiten trägst du ein'],
+        ['Großbuchstaben', 'Nachrichten, die fast nur aus Großbuchstaben bestehen. Kurze Zurufe und Emotes zählen nicht'],
+        ['Zeichen-Spam', 'demselben Zeichen viele Male hintereinander, Zeichenbildern und aufgetürmten Zeichen'],
+        ['Zu viele Emotes', 'mehr Emotes und Emojis, als du erlaubst'],
+        ['Zu lange Nachrichten', 'mehr Zeichen, als du erlaubst. Dieser Filter ist zuerst aus'],
+        ['Wiederholungen', 'demselben Text mehrmals in kurzer Zeit. Befehle und kurze Zurufe wie „gg“ zählen nicht'],
+        ['Zu viele Nachrichten', 'vielen Nachrichten eines Zuschauers in wenigen Sekunden'],
+      ])}
+      <h3>Wer ausgenommen ist</h3>
+      <p>Du, deine Moderatoren und dein Bot-Konto immer. VIPs, Abonnenten und einzelne Namen stellst du ein. Andere Bots, die keine Moderatoren sind, trägst du am besten bei den Namen ein.</p>
+      <h3>Links kurz erlauben</h3>
+      <p>Schreibt ein Moderator ${c('!permit @name')} in den Chat, darf dieser Zuschauer eine Minute lang Links schreiben. Befehl und Dauer kannst du ändern.</p>
+      <h3>Eigene Action dazu</h3>
+      <p>Der Trigger <i>Chat-Schutz: Nachricht entfernt</i> startet eine Action. Argumente: ${c('user')}, ${c('userName')}, ${c('message')}, ${c('filter')}, ${c('timeout')}.</p>
+      ${tipp('Bei YouTube kostet jedes Löschen etwas vom Tageskontingent, das der Bot auch zum Lesen braucht. Bei Kick braucht der Bot zwei Rechte mehr, die Seite sagt dir, wie das geht.')}` },
 
     { id: 'offline', gruppe: 'Actions bauen', titel: 'Offline-Tools', text: `
       <p>Der Bot läuft auf dem Server und nicht in OBS. Er liest deinen Chat also auch mit, wenn du nicht streamst und dein PC aus ist. Im Tab <i>Offline-Tools</i> installierst du, was er dort tun soll. <b>Entfernen</b> löscht ein Tool samt Einstellungen wieder.</p>

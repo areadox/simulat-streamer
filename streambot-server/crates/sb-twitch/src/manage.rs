@@ -205,8 +205,11 @@ impl Twitch {
     }
 
     /// `duration` in Sekunden = Timeout, ohne = Bann.
-    pub async fn ban(&self, login: &str, duration: Option<i64>, reason: &str) -> Result<()> {
-        let id = self.user_id(login).await?;
+    pub async fn ban(&self, wer: &Value, duration: Option<i64>, reason: &str) -> Result<()> {
+        let mut id = p(wer, "userId");
+        if id.is_empty() {
+            id = self.user_id(&p(wer, "user")).await?;
+        }
         let mut data = json!({ "user_id": id });
         if let Some(d) = duration {
             data["duration"] = json!(d.clamp(1, 1_209_600));
@@ -510,9 +513,9 @@ pub fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
         core,
         tw,
         "twitch.ban",
-        "Nutzer bannen. {user, reason?}",
+        "Nutzer bannen. {user oder userId, reason?}",
         |t, v| async move {
-            t.ban(&p(&v, "user"), None, &p(&v, "reason")).await?;
+            t.ban(&v, None, &p(&v, "reason")).await?;
             Ok(Value::Null)
         },
     );
@@ -520,10 +523,10 @@ pub fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
         core,
         tw,
         "twitch.timeout",
-        "Timeout. {user, duration (Sek.), reason?}",
+        "Timeout. {user oder userId, duration (Sek.), reason?}",
         |t, v| async move {
             t.ban(
-                &p(&v, "user"),
+                &v,
                 Some(num(&v, "duration").unwrap_or(600)),
                 &p(&v, "reason"),
             )
