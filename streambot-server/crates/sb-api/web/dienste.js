@@ -21,7 +21,7 @@ const DN_WEB = {
 };
 // Eigene Programme, die sich mit `ToolAnmelden` am WebSocket melden (sb-api/src/ws.rs). Ein neues
 // Tool ist eine Zeile hier. Optional: `einst` (öffnet Einstellungen auf dem Server), `steuern`
-// (Bedienung aus fernsteuerung.js) und `inhalt(tool, offline)` (HTML unter dem Stand; offline = Antwort von offline.liste).
+// (Bedienung aus fernsteuerung.js, steht auch im eigenen Reiter) und `inhalt(tool, offline)` (HTML unter dem Stand; offline = Antwort von offline.liste).
 const DN_TOOLS = [
   { id: 'giveaway_tool', steuern: fsGiveaway, name: 'Giveaway-Tool', repo: 'areadox/giveaway_tool', ab: '0.0.19',
     text: 'Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server.', inhalt: dnGiveaway },
@@ -209,13 +209,111 @@ function dnToolVerbinden(t) {
   });
 }
 
-async function ladeDienste() {
+function dnEveKarte(eve, tools) {
+  const ev = eve || { konten: [] }, evFehler = ev.konten.find(k => k.fehler);
+  return {
+    name: 'EVE Online', web: DN_WEB.eve, knopf: ev.konten.length ? 'Einstellen' : 'Einrichten',
+    zustand: !ev.konten.length ? 'aus' : evFehler ? 'fehler' : 'an',
+    stand: !ev.konten.length ? 'nicht eingerichtet' : evFehler ? `${evFehler.name}: ${evFehler.fehler}` : 'angemeldet: ' + ev.konten.map(k => k.name).join(', '),
+    inhalt: '<p class="hinweis">Für die ISK-Zähler. Bilder und Charakter-Anzeige gehen ohne Anmeldung.</p>',
+    extra: (tools || {}).giveaway_tool ? '<a class="knopf" href="#dienste/eve">Giveaway-Preise</a>' : '',
+  };
+}
+function dnToolKarte(t, tools, offline, versionen) {
+  const x = (tools || {})[t.id], neu = (versionen || []).find(v => v.id === t.id && v.update);
+  return {
+    name: t.name, web: 'https://github.com/' + t.repo, zustand: !x ? 'aus' : x.fehler ? 'fehler' : 'an',
+    stand: !x ? 'nicht verbunden' : x.fehler || x.stand || 'verbunden',
+    inhalt: `<p class="hinweis">${esc(t.text)}</p>${x && x.version ? `<p class="hinweis">Version ${esc(x.version)}</p>` : ''}${neu ? `<p><b>Neue Version ${esc(neu.release.version)}</b> <a class="knopf klein" href="${esc(neu.release.seite)}" target="_blank" rel="noopener">Herunterladen ↗</a></p>` : ''}${t.inhalt ? t.inhalt(x, offline) : ''}`,
+    knopf: t.einst ? 'Einstellungen' : '',
+    extra: `${x && t.steuern ? `<a class="knopf primaer" href="#dienste/${esc(t.id)}">Steuern</a>` : ''}<button data-dn-tool="${esc(t.id)}">${x ? 'Adresse' : 'Verbinden'}</button>`,
+  };
+}
+
+// ---------- Reiter ----------
+// Jedes verbundene Programm und EVE Online bekommen einen Reiter neben „Dienste“ (#dienste/<id>), mit
+// Bedienung und Einstellungen. Ein offener Reiter bleibt stehen, auch wenn sein Programm sich trennt.
+let dnOffen = null;   // {id, enden, kartenStand}
+async function dnReiter() {
   if (!ich) await ladeIch();
   await ladeStatus();
   const leise = (name, p) => op(name, p).catch(() => null);
-  const [si, bot, com, ms, msSt, eigene, ebenen, offline, versionen] = await Promise.all([
+  const m = status.modules, tools = m.tools || {};
+  const [offline, preise] = await Promise.all([leise('offline.liste'), tools.giveaway_tool ? leise('giveaway.preise') : null]);
+  const wahl = adresse()[0] === 'dienste' ? adresse()[1] : '';
+  const eveModul = offline && offline.module.find(x => x.id === 'eve' && x.einst), pe = preise && preise.eve;
+  const l = [];
+  if (wahl === 'eve' || eveModul || ((m.eve || {}).konten || []).length || pe && (pe.eingerichtet || pe.verbunden))
+    l.push({ id: 'eve', name: 'EVE Online', text: 'Giveaway-Preise aus deinen Assets und alles andere rund um EVE.', hilfe: 'eve' });
+  for (const t of DN_TOOLS) if (tools[t.id] || wahl === t.id) l.push({ id: t.id, name: t.name, text: t.text, hilfe: 'dienste', tool: t });
+
+  const leiste = document.querySelector('.verbund [data-tab="dienste"]').parentElement;
+  const html = l.map(r => `<button data-dn-reiter="${esc(r.id)}">${esc(r.name)}</button>`).join('');
+  if (leiste.dataset.reiter !== html) {
+    leiste.dataset.reiter = html;
+    leiste.querySelectorAll('[data-dn-reiter]').forEach(b => b.remove());
+    leiste.firstElementChild.insertAdjacentHTML('afterend', html);
+    leiste.querySelectorAll('[data-dn-reiter]').forEach(b => b.onclick = () => { location.hash = 'dienste/' + b.dataset.dnReiter; });
+  }
+  if (!$('#dienste').classList.contains('aktiv')) return { offen: true };
+  const r = l.find(r => r.id === wahl) || null;
+  leiste.firstElementChild.classList.toggle('aktiv', !r);
+  leiste.querySelectorAll('[data-dn-reiter]').forEach(b => b.classList.toggle('aktiv', !!r && b.dataset.dnReiter === r.id));
+  $('#menue-titel').textContent = $('#seite-titel').textContent = r ? r.name : leiste.firstElementChild.textContent;
+  $('#seite-text').textContent = r ? r.text : SEITEN.dienste[0];
+  $('#seite-hilfe').href = '#hilfe/' + (r ? r.hilfe : SEITEN.dienste[1]);
+  $('#dn-inhalt').hidden = !!r;
+  const box = $('#dn-reiter');
+  box.hidden = !r;
+  if (dnOffen && (!r || dnOffen.id !== r.id)) { dnOffen.enden.forEach(f => f()); dnOffen = null; box.innerHTML = ''; }
+  if (!r) return { offen: false, offline };
+
+  if (!dnOffen) {
+    const teile = r.id === 'eve' ? [['Giveaway-Preise', fsPreise]] : r.tool.steuern ? [['Steuern', r.tool.steuern]] : [];
+    // Die Preise stehen nur an einer Stelle: bei EVE Online, wenn es den Reiter gibt
+    const preiseBeiEve = l.some(x => x.id === 'eve');
+    if (r.id === 'giveaway_tool' && !preiseBeiEve) teile.push(['Preise', fsPreise]);
+    const html = teile.map(([titel, bau]) => `<div class="karte ${bau === fsPreise ? 'dn-breit' : ''}"><h2>${titel}</h2><div data-dn-teil></div></div>`);
+    // bei Programmen steht die Verbindung neben der Bedienung, bei EVE kommen die Karten unter die Preise
+    html.splice(1, 0, `<div class="dn-reiterkarten ${r.tool ? '' : 'dn-breit'}"></div>`);
+    box.innerHTML = html.join('');
+    dnOffen = { id: r.id, enden: [...box.querySelectorAll('[data-dn-teil]')].map((el, i) => fsBinden(el, teile[i][1])), kartenStand: '' };
+  }
+  const versionen = r.tool ? await leise('tools.liste', { nurGemeldete: true }) : null;
+  if (!dnOffen || dnOffen.id !== r.id) return { offen: true };
+  const karten = r.tool ? dnKarte({ id: 'tool', schalter: null, ...dnToolKarte({ ...r.tool, steuern: null, text: '' }, tools, offline, versionen), name: 'Verbindung' })
+      + (r.id === 'giveaway_tool' && l.some(x => x.id === 'eve') ? '<p><a class="knopf" href="#dienste/eve">Giveaway-Preise bearbeiten</a></p>' : '')
+    : dnKarte({ id: 'eve', schalter: null, ...dnEveKarte(m.eve), name: 'ISK-Zähler' })
+      + dnKarte({ id: 'eve-offline', schalter: null, name: 'Chatbefehle und Piloten', zustand: eveModul && eveModul.einst.an ? 'an' : 'aus',
+        stand: !eveModul ? 'nicht installiert' : eveModul.einst.an ? 'eingeschaltet' : 'ausgeschaltet',
+        inhalt: '<p class="hinweis">Das EVE-Modul der Offline-Tools beantwortet Fragen im Chat und merkt sich, wie deine Zuschauer in EVE heißen.</p>',
+        extra: '<a class="knopf" href="#offline">Zu den Offline-Tools</a>' });
+  if (dnOffen.kartenStand !== karten) {
+    dnOffen.kartenStand = karten;
+    const el = box.querySelector('.dn-reiterkarten');
+    el.innerHTML = karten;
+    const danach = fn => versuch(async () => { try { await fn(); } finally { await ladeDienste(); } });
+    el.querySelectorAll('[data-dn-einst]').forEach(b => b.onclick = danach(r.tool ? r.tool.einst : dnEve));
+    el.querySelectorAll('[data-dn-tool]').forEach(b => b.onclick = danach(() => dnToolVerbinden(r.tool)));
+  }
+  return { offen: true };
+}
+window.addEventListener('hashchange', () => {
+  if (adresse()[0] === 'dienste' && $('#dienste').classList.contains('aktiv')) versuch(ladeDienste)();
+});
+// „Dienste“ in der Leiste führt aus einem Reiter zurück. Nur echte Klicks: app.js klickt den Knopf auch
+// selbst, um eine Adresse wie #dienste/eve zu öffnen.
+document.querySelector('.verbund [data-tab="dienste"]').addEventListener('click', e => {
+  if (e.isTrusted && adresse()[0] === 'dienste' && adresse()[1]) location.hash = 'dienste';
+});
+
+async function ladeDienste() {
+  const { offen, offline } = await dnReiter();
+  if (offen) return;
+  const leise = (name, p) => op(name, p).catch(() => null);
+  const [si, bot, com, ms, msSt, eigene, ebenen, versionen] = await Promise.all([
     leise('streaminfo.get'), leise('discordBot.status'), leise('community.config'),
-    leise('multistream.config'), leise('multistream.status'), dnListe(), leise('overlays.ebenen'), leise('offline.liste'), leise('tools.liste', { nurGemeldete: true }), ladeNetz()]);
+    leise('multistream.config'), leise('multistream.status'), dnListe(), leise('overlays.ebenen'), leise('tools.liste', { nurGemeldete: true }), ladeNetz()]);
   const m = status.modules, akt = {};
   const karte = (id, x, aktionen) => { akt[id] = aktionen || {}; return dnKarte(Object.assign({ id, zustand: 'aus', schalter: null }, x)); };
 
@@ -316,13 +414,7 @@ async function ladeDienste() {
   });
 
   // Spiele
-  const ev = m.eve || { konten: [] }, evFehler = ev.konten.find(k => k.fehler);
-  const spiele = [karte('eve', {
-    name: 'EVE Online', web: DN_WEB.eve, knopf: ev.konten.length ? 'Einstellen' : 'Einrichten',
-    zustand: !ev.konten.length ? 'aus' : evFehler ? 'fehler' : 'an',
-    stand: !ev.konten.length ? 'nicht eingerichtet' : evFehler ? `${evFehler.name}: ${evFehler.fehler}` : 'angemeldet: ' + ev.konten.map(k => k.name).join(', '),
-    inhalt: '<p class="hinweis">Für die ISK-Zähler. Bilder und Charakter-Anzeige gehen ohne Anmeldung.</p>',
-  }, { einst: dnEve })];
+  const spiele = [karte('eve', dnEveKarte(m.eve, m.tools), { einst: dnEve })];
   const st = m.steam || {};
   spiele.push(karte('steam', {
     name: 'Steam', web: DN_WEB.steam, knopf: st.verbunden ? 'Einstellen' : 'Einrichten',
@@ -339,17 +431,7 @@ async function ladeDienste() {
   }, { einst: () => zugangEintragen(id, !!z[id]) }));
 
   // Eigene Programme
-  const verbunden = m.tools || {};
-  const tools = DN_TOOLS.map(t => {
-    const x = verbunden[t.id], neu = (versionen || []).find(v => v.id === t.id && v.update);
-    return karte('tool-' + t.id, {
-      name: t.name, web: 'https://github.com/' + t.repo, zustand: !x ? 'aus' : x.fehler ? 'fehler' : 'an',
-      stand: !x ? 'nicht verbunden' : x.fehler || x.stand || 'verbunden',
-      inhalt: `<p class="hinweis">${esc(t.text)}</p>${x && x.version ? `<p class="hinweis">Version ${esc(x.version)}</p>` : ''}${neu ? `<p><b>Neue Version ${esc(neu.release.version)}</b> <a class="knopf klein" href="${esc(neu.release.seite)}" target="_blank" rel="noopener">Herunterladen ↗</a></p>` : ''}${t.inhalt ? t.inhalt(x, offline) : ''}`,
-      knopf: t.einst ? 'Einstellungen' : '',
-      extra: `${x && t.steuern ? `<button class="primaer" data-dn-steuern="${esc(t.id)}">Steuern</button>` : ''}<button data-dn-tool="${esc(t.id)}">${x ? 'Adresse' : 'Verbinden'}</button>`,
-    }, { einst: t.einst });
-  });
+  const tools = DN_TOOLS.map(t => karte('tool-' + t.id, dnToolKarte(t, m.tools, offline, versionen), { einst: t.einst }));
 
   // Fremde Dienste
   const fremd = await Promise.all(eigene.map(async x => {
@@ -411,7 +493,6 @@ async function ladeDienste() {
     }
   });
   box.querySelectorAll('[data-dn-einst]').forEach(b => b.onclick = danach(() => dnAktionen[b.dataset.dnEinst].einst()));
-  box.querySelectorAll('[data-dn-steuern]').forEach(b => b.onclick = danach(() => { const t = DN_TOOLS.find(t => t.id === b.dataset.dnSteuern); return fsDialog(t.name, t.steuern); }));
   box.querySelectorAll('[data-dn-tool]').forEach(b => b.onclick = danach(() => dnToolVerbinden(DN_TOOLS.find(t => t.id === b.dataset.dnTool))));
   box.querySelectorAll('[data-dn-an]').forEach(c => c.onchange = () => { c.disabled = true; danach(() => dnAktionen[c.dataset.dnAn].an(c.checked))(); });
   box.querySelectorAll('[data-dn-login]').forEach(b => b.onclick = danach(() => op('twitch.startLogin', { role: b.dataset.dnLogin })));

@@ -12,6 +12,7 @@ pub mod event;
 mod fernsteuerung;
 pub mod files;
 pub mod gemeinsam;
+mod giveawaypreise;
 mod kanalwache;
 pub mod model;
 pub mod module_ops;
@@ -102,6 +103,7 @@ pub struct Core {
     kanalwache: kanalwache::Gemeldet,
     /// was Giveaway-Tool und Chat-Collection gemeldet haben
     fernsteuerung: fernsteuerung::Stand,
+    giveaway_preise: giveawaypreise::Preise,
     cooldowns: Mutex<HashMap<(uuid::Uuid, Option<String>), std::time::Instant>>,
     status: RwLock<BTreeMap<String, Value>>,
     /// begonnene Anmeldung an einer Nextcloud (zweiter Ort der Sicherungen)
@@ -132,6 +134,7 @@ impl Core {
             doppelt: Default::default(),
             kanalwache: Default::default(),
             fernsteuerung: Default::default(),
+            giveaway_preise: Default::default(),
             cooldowns: Mutex::new(HashMap::new()),
             status: RwLock::new(BTreeMap::new()),
             nextcloud: Mutex::new(None),

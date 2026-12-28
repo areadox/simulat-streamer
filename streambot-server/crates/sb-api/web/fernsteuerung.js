@@ -1,7 +1,7 @@
 // Eigene Programme und den Subathon-Timer bedienen: Giveaway-Tool, Jellyfin Stream Music, Chat-Collection.
 // Jede Funktion füllt eine Kachel im Dashboard und liefert, wann sie sich auffrischt (siehe dashboard.js):
 // `neu` lädt den Stand, `takt` in Sekunden, `ereignis` und `passt` wählen Ereignisse, `sekunde` läuft jede Sekunde.
-// Dieselben Teile öffnet der Tab „Dienste“ als Fenster (fsDialog).
+// Dieselben Teile zeigt der Tab „Dienste“ in seinen Reitern (fsBinden).
 // Wird vor app.js geladen: hier oben nichts ausführen, was app.js braucht.
 'use strict';
 
@@ -97,6 +97,169 @@ function fsGiveaway(box) {
     await senden(t);
   }));
   return { takt: 15, ereignis: /^Tools\.Stand$/, sekunde, neu };
+}
+
+// ---------- Giveaway-Preise (Liste und EVE-Assets liegen im Giveaway-Tool) ----------
+const FS_PREISE_AB = '0.0.20';
+function fsPreise(box) {
+  box.innerHTML = `<div class="fs-weg" hidden>${fsNichtDa('Giveaway-Tool')}</div>
+    <div class="fs-alt" hidden><p class="dn-warn">Um die Preise hier zu bearbeiten, brauchst du mindestens Version ${FS_PREISE_AB} des Giveaway-Tools.</p><p><a class="knopf klein" href="https://github.com/areadox/giveaway_tool/releases" target="_blank" rel="noopener">Programm herunterladen</a></p></div>
+    <div class="fs-da" hidden>
+      <p class="dn-warn fs-gesperrt" hidden>Im Giveaway-Tool sind die Steuerbefehle ausgeschaltet, darum kannst du hier nur nachsehen. Einschalten kannst du sie dort in den Einstellungen unter „Streambot-Server“.</p>
+      <fieldset class="fs-feld">
+        <div class="fs-zeile fs-kopf"><label>Was gibt es zu gewinnen? <input name="text" maxlength="300" autocomplete="off" placeholder="leer = aus der Preisliste"></label>
+          <label class="fs-schmal">Gewinner <input name="gewinner" type="number" min="1" max="100"></label></div>
+        <p class="hinweis fs-passt"></p>
+        <ol class="fs-preise"></ol>
+        <form class="db-senden"><input name="menge" type="number" min="1" value="1" class="fs-menge" aria-label="Menge"><input name="name" maxlength="200" autocomplete="off" placeholder="Eigener Preis, z. B. 500 Mio. ISK" aria-label="Eigener Preis"><button>Hinzufügen</button></form>
+      </fieldset>
+      <h3>Aus deinen EVE-Assets</h3>
+      <div class="zeile fs-eve"><span class="hinweis"></span><button class="klein" data-laden>Assets laden</button></div>
+      <p class="hinweis fs-anleitung" hidden>Dafür ist das Giveaway-Tool bei EVE angemeldet, nicht der Server. Im Programm geht das unter <i>Einstellungen → Preise → Mit EVE verbinden</i>.</p>
+      <div class="fs-suche"><input type="search" autocomplete="off" placeholder="Name oder Ort suchen" aria-label="Assets durchsuchen">
+        <div class="fs-assets"></div><p class="hinweis fs-mehr"></p></div>
+    </div>`;
+  const q = s => box.querySelector(s), f = q('form'), liste = q('.fs-preise'), text = q('[name=text]'), gewinner = q('[name=gewinner]'), suche = q('.fs-suche input');
+  const zahl = n => Number(n).toLocaleString(document.documentElement.lang || 'de');
+  // Ohne Bild (Blaupausen, kein Internet) bleibt der Platz leer
+  const bild = id => `<span class="fs-bild">${id ? `<img alt="" loading="lazy" src="https://images.evetech.net/types/${Number(id)}/icon?size=64">` : ''}</span>`;
+  const bilder = el => el.querySelectorAll('.fs-bild img').forEach(i => { i.onerror = () => i.remove(); });
+  let s = {}, preise = [], gezeigt = null, assets = [], assetsVon = '';
+  // Änderungen gelten hier sofort und gehen der Reihe nach ans Programm; solange zählt sein Stand nicht
+  let sendet = false, offen = false;
+
+  const zeile = (p, i) => `<li data-i="${i}">${bild(p.type_id)}<input type="number" min="1" class="fs-menge" data-feld="quantity" value="${p.quantity}" aria-label="Menge">
+    <span class="fs-name"><input data-feld="name" maxlength="200" value="${esc(p.name)}" aria-label="Preis">${p.location ? `<small>${esc(p.location)}</small>` : ''}</span>
+    <button class="klein" data-hoch title="Nach oben (früherer Gewinner)" aria-label="Nach oben" ${i ? '' : 'disabled'}>▲</button><button class="klein" data-runter title="Nach unten (späterer Gewinner)" aria-label="Nach unten" ${i < preise.length - 1 ? '' : 'disabled'}>▼</button><button class="klein gefahr" data-weg title="Entfernen" aria-label="Entfernen">✕</button></li>`;
+  const alsHtml = () => preise.map(zeile).join('') || '<li class="hinweis">Noch keine Preise. Nimm unten etwas aus deinen Assets oder trag einen eigenen Preis ein.</li>';
+  function zeigeListe() {
+    const html = alsHtml();
+    if (html !== gezeigt) {
+      liste.innerHTML = gezeigt = html;
+      bilder(liste);
+    }
+    const n = preise.length;
+    q('.fs-passt').innerHTML = !n ? 'Ohne Preisliste gilt die Beschreibung für alle Gewinner.'
+      : n === s.gewinner ? 'Gewinner 1 bekommt den ersten Preis, Gewinner 2 den zweiten und so weiter.'
+      : `<span class="dn-warn">Preise in der Liste: ${n}, eingestellte Gewinner: ${s.gewinner}.</span> <button class="klein" data-anpassen>Gewinner auf ${n} stellen</button>`;
+    const b = q('[data-anpassen]');
+    if (b) b.onclick = versuch(() => gewinnerSetzen(n));
+  }
+  function zeigeAssets() {
+    const drin = new Set(preise.map(p => p.item_id).filter(Boolean));
+    const l = assets.assets || [];
+    q('.fs-assets').innerHTML = l.map((a, i) => `<div class="fs-asset">${bild(a.type_id)}<span class="fs-name"><b>${esc(a.name)}</b>${a.quantity > 1 ? ` × ${zahl(a.quantity)}` : ''}<small>${esc(a.location)}</small></span>
+      ${drin.has(a.item_id) ? '<span class="fs-drin">✓ Preis</span>' : `<button class="klein" data-asset="${i}" ${s.steuerbar ? '' : 'disabled'}>+ Als Preis</button>`}</div>`).join('');
+    bilder(q('.fs-assets'));
+    q('.fs-mehr').textContent = !s.assets ? '' : !assets.treffer ? 'Nichts gefunden.' : assets.treffer > l.length ? `${zahl(l.length)} von ${zahl(assets.treffer)} Einträgen, grenze die Suche ein.` : '';
+  }
+  async function ladeAssets(immer) {
+    const von = `${s.assetsNr} ${suche.value.trim()}`;
+    if (!immer && von === assetsVon) return;
+    assetsVon = von;
+    const r = s.assets ? await op('giveaway.assets', { suche: suche.value }) : [];
+    if (von !== assetsVon) return;   // inzwischen weitergetippt
+    assets = r;
+    zeigeAssets();
+  }
+  // Neuen Stand ins Feld, außer dort wird gerade getippt
+  function fuellen(feld, wert) {
+    if (document.activeElement === feld && feld.value !== feld.dataset.stand) return;
+    feld.value = feld.dataset.stand = String(wert);
+  }
+  function uebernehmen(neu) {
+    const vorher = JSON.stringify(preise);
+    s = neu;
+    preise = (s.preise || []).map(p => ({ ...p }));
+    zeigeListe();
+    fuellen(text, s.text);
+    fuellen(gewinner, s.gewinner);
+    if (vorher !== JSON.stringify(preise)) zeigeAssets();
+  }
+  async function senden() {
+    offen = true;
+    if (sendet) return;
+    sendet = true;
+    try {
+      while (offen) {
+        offen = false;
+        const r = await op('giveaway.preiseAendern', { aktion: 'preise', preise, text: text.value, nr: s.nr });
+        if (offen) s.nr = r.nr; else uebernehmen(r);
+      }
+    } catch (e) {
+      offen = false;
+      sendet = false;
+      await neu().catch(() => {});   // zurück auf das, was im Programm steht
+      throw e;
+    } finally { sendet = false; }
+  }
+  // Eingaben in der Liste nicht neu zeichnen, sonst verliert das nächste Feld den Fokus
+  const aendern = async (tun, stehen) => {
+    tun();
+    if (stehen) gezeigt = alsHtml();
+    zeigeListe();
+    zeigeAssets();
+    await senden();
+  };
+  const gewinnerSetzen = async n => {
+    const r = await op('giveaway.preiseAendern', { aktion: 'gewinner', gewinner: n });
+    s.gewinner = r.gewinner;
+    gewinner.value = gewinner.dataset.stand = r.gewinner;
+    zeigeListe();
+  };
+  async function neu() {
+    const n = await op('giveaway.preise');
+    if (sendet) return;
+    q('.fs-weg').hidden = n.verbunden;
+    q('.fs-alt').hidden = !n.verbunden || n.bekannt;
+    q('.fs-da').hidden = !n.bekannt;
+    if (!n.bekannt) { s = n; assetsVon = ''; return; }
+    const e = n.eve;
+    q('.fs-gesperrt').hidden = n.steuerbar;
+    q('.fs-feld').disabled = !n.steuerbar;
+    q('.fs-eve span').textContent = e.verbunden ? `${e.charakter}: ${e.stand}` : 'nicht mit EVE verbunden';
+    q('.fs-anleitung').hidden = e.verbunden;
+    const laden = q('[data-laden]');
+    laden.hidden = !e.verbunden;
+    laden.disabled = e.laedt || !n.steuerbar;
+    q('.fs-suche').hidden = !n.assets;
+    const sperre = s.steuerbar !== n.steuerbar;
+    uebernehmen(n);
+    await ladeAssets(sperre);
+  }
+
+  liste.addEventListener('change', versuch(async e => {
+    const feld = e.target.dataset.feld, p = preise[e.target.closest('li').dataset.i];
+    const wert = feld === 'quantity' ? Math.max(1, Math.floor(Number(e.target.value)) || 1) : e.target.value.trim();
+    if (!wert) { e.target.value = p.name; return; }
+    e.target.value = wert;
+    await aendern(() => { p[feld] = wert; }, true);
+  }));
+  liste.addEventListener('click', versuch(async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const i = Number(b.closest('li').dataset.i), j = 'hoch' in b.dataset ? i - 1 : i + 1;
+    await aendern(() => { if ('weg' in b.dataset) preise.splice(i, 1); else [preise[i], preise[j]] = [preise[j], preise[i]]; });
+  }));
+  q('.fs-assets').addEventListener('click', versuch(async e => {
+    const b = e.target.closest('[data-asset]');
+    if (!b) return;
+    const { name, quantity, type_id, item_id, location } = assets.assets[b.dataset.asset];
+    await aendern(() => preise.push({ name, quantity, type_id, item_id, location }));
+  }));
+  f.onsubmit = versuch(async e => {
+    e.preventDefault();
+    const name = f.elements.name.value.trim(), quantity = Math.max(1, Math.floor(Number(f.elements.menge.value)) || 1);
+    if (!name) return;
+    f.reset();
+    await aendern(() => preise.push({ name, quantity }));
+  });
+  text.onchange = versuch(senden);
+  gewinner.onchange = versuch(() => gewinnerSetzen(Number(gewinner.value) || 1));
+  let tippt = null;
+  suche.oninput = () => { clearTimeout(tippt); tippt = setTimeout(versuch(() => ladeAssets()), 200); };
+  fsKnopf(q('[data-laden]'), async () => { await op('giveaway.preiseAendern', { aktion: 'assetsLaden' }); await neu(); });
+  return { takt: 15, ereignis: /^Tools\.(Preise|Stand)$/, neu };
 }
 
 // ---------- Musik (Jellyfin Stream Music) ----------
@@ -238,29 +401,26 @@ function fsSubathon(box) {
   };
 }
 
-// Dieselbe Steuerung als Fenster, z. B. von der Karte im Tab „Dienste“
-function fsDialog(name, bau) {
-  return new Promise(zu => {
-    const dlg = document.createElement('dialog');
-    dlg.className = 'dn-dialog fs-dialog';
-    dlg.innerHTML = `<div class="dn-dialogkopf"><h2>${esc(name)}</h2><button data-zu>Schließen</button></div><p class="db-fehler" role="status"></p><div class="db-inhalt"></div>`;
-    document.body.appendChild(dlg);
-    const l = bau(dlg.querySelector('.db-inhalt')), fehler = dlg.querySelector('.db-fehler');
-    let zuletzt = 0, warten = null;
-    const laden = async () => {
-      zuletzt = Date.now();
-      try { await l.neu(); fehler.textContent = ''; } catch (e) { fehler.textContent = e.message; }
-    };
-    const uhr = setInterval(() => { if (l.sekunde) l.sekunde(); if (Date.now() - zuletzt >= l.takt * 1000) laden(); }, 1000);
-    const hoeren = e => {
-      if (warten || !l.ereignis.test(e.detail.event) || l.passt && !l.passt(e.detail)) return;
-      warten = setTimeout(() => { warten = null; laden(); }, 250);
-    };
-    document.addEventListener('ereignis', hoeren);
-    dlg.addEventListener('close', () => { clearInterval(uhr); clearTimeout(warten); document.removeEventListener('ereignis', hoeren); dlg.remove(); zu(); });
-    dlg.querySelector('[data-zu]').onclick = () => dlg.close();
-    dlg.addEventListener('click', e => { if (e.target.closest('a[href^="#"]')) dlg.close(); });
-    dlg.showModal();
-    laden();
-  });
+// Eine der Funktionen oben in `box` zeigen und aktuell halten, solange sie zu sehen ist. Liefert eine Funktion zum Beenden.
+function fsBinden(box, bau) {
+  box.innerHTML = '<p class="db-fehler" role="status"></p><div class="db-inhalt"></div>';
+  const l = bau(box.querySelector('.db-inhalt')), fehler = box.querySelector('.db-fehler');
+  let zuletzt = 0, warten = null;
+  const sichtbar = () => !document.hidden && box.getClientRects().length > 0;
+  const laden = async () => {
+    zuletzt = Date.now();
+    try { await l.neu(); fehler.textContent = ''; } catch (e) { fehler.textContent = e.message; }
+  };
+  const uhr = setInterval(() => {
+    if (!sichtbar()) return;
+    if (l.sekunde) l.sekunde();
+    if (Date.now() - zuletzt >= l.takt * 1000) laden();
+  }, 1000);
+  const hoeren = e => {
+    if (warten || !sichtbar() || !l.ereignis.test(e.detail.event) || l.passt && !l.passt(e.detail)) return;
+    warten = setTimeout(() => { warten = null; laden(); }, 250);
+  };
+  document.addEventListener('ereignis', hoeren);
+  laden();
+  return () => { clearInterval(uhr); clearTimeout(warten); document.removeEventListener('ereignis', hoeren); };
 }
