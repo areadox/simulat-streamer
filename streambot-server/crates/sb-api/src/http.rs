@@ -101,6 +101,7 @@ static EVE_JS: Seite = seite!("eve.js");
 static BEFEHLEPANEL_JS: Seite = seite!("befehlepanel.js");
 static AUSWERTUNG_JS: Seite = seite!("auswertung.js");
 static AKTIVITAETEN_JS: Seite = seite!("aktivitaeten.js");
+static STREAMPLAN_JS: Seite = seite!("streamplan.js");
 static DASHBOARD_JS: Seite = seite!("dashboard.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
 static SCHUTZ_JS: Seite = seite!("schutz.js");
@@ -287,6 +288,12 @@ pub fn router(host: Arc<Host>) -> Router {
             "/aktivitaeten.js",
             get(|h: HeaderMap| async move {
                 AKTIVITAETEN_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/streamplan.js",
+            get(|h: HeaderMap| async move {
+                STREAMPLAN_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
@@ -1459,6 +1466,7 @@ mod tests {
             ("befehlepanel.js", &BEFEHLEPANEL_JS),
             ("auswertung.js", &AUSWERTUNG_JS),
             ("aktivitaeten.js", &AKTIVITAETEN_JS),
+            ("streamplan.js", &STREAMPLAN_JS),
             ("dashboard.js", &DASHBOARD_JS),
             ("assistent.js", &ASSISTENT_JS),
             ("schutz.js", &SCHUTZ_JS),

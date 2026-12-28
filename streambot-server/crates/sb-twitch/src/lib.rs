@@ -6,6 +6,7 @@ pub mod helix;
 pub mod manage;
 pub mod mapping;
 pub mod rewards;
+mod streamplan;
 
 use auth::{Account, PendingLogin, Role};
 use parking_lot::{Mutex, RwLock};
@@ -94,6 +95,7 @@ pub fn start(core: &CoreRef) -> Arc<Twitch> {
     register_ops(core, &tw);
     manage::register_ops(core, &tw);
     rewards::register_ops(core, &tw);
+    streamplan::register_ops(core, &tw);
     tw.spawn_eventsub();
     tw.spawn_validator();
     tw

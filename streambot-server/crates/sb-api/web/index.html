@@ -18,6 +18,7 @@
     <button data-tab="overlays">Overlays</button>
     <button data-tab="soundboard">Soundboard</button>
     <button data-tab="multistream">Multistream</button>
+    <button data-tab="streamplan">Streamplan</button>
     <h2>Automatik</h2>
     <button data-tab="actions">Actions</button>
     <button data-tab="befehle">Befehle</button>
@@ -413,6 +414,22 @@
     </form>
   </section>
 
+  <!-- Streamplan -->
+  <section id="streamplan" class="tab">
+    <div id="sp-hinweise"></div>
+    <div id="sp-plan" hidden>
+      <div class="knoepfe sp-leiste">
+        <button id="sp-zurueck" aria-label="Vorige Woche">‹</button>
+        <button id="sp-heute">Diese Woche</button>
+        <button id="sp-weiter" aria-label="Nächste Woche">›</button>
+        <h2 id="sp-woche" aria-live="polite"></h2>
+        <button id="sp-urlaub" class="rechts">Pause eintragen</button>
+        <button id="sp-neu" class="primaer">+ Neuer Termin</button>
+      </div>
+      <div id="sp-tage"></div>
+    </div>
+  </section>
+
   <!-- Aktivitäten -->
   <section id="aktivitaeten" class="tab">
     <div class="karte akt-filter">
@@ -652,6 +669,7 @@
 <script src="eve.js"></script>
 <script src="dienste.js"></script>
 <script src="aktivitaeten.js"></script>
+<script src="streamplan.js"></script>
 <script src="auswertung.js"></script>
 <script src="dashboard.js"></script>
 <script src="assistent.js"></script>

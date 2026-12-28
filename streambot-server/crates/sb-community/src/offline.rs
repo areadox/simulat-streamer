@@ -24,7 +24,7 @@ const LEEREN_PAUSE: Duration = Duration::from_secs(600);
 const LIVE_HOECHSTENS: Duration = Duration::from_secs(24 * 3600);
 /// Nicht mehrere Zuschauer auf einmal begrüßen, z. B. nach einem Raid
 const GRUSS_ABSTAND: i64 = 20;
-const PLAN_ALTER: Duration = Duration::from_secs(600);
+const PLAN_ALTER: Duration = Duration::from_secs(60);
 /// Twitch nimmt höchstens 500 Zeichen
 const MAX_ZEICHEN: usize = 480;
 

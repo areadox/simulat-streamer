@@ -92,6 +92,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Kanalpunkte', 'Kanalpunkte-Belohnungen anlegen und mit einer Action verknüpfen. ' + link('kanalpunkte', 'Mehr')],
         ['Soundboard', 'Sounds mit GIFs per Knopf, Chatbefehl oder Kanalpunkte. ' + link('soundboard', 'Mehr')],
         ['Multistream', 'Gleichzeitig auf Twitch, YouTube und Kick, mit eigener Tonspur pro Plattform. ' + link('multistream', 'Mehr')],
+        ['Streamplan', 'Deinen Zeitplan bei Twitch pflegen. ' + link('streamplan', 'Mehr')],
         ['Timer', 'Actions regelmäßig auslösen. ' + link('timer', 'Mehr')],
         ['Offline-Tools', 'Info-Bot und Spiele-Bots für den Chat, solange kein Stream läuft. ' + link('offline', 'Mehr')],
         ['Aktivitäten', 'Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat, mit Filtern. ' + link('aktivitaeten', 'Mehr')],
@@ -343,7 +344,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <h3>Info-Bot</h3>
       <ul>
         <li><b>Fragen und Antworten</b>: Trag Befehle wie ${c('!discord')} oder ganze Fragen wie ${c('wann streamst du')} ein und dazu die Antwort.</li>
-        <li><b>Nächster Stream</b>: ${c('{naechster}')} liest den nächsten Termin aus deinem Zeitplan bei Twitch. Den pflegst du im Creator Dashboard unter <i>Einstellungen → Kanal → Zeitplan</i>.</li>
+        <li><b>Nächster Stream</b>: ${c('{naechster}')} liest den nächsten Termin aus deinem Zeitplan bei Twitch. Den pflegst du im Tab <i>Streamplan</i>.</li>
         <li><b>Begrüßung</b>: Wer schreibt, während kein Stream läuft, bekommt auf Wunsch eine Nachricht. Sie ist zuerst ausgeschaltet.</li>
       </ul>
       <h3>Chat aufräumen</h3>
@@ -659,6 +660,19 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Alerts', 'Follows, Subs und Gift-Subs von Kick sowie Mitgliedschaften und Super Chats von YouTube lösen die passenden Alerts aus. Neue YouTube-Abonnenten meldet YouTube nicht.'],
       ])}
       <p>In Actions: ${c('youtube.sendMessage')}, ${c('kick.sendMessage')} und ${c('chat.sendMessage')} (alle Plattformen), im Skript ${c('CPH.SendMessageToAll(text)')}.</p>` },
+
+    { id: 'streamplan', gruppe: 'Community', titel: 'Streamplan', text: `
+      <p>Der Tab <i>Streamplan</i> zeigt den Zeitplan deines Twitch-Kanals und ändert ihn direkt dort. Was du im Creator Dashboard einträgst, steht auch hier.</p>
+      <ul>
+        <li><b>Neuer Termin:</b> Jede Woche wiederholen, auch an mehreren Wochentagen auf einmal, oder nur einmalig. Einmalige Termine erlaubt Twitch nur Affiliates und Partnern.</li>
+        <li><b>Bearbeiten:</b> Bei einem wöchentlichen Termin gilt die Änderung für alle Wochen. Verschiebst du ihn, legt der Server ihn neu an, weil Twitch das Verschieben nicht erlaubt. Eine Absage für die nächste Woche musst du dann neu eintragen.</li>
+        <li><b>Absagen:</b> Der Termin bleibt sichtbar und ist als abgesagt markiert. Bei einem wöchentlichen Termin geht das nur für den nächsten.</li>
+        <li><b>Löschen:</b> Entfernt den Termin, bei einem wöchentlichen in allen Wochen.</li>
+        <li><b>Pause eintragen:</b> Für Urlaub oder Krankheit. Die Termine bleiben erhalten.</li>
+      </ul>
+      <p>Die Uhrzeiten gelten in der Zeitzone deines Browsers. Der Plan gilt nur für Twitch, nicht für YouTube und Kick.</p>
+      <p>Der Info-Bot der ${link('offline', 'Offline-Tools')} nennt mit ${c('{naechster}')} den nächsten Termin aus diesem Plan. In Actions gibt es dafür ${c('twitch.schedule')} und die Funktionen, die mit diesem Namen beginnen.</p>
+      ${tipp('Nach dem Update den Kanal in der Übersicht einmal neu anmelden, damit das Recht „Streamplan verwalten“ dazukommt.')}` },
 
     { id: 'aktivitaeten', gruppe: 'Community', titel: 'Aktivitäten', text: `
       <p>Der Tab <i>Aktivitäten</i> listet auf, was deine Zuschauer tun: folgen, abonnieren, Subs verschenken, Kanalpunkte einlösen, Bits schicken, spenden und raiden. Neues erscheint sofort oben, und die Liste bleibt auch nach einem Neustart erhalten.</p>
