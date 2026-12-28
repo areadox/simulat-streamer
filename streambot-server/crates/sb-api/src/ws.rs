@@ -167,6 +167,8 @@ fn tool_anmelden(inst: &Instance, verbindung: u64, req: &Value) -> Result<(), &'
         "name": text("name", 60), "version": text("version", 30),
         "stand": text("stand", 200), "fehler": text("fehler", 200), "seit": seit,
     });
+    inst.core
+        .merke_tool_version(&tool, angaben["version"].as_str().unwrap_or(""));
     l.push((verbindung, tool, angaben));
     tools_status(inst, &l);
     Ok(())

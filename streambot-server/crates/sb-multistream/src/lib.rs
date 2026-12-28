@@ -1353,7 +1353,13 @@ impl Multistream {
             )
             .await
         {
-            Ok(v) => Ok(v["responseData"].clone()),
+            Ok(v) => {
+                let r = v["responseData"].clone();
+                if let Some(version) = r["version"].as_str() {
+                    self.core.merke_tool_version("obs-plugin", version);
+                }
+                Ok(r)
+            }
             Err(e) => {
                 let t = e.to_string();
                 if t.to_lowercase().contains("vendor") {
@@ -1377,6 +1383,8 @@ impl Multistream {
                 Ok(_) | Err(RecvError::Lagged(_)) => continue,
                 Err(RecvError::Closed) => return,
             }
+            // merkt sich dabei die Version für den Hinweis auf Updates
+            let _ = self.plugin("status", json!({})).await;
             let c = self.einstellungen();
             if !c.an || c.obs_host.is_empty() {
                 continue;
@@ -1622,5 +1630,20 @@ mod tests {
             schwaerzen("error rtmp://live.twitch.tv/app/live_123456", &[z]),
             "error rtmp://live.twitch.tv/app/•••"
         );
+    }
+
+    #[tokio::test]
+    async fn merkt_sich_plugin_version() {
+        let core = sb_core::Core::new(
+            sb_core::Config::from_env(),
+            sb_core::Store::in_memory().unwrap(),
+        );
+        core.register_op("obs.request", "", |_, _| async {
+            Ok(json!({ "responseData": { "version": "1.14.0" } }))
+        });
+        let m = start(&core);
+        assert_eq!(m.plugin_status().await["installiert"], true);
+        let gemerkt: Value = core.store.setting("toolVersionen").unwrap();
+        assert_eq!(gemerkt, json!({ "obs-plugin": "1.14.0" }));
     }
 }

@@ -196,9 +196,9 @@ async function ladeDienste() {
   if (!ich) await ladeIch();
   await ladeStatus();
   const leise = (name, p) => op(name, p).catch(() => null);
-  const [si, bot, com, ms, msSt, eigene, ebenen, offline] = await Promise.all([
+  const [si, bot, com, ms, msSt, eigene, ebenen, offline, versionen] = await Promise.all([
     leise('streaminfo.get'), leise('discordBot.status'), leise('community.config'),
-    leise('multistream.config'), leise('multistream.status'), dnListe(), leise('overlays.ebenen'), leise('offline.liste'), ladeNetz()]);
+    leise('multistream.config'), leise('multistream.status'), dnListe(), leise('overlays.ebenen'), leise('offline.liste'), leise('tools.liste', { nurGemeldete: true }), ladeNetz()]);
   const m = status.modules, akt = {};
   const karte = (id, x, aktionen) => { akt[id] = aktionen || {}; return dnKarte(Object.assign({ id, zustand: 'aus', schalter: null }, x)); };
 
@@ -324,11 +324,11 @@ async function ladeDienste() {
   // Eigene Programme
   const verbunden = m.tools || {};
   const tools = DN_TOOLS.map(t => {
-    const x = verbunden[t.id];
+    const x = verbunden[t.id], neu = (versionen || []).find(v => v.id === t.id && v.update);
     return karte('tool-' + t.id, {
       name: t.name, web: 'https://github.com/' + t.repo, zustand: !x ? 'aus' : x.fehler ? 'fehler' : 'an',
       stand: !x ? 'nicht verbunden' : x.fehler || x.stand || 'verbunden',
-      inhalt: `<p class="hinweis">${esc(t.text)}</p>${x && x.version ? `<p class="hinweis">Version ${esc(x.version)}</p>` : ''}${t.inhalt ? t.inhalt(x, offline) : ''}`,
+      inhalt: `<p class="hinweis">${esc(t.text)}</p>${x && x.version ? `<p class="hinweis">Version ${esc(x.version)}</p>` : ''}${neu ? `<p><b>Neue Version ${esc(neu.release.version)}</b> <a class="knopf klein" href="${esc(neu.release.seite)}" target="_blank" rel="noopener">Herunterladen ↗</a></p>` : ''}${t.inhalt ? t.inhalt(x, offline) : ''}`,
       knopf: t.einst ? 'Einstellungen' : '',
       extra: `<button data-dn-tool="${esc(t.id)}">${x ? 'Adresse' : 'Verbinden'}</button>`,
     }, { einst: t.einst });

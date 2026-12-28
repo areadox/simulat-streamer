@@ -922,8 +922,22 @@ pub(crate) fn register_core_ops(core: &CoreRef) {
     );
     core.register_op(
         "tools.liste",
-        "Eigene Streamer-Tools mit Downloads. {neu?}",
-        |c, p| async move { c.tools_liste(p["neu"].as_bool().unwrap_or(false)).await },
+        "Eigene Streamer-Tools mit Downloads und Hinweis auf Updates. {neu?, nurGemeldete?}",
+        |c, p| async move {
+            c.tools_liste(p["neu"] == true, p["nurGemeldete"] == true)
+                .await
+        },
+    );
+    core.register_op(
+        "tools.melden",
+        "Installierte Version eines eigenen Tools melden. {tool, version}",
+        |c, p| async move {
+            c.merke_tool_version(
+                p["tool"].as_str().unwrap_or(""),
+                p["version"].as_str().unwrap_or(""),
+            );
+            Ok(Value::Null)
+        },
     );
     core.register_op(
         "core.codeTriggers",

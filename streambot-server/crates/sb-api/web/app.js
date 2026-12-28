@@ -293,6 +293,7 @@ async function ladeStatus() {
 
   $('#ue-hinweise').innerHTML = hinweise.join('');
   updateHinweis();
+  toolHinweis();
   document.querySelectorAll('#uebersicht [data-login]').forEach(b => b.onclick = versuch(async () => { await op('twitch.startLogin', { role: b.dataset.login }); ladeStatus(); }));
   document.querySelectorAll('#uebersicht [data-logout]').forEach(b => b.onclick = versuch(async () => {
     if (!confirm('Konto wirklich trennen?')) return;
@@ -3833,11 +3834,11 @@ async function ladeTools(neu) {
   box.innerHTML = l.map(t => {
     const r = t.release;
     const dl = r && r.assets.length ? r.assets.map((a, i) => `<a class="knopf${i === 0 ? ' primaer' : ''}" href="${esc(a.url)}" rel="noopener">⬇ ${esc(a.name)} <small>(${groesseText(a.groesse)})</small></a>`).join('') : '';
-    return `<div class="tool-karte">
+    return `<div class="tool-karte${t.update ? ' neu' : ''}">
       <div class="tool-kopf"><h3>${esc(t.name)}</h3><span class="tool-art">${esc(t.art || '')}</span></div>
       <p>${esc(t.beschreibung || '')}</p>
       ${t.server ? `<p class="tool-server">🔗 ${esc(t.server)}</p>` : ''}
-      ${r ? `<p class="hinweis">Version <b>${esc(r.tag)}</b>${r.datum ? ' vom ' + esc(datum(r.datum)) : ''}${r.vorabversion ? ' (Vorabversion)' : ''}</p>` : `<p class="hinweis">${esc(t.fehler || '')}</p>`}
+      ${r ? `${t.update ? `<p><b>Neue Version verfügbar.</b> Du hast ${esc(t.installiert)}.</p>` : ''}<p class="hinweis">Version <b>${esc(r.version || r.tag)}</b>${r.datum ? ' vom ' + esc(datum(r.datum)) : ''}${r.vorabversion ? ' (Vorabversion)' : ''}</p>` : `<p class="hinweis">${esc(t.fehler || '')}</p>`}
       <div class="knoepfe">${dl}<a class="knopf" href="${esc(r ? r.seite : t.github)}" target="_blank" rel="noopener">${r ? 'Was ist neu?' : 'Auf GitHub'}</a><a class="knopf" href="${esc(t.github)}" target="_blank" rel="noopener">Anleitung</a></div>
     </div>`;
   }).join('');
@@ -3965,6 +3966,19 @@ async function updateHinweis() {
   const n = u && u.eingerichtet ? updateNeues(u.stand.neu || []).length : 0;
   $('#ue-update').innerHTML = n ? `<div class="ue-hinweis">Für den Server gibt es ${n} Neuerung${n === 1 ? '' : 'en'}. <button id="ue-update-knopf">Ansehen und updaten</button></div>` : '';
   if (n) $('#ue-update-knopf').onclick = () => zumTab('benutzer');
+}
+
+// Hinweis auf der Übersicht, wenn ein eigenes Tool oder Plugin älter ist als sein neuestes Release.
+// „Ausblenden“ gilt in diesem Browser, bis es wieder etwas Neueres gibt.
+async function toolHinweis() {
+  const l = (await op('tools.liste', { nurGemeldete: true }).catch(() => [])).filter(t => t.update);
+  const stand = l.map(t => `${t.id} ${t.release.version}`).join(', ');
+  const zeigen = l.length && localStorage.getItem('toolHinweisAus') !== stand;
+  $('#ue-tools').innerHTML = zeigen ? `<div class="ue-hinweis"><span>Neue Version für ${l.map(t => `<b>${esc(t.name)}</b> ${esc(t.release.version)} <span class="hinweis">(du hast ${esc(t.installiert)})</span>`).join(', ')}</span>
+    <button id="ue-tools-knopf">Zum Download</button><button id="ue-tools-aus">Ausblenden</button></div>` : '';
+  if (!zeigen) return;
+  $('#ue-tools-knopf').onclick = () => zumTab('tools');
+  $('#ue-tools-aus').onclick = () => { localStorage.setItem('toolHinweisAus', stand); $('#ue-tools').innerHTML = ''; };
 }
 
 // ---------- Benutzer (Admin) ----------

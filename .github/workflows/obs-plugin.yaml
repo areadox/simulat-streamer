@@ -156,3 +156,16 @@ jobs:
         run: |
           gh release upload obs-plugin streambot-multistream-linux.tar.gz --clobber
           gh release edit obs-plugin --notes "OBS-Plugin für den Multistream über den Simulat-Streamer, für Windows, Mac und Linux. Installation: siehe https://github.com/areadox/simulat-streamer/blob/main/obs-plugin/README.md"
+
+  # Erst wenn alle Downloads da sind: an der Version im Titel erkennt der Server, ob es ein Update gibt
+  titel:
+    name: Version eintragen
+    needs: [windows, mac, linux]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit obs-plugin --title "Simulat-Streamer Multistream (OBS-Plugin) $(jq -r .version obs-plugin/buildspec.json)"

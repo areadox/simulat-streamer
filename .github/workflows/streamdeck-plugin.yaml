@@ -54,3 +54,6 @@ jobs:
             gh release create streamdeck-plugin --target "$GITHUB_SHA" --title "Simulat-Streamer (Stream-Deck-Plugin)" --notes "Stream-Deck-Plugin für den Simulat-Streamer. Installation: de.areadox.streambot.streamDeckPlugin herunterladen und doppelklicken."
           fi
           gh release upload streamdeck-plugin de.areadox.streambot.streamDeckPlugin --clobber
+          # an der Version im Titel erkennt der Server, ob es ein Update gibt
+          version=$(jq -r .Version streamdeck-plugin/de.areadox.streambot.sdPlugin/manifest.json)
+          gh release edit streamdeck-plugin --title "Simulat-Streamer (Stream-Deck-Plugin) ${version%.0}"

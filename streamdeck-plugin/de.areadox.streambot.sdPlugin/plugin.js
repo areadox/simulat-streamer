@@ -5,6 +5,8 @@
 
 const WebSocket = require('ws');
 const { EN, istEnglisch } = require('./sprache.js');
+// das Manifest verlangt vier Stellen, die letzte ist immer 0
+const VERSION = require('./manifest.json').Version.replace(/\.0$/, '');
 
 // ---------- Start-Parameter der Stream-Deck-App ----------
 const arg = name => {
@@ -171,6 +173,17 @@ function tasteZeigen(context) {
 function allesZeigen() {
   for (const c of tasten.keys()) tasteZeigen(c);
 }
+
+/** Version einmal je Server melden, damit er auf Updates hinweisen kann */
+let gemeldetAn = null;
+async function versionMelden() {
+  const ziel = basis() + '|' + global.benutzer;
+  if (!basis() || gemeldetAn === ziel) return;
+  gemeldetAn = ziel;
+  // Server gerade nicht erreichbar: beim nächsten Mal wieder versuchen
+  try { await op('tools.melden', { tool: 'streamdeck-plugin', version: VERSION }); } catch { gemeldetAn = null; }
+}
+setInterval(versionMelden, 60000);
 
 async function statusHolen() {
   const braucht = [...tasten.values()].some(t => t.action === A.multistream || t.action === A.test);
@@ -500,6 +513,7 @@ function verbinden() {
     switch (event) {
       case 'didReceiveGlobalSettings':
         global = Object.assign({ server: '', benutzer: '', passwort: '', sprache: '' }, payload && payload.settings);
+        versionMelden();
         statusHolen();
         allesZeigen();
         break;

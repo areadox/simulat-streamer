@@ -3,17 +3,23 @@
 //! Die Liste steht in `streambot-server/tools.json` und wird ins Programm eingebaut.
 //! Die Releases holt der Server bei GitHub (ohne Anmeldung, 60 Abfragen pro Stunde) und merkt
 //! sie sich eine Stunde lang für alle Benutzer.
+//!
+//! Programme und Plugins mit `id` melden ihre Version (`ToolAnmelden`, OBS-Plugin, Op
+//! `tools.melden`). Der Server merkt sie sich je Benutzer und weist auf neuere Releases hin.
 
 use crate::Core;
 use anyhow::{Result, bail};
 use parking_lot::Mutex;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 const LISTE: &str = include_str!("../../../tools.json");
 const MERKEN: Duration = Duration::from_secs(3600);
+
+/// Einstellung: zuletzt gemeldete Version je Tool
+const VERSIONEN: &str = "toolVersionen";
 
 type Cache = Mutex<HashMap<String, (Instant, Result<Vec<Value>, String>)>>;
 fn cache() -> &'static Cache {
@@ -74,6 +80,36 @@ pub fn passendes(l: &[Value], tag: &str) -> Option<Value> {
         .cloned()
 }
 
+/// Letzte Versionsnummer in einem Text: „Chat-Collection-0.0.13“ → „0.0.13“
+fn versionsnummer(text: &str) -> Option<&str> {
+    text.split(|c: char| !c.is_ascii_digit() && c != '.')
+        .map(|t| t.trim_matches('.'))
+        .rfind(|t| t.contains('.'))
+}
+
+/// Zum Vergleichen; Nullen am Ende zählen nicht (Stream Deck verlangt vier Stellen).
+fn zahlen(version: &str) -> Option<Vec<u64>> {
+    let mut l = versionsnummer(version)?
+        .split('.')
+        .map(|t| t.parse().ok())
+        .collect::<Option<Vec<u64>>>()?;
+    while l.last() == Some(&0) {
+        l.pop();
+    }
+    Some(l)
+}
+
+fn ist_neuer(neu: &str, alt: &str) -> bool {
+    matches!((zahlen(neu), zahlen(alt)), (Some(n), Some(a)) if n > a)
+}
+
+/// Version eines Releases. Die Plugins haben einen festen Tag, dort steht sie im Titel.
+fn release_version(r: &Value) -> Option<&str> {
+    ["tag_name", "name"]
+        .into_iter()
+        .find_map(|k| versionsnummer(r[k].as_str()?))
+}
+
 fn anzeige(r: &Value) -> Value {
     let mut assets: Vec<Value> = r["assets"]
         .as_array()
@@ -104,6 +140,7 @@ fn anzeige(r: &Value) -> Value {
     assets.sort_by_key(rang);
     json!({
         "tag": r["tag_name"],
+        "version": release_version(r),
         "titel": r["name"],
         "datum": r["published_at"],
         "seite": r["html_url"],
@@ -113,21 +150,49 @@ fn anzeige(r: &Value) -> Value {
 }
 
 impl Core {
+    /// Merkt sich, welche Version eines Tools dieser Benutzer hat.
+    pub fn merke_tool_version(&self, id: &str, version: &str) {
+        if version.len() > 30 || zahlen(version).is_none() || !LISTE.contains(&format!("\"{id}\""))
+        {
+            return;
+        }
+        let mut m: BTreeMap<String, String> = self.store.setting(VERSIONEN).unwrap_or_default();
+        if m.get(id).is_some_and(|v| v == version) {
+            return;
+        }
+        m.insert(id.into(), version.into());
+        let _ = self.store.set_setting(VERSIONEN, &m);
+    }
+
     /// Tools mit ihrem neuesten Release. `neu`: nicht aus dem Zwischenspeicher.
-    pub async fn tools_liste(&self, neu: bool) -> Result<Value> {
+    /// `nur_gemeldete`: nur Tools, deren installierte Version bekannt ist.
+    pub async fn tools_liste(&self, neu: bool, nur_gemeldete: bool) -> Result<Value> {
+        let versionen: BTreeMap<String, String> = self.store.setting(VERSIONEN).unwrap_or_default();
         let liste: Vec<Value> = serde_json::from_str(LISTE)?;
         if liste.is_empty() {
             bail!("Keine Tools eingetragen");
         }
         let mut out = Vec::new();
         for t in liste {
+            let installiert = t["id"].as_str().and_then(|id| versionen.get(id));
+            if nur_gemeldete && installiert.is_none() {
+                continue;
+            }
             let repo = t["repo"].as_str().unwrap_or("").to_string();
             let tag = t["tag"].as_str().unwrap_or("");
             let mut e = t.clone();
             e["github"] = json!(format!("https://github.com/{repo}"));
+            e["installiert"] = json!(installiert);
             match releases(self, &repo, neu).await {
                 Ok(l) => match passendes(&l, tag) {
-                    Some(r) => e["release"] = anzeige(&r),
+                    Some(r) => {
+                        e["update"] = json!(
+                            r["prerelease"] != true
+                                && matches!((release_version(&r), installiert),
+                                    (Some(n), Some(a)) if ist_neuer(n, a))
+                        );
+                        e["release"] = anzeige(&r);
+                    }
                     None => e["fehler"] = json!("noch kein Download veröffentlicht"),
                 },
                 Err(f) => e["fehler"] = json!(f),
@@ -150,6 +215,70 @@ mod tests {
                 .all(|t| t["name"].is_string()
                     && t["repo"].as_str().is_some_and(|r| r.contains('/')))
         );
+    }
+
+    #[test]
+    fn versionen_vergleichen() {
+        assert!(ist_neuer("0.0.13", "0.0.9"));
+        assert!(ist_neuer("1.3.4", "1.3.3.0"));
+        assert!(!ist_neuer("1.3.3", "1.3.3.0"));
+        assert!(!ist_neuer("0.0.12", "0.0.13"));
+        assert!(!ist_neuer("0.0.12", "unbekannt"));
+        let v = |tag: &str, name: &str| {
+            release_version(&json!({ "tag_name": tag, "name": name })).map(str::to_string)
+        };
+        assert_eq!(v("Chat-Collection-0.0.13", "").as_deref(), Some("0.0.13"));
+        assert_eq!(v("v0.0.48", "Kanalwache").as_deref(), Some("0.0.48"));
+        assert_eq!(
+            v("obs-plugin", "Multistream (OBS-Plugin) 1.15.0").as_deref(),
+            Some("1.15.0")
+        );
+        assert_eq!(v("obs-plugin", "Multistream (OBS-Plugin)"), None);
+    }
+
+    #[tokio::test]
+    async fn weist_auf_updates_hin() {
+        let core = Core::new(
+            crate::Config::from_env(),
+            crate::Store::in_memory().unwrap(),
+        );
+        let release = |tag: &str, vorab: bool| {
+            Ok(vec![
+                json!({ "tag_name": tag, "prerelease": vorab, "assets": [] }),
+            ])
+        };
+        for (repo, r) in [
+            ("areadox/giveaway_tool", release("v0.0.19", false)),
+            ("areadox/jellyfin_overlay", release("v0.0.6", false)),
+            ("areadox/ChatGameOverlay", release("v0.0.13", true)),
+            ("areadox/Kanalwache", Err("GitHub: 500".to_string())),
+        ] {
+            cache().lock().insert(repo.into(), (Instant::now(), r));
+        }
+        assert_eq!(core.tools_liste(false, true).await.unwrap(), json!([]));
+        core.merke_tool_version("giveaway_tool", "0.0.18");
+        core.merke_tool_version("jellyfin_overlay", "0.0.6");
+        core.merke_tool_version("chatgameoverlay", "0.0.12");
+        core.merke_tool_version("kanalwache", "0.0.47");
+        core.merke_tool_version("fremdes_tool", "1.0");
+        let l = core.tools_liste(false, true).await.unwrap();
+        let updates: Vec<_> = l
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| (t["id"].as_str().unwrap(), t["update"] == true))
+            .collect();
+        assert_eq!(
+            updates,
+            [
+                ("giveaway_tool", true),
+                ("jellyfin_overlay", false),
+                ("chatgameoverlay", false),
+                ("kanalwache", false),
+            ]
+        );
+        assert_eq!(l[0]["installiert"], "0.0.18");
+        assert_eq!(l[0]["release"]["version"], "0.0.19");
     }
 
     #[test]
