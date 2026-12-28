@@ -3,7 +3,8 @@
 //! Unterstützt `Hello` mit Passwort-Challenge, `Authenticate`, `Subscribe`,
 //! `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`,
 //! `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`,
-//! `GetActiveViewers`, `GetCodeTriggers`, `ExecuteCodeTrigger` und die Credits-Anfragen.
+//! `GetActiveViewers`, `GetCodeTriggers`, `ExecuteCodeTrigger` und die Credits-Anfragen. Eigene Erweiterungen
+//! kommen dazu, z. B. `GetMusik`, `MusikStand` und `MusikAntwort`.
 
 use axum::Router;
 use axum::extract::State;
@@ -87,6 +88,7 @@ pub fn known_events() -> Value {
         "Streamlabs": ["Donation"],
         "Kofi": ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"],
         "Steam": ["GameStarted", "GameStopped", "Achievement"],
+        "Musik": ["TitelGestartet"],
         "Discord": ["Message", "MemberJoin", "MemberLeave", "SlashCommand"]
     })
 }
@@ -99,6 +101,8 @@ struct Client {
     /// Zeigt den Chat nur an und will auch Nachrichten aus den Chats der Mitstreamer
     /// (`"gemeinsamerChat": true` beim `Subscribe`, siehe `sb_core::gemeinsam`)
     gemeinsamer_chat: bool,
+    /// Kennung, unter der diese Verbindung Musik meldet (Jellyfin Stream Music)
+    musik: Option<String>,
 }
 
 impl Client {
@@ -376,6 +380,11 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
         writer.abort();
     }
     if let Some(i) = bound {
+        let musik = client.lock().musik.take();
+        if let Some(verbindung) = musik {
+            let v = json!({ "verbindung": verbindung });
+            let _ = i.core.call_op("musik.getrennt", v).await;
+        }
         i.clients.fetch_sub(1, Ordering::Relaxed);
         update_status(&i);
     }
@@ -594,6 +603,28 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
             Ok(v) => ok(&id, json!({ "spiel": v["spiel"] })),
             Err(e) => err(&id, e),
         },
+        "GetMusik" => match core.call_op("musik.stand", json!({ "bild": true })).await {
+            Ok(v) => ok(&id, json!({ "musik": v })),
+            Err(e) => err(&id, e),
+        },
+        // Jellyfin Stream Music: laufender Titel und Antwort auf einen Songwunsch
+        "MusikStand" | "MusikAntwort" => {
+            let mut v = req.clone();
+            let op = if request == "MusikStand" {
+                let mut c = client.lock();
+                let verbindung = c
+                    .musik
+                    .get_or_insert_with(|| uuid::Uuid::new_v4().to_string());
+                v["verbindung"] = json!(verbindung);
+                "musik.empfangen"
+            } else {
+                "musik.antwort"
+            };
+            match core.call_op(op, v).await {
+                Ok(_) => ok(&id, json!({})),
+                Err(e) => err(&id, e),
+            }
+        }
         "CreditsFertig" => match core.call_op("streamende.abspannFertig", json!({})).await {
             Ok(v) => ok(&id, v),
             Err(e) => err(&id, e),

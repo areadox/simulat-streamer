@@ -2,11 +2,13 @@
 //!
 //! Die API-Schlüssel trägt jeder Streamer im Tab „Dienste“ ein. Heruntergeladen
 //! werden nur Adressen, die eine Suche vorher geliefert hat (kein Abruf beliebiger Adressen
-//! aus dem Heimnetz heraus). Bilder aus EVE Online stehen in [`eve`], Spiel und Erfolge aus Steam in [`steam`].
+//! aus dem Heimnetz heraus). Bilder aus EVE Online stehen in [`eve`], Spiel und Erfolge aus Steam in [`steam`],
+//! der laufende Titel aus Jellyfin Stream Music in [`musik`].
 
 mod eve;
 mod eve_chat;
 mod eve_konto;
+mod musik;
 mod steam;
 
 use anyhow::{Result, anyhow, bail};
@@ -272,6 +274,7 @@ pub fn start(core: &CoreRef) -> Arc<Medien> {
     eve::start(core);
     eve_chat::start(core);
     eve_konto::start(core);
+    musik::start(core);
     steam::start(core);
 
     let me = m.clone();

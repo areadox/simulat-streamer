@@ -578,6 +578,18 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>Als Trigger gibt es ${c('Steam.GameStarted')}, ${c('Steam.GameStopped')} und ${c('Steam.Achievement')}. Damit schreibst du z. B. neue Erfolge in den Chat: ${c('Neuer Erfolg: %achievement% (%achievementsUnlocked%/%achievementsTotal%)')}</p>
       ${tipp('Steam zeigt Erfolge und Spielzeit nur, wenn im Profil unter „Privatsphäre-Einstellungen“ die Spieldetails auf „Öffentlich“ stehen.')}` },
 
+    { id: 'musik', gruppe: 'Overlays & Sounds', titel: 'Musik', text: `
+      <p>Verbindet dein Programm <b>Jellyfin Stream Music</b> mit dem Server. Es läuft weiter auf dem Rechner mit OBS und auch ohne Server wie bisher.</p>
+      <ol>
+        <li>Im Programm unter <i>Einstellungen → Simulat-Streamer</i> die Adresse des Servers und das Overlay-Passwort eintragen. Die Adresse steht im Tab <i>Dienste</i> unter <i>Meine Tools</i>.</li>
+        <li>Im Tab <i>Dienste</i> bei <i>Jellyfin Stream Music</i> auf <b>Einstellungen</b>: Songwünsche im Chat, mit Kanalpunkten und den Befehl für das laufende Lied einschalten.</li>
+        <li>Für die Anzeige im Stream im Tab <i>Overlays</i> bei <i>Musik</i> auf <b>Installieren</b>.</li>
+      </ol>
+      <p>Wünsche schreiben Zuschauer als ${c('!sr Africa - Toto')}. Klappt ein Wunsch mit Kanalpunkten nicht, bekommt der Zuschauer seine Punkte zurück. Das geht nur bei Belohnungen, die hier im Server angelegt wurden.</p>
+      <h3>Eigene Actions</h3>
+      <p>Der Trigger ${c('Musik.TitelGestartet')} startet bei jedem neuen Lied, mit ${c('%song%')}, ${c('%title%')}, ${c('%artist%')} und ${c('%requestedBy%')}. Überall sonst gibt es das laufende Lied als Variable: ${c('~musikSong~')}, ${c('~musikTitel~')}, ${c('~musikInterpret~')} und ${c('~musikWunschVon~')}. Sie sind leer, wenn keine Musik läuft.</p>
+      <p>Im Schritt <i>Overlay-Aktion</i> steuerst du die Musik: Pause, nächster Titel, lauter, leiser und Songwünsche an oder aus. Das geht auch vom Stream Deck.</p>` },
+
     { id: 'maskottchen', gruppe: 'Overlays & Sounds', titel: 'Maskottchen', text: `
       <p>Brummbyte, ein schwebender Roboterbär, fliegt bei Follows, Abos, Bits, Spenden und Raids durchs Bild, reagiert darauf und sagt den Namen in einer Sprechblase.</p>
       <ol>
@@ -964,6 +976,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
     'Kofi.Resubscription': { from: 'Anna', amount: 5, currency: 'EUR', tier: 'Unterstützer', user: 'Anna', formattedAmount: '5,00 €' },
     'Kofi.ShopOrder': { from: 'Anna', amount: 20, currency: 'EUR', itemCount: 1, user: 'Anna', formattedAmount: '20,00 €' },
     'Kofi.Commission': { from: 'Anna', amount: 50, currency: 'EUR', user: 'Anna', formattedAmount: '50,00 €' },
+    'Musik.TitelGestartet': { song: 'Toto – Africa', title: 'Africa', artist: 'Toto', album: 'Toto IV', requestedBy: 'Anna', duration: 295 },
     'Steam.GameStarted': { user: 'Anna', game: 'Portal 2', gameId: 620, gameImage: 'https://…/header.jpg' },
     'Steam.GameStopped': { user: 'Anna', game: 'Portal 2', gameId: 620, gameImage: 'https://…/header.jpg' },
     'Steam.Achievement': { user: 'Anna', achievement: 'Weckruf', achievementText: 'Überlebe die manuelle Übersteuerung', achievementImage: 'https://…/icon.jpg', achievementPercent: 89.1, achievementsUnlocked: 12, achievementsTotal: 51, game: 'Portal 2', gameId: 620, gameImage: 'https://…/header.jpg' },

@@ -45,6 +45,7 @@ The detailed guide is in [`streambot-server`](streambot-server/README.en.md). Fo
 | [`maskottchen-overlay`](maskottchen-overlay/README.en.md) | Brummbyte, a hovering robot bear: flies across the screen on follows, subs, bits, donations and raids and reacts to chat commands |
 | [`eve-overlay`](eve-overlay/README.en.md) | EVE Online characters with portrait, corporation, alliance and ship |
 | [`steam-overlay`](steam-overlay/README.en.md) | Current Steam game with playtime and achievements, new achievements pop up |
+| [`musik-overlay`](musik-overlay/README.en.md) | Current track from Jellyfin Stream Music with cover and “Requested by …” |
 | [`soundboard-overlay`](soundboard-overlay/README.en.md) | Soundboard for Simulat-Streamer: sounds with picture, GIF or video via button, chat command or channel points |
 | [`subathon-overlay`](subathon-overlay/README.en.md) | The subathon timer from the [Subathon-Tool](https://github.com/areadox/Subathon-Tool) as an overlay for Simulat-Streamer, with control dock |
 | [`streambot-server`](streambot-server/README.en.md) | Own re-creation of Streamer.bot in Rust that runs as a server without Windows (e.g. in a Linux VM), with web interface and Streamer.bot-compatible WebSocket for the overlays |
