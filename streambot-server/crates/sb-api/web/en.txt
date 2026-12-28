@@ -2871,6 +2871,7 @@ Datenbank => Database
 Skripte in Actions => Scripts in actions
 Codes für den Import aus Streamer.bot => Codes for the import from Streamer.bot
 Grundlage des OBS-Plugins => Basis of the OBS plugin
+Verschlüsselung im OBS-Plugin => Encryption in the OBS plugin
 Verbindung im Stream-Deck-Plugin => Connection in the Stream Deck plugin
 Zugriff aus dem Internet (nur Server mit Docker) => Access from the internet (only servers with Docker)
 Schriften in Alerts und Werbung, geladen von Google Fonts => Fonts in alerts and ads, loaded from Google Fonts

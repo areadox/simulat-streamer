@@ -21,8 +21,7 @@ static char chat_lauf[64] = "";
 static void ws_einstellen(obs_data_t *req, obs_data_t *res, void *p)
 {
 	UNUSED_PARAMETER(p);
-	einstellungen_vom_server(req);
-	obs_data_set_bool(res, "ok", true);
+	obs_data_set_bool(res, "ok", einstellungen_vom_server(req));
 }
 
 static void ws_status(obs_data_t *req, obs_data_t *res, void *p)
@@ -32,6 +31,7 @@ static void ws_status(obs_data_t *req, obs_data_t *res, void *p)
 	char fehler[512];
 	sb_ms_fehler(fehler, sizeof(fehler));
 	obs_data_set_string(res, "version", PLUGIN_VERSION);
+	schluessel_nennen(res);
 	obs_data_set_bool(res, "aktiv", ausgabe_aktiv());
 	obs_data_set_bool(res, "verbindet", sb_ms_verbindet());
 	obs_data_set_bool(res, "urlGesetzt", sb_ms_eingestellt());

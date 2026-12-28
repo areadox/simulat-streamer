@@ -17,6 +17,7 @@ const ladeUeber = (() => {
     ['QuickJS, rquickjs', 'https://github.com/DelSkayn/rquickjs', 'Skripte in Actions', 'MIT'],
     ['streamerz', 'https://github.com/PedroZamecki/streamerz', 'Codes für den Import aus Streamer.bot', 'MIT'],
     ['OBS Studio, obs-websocket', 'https://github.com/obsproject', 'Grundlage des OBS-Plugins', 'GPL-2.0-or-later'],
+    ['Monocypher', 'https://monocypher.org', 'Verschlüsselung im OBS-Plugin', 'BSD-2-Clause / CC0-1.0'],
     ['ws', 'https://github.com/websockets/ws', 'Verbindung im Stream-Deck-Plugin', 'MIT'],
     ['Tailscale, Caddy', 'https://github.com/tailscale/tailscale', 'Zugriff aus dem Internet (nur Server mit Docker)', 'BSD-3-Clause / Apache-2.0'],
     ['Orbitron, Rajdhani, Share Tech Mono', 'https://fonts.google.com', 'Schriften in Alerts und Werbung, geladen von Google Fonts', 'SIL OFL 1.1'],
