@@ -1,4 +1,4 @@
-// Checkliste vor dem Livegehen (Tab Multistream): eigene Punkte zum Abhaken und Prüfungen des
+// Checkliste vor dem Livegehen (eigener Tab): eigene Punkte zum Abhaken und Prüfungen des
 // Servers (sb-multistream/src/startcheck.rs). Der Startknopf zeigt sie, solange etwas offen ist.
 'use strict';
 
@@ -18,7 +18,7 @@ const Startcheck = (() => {
       f.innerHTML = `<h2>Bereit für den Stream?</h2>
         <h3>Das prüft der Server</h3><div data-auto></div>
         ${stand.punkte.length ? `<h3>Zum Abhaken</h3><div class="sc-punkte">${stand.punkte.map(p => `<label><input type="checkbox" data-id="${esc(p.id)}" ${p.ok ? 'checked' : ''}> ${esc(p.anzeige)}</label>`).join('')}</div>` : ''}
-        <p class="hinweis">Die Liste änderst du unter <a href="#multistream/checkliste">Multistream → Checkliste</a>.</p>
+        <p class="hinweis">Die Liste änderst du unter <a href="#checkliste">Checkliste</a>.</p>
         <div class="knoepfe"><button type="button" data-los></button><button value="">Schließen</button></div>`;
       const zeigen = () => {
         f.querySelector('[data-auto]').innerHTML = geprueft(stand.automatisch);
@@ -52,20 +52,20 @@ const Startcheck = (() => {
     return !stand.an || !offene() || fenster();
   }
 
-  // ---------- Bereich „Checkliste“ ----------
-  const box = () => $('#multistream-checkliste');
+  // ---------- Tab „Checkliste“ ----------
+  const box = () => $('#checkliste');
   const zeile = p => `<div class="sc-zeile" data-id="${esc(p.id)}"><input type="checkbox" ${p.ok ? 'checked' : ''} aria-label="abgehakt">
     <input data-text maxlength="120" value="${esc(p.anzeige)}" aria-label="Punkt">
     <button type="button" class="klein" data-hoch title="nach oben" aria-label="nach oben">↑</button><button type="button" class="klein" data-runter title="nach unten" aria-label="nach unten">↓</button>
     <button type="button" class="klein gefahr" data-weg title="Punkt entfernen" aria-label="Punkt entfernen">✕</button></div>`;
 
   function zeichnen() {
-    box().innerHTML = `<p class="hinweis">Startest du den Multistream hier oder im Dock in OBS, erscheint diese Liste, solange noch etwas offen ist. Starten kannst du trotzdem. Sobald der Stream läuft, sind alle Haken für das nächste Mal wieder weg.</p>
+    box().innerHTML = `<p class="hinweis">Startest du den Multistream in der Weboberfläche oder im Dock in OBS, erscheint diese Liste, solange noch etwas offen ist. Starten kannst du trotzdem. Sobald der Stream läuft, sind alle Haken für das nächste Mal wieder weg.</p>
       <div class="formular"><label><input type="checkbox" id="sc-an" ${stand.an ? 'checked' : ''}> Vor dem Start zeigen</label></div>
       <h3>Das prüft der Server</h3><div id="sc-auto">${geprueft(stand.automatisch)}</div>
       <h3>Zum Abhaken</h3><div id="sc-punkte">${stand.punkte.map(zeile).join('') || '<p class="hinweis">Noch keine eigenen Punkte.</p>'}</div>
       <form class="sc-neu"><input name="text" maxlength="120" autocomplete="off" placeholder="z. B. Licht an" aria-label="Neuer Punkt"><button class="primaer">+ Punkt</button></form>
-      <div class="knoepfe"><button id="sc-leeren">Alle Haken entfernen</button></div>`;
+      <div class="knoepfe"><button id="sc-leeren">Alle Haken entfernen</button> <a class="knopf" href="#multistream">Zum Multistream</a></div>`;
     const speichern = async daten => { try { stand = await op('startcheck.speichern', daten); } finally { zeichnen(); } };
     const punkte = punkte => speichern({ punkte });
     $('#sc-an').onchange = versuch(e => speichern({ an: e.target.checked }));
@@ -93,7 +93,7 @@ const Startcheck = (() => {
   }
   async function zeigen() { await holen(); zeichnen(); }
 
-  // Knopf neben „Multistream starten“ und die Prüfungen im offenen Bereich auf dem Stand halten
+  // Knopf neben „Multistream starten“ und die Prüfungen im offenen Tab auf dem Stand halten
   async function auffrischen() {
     const k = $('#ms-check'), auto = $('#sc-auto');
     if (!k && !(auto && box().classList.contains('aktiv'))) return;
@@ -106,6 +106,8 @@ const Startcheck = (() => {
       if (c) c.checked = p.ok;
     }
   }
+
+  setInterval(() => { if (box().classList.contains('aktiv') && !document.hidden) auffrischen().catch(() => {}); }, 3000);
 
   return { darfStarten, fenster: async () => { await holen(); return fenster(); }, zeigen, auffrischen, knopfText };
 })();

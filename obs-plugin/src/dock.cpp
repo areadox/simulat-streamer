@@ -1087,8 +1087,8 @@ void check_fenster()
 		rolle->setMinimumHeight(std::min(320, inhalt->sizeHint().height() + 4));
 		lay->addWidget(rolle, 1);
 	}
-	auto *hinweis = new QLabel(TXT("Die Liste änderst du in der Weboberfläche unter Multistream → Checkliste.",
-				       "You change the list in the web interface under Multistream → Checklist."),
+	auto *hinweis = new QLabel(TXT("Die Liste änderst du in der Weboberfläche unter „Checkliste“.",
+				       "You change the list in the web interface under “Checklist”."),
 				   dlg);
 	hinweis->setWordWrap(true);
 	hinweis->setStyleSheet("color:#8d93a5");
