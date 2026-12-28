@@ -1874,12 +1874,18 @@ $('#sicherungen-knopf').onclick = versuch(async () => {
     <table class="tabelle"><thead><tr><th>Tag</th><th>Größe</th><th></th></tr></thead><tbody id="sich-liste">${zeilen()}</tbody></table>
     <h3>Zweiter Ort</h3>
     <p class="hinweis" id="sich-ziel"></p>
-    <div class="knoepfe"><button id="sich-ort">Zweiten Ort einstellen</button></div>
+    <p class="hinweis" id="sich-nc-ort" hidden>Nextcloud: <span></span></p>
+    <div class="knoepfe"><button id="sich-nc">Mit Nextcloud verbinden</button><button id="sich-ort">Anderen Ort einstellen (WebDAV)</button><button id="sich-nc-weg">Nextcloud trennen</button></div>
     <div class="knoepfe"><button id="sich-jetzt" class="primaer">Jetzt sichern</button><button id="sich-zu">Schließen</button></div>`;
   const zielZeigen = () => {
-    dlg.querySelector('#sich-ziel').textContent = !ziel.url ? 'Geht die Festplatte des Servers kaputt, sind auch die Sicherungen weg. Der Server kann jede Sicherung zusätzlich auf ein NAS oder in eine Cloud legen (WebDAV, z. B. Nextcloud).'
+    dlg.querySelector('#sich-ziel').textContent = !ziel.url ? 'Geht die Festplatte des Servers kaputt, sind auch die Sicherungen weg. Der Server kann jede Sicherung zusätzlich auf ein NAS oder in eine Cloud legen (z. B. Nextcloud).'
       : ziel.fehler ? 'Letzter Versuch fehlgeschlagen: ' + ziel.fehler
       : ziel.zeit ? 'Zuletzt übertragen: ' + new Date(ziel.zeit).toLocaleString(document.documentElement.lang) : 'Eingestellt, die nächste Sicherung wird übertragen.';
+    const nc = dlg.querySelector('#sich-nc-ort');
+    nc.hidden = !ziel.nextcloud;
+    nc.querySelector('span').textContent = `${(ziel.nextcloud || '').replace(/^https:\/\//, '')} / ${ziel.ordner} (${ziel.benutzer})`;
+    dlg.querySelector('#sich-nc').hidden = dlg.querySelector('#sich-ort').hidden = !!ziel.nextcloud;
+    dlg.querySelector('#sich-nc-weg').hidden = !ziel.nextcloud;
   };
   zielZeigen();
   document.body.appendChild(dlg);
@@ -1898,7 +1904,28 @@ $('#sicherungen-knopf').onclick = versuch(async () => {
     zielZeigen();
     toast(ziel.url ? 'Gespeichert. Mit „Jetzt sichern“ kannst du es ausprobieren.' : 'Der zweite Ort ist ausgeschaltet');
   });
-  dlg.querySelector('#sich-jetzt').onclick = versuch(async () => {
+  dlg.querySelector('#sich-nc').onclick = versuch(async () => {
+    const r = await formDialog('Mit Nextcloud verbinden', [
+      { name: 'adresse', label: 'Adresse deiner Nextcloud', placeholder: 'https://cloud.example.de' },
+      { name: 'ordner', label: 'Ordner für die Sicherungen (wird angelegt)' },
+    ], { ordner: 'Simulat-Streamer' });
+    if (!r) return;
+    const neu = await nextcloudAnmelden(r);
+    if (!neu) return;
+    ziel = neu;
+    zielZeigen();
+    toast('Nextcloud verbunden, die erste Sicherung läuft …');
+    await jetztSichern();
+  });
+  dlg.querySelector('#sich-nc-weg').onclick = versuch(async () => {
+    if (!confirm('Nextcloud trennen? Die Sicherungen dort bleiben liegen, es kommen nur keine neuen dazu.')) return;
+    const r = await op('core.nextcloudTrennen', {});
+    ziel = await op('core.backupZiel', {});
+    zielZeigen();
+    if (r.geloescht) toast('Nextcloud getrennt');
+    else toast('Getrennt. Der Zugang „Simulat-Streamer“ ließ sich in der Nextcloud nicht löschen, bitte dort unter Einstellungen → Sicherheit entfernen.', true);
+  });
+  const jetztSichern = async () => {
     const name = await op('core.backupNow', {});
     ziel = await op('core.backupZiel', {});
     zielZeigen();
@@ -1906,8 +1933,35 @@ $('#sicherungen-knopf').onclick = versuch(async () => {
     else toast('Gesichert: ' + name);
     liste.splice(0, liste.length, ...(await op('core.backups', {})));
     dlg.querySelector('#sich-liste').innerHTML = zeilen();
-  });
+  };
+  dlg.querySelector('#sich-jetzt').onclick = versuch(jetztSichern);
 });
+// Der Benutzer bestätigt den Zugang auf der Seite seiner Nextcloud, hier wird darauf gewartet.
+async function nextcloudAnmelden(werte) {
+  const { url } = await op('core.nextcloudStart', werte);
+  const d = document.createElement('dialog');
+  d.className = 'dialog';
+  d.innerHTML = `<h2>Mit Nextcloud verbinden</h2>
+    <p>Melde dich in dem neuen Fenster an deiner Nextcloud an und klicke dort auf „Zugriff gewähren“. Danach geht es hier von selbst weiter.</p>
+    <p class="hinweis">Dein Nextcloud-Passwort sieht der Server dabei nicht. Er bekommt einen eigenen Zugang, den du jederzeit wieder löschen kannst.</p>
+    <div class="knoepfe"><a class="knopf" href="${esc(url)}" target="_blank" rel="noopener">Seite noch einmal öffnen</a><button>Abbrechen</button></div>`;
+  document.body.appendChild(d);
+  d.querySelector('button').onclick = () => d.close();
+  d.showModal();
+  window.open(url, '_blank', 'noopener');
+  try {
+    while (d.open) {
+      await new Promise(r => setTimeout(r, 2000));
+      if (!d.open) break;
+      const r = await op('core.nextcloudWarten', {});
+      if (!r.wartet) return r;
+    }
+    return null;
+  } finally {
+    d.close();
+    d.remove();
+  }
+}
 
 // ---------- Hilfe ----------
 // ---------- Overlays ----------
