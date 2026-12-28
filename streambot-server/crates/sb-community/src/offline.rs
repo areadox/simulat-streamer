@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 
 const SETTINGS_KEY: &str = "offline";
 const INFOBOT: &str = "infobot";
+/// Befehl eines Spiele-Moduls, der den Namen des Zuschauers merkt
+const NAME_MERKEN: &str = "ich";
 const AUFRAEUMEN: &str = "aufraeumen";
 /// Lehnt Twitch das Leeren ab, erst nach dieser Pause wieder versuchen
 const LEEREN_PAUSE: Duration = Duration::from_secs(600);
@@ -457,13 +459,44 @@ impl Community {
     /// Einen Namen merken oder vergessen (`None`).
     fn spielname_setzen(&self, modul: &str, schluessel: &str, x: Option<Spielname>) -> Result<()> {
         // hält Lesen, Ändern und Schreiben zusammen, wenn mehrere gleichzeitig schreiben
-        let _st = self.state.lock();
+        let st = self.state.lock();
         let mut l = self.spielnamen(modul);
         match x {
             Some(x) => l.insert(schluessel.to_string(), x),
             None => l.remove(schluessel),
         };
-        self.core.store.set_setting(&namen_key(modul), &l)
+        self.core.store.set_setting(&namen_key(modul), &l)?;
+        drop(st);
+        self.spielnamen_melden();
+        Ok(())
+    }
+
+    /// Programme, die die Namen benutzen, sollen sie neu holen.
+    fn spielnamen_melden(&self) {
+        self.core
+            .bus
+            .publish(Event::new("Offline", "Spielnamen", Default::default()));
+    }
+
+    /// Gemerkte Namen für andere Programme. Die kennen nur den Twitch-Login.
+    fn spielnamen_liste(&self, m: &'static Modul) -> Value {
+        let d = self.offline_daten();
+        let s = d.module.get(m.id);
+        let befehl = s.and_then(|s| s.aktive(m).find(|(b, _)| b.id == NAME_MERKEN));
+        let namen: Vec<Value> = self
+            .spielnamen(m.id)
+            .into_iter()
+            .filter(|(k, _)| k.starts_with("twitch:"))
+            .map(|(_, x)| json!({ "login": x.login, "name": x.name }))
+            .collect();
+        json!({ "an": s.is_some_and(|s| s.an), "befehl": befehl.map(|(_, w)| w), "namen": namen })
+    }
+
+    /// Das Giveaway-Tool läuft im Stream und braucht dort die Namen der Teilnehmer.
+    fn giveaway_verbunden(&self) -> bool {
+        let st = self.core.status();
+        st.get("tools")
+            .is_some_and(|t| !t["giveaway_tool"].is_null())
     }
 
     /// Antwort eines Spiele-Moduls. Fehler landen als Text im Chat, damit niemand ins Leere fragt.
@@ -565,7 +598,8 @@ impl Community {
     async fn offline_antworten(&self, d: &Daten, text: &str, wer: &Zuschauer, kanal: bool) {
         let (plattform, display) = (wer.plattform.as_str(), wer.name.as_str());
         let live = self.state.lock().offline.live();
-        if live == Some(true) {
+        let im_stream = live == Some(true);
+        if im_stream && !self.giveaway_verbunden() {
             return;
         }
         let befehl = text.trim_start().starts_with('!');
@@ -579,12 +613,18 @@ impl Community {
             let Some((b, _)) = s.aktive(m).find(|(_, w)| passt_befehl(w, text)) else {
                 continue;
             };
+            if im_stream && b.id != NAME_MERKEN {
+                return;
+            }
             let sperre = format!("offline:{}:{}:{}", m.id, b.id, wer.schluessel());
             if self.cooldown_ok(&sperre, s.abstand) {
                 let a = self.spiel_antwort(m, s, b.id, text, Some(wer)).await;
                 let a = kurz(&format!("@{display} {a}"));
                 self.say_von(m.name, plattform, &a).await;
             }
+            return;
+        }
+        if im_stream {
             return;
         }
         let Some(i) = d.infobot.as_ref().filter(|i| i.an) else {
@@ -669,6 +709,7 @@ impl Community {
         let mut d = self.offline_daten();
         f(&mut d)?;
         self.core.store.set_setting(SETTINGS_KEY, &d)?;
+        self.spielnamen_melden();
         Ok(self.offline_liste())
     }
 
@@ -862,6 +903,15 @@ pub(crate) fn start(core: &CoreRef, c: &Arc<Community>) {
     );
     let me = c.clone();
     core.register_op(
+        "offline.spielnamen",
+        "Gemerkte Spielnamen der Twitch-Zuschauer für andere Programme. {id} → {an, befehl, namen: [{login, name}]}",
+        move |_, v| {
+            let me = me.clone();
+            async move { Ok(me.spielnamen_liste(me.offline_modul_id(&p(&v, "id"))?)) }
+        },
+    );
+    let me = c.clone();
+    core.register_op(
         "offline.probe",
         "Was die Offline-Tools auf eine Nachricht antworten würden, ohne in den Chat zu schreiben. {text}",
         move |_, v| {
@@ -973,6 +1023,73 @@ mod tests {
         c.chat_aufraeumen(nach(45)).await;
         assert_eq!(geleert.lock().0, 3);
         assert!(c.offline_liste()["aufraeumenStand"]["error"].is_null());
+    }
+
+    #[tokio::test]
+    async fn spielnamen_fuer_das_giveaway_tool() {
+        static M: Modul = Modul {
+            id: "spiel",
+            name: "Spiel",
+            symbol: "",
+            description: "",
+            notes: &[],
+            befehle: &[
+                sb_core::offline::Befehl {
+                    id: "status",
+                    vorgabe: "!status",
+                    description: "",
+                    beispiel: "",
+                },
+                sb_core::offline::Befehl {
+                    id: NAME_MERKEN,
+                    vorgabe: "!ichbin",
+                    description: "",
+                    beispiel: "",
+                },
+            ],
+            felder: &[],
+        };
+        let core = sb_core::Core::new(
+            sb_core::config::Config::from_env(),
+            sb_core::store::Store::in_memory().unwrap(),
+        );
+        core.offline_modul(&M);
+        core.register_op("spiel.chat", "", |_, v| async move {
+            Ok(json!({ "text": "ok", "merken": v["eingabe"] }))
+        });
+        let c = Community {
+            core: core.clone(),
+            state: Default::default(),
+        };
+        assert_eq!(c.spielnamen_liste(&M)["an"], false, "nicht installiert");
+        c.offline_aendern(|d| {
+            d.module.entry("spiel".into()).or_default().abstand = 0;
+            Ok(())
+        })
+        .unwrap();
+        let wer = |plattform: &str| Zuschauer {
+            plattform: plattform.into(),
+            id: "1".into(),
+            login: "anna".into(),
+            name: "Anna".into(),
+        };
+        let twitch = wer("twitch");
+        let namen = || c.spielnamen_liste(&M)["namen"].clone();
+        c.state.lock().offline.twitch(true);
+        let d = c.offline_daten();
+        c.offline_antworten(&d, "!ichbin Pilot A", &twitch, false)
+            .await;
+        assert_eq!(namen(), json!([]), "im Stream ist Pause");
+
+        core.set_status("tools", json!({ "giveaway_tool": { "version": "1" } }));
+        let mut bus = core.bus.subscribe();
+        c.offline_antworten(&d, "!ichbin Pilot A", &twitch, false)
+            .await;
+        c.offline_antworten(&d, "!ichbin Pilot K", &wer("kick"), false)
+            .await;
+        assert_eq!(namen(), json!([{ "login": "anna", "name": "Pilot A" }]));
+        assert_eq!(c.spielnamen_liste(&M)["befehl"], "!ichbin");
+        assert_eq!(bus.recv().await.unwrap().name(), "Offline.Spielnamen");
     }
 
     #[test]
