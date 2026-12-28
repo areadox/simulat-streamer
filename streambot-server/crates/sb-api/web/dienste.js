@@ -25,6 +25,8 @@ const DN_WEB = {
 const DN_TOOLS = [
   { id: 'giveaway_tool', name: 'Giveaway-Tool', repo: 'areadox/giveaway_tool', ab: '0.0.19',
     text: 'Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server.', inhalt: dnGiveaway },
+  { id: 'kanalwache', name: 'Kanalwache', repo: 'areadox/Kanalwache', ab: '0.0.48',
+    text: 'Meldet, wenn einer deiner Lieblingskanäle live geht. Dafür gibt es bei Actions den Trigger „Kanalwache: Lieblingskanal ist live“.' },
   { id: 'chatgameoverlay', name: 'ChatGameOverlay', repo: 'areadox/ChatGameOverlay', ab: '0.0.12',
     text: 'Chat als durchsichtiges Fenster über dem Spiel. Der Server liefert dazu den Chat von YouTube und Kick, den du oben unter „Plattformen“ einschaltest.' },
   { id: 'chat_collection', name: 'Chat-Collection', repo: 'areadox/streamer-hilfen', ab: '0.0.13',

@@ -180,6 +180,16 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <h3>Mehrere Benutzer</h3>
       <p>Damit ein Overlay zum richtigen Streamer gehört, verbindet es sich mit ${c('ws://<server>:8080/u/<name>')} oder meldet sich mit dem eigenen WebSocket-Passwort an. Die Adressen im Tab <i>Overlays</i> enthalten das schon (${c('endpoint=/u/<name>')}).</p>` },
 
+    { id: 'kanalwache', gruppe: 'Verbindungen', titel: 'Kanalwache', text: `
+      <p>Kanalwache merkt, wenn einer deiner Lieblingskanäle live geht, und meldet das diesem Server. Daran hängst du eine Action, die zum Beispiel in den Chat schreibt, eine Nachricht nach Discord schickt oder ein Overlay auslöst.</p>
+      <ol>
+        <li>In Kanalwache unter <i>Einstellungen → Simulat-Streamer</i> die Adresse ${c('ws://<server>:8080/u/<name>')} und das WebSocket-Passwort eintragen und einschalten.</li>
+        <li>In der Kanalliste bei jedem Kanal, der gemeldet werden soll, das Funk-Symbol anklicken.</li>
+        <li>Hier eine Action mit dem Trigger <i>Kanalwache: Lieblingskanal ist live</i> anlegen, z. B. mit dem Schritt „Chatnachricht senden“ und dem Text ${c('%user% ist gerade live gegangen: %url%')}.</li>
+      </ol>
+      <p>Mit einer Bedingung auf <i>Kanal (Login)</i> gilt eine Action nur für einen bestimmten Kanal. Startet ein Stream innerhalb von 15 Minuten neu, wird er nicht noch einmal gemeldet.</p>
+      ${tipp('Kanalwache muss dafür laufen, auch im Infobereich. Kanäle, die beim Start von Kanalwache schon live sind, werden nicht gemeldet.')}` },
+
     { id: 'internet', gruppe: 'Verbindungen', titel: 'Aus dem Internet erreichbar', text: `
       <p>Es gibt zwei Wege. Welcher passt, hängt davon ab, wo der Server steht.</p>
       <h3>Server im Heimnetz: nur Kick und Ko-fi</h3>
@@ -964,6 +974,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
     'Kofi.Resubscription': { from: 'Anna', amount: 5, currency: 'EUR', tier: 'Unterstützer', user: 'Anna', formattedAmount: '5,00 €' },
     'Kofi.ShopOrder': { from: 'Anna', amount: 20, currency: 'EUR', itemCount: 1, user: 'Anna', formattedAmount: '20,00 €' },
     'Kofi.Commission': { from: 'Anna', amount: 50, currency: 'EUR', user: 'Anna', formattedAmount: '50,00 €' },
+    'Kanalwache.KanalLive': { user: 'Anna', userName: 'anna', platform: 'twitch', title: 'Wir bauen weiter', game: 'Minecraft', viewers: 42, url: 'https://www.twitch.tv/anna' },
     'Steam.GameStarted': { user: 'Anna', game: 'Portal 2', gameId: 620, gameImage: 'https://…/header.jpg' },
     'Steam.GameStopped': { user: 'Anna', game: 'Portal 2', gameId: 620, gameImage: 'https://…/header.jpg' },
     'Steam.Achievement': { user: 'Anna', achievement: 'Weckruf', achievementText: 'Überlebe die manuelle Übersteuerung', achievementImage: 'https://…/icon.jpg', achievementPercent: 89.1, achievementsUnlocked: 12, achievementsTotal: 51, game: 'Portal 2', gameId: 620, gameImage: 'https://…/header.jpg' },
