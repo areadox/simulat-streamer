@@ -86,6 +86,7 @@ pub fn known_events() -> Value {
         "StreamElements": ["Tip"],
         "Streamlabs": ["Donation"],
         "Kofi": ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"],
+        "Kanalwache": ["KanalLive"],
         "Steam": ["GameStarted", "GameStopped", "Achievement"],
         "Discord": ["Message", "MemberJoin", "MemberLeave", "SlashCommand"]
     })
@@ -575,6 +576,10 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 .publish(Event::new("Custom", "CodeTrigger", args).internal());
             ok(&id, json!({}))
         }
+        "KanalwacheLive" => match core.kanalwache_live(req) {
+            Ok(neu) => ok(&id, json!({ "neu": neu })),
+            Err(e) => err(&id, e),
+        },
         "GetCredits" | "TestCredits" | "ClearCredits" => {
             let op = match request {
                 "GetCredits" => "credits.get",

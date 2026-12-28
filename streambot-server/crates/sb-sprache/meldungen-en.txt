@@ -915,3 +915,4 @@ Nutzer bannen. {user oder userId, reason?} => Ban a user. {user or userId, reaso
 Chat-Schutz: Einstellungen und die zuletzt entfernten Nachrichten. => Chat protection: settings and the most recently removed messages.
 Welcher Filter des Chat-Schutzes bei einem Text anschlägt. {text} => Which filter of the chat protection reacts to a text. {text}
 Chat-Schutz einstellen, auch nur einzelne Felder. {an?, vips?, abos?, ausnahmen?, hinweise?, timeoutAb?, timeoutSekunden?, merkenMinuten?, erlauben?, erlaubenSekunden?, filter?: {links: {an?, sofort?, hinweis?, wert?, wert2?, liste?}, …}} => Set up the chat protection, single fields are fine. {an?, vips?, abos?, ausnahmen?, hinweise?, timeoutAb?, timeoutSekunden?, merkenMinuten?, erlauben?, erlaubenSekunden?, filter?: {links: {an?, sofort?, hinweis?, wert?, wert2?, liste?}, …}}
+Kanalname fehlt oder ist ungültig => Channel name is missing or invalid
