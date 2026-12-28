@@ -3500,6 +3500,7 @@ Hotkey, Stream Deck, Actions und „Stream starten“ in OBS starten ohne Nachfr
 Meine Tools => My tools
 Giveaway-Tool => Giveaway tool
 Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server. => Giveaways with an OBS overlay. Chat, triggers for actions and control run through this server.
+Chat als durchsichtiges Fenster über dem Spiel. Der Server liefert dazu den Chat von YouTube und Kick, den du oben unter „Plattformen“ einschaltest. => Chat as a transparent window on top of the game. The server adds the chat of YouTube and Kick, which you switch on above under “Platforms”.
 Sammelspiel für den Chat. Mit Server antwortet es ohne eigenes Token, YouTube und Kick spielen mit, und Zuschauer ziehen per Kanalpunkte (Schritt „Overlay-Aktion“). => Collecting game for the chat. With the server it replies without a token of its own, YouTube and Kick can play too, and viewers draw through channel points (step “Overlay action”).
 {}, Overlay aktiv => {}, overlay active
 {}, Overlay nicht geöffnet => {}, overlay not open
