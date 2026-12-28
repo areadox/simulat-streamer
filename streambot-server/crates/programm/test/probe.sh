@@ -209,6 +209,15 @@ warte 'Port 8080 wieder frei' 30 python3 -c 'import socket; socket.create_server
 start --leise
 warte 'Update wird angeboten' 60 hat update '.stand.neu | length == 1'
 api update '{"aktion":"starten"}' >/dev/null
+warte 'ohne Echtheitsnachweis wird nichts installiert' 60 hat update '.stand.update | .zustand == "fehler" and (.meldung | test("Echtheitsnachweis|proof of authenticity"))'
+pruefe 'und auch nichts geladen' [ -z "$(find "$daten/data/update" -name 'simulat-streamer-*')" ]
+nummer=$(pid)
+"$exe" --beenden
+warte 'beendet für den zweiten Versuch' 10 tot "$nummer"
+echo 'STREAMBOT_UPDATE_UNGEPRUEFT=1' >> "$daten/einstellungen.env"
+start --leise
+warte 'Update wird wieder angeboten' 60 hat update '.stand.neu | length == 1'
+api update '{"aktion":"starten"}' >/dev/null
 warte 'Update installiert sich und startet neu' 180 hat update ".stand.update.zustand == \"fertig\" and .stand.aktuell == $(jq .commit "$neu/$stand")"
 pruefe 'Daten sind noch da' hat me ".wsPassword == \"$passwort\""
 pruefe 'nichts Halbes übrig' [ -z "$(find "$(dirname "$exe")" "$([ "$mac" ] && echo /Applications || dirname "$exe")" -maxdepth 1 -iname '.simulat-streamer*')" ]

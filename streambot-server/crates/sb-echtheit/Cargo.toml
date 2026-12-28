@@ -1,0 +1,17 @@
+[package]
+name = "sb-echtheit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Prüft, ob ein Update des Programms wirklich aus diesem Projekt stammt"
+
+[dependencies]
+anyhow.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+sigstore-trust-root = "0.18"
+sigstore-types = "0.18"
+sigstore-verify = "0.18"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

@@ -161,11 +161,24 @@ ExecStart=$ORDNER/update.sh --dienst
   fi
 }
 
+# Neuen Stand holen, aber nur, wenn er auf dem installierten aufbaut. Sonst hat jemand den Verlauf
+# auf GitHub umgeschrieben (oder hier liegt ein eigener Commit), und das soll sich jemand ansehen.
+holen() {
+  git fetch -q || { t "GitHub ist nicht erreichbar, es wurde nichts geändert." "GitHub cannot be reached, nothing was changed."; echo; return 1; }
+  if ! git merge-base --is-ancestor HEAD '@{u}' && ! git merge-base --is-ancestor '@{u}' HEAD; then
+    t "Nicht installiert: Der Stand auf GitHub baut nicht auf dem installierten auf. Entweder wurde dort der Verlauf umgeschrieben, oder in diesem Ordner gibt es eigene Commits. Bitte erst nachsehen, wer das war." \
+      "Not installed: the version on GitHub does not build on the installed one. Either its history was rewritten or this folder has commits of its own. Please find out first who did that."
+    echo
+    return 1
+  fi
+  git merge -q --ff-only '@{u}'
+}
+
 # eigentliches Update; $1 = --immer
 aktualisieren() {
   [ -z "$SCHOEN" ] || printf '\n%s%s%s\n\n' "$F_FETT" "$(t "Simulat-Streamer aktualisieren" "Update Simulat-Streamer")" "$F_AUS"
   VORHER="$(git rev-parse --short HEAD)"
-  schritt "Neuen Stand holen" git pull -q --ff-only || return 1
+  schritt "Neuen Stand holen" holen || return 1
   NACHHER="$(git rev-parse --short HEAD)"
 
   if [ "$VORHER" = "$NACHHER" ] && [ "${1:-}" != "--immer" ]; then

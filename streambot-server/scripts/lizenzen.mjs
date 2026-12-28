@@ -37,9 +37,12 @@ const OHNE_DATEI = {
   'rquickjs-core': RQUICKJS,
   'rquickjs-sys': RQUICKJS,
   block2: OBJC2,
+  cms: 'Copyright (c) 2020-2025 The RustCrypto Project Developers\n\n' + MIT,
   dispatch2: OBJC2,
 };
-const ohneDatei = name => OHNE_DATEI[name] || (/^objc2(-|$)/.test(name) ? OBJC2 : null);
+// steht im Repo des Projekts unter der unveränderten Apache-Lizenz; den Text bringt regex mit
+const apache = () => lies(join(dirname([...pakete.values()].find(p => p.name === 'regex').manifest_path), 'LICENSE-APACHE'));
+const ohneDatei = name => OHNE_DATEI[name] || (/^objc2(-|$)/.test(name) ? OBJC2 : /^sigstore-/.test(name) ? apache() : null);
 
 // Was nicht als Rust-Paket kommt
 const WEITERE = [

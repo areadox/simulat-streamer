@@ -104,6 +104,13 @@ try {
   Start-Process $exe '--leise'
   Warte 'Update wird angeboten' { (Api update).stand.neu.Count -eq 1 }
   Api update POST @{ aktion = 'starten' } | Out-Null
+  Warte 'ohne Echtheitsnachweis wird nichts installiert' { $u = (Api update).stand.update; $u.zustand -eq 'fehler' -and $u.meldung -match 'Echtheitsnachweis|proof of authenticity' }
+  Pruefe 'und auch nichts geladen' (-not (Test-Path "$daten\data\update\simulat-streamer-setup.exe"))
+  Start-Process $exe '--beenden' -Wait
+  Add-Content "$daten\einstellungen.env" 'STREAMBOT_UPDATE_UNGEPRUEFT=1'
+  Start-Process $exe '--leise'
+  Warte 'Update wird wieder angeboten' { (Api update).stand.neu.Count -eq 1 }
+  Api update POST @{ aktion = 'starten' } | Out-Null
   $soll = Get-Content "$Neu\stand.json" -Raw | ConvertFrom-Json
   Warte 'Update installiert sich und startet neu' { $u = Api update; $u.stand.update.zustand -eq 'fertig' -and $u.stand.aktuell -eq $soll.commit } 180
   Pruefe 'Daten sind noch da' ((Api me).wsPassword -eq $ich.wsPassword -and (Api status).modules.twitch.configured)

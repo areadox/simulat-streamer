@@ -25,6 +25,7 @@ Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und We
 | Passwörter mit schnellem Verfahren gespeichert (SHA-256 in Schleife) | mittel | Argon2id; alte Hashes werden beim nächsten Login ersetzt | immer |
 | Container mit mehr Rechten als nötig | mittel | Fast alle Sonderrechte entzogen | immer |
 | Sicherheitsupdates des Grundsystems im Container kamen nicht sicher an | mittel | `update` holt die Grundimages mit | immer |
+| Ein ausgetauschter Download im Release wäre als Update des Programms installiert worden (28.12.2026) | mittel | Das Programm installiert nur noch Ausgaben mit Echtheitsnachweis von GitHub (Artifact Attestation). Er belegt Repo, Branch und Workflow, nicht aber, dass der Code selbst harmlos ist | Programm |
 | Datenbanken mit Zugängen für alle Konten auf dem Host lesbar | niedrig | Nur noch für den Dienst (root) lesbar | immer |
 | Zwei Bibliotheken mit bekannten Lücken (SQLite, RSA) | niedrig bis mittel | aktualisiert; ein GitHub-Workflow (`streambot-audit.yaml`) prüft jetzt jede Woche und bei jeder Änderung der Abhängigkeiten | immer |
 | Stream-Keys, Tokens und Passwörter unverschlüsselt in Datenbank und Sicherungen | mittel | Verschlüsselt (XChaCha20-Poly1305), Schlüssel getrennt in `schluessel/`; vorhandene Daten und Sicherungen werden beim Start umgestellt | immer |

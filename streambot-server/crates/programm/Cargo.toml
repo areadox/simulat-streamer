@@ -9,6 +9,7 @@ description = "Simulat-Streamer als Programm für Windows, Mac und Linux mit Sym
 sb-core.workspace = true
 sb-api.workspace = true
 sb-host.workspace = true
+sb-echtheit.workspace = true
 sb-sprache.workspace = true
 anyhow.workspace = true
 chrono.workspace = true

@@ -25,6 +25,7 @@ As of 24 December 2026. The source code of the server, Docker setup and web inte
 | Passwords stored with a fast method (SHA-256 in a loop) | medium | Argon2id; old hashes are replaced at the next login | always |
 | Containers with more rights than necessary | medium | Almost all special rights removed | always |
 | Security updates of the base system in the container did not arrive reliably | medium | `update` also fetches the base images | always |
+| A swapped download in the release would have been installed as an update of the program (28 December 2026) | medium | The program now only installs releases with a proof of authenticity from GitHub (artifact attestation). It proves repository, branch and workflow, not that the code itself is harmless | Program |
 | Databases with credentials for all accounts readable on the host | low | Now only readable for the service (root) | always |
 | Two libraries with known vulnerabilities (SQLite, RSA) | low to medium | updated; a GitHub workflow (`streambot-audit.yaml`) now checks every week and on every change to the dependencies | always |
 | Stream keys, tokens and passwords unencrypted in database and backups | medium | Encrypted (XChaCha20-Poly1305), key kept separately in `schluessel/`; existing data and backups are converted at start-up | always |

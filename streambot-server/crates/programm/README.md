@@ -38,6 +38,7 @@ Doppelklick auf das Symbol neben der Uhr öffnet die Weboberfläche, am Mac der 
 - **Sprache:** Auf einem deutschen System ist alles deutsch, sonst englisch. In `einstellungen.env` lässt sich das mit `STREAMBOT_SPRACHE=de` oder `en` festlegen, die Weboberfläche hat dafür *Sprache / Language* im Menü.
 - **Zugriff:** Das Programm ist nur auf diesem PC erreichbar und braucht deshalb kein Login. *Im Heimnetz erreichbar* geht erst, wenn unter *Übersicht → Mein Konto* ein Login-Passwort gesetzt ist.
 - **Updates:** Das Programm sieht alle sechs Stunden nach und zeigt Neuerungen an. Installiert wird auf Knopfdruck unter *Benutzer & Update*, oder von selbst, wenn dort *Automatische Updates* eingeschaltet ist. Fragt macOS dabei, ob Simulat-Streamer Apps verwalten darf, bitte erlauben.
+- **Echtheit:** Vor jedem Update prüft das Programm einen Nachweis von GitHub, dass die Ausgabe wirklich aus diesem Projekt stammt. Fehlt er oder passt er nicht, wird nichts installiert, und der Grund steht unter *Benutzer & Update*. Einen Download von Hand prüfst du mit der [GitHub-CLI](https://cli.github.com): `gh attestation verify simulat-streamer-setup.exe --repo areadox/simulat-streamer --source-ref refs/heads/main`
 - **Kick und Ko-fi:** Dafür [Tailscale](https://tailscale.com/download) auf dem PC installieren und im Tab *Dienste* die Karte *Adresse für Kick und Ko-fi* einschalten.
 - **Streamer.bot auf demselben PC:** Beide benutzen Port 8080. In `einstellungen.env` lässt sich ein anderer eintragen (`STREAMBOT_WS_PORT`).
 

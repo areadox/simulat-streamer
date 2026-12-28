@@ -1,5 +1,5 @@
 # Baut den Simulat-Streamer als Windows-Programm, probiert Installation, Update und Multistream auf
-# einem echten Windows aus und stellt den Installer als Release „windows-programm“ bereit.
+# einem echten Windows aus und stellt den Installer als Release „windows-programm“ bereit (programm-freigeben.yaml).
 # Installierte Programme lesen dort stand.json und bieten das Update in der Weboberfläche an.
 name: Windows-Programm bauen
 
@@ -10,10 +10,11 @@ on:
       - '*-overlay/**'
       - '!**/*.md'
       - '.github/workflows/windows-programm.yaml'
+      - '.github/workflows/programm-freigeben.yaml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: windows-programm-${{ github.ref }}
@@ -40,6 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/cache/restore@v4
         with:
@@ -62,7 +64,7 @@ jobs:
             $env:SIMULAT_COMMIT = $commit
             $env:SIMULAT_TEXT = $text
             $env:SIMULAT_ZEIT = git log -1 --format=%cI
-            cargo build --release --locked -p simulat-streamer
+            cargo build --release --locked -p simulat-streamer -p sb-echtheit
             if ($LASTEXITCODE) { throw 'Bauen fehlgeschlagen' }
             Copy-Item target/release/simulat-streamer.exe paket/
             & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DVersion=0.1.$nummer" "/DQuelle=$PWD\paket" "/O$ordner" crates\programm\installer\simulat-streamer.iss
@@ -120,11 +122,10 @@ jobs:
         run: ./crates/programm/test/probe.ps1 -Alt alt/simulat-streamer-setup.exe -Neu fertig
 
       - name: Text der Release-Seite
-        id: notizen
         working-directory: streambot-server
         run: |
           $titel = ./crates/programm/release-notizen.ps1 -Stand fertig/stand.json -Ziel probe/release.md
-          "titel=$titel" >> $env:GITHUB_OUTPUT
+          Set-Content probe/titel.txt $titel -Encoding utf8NoBOM
           $titel
           Get-Content probe/release.md
 
@@ -136,22 +137,30 @@ jobs:
             streambot-server/fertig
             streambot-server/probe
 
-      - name: Als Release bereitstellen
-        if: github.ref == 'refs/heads/main'
-        working-directory: streambot-server/fertig
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TITEL: ${{ steps.notizen.outputs.titel }}
+      # nur wenn alles davor geklappt hat
+      - name: Ausgabe zum Freigeben
         run: |
-          gh release view windows-programm *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create windows-programm --target $env:GITHUB_SHA --title $env:TITEL --notes-file ../probe/release.md
-            if ($LASTEXITCODE) { throw 'Release nicht angelegt' }
-          }
-          # erst der Installer, dann stand.json: Programme prüfen damit die Prüfsumme
-          gh release upload windows-programm simulat-streamer-setup.exe --clobber
-          if ($LASTEXITCODE) { throw 'Installer nicht hochgeladen' }
-          gh release upload windows-programm stand.json --clobber
-          if ($LASTEXITCODE) { throw 'stand.json nicht hochgeladen' }
-          gh release edit windows-programm --title $env:TITEL --notes-file ../probe/release.md
-          if ($LASTEXITCODE) { throw 'Release-Seite nicht geändert' }
+          New-Item -ItemType Directory freigabe | Out-Null
+          Copy-Item streambot-server/fertig/*, streambot-server/probe/release.md, streambot-server/probe/titel.txt, streambot-server/target/release/sb-echtheit.exe freigabe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freigabe-windows
+          path: freigabe
+          retention-days: 5
+
+  freigeben:
+    name: Freigeben
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/programm-freigeben.yaml
+    with:
+      system: windows
+      runner: windows-2022
+      datei: simulat-streamer-setup.exe
+      stand: stand.json
+      nachweis: stand.sigstore.json

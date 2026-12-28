@@ -4,7 +4,7 @@
 //! `pruefen` oder `starten` ab und liest `stand.json` und `log.txt`. Statt des Systemdienstes mit
 //! `update.sh` achtet hier das Programm selbst darauf und holt die fertige Ausgabe für sein System von GitHub.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -14,13 +14,25 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 const REPO: &str = "areadox/simulat-streamer";
-/// Datei im Release und die Angaben dazu, für jedes System eigene.
+/// Datei im Release, die Angaben dazu und deren Echtheitsnachweis, für jedes System eigene.
 #[cfg(windows)]
-const DATEIEN: (&str, &str) = ("simulat-streamer-setup.exe", "stand.json");
+const DATEIEN: (&str, &str, &str) = (
+    "simulat-streamer-setup.exe",
+    "stand.json",
+    "stand.sigstore.json",
+);
 #[cfg(target_os = "macos")]
-const DATEIEN: (&str, &str) = ("simulat-streamer-mac.dmg", "stand-mac.json");
+const DATEIEN: (&str, &str, &str) = (
+    "simulat-streamer-mac.dmg",
+    "stand-mac.json",
+    "stand-mac.sigstore.json",
+);
 #[cfg(target_os = "linux")]
-const DATEIEN: (&str, &str) = ("simulat-streamer-linux.AppImage", "stand-linux.json");
+const DATEIEN: (&str, &str, &str) = (
+    "simulat-streamer-linux.AppImage",
+    "stand-linux.json",
+    "stand-linux.sigstore.json",
+);
 const SETUP: &str = DATEIEN.0;
 
 /// Ein Stand des Programms. `nummer` ist die Zahl der Commits und wächst mit jeder Änderung.
@@ -60,9 +72,17 @@ pub struct Updater {
     http: reqwest::Client,
     quelle: String,
     github: String,
+    /// Nur für den Test im Workflow, siehe [`ungeprueft`]
+    ungeprueft: bool,
     ich: Stand,
     /// Zahl der Neuerungen, für das Menü am Symbol
     pub neuerungen: AtomicUsize,
+}
+
+/// Beim Ausprobieren im Workflow gibt es noch keinen Nachweis. Abschalten lässt sich die Prüfung
+/// deshalb nur für Dateien von diesem Computer, nie für einen Download aus dem Netz.
+fn ungeprueft(quelle: &str, schalter: Option<&str>) -> bool {
+    schalter == Some("1") && quelle.starts_with("http://127.0.0.1:")
 }
 
 fn jetzt() -> String {
@@ -113,16 +133,19 @@ impl Updater {
         let env = |k: &str, std: String| std::env::var(k).unwrap_or(std);
         let dir = data_dir.join("update");
         std::fs::create_dir_all(&dir)?;
+        let quelle = env(
+            "STREAMBOT_UPDATE_URL",
+            format!("https://github.com/{REPO}/releases/download/windows-programm"),
+        );
+        let schalter = std::env::var("STREAMBOT_UPDATE_UNGEPRUEFT").ok();
         Ok(Updater {
             dir,
             http: reqwest::Client::builder()
                 .user_agent("simulat-streamer")
                 .connect_timeout(Duration::from_secs(15))
                 .build()?,
-            quelle: env(
-                "STREAMBOT_UPDATE_URL",
-                format!("https://github.com/{REPO}/releases/download/windows-programm"),
-            ),
+            ungeprueft: ungeprueft(&quelle, schalter.as_deref()),
+            quelle,
             github: env("STREAMBOT_GITHUB_API", "https://api.github.com".into()),
             ich: eigener(),
             neuerungen: AtomicUsize::new(0),
@@ -182,16 +205,48 @@ impl Updater {
         )
     }
 
-    async fn angebot(&self) -> Result<Angebot> {
-        self.http
-            .get(format!("{}/{}", self.quelle, DATEIEN.1))
+    async fn text(&self, datei: &str) -> Result<String> {
+        Ok(self
+            .http
+            .get(format!("{}/{datei}", self.quelle))
             .timeout(Duration::from_secs(30))
             .send()
             .await?
             .error_for_status()?
-            .json()
-            .await
-            .context("Antwort von GitHub nicht lesbar")
+            .text()
+            .await?)
+    }
+
+    /// Die Angaben zur neuesten Ausgabe, auch im Wortlaut für [`Self::echt`].
+    async fn angebot(&self) -> Result<(Angebot, String)> {
+        let text = self.text(DATEIEN.1).await?;
+        let a = serde_json::from_str(&text).context("Antwort von GitHub nicht lesbar")?;
+        Ok((a, text))
+    }
+
+    /// Stammen die Angaben wirklich aus unserem Projekt? Darin stehen Nummer und Prüfsumme, also
+    /// sind damit auch der Download und die Reihenfolge der Versionen gesichert. Ohne Nachweis wird
+    /// nichts installiert: Sonst müsste ein Angreifer ihn nur weglassen.
+    async fn echt(&self, angaben: &str) -> Result<()> {
+        if self.ungeprueft {
+            self.log(false, "Echtheit nicht geprüft (Testbetrieb)");
+            return Ok(());
+        }
+        let nachweis = self.text(DATEIEN.2).await.map_err(|e| {
+            anyhow!("Nicht installiert: Der Echtheitsnachweis für das Update ließ sich nicht laden. Bitte später noch einmal versuchen. ({e:#})")
+        })?;
+        let schluessel = sb_echtheit::schluessel(&self.http, &self.dir.join("sigstore")).await?;
+        sb_echtheit::pruefen(
+            angaben.as_bytes(),
+            &nachweis,
+            &schluessel,
+            sb_echtheit::BRANCH,
+        )
+        .map_err(|e| {
+            anyhow!("Nicht installiert: Es ist nicht nachgewiesen, dass dieses Update vom Simulat-Streamer stammt. Vielleicht wird gerade eine neue Version veröffentlicht, bitte in ein paar Minuten noch einmal versuchen. Bleibt die Meldung, nichts von Hand installieren und den Fehler melden. ({e:#})")
+        })?;
+        self.log(false, "Echtheit geprüft");
+        Ok(())
     }
 
     /// Unterschied zwischen dem eigenen und dem neuen Stand.
@@ -226,8 +281,8 @@ impl Updater {
         })
     }
 
-    async fn neues(&self) -> Result<Option<(Angebot, Neues)>> {
-        let a = self.angebot().await.context("GitHub nicht erreichbar")?;
+    async fn neues(&self) -> Result<Option<(Angebot, String, Neues)>> {
+        let (a, angaben) = self.angebot().await.context("GitHub nicht erreichbar")?;
         if a.stand.nummer <= self.ich.nummer {
             return Ok(None);
         }
@@ -236,11 +291,11 @@ impl Updater {
             l.commits
                 .push(json!({ "hash": a.stand.commit, "text": a.stand.text }));
         }
-        Ok(Some((a, l)))
+        Ok(Some((a, angaben, l)))
     }
 
     async fn pruefen(&self) -> Result<()> {
-        let neu = self.neues().await?.map(|(_, l)| l).unwrap_or_default();
+        let neu = self.neues().await?.map(|(.., l)| l).unwrap_or_default();
         self.stand(Some(neu))
     }
 
@@ -250,12 +305,13 @@ impl Updater {
         self.log(true, "==> Neuen Stand holen …");
         self.letztes("laeuft", "Update läuft …", "", 0)?;
         self.stand(None)?;
-        let Some((a, neu)) = self.neues().await? else {
+        let Some((a, angaben, neu)) = self.neues().await? else {
             self.log(false, "Es gibt nichts Neues.");
             self.letztes("aktuell", "Schon aktuell", &self.ich.commit, 0)?;
             self.stand(Some(Neues::default()))?;
             return Ok(None);
         };
+        self.echt(&angaben).await?;
         let daten = self
             .http
             .get(format!("{}/{SETUP}", self.quelle))
@@ -387,6 +443,7 @@ mod tests {
         let d = std::env::temp_dir().join(format!("sb-upd-{}", uuid::Uuid::new_v4()));
         let mut u = Updater::neu(&d).unwrap();
         u.quelle = format!("{url}/dl");
+        u.ungeprueft = true;
         u.github = url;
         u.ich = Stand {
             nummer: 10,
@@ -395,6 +452,35 @@ mod tests {
             zeit: String::new(),
         };
         u
+    }
+
+    #[tokio::test]
+    async fn ohne_nachweis_kein_update() {
+        let mut u = updater(12, &summe()).await;
+        u.ungeprueft = false;
+        // angeboten wird es, installiert nicht
+        u.pruefen().await.unwrap();
+        assert_eq!(u.neuerungen.load(Ordering::Relaxed), 2);
+        let e = u.holen().await.unwrap_err();
+        assert!(e.to_string().contains("ließ sich nicht laden"), "{e:#}");
+        assert!(!u.dir.join(SETUP).exists());
+        u.fehler(&e);
+        let l = lese(&u.dir.join("stand.json"))["update"].clone();
+        assert_eq!(l["zustand"], "fehler");
+        assert!(l["meldung"].as_str().unwrap().contains("Echtheitsnachweis"));
+    }
+
+    #[test]
+    fn pruefung_nur_lokal_abschaltbar() {
+        assert!(ungeprueft("http://127.0.0.1:8099", Some("1")));
+        assert!(!ungeprueft("http://127.0.0.1:8099", None));
+        for fremd in [
+            "https://github.com/areadox/simulat-streamer",
+            "http://127.0.0.1.boese.example:80",
+            "http://127.0.0.1@boese.example",
+        ] {
+            assert!(!ungeprueft(fremd, Some("1")), "{fremd}");
+        }
     }
 
     // sha256("setup")

@@ -1,6 +1,6 @@
 # Baut den Simulat-Streamer als Programm für Mac (DMG, Apple- und Intel-Prozessoren) und Linux
 # (AppImage), probiert beides vom ersten Start bis zum Update aus und legt es zum Windows-Programm in
-# das Release „windows-programm“. Installierte Programme lesen dort stand-mac.json und
+# das Release „windows-programm“ (programm-freigeben.yaml). Installierte Programme lesen dort stand-mac.json und
 # stand-linux.json. Titel und Text der Release-Seite schreibt windows-programm.yaml.
 name: Mac- und Linux-Programm bauen
 
@@ -11,10 +11,11 @@ on:
       - '*-overlay/**'
       - '!**/*.md'
       - '.github/workflows/mac-linux-programm.yaml'
+      - '.github/workflows/programm-freigeben.yaml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: mac-linux-programm-${{ github.ref }}
@@ -33,12 +34,12 @@ jobs:
           - name: Mac
             runner: macos-15
             datei: simulat-streamer-mac.dmg
-            stand: stand-mac.json
+            system: mac
           # die älteste Ausgabe, damit das Programm auch auf älteren Distributionen läuft
           - name: Linux x64
             runner: ubuntu-22.04
             datei: simulat-streamer-linux.AppImage
-            stand: stand-linux.json
+            system: linux
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     defaults:
@@ -49,6 +50,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Werkzeuge
         run: |
@@ -120,12 +122,36 @@ jobs:
             streambot-server/probe/*.log
             streambot-server/probe/*.txt
 
-      - name: Als Release bereitstellen
-        if: github.ref == 'refs/heads/main'
-        working-directory: streambot-server/fertig
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # erst das Programm, dann die Angaben: installierte Programme prüfen damit die Prüfsumme
-          gh release upload windows-programm "${{ matrix.datei }}" --clobber
-          gh release upload windows-programm "${{ matrix.stand }}" --clobber
+      # nur wenn alles davor geklappt hat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freigabe-${{ matrix.system }}
+          path: streambot-server/fertig
+          retention-days: 5
+
+  freigeben:
+    name: ${{ matrix.system }} freigeben
+    needs: bauen
+    # scheitert ein System, soll das andere trotzdem erscheinen
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: mac
+            runner: macos-15
+            datei: simulat-streamer-mac.dmg
+          - system: linux
+            runner: ubuntu-22.04
+            datei: simulat-streamer-linux.AppImage
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/programm-freigeben.yaml
+    with:
+      system: ${{ matrix.system }}
+      runner: ${{ matrix.runner }}
+      datei: ${{ matrix.datei }}
+      stand: stand-${{ matrix.system }}.json
+      nachweis: stand-${{ matrix.system }}.sigstore.json
