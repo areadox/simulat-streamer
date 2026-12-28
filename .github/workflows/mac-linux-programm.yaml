@@ -133,7 +133,7 @@ jobs:
     name: ${{ matrix.system }} freigeben
     needs: bauen
     # scheitert ein System, soll das andere trotzdem erscheinen
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/project-thread-ufx4nf') }}
     strategy:
       fail-fast: false
       matrix:
