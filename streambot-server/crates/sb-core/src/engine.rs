@@ -2,6 +2,7 @@
 
 use crate::CoreRef;
 use crate::event::{Args, Event};
+use crate::gemeinsam::Was;
 use crate::model::{Action, CompareOp, SubAction, SubActionEntry, Trigger};
 use crate::util::{MAX_ABRUF, begrenzt_text, value_to_text};
 use crate::vars::{substitute, substitute_json, substitute_url, substitute_value};
@@ -90,8 +91,12 @@ pub fn spawn(core: CoreRef) {
             match rx.recv().await {
                 Ok(ev) => {
                     if ev.is_chat() {
-                        core.check_commands(&ev);
-                        core.chat_vergleichen(&ev);
+                        if ev.darf(Was::Befehle) {
+                            core.check_commands(&ev);
+                        }
+                        if !ev.fremd() {
+                            core.chat_vergleichen(&ev);
+                        }
                     }
                     core.handle_event(&ev);
                 }
@@ -147,6 +152,9 @@ impl crate::Core {
     pub fn handle_event(self: &Arc<Self>, ev: &Event) {
         // Broadcasts lösen keine Actions aus (sonst Endlosschleifen)
         if ev.source == "General" && ev.kind == "Custom" {
+            return;
+        }
+        if !ev.darf_wirken() {
             return;
         }
         let actions = self.store.actions();
@@ -773,6 +781,7 @@ pub(crate) fn register_core_ops(core: &CoreRef) {
     crate::overlay_ops::register(core);
     crate::module_ops::register(core);
     crate::doppelt::register(core);
+    crate::gemeinsam::register(core);
     core.register_op(
         "core.setActionEnabled",
         "Action ein- oder ausschalten. {action, enabled}",

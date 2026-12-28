@@ -282,6 +282,9 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <h3>Cooldown</h3>
       <p>Gesamt (für alle) und pro Nutzer, jeweils in Sekunden.</p>
       ${tipp('Eingebaute Befehle wie !punkte, !top und !zitat kommen aus dem Tab <i>Community</i> und müssen nicht angelegt werden. Siehe ' + link('community', 'Community') + '.')}
+      <h3>Stream Together</h3>
+      <p>Teilst du dir bei Twitch den Chat mit anderen Streamern, bekommt der Bot auch die Nachrichten aus deren Chats. Unter <i>Befehle → Stream Together</i> schaltest du einzeln ein, was er damit darf: anzeigen, Befehle, Punkte, Begrüßung, Actions und Zahlen. Am Anfang zeigt er sie nur an.</p>
+      <p>In Actions steht dann in ${c('%sharedChatSource%')} der Kanal des Mitstreamers, und ${c('isFromSharedChatGuest')} ist ${c('true')}. Mit den Triggern <i>Stream Together: Chat verbunden</i> und <i>Chat getrennt</i> reagierst du auf Anfang und Ende.</p>
       <h3>Liste für das Twitch-Panel</h3>
       <p>Unter <i>Befehle → Für das Twitch-Panel</i> stehen alle eingeschalteten Chatbefehle, auch die aus Community, Soundboard und Overlays. Haken setzen, Beschreibungen anpassen, <b>Text kopieren</b> und bei Twitch in ein Text-Panel einfügen. Befehle für Moderatoren sind erst einmal abgewählt.</p>
       <p><b>Öffentliche Befehlsseite:</b> Einschalten, Bild herunterladen, bei Twitch in ein Panel hochladen und die Adresse der Seite als Link eintragen. Zuschauer sehen dort die angehakten Befehle, immer auf dem neuesten Stand. Dafür braucht der Server eine Adresse im Internet, siehe ${link('internet', 'Aus dem Internet erreichbar')}.</p>

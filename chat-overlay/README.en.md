@@ -19,6 +19,8 @@ Deleted messages and messages from banned viewers also disappear from the overla
 
 Emotes from Twitch and Kick come straight from the platform. With *7TV, BetterTTV und FrankerFaceZ* switched on, the overlay asks these services for the emotes of your Twitch channel (only the channel ID is transmitted). YouTube only supplies custom channel emojis as text.
 
+With Stream Together the overlay also shows messages from the other streamers' chats, with the channel after the name. You can switch this off in Simulat-Streamer under **Commands → Stream Together**.
+
 ## URL parameters
 
 `?position=oben-rechts` (top right) · `?test=1` shows sample messages · `?debug=1` shows the connection status.

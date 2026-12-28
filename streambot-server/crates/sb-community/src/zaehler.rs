@@ -8,6 +8,7 @@
 use anyhow::{Result, anyhow};
 use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
+use sb_core::gemeinsam::Was;
 use sb_core::util::value_to_text;
 use sb_core::{CoreRef, Event};
 use serde::{Deserialize, Serialize};
@@ -81,7 +82,7 @@ impl Sitzung {
             }
             ("Twitch", "Cheer") => self.bits += zahl("bits") as i64,
             ("Twitch", "Raid") => self.raids += 1,
-            _ if ev.is_echo() => return false,
+            _ if ev.is_echo() || ev.is_chat() && !ev.darf(Was::Zaehlen) => return false,
             _ if ev.is_chat() => {
                 self.nachrichten += 1;
                 if a.get("isBroadcaster").and_then(|x| x.as_bool()) != Some(true) {

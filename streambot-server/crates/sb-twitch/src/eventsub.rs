@@ -5,6 +5,7 @@ use crate::auth::Role;
 use anyhow::{Result, anyhow, bail};
 use futures_util::StreamExt;
 use reqwest::Method;
+use sb_core::gemeinsam::Was;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
@@ -71,6 +72,9 @@ const SUBSCRIPTIONS: &[(&str, &str, &str)] = &[
     ("channel.chat.clear", "1", BU),
     ("channel.chat.clear_user_messages", "1", BU),
     ("channel.subscription.end", "1", B),
+    ("channel.shared_chat.begin", "1", B),
+    ("channel.shared_chat.update", "1", B),
+    ("channel.shared_chat.end", "1", B),
 ];
 
 impl Twitch {
@@ -141,6 +145,9 @@ impl Twitch {
                         if subscribe {
                             let id = session["id"].as_str().unwrap_or_default().to_string();
                             self.create_subscriptions(&id).await?;
+                            let me = self.clone();
+                            self.core
+                                .spawn_task(async move { me.gemeinsam_nachsehen().await });
                         }
                         self.set_eventsub(true);
                         tracing::info!("Twitch EventSub verbunden");
@@ -239,12 +246,68 @@ impl Twitch {
         Ok(())
     }
 
+    fn gemeinsam_setzen(&self, mitstreamer: Option<Vec<String>>) {
+        *self.gemeinsam.lock() = mitstreamer;
+        self.publish_status();
+    }
+
+    /// Läuft Stream Together schon? EventSub meldet nur Änderungen ab jetzt.
+    async fn gemeinsam_nachsehen(&self) {
+        let laden = async {
+            let b = self.broadcaster_id()?;
+            let q = [("broadcaster_id", b.clone())];
+            let r = self
+                .helix(
+                    Role::Broadcaster,
+                    Method::GET,
+                    "/shared_chat/session",
+                    &q,
+                    None,
+                )
+                .await?;
+            let Some(sitzung) = r["data"].get(0) else {
+                return Ok(None);
+            };
+            let ids: Vec<(&str, String)> = sitzung["participants"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| p["broadcaster_id"].as_str())
+                .filter(|id| *id != b)
+                .map(|id| ("id", id.to_string()))
+                .collect();
+            if ids.is_empty() {
+                return Ok(Some(Vec::new()));
+            }
+            let r = self
+                .helix(Role::Broadcaster, Method::GET, "/users", &ids, None)
+                .await?;
+            let namen = r["data"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|u| u["display_name"].as_str().map(String::from))
+                .collect();
+            anyhow::Ok(Some(namen))
+        };
+        match laden.await {
+            Ok(m) => self.gemeinsam_setzen(m),
+            Err(e) => tracing::warn!("Stream Together nicht abfragbar: {e:#}"),
+        }
+    }
+
     /// Übersetzt eine Benachrichtigung und schickt sie auf den Bus.
     pub fn handle_notification(&self, typ: &str, event: &Value) {
         if typ == "stream.online" {
             self.first_words.lock().clear();
         }
+        if let Some(art) = typ.strip_prefix("channel.shared_chat.") {
+            self.gemeinsam_setzen((art != "end").then(|| crate::mapping::mitstreamer(event)));
+        }
         let mut events = crate::mapping::map(typ, event);
+        for ev in events.iter_mut().filter(|ev| ev.fremd()) {
+            self.core.gemeinsam_regeln().eintragen(ev);
+        }
         // nur bei `twitch.testEvent` gesetzt
         if event["isTest"] == true {
             for ev in &mut events {
@@ -269,7 +332,9 @@ impl Twitch {
             }
         }
         for ev in events {
+            // Fremde nicht vormerken: Kommen sie später in den eigenen Chat, sollen sie begrüßt werden
             let first = ev.kind == "ChatMessage"
+                && ev.darf(Was::Begruessen)
                 && ev
                     .args
                     .get("userId")

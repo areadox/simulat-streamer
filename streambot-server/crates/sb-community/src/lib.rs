@@ -14,6 +14,7 @@ pub use config::*;
 pub use credits::Credits;
 use parking_lot::Mutex;
 use sb_core::community::{ViewerDelta, norm_login};
+use sb_core::gemeinsam::Was;
 use sb_core::util::{p, value_to_text};
 use sb_core::{CoreRef, Event};
 use serde_json::{Value, json};
@@ -185,7 +186,8 @@ impl Community {
                 if login.is_empty() {
                     return;
                 }
-                let give = {
+                let punkte = ev.darf(Was::Punkte);
+                let give = punkte && {
                     let mut st = self.state.lock();
                     let cd = Duration::from_secs(cfg.points.message_cooldown.max(0) as u64);
                     // Abgelaufenes wegräumen, sonst wachsen die Listen mit jedem Zuschauer
@@ -213,7 +215,12 @@ impl Community {
                     0
                 };
                 // Nachrichten zählen immer (auch offline), Punkte nur nach Einstellung
-                self.add_points(&login, &id, &display, pts, 1);
+                if punkte {
+                    self.add_points(&login, &id, &display, pts, 1);
+                }
+                if !ev.darf(Was::Befehle) {
+                    return;
+                }
                 let role = a.get("role").and_then(|r| r.as_i64()).unwrap_or(1);
                 self.chat_command(
                     &cfg,

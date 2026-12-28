@@ -12,6 +12,7 @@
 use super::{Multistream, dock_text, emotes::Emotes};
 use parking_lot::Mutex;
 use sb_core::event::Event;
+use sb_core::gemeinsam::Was;
 use serde_json::{Value, json};
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
@@ -55,6 +56,16 @@ impl Verlauf {
         match (ev.source.as_str(), ev.kind.as_str()) {
             ("Twitch" | "Kick", "ChatMessage")
             | ("YouTube", "Message" | "SuperChat" | "SuperSticker") => {
+                if !ev.darf(Was::Anzeigen) {
+                    return false;
+                }
+                // Stream Together: Kanal hinter den Namen, das versteht auch ein älteres Plugin
+                let name = match arg("sharedChatSource") {
+                    kanal if ev.fremd() && !kanal.is_empty() => {
+                        format!("{} · {kanal}", arg("user"))
+                    }
+                    _ => arg("user"),
+                };
                 let bits = arg("bits");
                 let betrag = if !bits.is_empty() && bits != "0" {
                     format!("{bits} Bits")
@@ -63,7 +74,7 @@ impl Verlauf {
                 };
                 self.dazu(json!({
                     "art": "text", "p": p, "zeit": ev.timestamp.timestamp(),
-                    "id": arg("msgId"), "nutzer": arg("userId"), "name": arg("user"), "login": arg("userName"),
+                    "id": arg("msgId"), "nutzer": arg("userId"), "name": name, "login": arg("userName"),
                     "farbe": arg("color"), "betrag": betrag, "text": arg("message"),
                     "rolle": ev.args.get("role").and_then(Value::as_i64).unwrap_or(1),
                     "fragmente": ev.data["message"]["fragments"],
@@ -417,6 +428,21 @@ mod tests {
         }
         assert_eq!(v.ab(0).len(), VERLAUF);
         assert_eq!(v.nummer, 302);
+    }
+
+    #[test]
+    fn stream_together_zeigt_kanal() {
+        let mut v = Verlauf::default();
+        let mut r = sb_core::gemeinsam::Regeln::default();
+        let mut ev = nachricht("Twitch", "a", "Gast");
+        ev.args.insert("isFromSharedChatGuest".into(), json!(true));
+        ev.args.insert("sharedChatSource".into(), json!("Anna"));
+        r.eintragen(&mut ev);
+        assert!(v.ereignis(&ev));
+        assert_eq!(v.ab(0)[0]["name"], "Gast · Anna");
+        r.anzeigen = false;
+        r.eintragen(&mut ev);
+        assert!(!v.ereignis(&ev));
     }
 
     #[test]

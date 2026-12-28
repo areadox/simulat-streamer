@@ -214,6 +214,7 @@
     <div class="unternav">
       <button data-teil="eigene" class="aktiv">Eigene Befehle</button>
       <button data-teil="panel">Für das Twitch-Panel</button>
+      <button data-teil="together">Stream Together</button>
     </div>
     <div class="teil aktiv" id="befehle-eigene">
     <button id="befehl-neu" class="primaer">+ Neuer Befehl</button>
@@ -250,6 +251,22 @@
         </div>
         </div>
       </div>
+    </div>
+
+    <div class="teil" id="befehle-together">
+      <p class="hinweis">Bei Stream Together teilst du dir den Twitch-Chat mit anderen Streamern. Der Bot sieht dann auch, was in deren Chats geschrieben wird. Hier legst du fest, was er damit machen darf. Für deinen eigenen Chat ändert sich nichts.</p>
+      <p id="st-stand"></p>
+      <div class="karte st-karte">
+        <h3>Nachrichten aus den Chats der Mitstreamer</h3>
+        <div id="st-regeln"></div>
+      </div>
+      <p class="hinweis">Follows, Abos, Bits und Raids zählt der Server immer nur von deinem Kanal. Was der Bot selbst schreibt, zeigt Twitch in allen verbundenen Chats.</p>
+      <h3>Ausprobieren</h3>
+      <form id="st-test" class="knoepfe">
+        <input name="text" value="Hallo aus dem anderen Chat!" maxlength="200" aria-label="Testnachricht">
+        <button>Testnachricht aus fremdem Chat</button>
+      </form>
+      <p class="hinweis">Die Nachricht steht nicht wirklich im Chat. Dock, Chat-Overlay und Actions behandeln sie aber wie eine echte.</p>
     </div>
   </section>
 
