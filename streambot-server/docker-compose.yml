@@ -32,6 +32,8 @@ services:
       STREAMBOT_TAILSCALE_PROXY: ${STREAMBOT_TAILSCALE_PROXY:-}
       STREAMBOT_SCHLUESSEL_DIR: /schluessel
       STREAMBOT_STAND_DIR: /stand
+      # leer = Overlays auf dem WebSocket-Port, getrennt von der Weboberfläche; 0 = nicht trennen
+      STREAMBOT_OVERLAY_PORT: ${STREAMBOT_OVERLAY_PORT:-}
       STREAMBOT_RTMP_PORT: ${STREAMBOT_RTMP_PORT:-1935}
     volumes:
       - ./data:/data

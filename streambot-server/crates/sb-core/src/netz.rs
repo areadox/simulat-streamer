@@ -1,16 +1,19 @@
 //! Schutz für Abrufe, deren Adresse ein Benutzer bestimmt (URL abrufen, Skripte, Dienste prüfen).
 //!
 //! Steht der Server im Internet, sind interne Ziele gesperrt: der eigene Rechner, private Netze
-//! und die Metadaten-Adresse vieler Hoster (169.254.169.254). Im Heimnetz bleibt alles erlaubt,
-//! dort steuern Skripte z. B. Lampen oder Hue-Bridges.
+//! und die Metadaten-Adresse vieler Hoster (169.254.169.254). Im Heimnetz steuern Skripte z. B. Lampen
+//! oder Hue-Bridges, dort gilt die Sperre nur für Benutzer, denen der Admin das nicht erlaubt hat.
 
 use crate::Core;
 use anyhow::{Result, bail};
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const GESPERRT: &str = "Interne Adressen sind gesperrt, weil der Server im Internet steht";
+const NICHT_ERLAUBT: &str =
+    "Geräte im Heimnetz sind für dich gesperrt. Der Admin kann sie unter „Benutzer“ freigeben";
 
 /// Ist die Adresse öffentlich erreichbar (also nicht privat, lokal oder reserviert)?
 pub fn oeffentlich(ip: IpAddr) -> bool {
@@ -60,16 +63,46 @@ fn interne_ip(url: &reqwest::Url) -> bool {
         .is_some_and(|ip| !oeffentlich(ip))
 }
 
-struct NurOeffentlich;
+/// Welche Ziele gerade erlaubt sind. Der Admin kann das ändern, während der Benutzer angemeldet ist.
+#[derive(Clone)]
+pub(crate) struct Sperre {
+    internet: bool,
+    heimnetz: Arc<AtomicBool>,
+}
 
-impl Resolve for NurOeffentlich {
+impl Sperre {
+    pub fn neu(internet: bool) -> Self {
+        Sperre {
+            internet,
+            heimnetz: Arc::new(AtomicBool::new(true)),
+        }
+    }
+
+    /// Warum interne Ziele gesperrt sind; `None`, wenn alles erlaubt ist.
+    fn grund(&self) -> Option<&'static str> {
+        if self.internet {
+            Some(GESPERRT)
+        } else if !self.heimnetz.load(Ordering::Relaxed) {
+            Some(NICHT_ERLAUBT)
+        } else {
+            None
+        }
+    }
+}
+
+struct Aufloeser(Sperre);
+
+impl Resolve for Aufloeser {
     fn resolve(&self, name: Name) -> Resolving {
+        let grund = self.0.grund();
         Box::pin(async move {
-            let alle: Vec<SocketAddr> =
-                tokio::net::lookup_host((name.as_str(), 0)).await?.collect();
-            let gut: Vec<SocketAddr> = alle.into_iter().filter(|a| oeffentlich(a.ip())).collect();
+            let alle = tokio::net::lookup_host((name.as_str(), 0)).await?;
+            let Some(grund) = grund else {
+                return Ok(Box::new(alle.collect::<Vec<_>>().into_iter()) as Addrs);
+            };
+            let gut: Vec<SocketAddr> = alle.filter(|a| oeffentlich(a.ip())).collect();
             if gut.is_empty() {
-                return Err(GESPERRT.into());
+                return Err(grund.into());
             }
             Ok(Box::new(gut.into_iter()) as Addrs)
         })
@@ -78,16 +111,13 @@ impl Resolve for NurOeffentlich {
 
 /// HTTP-Client absichern. Die Prüfung sitzt im Resolver, damit zwischen Prüfen und Verbinden
 /// keine andere Adresse untergeschoben werden kann.
-pub(crate) fn schuetzen(b: reqwest::ClientBuilder, internet: bool) -> reqwest::ClientBuilder {
-    if !internet {
-        return b;
-    }
-    b.dns_resolver(Arc::new(NurOeffentlich))
-        .redirect(reqwest::redirect::Policy::custom(|a| {
+pub(crate) fn schuetzen(b: reqwest::ClientBuilder, sperre: Sperre) -> reqwest::ClientBuilder {
+    b.dns_resolver(Arc::new(Aufloeser(sperre.clone())))
+        .redirect(reqwest::redirect::Policy::custom(move |a| {
             if a.previous().len() >= 10 {
                 a.error("zu viele Weiterleitungen")
-            } else if interne_ip(a.url()) {
-                a.error(GESPERRT)
+            } else if let Some(grund) = sperre.grund().filter(|_| interne_ip(a.url())) {
+                a.error(grund)
             } else {
                 a.follow()
             }
@@ -97,8 +127,34 @@ pub(crate) fn schuetzen(b: reqwest::ClientBuilder, internet: bool) -> reqwest::C
 impl Core {
     /// Vor jedem Abruf einer Adresse, die ein Benutzer oder Skript vorgibt.
     pub fn url_erlaubt(&self, url: &str) -> Result<()> {
-        if self.config.internet && reqwest::Url::parse(url).is_ok_and(|u| interne_ip(&u)) {
-            bail!(GESPERRT);
+        if let Some(grund) = self.netz.grund()
+            && reqwest::Url::parse(url).is_ok_and(|u| interne_ip(&u))
+        {
+            bail!(grund);
+        }
+        Ok(())
+    }
+
+    /// Darf dieser Benutzer Geräte im Heimnetz ansprechen?
+    pub fn heimnetz_erlauben(&self, ja: bool) {
+        self.netz.heimnetz.store(ja, Ordering::Relaxed);
+    }
+
+    /// Wie [`Core::url_erlaubt`] für Ziele, zu denen FFmpeg oder der RTMP-Sender selbst verbindet.
+    pub async fn ziel_erlaubt(&self, url: &str) -> Result<()> {
+        let Some(grund) = self.netz.grund() else {
+            return Ok(());
+        };
+        let u = reqwest::Url::parse(url)?;
+        let name = u.host_str().unwrap_or("").trim_matches(['[', ']']);
+        // SRT könnte sonst selbst auf einem Port lauschen, etwa dem eines anderen Benutzers
+        let lauscht = u.query_pairs().any(|(k, v)| k == "mode" && v != "caller");
+        if name.is_empty() || lauscht {
+            bail!("Die Server-Adresse ist ungültig");
+        }
+        let mut alle = tokio::net::lookup_host((name, 0)).await?;
+        if alle.any(|a| !oeffentlich(a.ip())) {
+            bail!(grund);
         }
         Ok(())
     }
@@ -171,7 +227,28 @@ mod tests {
             );
         }
         let p = json!({ "url": format!("http://127.0.0.1:{port}/") });
-        let r = core(false).call_op("core.fetchUrl", p).await.unwrap();
+        let c = core(false);
+        let r = c.call_op("core.fetchUrl", p.clone()).await.unwrap();
         assert_eq!(r["body"], "ok");
+
+        // Benutzer, dem der Admin das Heimnetz nicht erlaubt hat
+        c.heimnetz_erlauben(false);
+        for host in ["127.0.0.1", "localhost"] {
+            let p = json!({ "url": format!("http://{host}:{port}/") });
+            assert!(c.call_op("core.fetchUrl", p).await.is_err(), "{host}");
+        }
+        for ziel in [
+            "rtmp://127.0.0.1/live/x",
+            "rtmp://localhost:1935/live",
+            "srt://2130706433:9000",
+            "srt://:9001?mode=listener",
+            "srt://1.1.1.1:9001?mode=listener",
+        ] {
+            assert!(c.ziel_erlaubt(ziel).await.is_err(), "{ziel}");
+        }
+        c.ziel_erlaubt("rtmp://1.1.1.1/app/key").await.unwrap();
+        c.heimnetz_erlauben(true);
+        assert!(c.call_op("core.fetchUrl", p).await.is_ok());
+        c.ziel_erlaubt("rtmp://127.0.0.1/live/x").await.unwrap();
     }
 }

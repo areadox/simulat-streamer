@@ -212,8 +212,8 @@ fn not_found(what: &str) -> ApiError {
     ApiError(StatusCode::NOT_FOUND, format!("{what} nicht gefunden"))
 }
 
-/// Nur die Overlays, für den eigenen Port (`STREAMBOT_OVERLAY_PORT`).
-fn overlay_router(host: Arc<Host>) -> Router {
+/// Nur die Overlays, für den Port, auf dem sie getrennt von der Weboberfläche laufen.
+pub(crate) fn overlay_router(host: Arc<Host>) -> Router {
     // Die Weboberfläche liest von hier Einstellungen; auch „gibt es nicht“ muss bei ihr ankommen
     let lesbar = |mut r: Response| async {
         r.headers_mut().insert(
@@ -458,7 +458,12 @@ pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
         tracing::warn!("Weboberfläche ohne Passwort! STREAMBOT_ADMIN_PASSWORD setzen.");
     }
     tracing::info!("Weboberfläche auf http://{addr}/");
-    if let Some(port) = host.config.overlay_port {
+    // auf dem WebSocket-Port liefert sie `ws::start` mit aus
+    if let Some(port) = host
+        .config
+        .overlay_port
+        .filter(|p| *p != host.config.ws_port)
+    {
         let listener = crate::lauschen(host.lausch_adresse(port)).await?;
         tracing::info!("Overlays getrennt von der Weboberfläche auf Port {port}");
         let app = overlay_router(host.clone());
@@ -862,6 +867,7 @@ async fn call_op(
 async fn events(
     Extension(core): Extension<CoreRef>,
 ) -> Sse<impl Stream<Item = Result<SseEvent, Infallible>>> {
+    let ende = core.gestoppt();
     let stream = BroadcastStream::new(core.bus.subscribe()).filter_map(|ev| {
         let ev = ev.ok()?;
         let data = json!({
@@ -872,7 +878,8 @@ async fn events(
         });
         Some(Ok(SseEvent::default().data(data.to_string())))
     });
-    Sse::new(stream).keep_alive(KeepAlive::default())
+    Sse::new(futures_util::StreamExt::take_until(stream, Box::pin(ende)))
+        .keep_alive(KeepAlive::default())
 }
 
 // ---------- Export / Import ----------
@@ -1183,6 +1190,7 @@ fn user_json(inst: &Instance, with_secret: bool) -> Value {
         "display": u.display,
         "admin": u.admin,
         "filesDir": u.files_dir,
+        "heimnetz": u.heimnetz,
         "created": u.created,
         "hasWsPassword": !u.ws_password.is_empty(),
         "wsPath": format!("/u/{}", u.name),

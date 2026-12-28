@@ -8,7 +8,7 @@ Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und We
 
 - **Stand vor dieser Prüfung (`40b3486`): nein.** Er war für ein Heimnetz gebaut. Im Internet wären Passwörter unverschlüsselt übertragen worden und beliebig oft ausprobierbar gewesen.
 - **Jetzt, mit Standort „Internet“ installiert (`./install.sh`): ja, für einen Streamer oder Leute, denen du vertraust.**
-- **Als Angebot für fremde Kunden: nein.** Dafür sind die Benutzer untereinander noch nicht streng genug getrennt, siehe unten.
+- **Als Angebot für fremde Kunden: nein.** Die Benutzer sind voneinander getrennt, teilen sich aber ein Programm und seine Leistung, siehe unten.
 
 ## Gefunden und behoben
 
@@ -36,10 +36,19 @@ Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und We
 | Zuschauertext konnte über Discord-Webhooks `@everyone` auslösen und JSON oder Adressen verändern (27.12.2026) | niedrig bis mittel | Werte werden passend maskiert, `@everyone` gilt nur, wenn der Streamer es selbst schreibt | immer |
 | Der Dienst für Updates schrieb als root in einen Ordner, in den auch der Container schreibt (27.12.2026) | niedrig | Er schreibt jetzt nach `stand/`, für den Container nur lesbar | immer |
 | Rollen über den Discord-Bot konnten bei ähnlichen Namen an die falsche Person gehen (27.12.2026) | niedrig | Nur noch genaue Treffer | immer |
+| Overlays liefen unter derselben Adresse wie die Weboberfläche: Das Overlay eines anderen Benutzers konnte deren Anmeldung ausnutzen (28.12.2026) | hoch | Overlays laufen auf dem WebSocket-Port, für den Browser eine andere Herkunft. Alte Adressen werden umgeleitet | Heimnetz |
+| Wer den Hauptordner benutzt, hatte darin auch die Ordner der anderen Benutzer (28.12.2026) | mittel | Ordner anderer Benutzer sind für Dateizugriffe und Overlay-Adressen gesperrt | immer |
+| Skripte jedes Benutzers erreichten Geräte im Heimnetz (28.12.2026) | mittel | Ohne Admin-Rechte gesperrt, der Admin kann es je Benutzer erlauben | immer |
+| Ein neuer Benutzer mit dem Namen eines gelöschten bekam dessen Daten, und offene Verbindungen eines gelöschten blieben bestehen (28.12.2026) | mittel | Alte Daten werden beiseitegelegt, Verbindungen beim Löschen getrennt | immer |
+| Ein Benutzer konnte Multistream-Port, Festplatte oder Arbeitsspeicher für alle belegen (28.12.2026) | niedrig | Ports nur einmal vergeben; ohne Admin-Rechte höchstens 5 GB Dateien und 16 Skripte zugleich | immer |
 
 ## Noch offen
 
-1. **Benutzer sind ab Werk nicht streng getrennt.** Overlays aller Benutzer laufen unter derselben Adresse wie die Weboberfläche. Ein böswilliger Benutzer könnte ein Overlay hochladen, das beim Öffnen durch den Admin mit dessen Rechten arbeitet. Benutzen Leute den Server mit, denen du nicht vertraust, `COMPOSE_FILE=docker-compose.yml:docker-compose.overlays.yml` in die `.env` eintragen und `update --immer` aufrufen: Dann laufen die Overlays auf einem eigenen Port (Heimnetz 8093, Internet 8443) und kommen nicht an die Anmeldung der Weboberfläche. Untereinander teilen sich die Overlays der Benutzer weiter eine Adresse.
+1. **Benutzer teilen sich einen Server.** Jeder kommt nur an seine eigenen Daten, aber es bleibt ein Programm für alle:
+   - Im Internetbetrieb laufen Overlays und Weboberfläche ab Werk unter derselben Adresse, weil nach außen nur Port 443 offen ist. Benutzen dort Leute mit, denen du nicht vertraust, `COMPOSE_FILE=docker-compose.yml:docker-compose.overlays.yml` in die `.env` eintragen, Port 8443 (TCP) öffnen und `update --immer` aufrufen.
+   - Die Overlays der Benutzer teilen sich untereinander eine Adresse. Zugänge speichern sie dort nicht.
+   - Jeder Benutzer kann eine Verbindung zu einem beliebigen OBS einstellen. OBS auf jedem PC deshalb mit Passwort schützen.
+   - Rechenzeit und Bandbreite sind nicht je Benutzer begrenzt. Admins dürfen alles.
 2. **Der zweite Faktor ist freiwillig.** Jeder schaltet ihn unter *Übersicht → Zweiter Faktor* selbst ein. Er schützt die Weboberfläche. Der WebSocket für Overlays hat sein eigenes Passwort, und das App-Passwort für das Stream Deck darf Actions starten und Funktionen aufrufen, aber keine Benutzer, Dateien oder Anmeldung ändern.
 3. **Die Verschlüsselung der Zugänge hat Grenzen.** Sie schützt, wenn nur `data/`, eine Datenbank oder eine Sicherung in falsche Hände gerät. Wer root auf dem Server hat oder die ganze Festplatte (auch ein VM-Abbild), findet dort auch den Schlüssel. Dagegen hilft beim Hoster eine Festplattenverschlüsselung.
    - Nicht verschlüsselt sind Actions, Skripte, Variablen, Punkte und Zitate. Tokens deshalb nicht direkt in Skripte oder Variablen schreiben. Auch die Werte in der `.env` stehen im Klartext.

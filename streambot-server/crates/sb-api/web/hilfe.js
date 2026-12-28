@@ -869,7 +869,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li>Der neue Benutzer meldet sich an, verbindet Twitch und OBS und installiert seine Overlays.</li>
         <li>Jeder Benutzer bekommt ein zufälliges <b>WebSocket-Passwort</b>. Unter <i>Übersicht → Mein Konto</i> lässt es sich ändern, jedes Passwort darf nur einmal vorkommen.</li>
       </ol>
-      <p>Gelöschte Benutzer verschwinden aus der Liste, ihre Daten bleiben auf dem Server liegen.</p>
+      <p>Gelöschte Benutzer verschwinden aus der Liste, ihre Daten bleiben auf dem Server liegen. Ein neuer Benutzer mit demselben Namen fängt trotzdem leer an.</p>
       <h3>Zweiter Faktor</h3>
       <p>Unter <i>Übersicht → Zweiter Faktor</i> schaltet jeder für sich ein, dass die Weboberfläche nach dem Passwort einen Code aus einer Authenticator-App verlangt, je Browser alle 30 Tage. Empfehlenswert ist das vor allem, wenn der Server im Internet steht.</p>
       <ul>
@@ -877,7 +877,15 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li><b>Handy verloren:</b> auf dem Server eine leere Datei ${c('zweitfaktor-aus')} in den Ordner ${c('schluessel/')} legen und neu starten. Der zweite Faktor ist danach bei allen aus.</li>
       </ul>
       <h3>Leute, denen du nicht vertraust</h3>
-      <p>Normalerweise laufen Overlays und Weboberfläche unter derselben Adresse. Ein böswilliger Benutzer könnte ein Overlay hochladen, das deine Anmeldung ausnutzt, sobald du es öffnest. Benutzen Fremde deinen Server mit, trage in der ${c('.env')} die Zeile ${c('COMPOSE_FILE=docker-compose.yml:docker-compose.overlays.yml')} ein und führe ${c('update --immer')} aus. Die Overlays laufen dann getrennt auf Port 8093, im Internetbetrieb auf 8443. Alte Adressen leitet der Server um. Ein laufender Subathon-Timer fängt dabei neu an.</p>` },
+      <p>Jeder Benutzer kommt nur an seine eigenen Actions, Verbindungen, Dateien und Overlays. Darum kümmert sich der Server selbst:</p>
+      <ul>
+        <li>Die Overlays laufen auf dem Port 8080, für den Browser getrennt von dieser Oberfläche. Ein fremdes Overlay kommt damit nicht an deine Anmeldung. Alte Adressen mit Port 8091 leitet der Server um.</li>
+        <li>Skripte und Abrufe von Benutzern ohne Admin-Rechte erreichen keine Geräte in deinem Heimnetz. Braucht das jemand, z. B. für Lampen oder ein NAS, erlaubst du es unter <i>Benutzer → Bearbeiten</i>.</li>
+        <li>Ohne Admin-Rechte sind höchstens 5 GB Dateien und 16 Skripte gleichzeitig möglich.</li>
+        <li>Mit mehreren Benutzern braucht jeder ein WebSocket-Passwort mit mindestens 12 Zeichen. Steht unter <i>Benutzer</i> bei jemandem „ohne WS-Passwort“, können andere dessen Overlays steuern.</li>
+      </ul>
+      <p>Sichere außerdem OBS auf jedem PC mit einem Passwort (<i>Werkzeuge → WebSocket-Servereinstellungen</i>) und gib Admin-Rechte nur Leuten, denen du vertraust: Admins verwalten Benutzer und Updates.</p>
+      <p>Steht der Server im Internet, laufen Overlays und Oberfläche unter derselben Adresse. Benutzen dort Leute mit, denen du nicht vertraust, trage in der ${c('.env')} die Zeile ${c('COMPOSE_FILE=docker-compose.yml:docker-compose.overlays.yml')} ein, öffne Port 8443 (TCP) und führe ${c('update --immer')} aus.</p>` },
 
     { id: 'sichern', gruppe: 'Server', titel: 'Sichern und Umziehen', text: `
       ${tipp('Beim Programm für den PC liegt alles in einem Ordner, siehe ' + link('windows', 'Programm für Windows, Mac und Linux') + '. Statt der Docker-Befehle unten beendest und startest du dort einfach das Programm.')}

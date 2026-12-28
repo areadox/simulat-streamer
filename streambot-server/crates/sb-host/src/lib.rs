@@ -48,6 +48,8 @@ pub struct User {
     /// Dateiordner relativ zum globalen Dateiordner (leer = der globale Ordner selbst)
     pub files_dir: String,
     pub created: String,
+    /// Dürfen seine Skripte Geräte im Heimnetz ansprechen? Admins dürfen es immer.
+    pub heimnetz: bool,
 }
 
 impl User {
@@ -127,6 +129,7 @@ pub struct UserUpdate {
     pub ws_password: Option<String>,
     pub admin: Option<bool>,
     pub files_dir: Option<String>,
+    pub heimnetz: Option<bool>,
 }
 
 impl Host {
@@ -141,6 +144,11 @@ impl Host {
                 name TEXT PRIMARY KEY, display TEXT NOT NULL, pw_salt TEXT NOT NULL, pw_hash TEXT NOT NULL,
                 ws_password TEXT NOT NULL, admin INTEGER NOT NULL, files_dir TEXT NOT NULL, created TEXT NOT NULL);",
         )?;
+        if conn.prepare("SELECT heimnetz FROM users").is_err() {
+            conn.execute_batch(
+                "ALTER TABLE users ADD COLUMN heimnetz INTEGER NOT NULL DEFAULT 0;",
+            )?;
+        }
         let tresor = Arc::new(tresor::oeffnen(&config, &mut conn)?);
         let host = Arc::new(Host {
             config,
@@ -212,7 +220,7 @@ impl Host {
 
     fn load_users(&self) -> Result<Vec<User>> {
         let conn = self.db.lock();
-        let mut stmt = conn.prepare("SELECT name, display, pw_salt, pw_hash, ws_password, admin, files_dir, created FROM users ORDER BY name")?;
+        let mut stmt = conn.prepare("SELECT name, display, pw_salt, pw_hash, ws_password, admin, files_dir, created, heimnetz FROM users ORDER BY name")?;
         let rows = stmt.query_map([], row_to_user)?;
         rows.map(|u| self.entschluesselt(u?)).collect()
     }
@@ -220,7 +228,7 @@ impl Host {
     fn load_user(&self, name: &str) -> Result<Option<User>> {
         let conn = self.db.lock();
         conn.query_row(
-                "SELECT name, display, pw_salt, pw_hash, ws_password, admin, files_dir, created FROM users WHERE name = ?1",
+                "SELECT name, display, pw_salt, pw_hash, ws_password, admin, files_dir, created, heimnetz FROM users WHERE name = ?1",
                 [name],
                 row_to_user,
             )
@@ -275,6 +283,7 @@ impl Host {
         let store = Store::open(&cfg.data_dir.join("streambot.db"), self.tresor.clone())
             .with_context(|| format!("Daten von {}", user.name))?;
         let core = Core::new(cfg, store);
+        rechte_setzen(&core, &user);
         core.set_script_runner(Arc::new(sb_script::JsRunner::default()));
         sb_core::engine::spawn(core.clone());
         sb_core::timers::spawn(core.clone());
@@ -302,7 +311,99 @@ impl Host {
         if let Some(old) = self.instances.write().insert(name, inst.clone()) {
             old.core.stop();
         }
+        self.ordner_abgrenzen();
         Ok(inst)
+    }
+
+    /// Wer den Hauptordner benutzt (der erste Admin nach dem Umstieg von einem einzelnen Benutzer), hätte
+    /// darin auch die Ordner der anderen. Deren Overlays liefen dann unter seiner Adresse und mit seinem
+    /// WebSocket-Passwort. Das gilt auch für Ordner, die gelöschte Benutzer hinterlassen haben.
+    fn ordner_abgrenzen(&self) {
+        let alle = self.instances();
+        let mut ordner: Vec<PathBuf> = alle
+            .iter()
+            .map(|i| i.core.config.files_dir.clone())
+            .collect();
+        let namen = std::fs::read_dir(self.config.data_dir.join("users"));
+        for e in namen.into_iter().flatten().flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            let name = name.split(ALT).next().unwrap_or_default();
+            if valid_name(name) && (self.get(name).is_none() || e.file_name() != name) {
+                ordner.push(self.config.files_dir.join(name));
+            }
+        }
+        for i in &alle {
+            let eigener = &i.core.config.files_dir;
+            let fremd = ordner
+                .iter()
+                .filter(|o| *o != eigener && o.starts_with(eigener))
+                .cloned()
+                .collect();
+            i.core.fremde_ordner(fremd);
+        }
+    }
+
+    /// Ordner für einen neuen Benutzer, den es noch nicht gibt. Er soll weder die Dateien eines früheren
+    /// Benutzers mit demselben Namen noch einen eigenen Ordner des Admins bekommen.
+    fn freier_ordner(&self, name: &str) -> String {
+        (1..)
+            .map(|n| match n {
+                1 => name.to_string(),
+                n => format!("{name}-{n}"),
+            })
+            .find(|o| {
+                let p = self.config.files_dir.join(o);
+                !p.exists()
+                    && !self
+                        .instances()
+                        .iter()
+                        .any(|i| i.core.config.files_dir == p)
+            })
+            .unwrap_or_default()
+    }
+
+    /// Daten eines gelöschten Benutzers mit demselben Namen beiseitelegen, sonst hätte der neue dessen
+    /// Verbindungen zu Twitch, OBS und den Plattformen.
+    fn alte_daten_beiseite(&self, name: &str) -> Result<()> {
+        let dir = self.user_data_dir(name);
+        if dir.exists() {
+            let zeit = chrono::Local::now().format("%Y%m%d-%H%M%S%3f");
+            let ziel = self.user_data_dir(&format!("{name}{ALT}{zeit}"));
+            std::fs::rename(&dir, &ziel)
+                .with_context(|| format!("Alte Daten von „{name}“ nicht verschoben"))?;
+            tracing::info!("Daten des gelöschten Benutzers „{name}“ liegen jetzt in {ziel:?}");
+        }
+        Ok(())
+    }
+
+    /// Das WebSocket-Passwort trennt die Overlays der Benutzer. Sind es mehrere oder steht der Server im
+    /// Internet, darf es deshalb nicht leer oder leicht zu erraten sein.
+    fn ws_passwort_erlaubt(&self, ws: &str) -> Result<()> {
+        if ws.chars().count() >= 12 {
+            return Ok(());
+        }
+        if self.config.internet {
+            bail!("Das WebSocket-Passwort braucht im Internet mindestens 12 Zeichen");
+        }
+        if self.instances().len() > 1 {
+            bail!("Mit mehreren Benutzern braucht das WebSocket-Passwort mindestens 12 Zeichen");
+        }
+        Ok(())
+    }
+
+    /// Ohne Admin-Rechte bekommt niemand einen Ordner, in dem Dateien anderer liegen.
+    fn ordner_erlaubt(&self, user: &User, ordner: &std::path::Path) -> Result<()> {
+        let haupt = &self.config.files_dir;
+        let belegt = self.instances().iter().any(|i| {
+            let o = &i.core.config.files_dir;
+            i.name() != user.name && o != haupt && (o.starts_with(ordner) || ordner.starts_with(o))
+        });
+        if ordner == haupt || belegt {
+            bail!(
+                "Dieser Ordner gehört schon jemand anderem. Ohne Admin-Rechte braucht jeder einen eigenen"
+            );
+        }
+        Ok(())
     }
 
     pub fn instances(&self) -> Vec<Arc<Instance>> {
@@ -511,7 +612,9 @@ impl Host {
         } else {
             display.trim().to_string()
         };
-        self.insert_user(&name, &display, pw, &ws_passwort_neu(), admin, &name)?;
+        self.alte_daten_beiseite(&name)?;
+        let ordner = self.freier_ordner(&name);
+        self.insert_user(&name, &display, pw, &ws_passwort_neu(), admin, &ordner)?;
         let user = self
             .load_user(&name)?
             .ok_or_else(|| anyhow!("Benutzer fehlt"))?;
@@ -542,11 +645,8 @@ impl Host {
         }
         if let Some(ws) = upd.ws_password {
             let ws = ws.trim().to_string();
-            if self.config.internet && ws.chars().count() < self.min_passwort() {
-                bail!(
-                    "Das WebSocket-Passwort braucht im Internet mindestens {} Zeichen",
-                    self.min_passwort()
-                );
+            if ws != user.ws_password {
+                self.ws_passwort_erlaubt(&ws)?;
             }
             if !ws.is_empty()
                 && self
@@ -564,21 +664,28 @@ impl Host {
             }
             user.admin = a;
         }
+        if let Some(h) = upd.heimnetz {
+            user.heimnetz = h;
+        }
         if let Some(f) = upd.files_dir {
             let f = f.trim().trim_matches('/').to_string();
-            sb_core::util::safe_path(&self.config.files_dir, &f)?;
+            let ordner = sb_core::util::safe_path(&self.config.files_dir, &f)?;
             if f != user.files_dir {
+                if !user.admin {
+                    self.ordner_erlaubt(&user, &ordner)?;
+                }
                 user.files_dir = f;
                 restart = true;
             }
         }
         self.db.lock().execute(
-            "UPDATE users SET display = ?2, pw_salt = ?3, pw_hash = ?4, ws_password = ?5, admin = ?6, files_dir = ?7 WHERE name = ?1",
-            params![user.name, user.display, user.pw_salt, user.pw_hash, self.ws_verschluesselt(&user.name, &user.ws_password)?, user.admin, user.files_dir],
+            "UPDATE users SET display = ?2, pw_salt = ?3, pw_hash = ?4, ws_password = ?5, admin = ?6, files_dir = ?7, heimnetz = ?8 WHERE name = ?1",
+            params![user.name, user.display, user.pw_salt, user.pw_hash, self.ws_verschluesselt(&user.name, &user.ws_password)?, user.admin, user.files_dir, user.heimnetz],
         )?;
         if restart {
             self.start_instance(user)?;
         } else if let Some(inst) = self.get(&user.name) {
+            rechte_setzen(&inst.core, &user);
             *inst.user.write() = user;
         }
         Ok(())
@@ -597,7 +704,11 @@ impl Host {
             .execute("DELETE FROM users WHERE name = ?1", [&user.name])?;
         if let Some(inst) = self.instances.write().remove(&user.name) {
             inst.core.stop();
+            if let Err(e) = inst.core.store.schliessen() {
+                tracing::warn!("Datenbank von „{}“ nicht geschlossen: {e:#}", user.name);
+            }
         }
+        self.ordner_abgrenzen();
         tracing::info!(
             "Benutzer „{}“ entfernt (Daten bleiben in {:?})",
             user.name,
@@ -605,6 +716,14 @@ impl Host {
         );
         Ok(())
     }
+}
+
+/// Trennt im Namen eines beiseitegelegten Datenordners den Benutzer von der Zeit.
+const ALT: &str = ".alt-";
+
+fn rechte_setzen(core: &CoreRef, user: &User) {
+    core.begrenzen(!user.admin);
+    core.heimnetz_erlauben(user.admin || user.heimnetz);
 }
 
 fn ws_passwort_neu() -> String {
@@ -626,6 +745,7 @@ fn row_to_user(r: &rusqlite::Row) -> rusqlite::Result<User> {
         admin: r.get(5)?,
         files_dir: r.get(6)?,
         created: r.get(7)?,
+        heimnetz: r.get(8)?,
     })
 }
 
@@ -639,7 +759,7 @@ mod tests {
         c.data_dir = base.join("data");
         c.files_dir = base.join("files");
         c.admin_password = "start123".into();
-        c.ws_password = "wsadmin".into();
+        c.ws_password = "wsadmin-wsadmin".into();
         c
     }
 
@@ -686,8 +806,19 @@ mod tests {
         let (admin, anna) = (ws(&host, "admin"), ws(&host, "anna"));
         assert_eq!((admin.len(), anna.len()), (32, 32));
         assert_ne!(admin, anna);
-        // lässt sich ändern und im Heimnetz auch abschalten, ein Neustart ändert daran nichts
-        for (name, neu) in [("admin", "meins"), ("anna", "")] {
+        // mit mehreren Benutzern nicht leer oder kurz
+        for ws in ["", "kurz"] {
+            let upd = UserUpdate {
+                ws_password: Some(ws.into()),
+                ..Default::default()
+            };
+            assert!(host.update_user("anna", upd).is_err(), "{ws}");
+        }
+        // lässt sich ändern, ein Neustart ändert daran nichts
+        for (name, neu) in [
+            ("admin", "meins-ist-laenger"),
+            ("anna", "annas-ist-laenger"),
+        ] {
             let upd = UserUpdate {
                 ws_password: Some(neu.into()),
                 ..Default::default()
@@ -698,7 +829,7 @@ mod tests {
         let host = Host::open(c).unwrap();
         assert_eq!(
             (ws(&host, "admin"), ws(&host, "anna")),
-            ("meins".into(), String::new())
+            ("meins-ist-laenger".into(), "annas-ist-laenger".into())
         );
 
         // übernommene Daten: die Overlay-Adressen in OBS sollen weiter gehen
@@ -767,7 +898,7 @@ mod tests {
         host.update_user(
             "anna",
             UserUpdate {
-                ws_password: Some("annaws".into()),
+                ws_password: Some("annaws-annaws".into()),
                 ..Default::default()
             },
         )
@@ -776,7 +907,7 @@ mod tests {
             host.update_user(
                 "anna",
                 UserUpdate {
-                    ws_password: Some("wsadmin".into()),
+                    ws_password: Some("wsadmin-wsadmin".into()),
                     ..Default::default()
                 }
             )
@@ -786,13 +917,13 @@ mod tests {
         let (salt, ch) = ("c2FsdA==", "Y2g=");
         let auth = |pw: &str| sha256_b64(&(sha256_b64(&format!("{pw}{salt}")) + ch));
         assert_eq!(
-            host.find_by_ws_auth(salt, ch, &auth("annaws"))
+            host.find_by_ws_auth(salt, ch, &auth("annaws-annaws"))
                 .unwrap()
                 .name(),
             "anna"
         );
         assert_eq!(
-            host.find_by_ws_auth(salt, ch, &auth("wsadmin"))
+            host.find_by_ws_auth(salt, ch, &auth("wsadmin-wsadmin"))
                 .unwrap()
                 .name(),
             "admin"
@@ -941,5 +1072,80 @@ mod tests {
         assert!(!schluessel.join("neu-anfangen").exists());
         beenden(host, &mut c);
         assert!(Host::open(c).is_ok());
+    }
+
+    #[tokio::test]
+    async fn benutzer_getrennt() {
+        let c = cfg();
+        // wie nach dem Umstieg von einem einzelnen Benutzer: der Admin hat den Hauptordner
+        std::fs::create_dir_all(&c.data_dir).unwrap();
+        Store::open(&c.data_dir.join("streambot.db"), Arc::new(Tresor::neu())).unwrap();
+        let host = Host::open(c.clone()).unwrap();
+        let admin = host.get("admin").unwrap().core.clone();
+        admin.write_bytes("musik/a.mp3", b"x", false).await.unwrap();
+
+        let anna = host.create_user("anna", "", "geheim1", false).unwrap();
+        anna.core
+            .write_bytes("x.html", b"anna", false)
+            .await
+            .unwrap();
+        anna.core
+            .store
+            .set_global("g", serde_json::json!(1), true)
+            .unwrap();
+        for p in ["anna/x.html", "anna", "./anna/x.html", "anna\\x.html"] {
+            assert!(admin.file_path(p).is_err(), "{p}");
+        }
+        assert!(admin.file_path("musik/a.mp3").is_ok());
+        assert!(anna.core.file_path("x.html").is_ok());
+        let ordner = admin
+            .call_op("files.listDirs", serde_json::json!({ "path": "" }))
+            .await;
+        assert_eq!(ordner.unwrap(), serde_json::json!(["musik"]));
+
+        // ein neuer Benutzer bekommt keinen Ordner des Admins
+        let musik = host.create_user("musik", "", "geheim1", false).unwrap();
+        assert_eq!(musik.core.config.files_dir, c.files_dir.join("musik-2"));
+        assert!(admin.file_path("musik/a.mp3").is_ok());
+        for f in ["", "anna", "anna/tief"] {
+            let upd = UserUpdate {
+                files_dir: Some(f.into()),
+                ..Default::default()
+            };
+            assert!(host.update_user("musik", upd).is_err(), "{f}");
+        }
+
+        // Heimnetz und Grenzen: ohne Admin-Rechte zu, der Admin kann es erlauben
+        let intern = |k: &CoreRef| k.url_erlaubt("http://192.168.0.1/").is_ok();
+        assert!(intern(&admin) && !admin.begrenzt());
+        assert!(!intern(&anna.core) && anna.core.begrenzt());
+        let upd = UserUpdate {
+            heimnetz: Some(true),
+            ..Default::default()
+        };
+        host.update_user("anna", upd).unwrap();
+        assert!(intern(&anna.core));
+
+        // gelöscht und neu angelegt: weder Daten noch Dateien des Vorgängers, und die bleiben zu
+        let wal = host.user_data_dir("anna").join("streambot.db-wal");
+        assert!(wal.exists());
+        host.delete_user("anna").unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(1), anna.core.gestoppt())
+            .await
+            .unwrap();
+        // die Datenbank ist zu, obwohl `anna` noch lebt: Windows verschiebt keine offenen Dateien
+        assert!(!wal.exists());
+        assert!(admin.file_path("anna/x.html").is_err());
+        let neu = host.create_user("anna", "", "geheim2", false).unwrap();
+        assert_eq!(neu.core.store.get_global("g", true), None);
+        assert_eq!(neu.core.config.files_dir, c.files_dir.join("anna-2"));
+        assert!(!intern(&neu.core));
+        assert!(admin.file_path("anna/x.html").is_err());
+        drop((host, admin, anna, musik, neu));
+        let host = Host::open(c).unwrap();
+        let admin = &host.get("admin").unwrap().core;
+        for p in ["anna/x.html", "anna-2", "musik-2"] {
+            assert!(admin.file_path(p).is_err(), "{p}");
+        }
     }
 }

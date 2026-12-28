@@ -1991,7 +1991,7 @@ async function nextcloudAnmelden(werte) {
 // ---------- Hilfe ----------
 // ---------- Overlays ----------
 const groesse = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
-// Auf Wunsch laufen die Overlays auf einem eigenen Port, getrennt von dieser Oberfläche
+// Die Overlays laufen auf einem anderen Port, für den Browser getrennt von dieser Oberfläche
 const overlayBasis = () => (ich.overlayPort ? `${location.protocol}//${location.hostname}:${ich.overlayPort}` : location.origin) + ich.overlayPath;
 // Fertige OBS-Adresse: Verbindung, Benutzerpfad und ggf. Passwort stehen schon drin
 function overlayUrl(pfad) {
@@ -3144,6 +3144,17 @@ async function overlayTesten(name) {
   toast('Test gesendet, schau in OBS');
 }
 
+// Wo die Overlays der Gesamtvorschau etwas zeigen: Fenster → [links, oben, rechts, unten]
+const ovInhalt = new WeakMap();
+addEventListener('message', e => {
+  const d = e.data;
+  if (d && d.typ === 'simulat-inhalt' && e.source) ovInhalt.set(e.source, Array.isArray(d.box) && d.box.length === 4 && d.box.every(Number.isFinite) ? d.box : null);
+});
+setInterval(() => {
+  const b = $('#ov-buehne');
+  if (b && b.offsetParent) b.querySelectorAll('iframe').forEach(f => f.contentWindow.postMessage('simulat-inhalt?', '*'));
+}, 700);
+
 // Vorschau eines einzelnen Overlays: Testmodus (sonst ist die Seite leer, bis etwas passiert)
 // auf dunklem Grund und auf Fenstergröße verkleinert
 function overlayVorschau(pfad, name) {
@@ -3520,25 +3531,12 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
   });
   const einrasten = (v, ev) => raster.an && raster.snap && !(ev && ev.altKey) ? Math.round(v / raster.abstand) * raster.abstand : Math.round(v);
 
-  // Sichtbarer Inhalt eines Overlays (in Overlay-Koordinaten 1920×1080). Die Overlays laufen
-  // auf demselben Server, darum kann die Vorschau hineinschauen. Sonst: ganze Fläche.
+  // Sichtbarer Inhalt eines Overlays (in Overlay-Koordinaten 1920×1080), wie es ihn zuletzt gemeldet
+  // hat (siehe INJECT in overlays.rs). Sonst: ganze Fläche.
   const inhaltBox = i => {
-    const voll = { l: 0, t: 0, r: 1920, b: 1080 };
-    try {
-      const doc = buehne.querySelector(`iframe[data-ov="${i}"]`).contentDocument;
-      const win = doc.defaultView;
-      let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-      for (const el of doc.body.querySelectorAll('*')) {
-        if (['SCRIPT', 'STYLE', 'AUDIO'].includes(el.tagName)) continue;
-        const q = el.getBoundingClientRect();
-        if (q.width < 2 || q.height < 2 || (q.width > 1900 && q.height > 1060)) continue;
-        const cs = win.getComputedStyle(el);
-        if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
-        l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom);
-      }
-      if (!isFinite(l)) return voll;
-      return { l: Math.max(0, l), t: Math.max(0, t), r: Math.min(1920, r), b: Math.min(1080, b) };
-    } catch { return voll; }
+    const f = buehne.querySelector(`iframe[data-ov="${i}"]`), box = f && ovInhalt.get(f.contentWindow);
+    if (!box) return { l: 0, t: 0, r: 1920, b: 1080 };
+    return { l: Math.max(0, box[0]), t: Math.max(0, box[1]), r: Math.min(1920, box[2]), b: Math.min(1080, box[3]) };
   };
   // Position so wählen, dass eine Kante oder die Mitte des Inhalts auf einer Rasterlinie oder
   // auf der Bildmitte liegt – die nächstliegende gewinnt. Bildmitte zieht immer leicht an.
@@ -4018,8 +4016,8 @@ const benutzerBearbeiten = versuch(async u => {
   const neu = !u;
   const felder = neu
     ? [{ name: 'name', label: 'Benutzername (a–z, 0–9, - und _)' }, { name: 'display', label: 'Anzeigename' }, { name: 'password', label: `Passwort (mindestens ${netz.standort === 'internet' ? 12 : 6} Zeichen)`, type: 'password' }, { name: 'admin', label: 'Admin (darf Benutzer verwalten)', type: 'checkbox' }]
-    : [{ name: 'display', label: 'Anzeigename' }, { name: 'password', label: 'Neues Passwort (leer = unverändert)', type: 'password' }, { name: 'filesDir', label: 'Dateiordner (relativ zum Hauptordner)' }, { name: 'admin', label: 'Admin', type: 'checkbox' }];
-  const r = await formDialog(neu ? 'Neuer Benutzer' : `Benutzer ${u.name}`, felder, neu ? { admin: false } : { display: u.display, filesDir: u.filesDir, admin: u.admin, password: '' });
+    : [{ name: 'display', label: 'Anzeigename' }, { name: 'password', label: 'Neues Passwort (leer = unverändert)', type: 'password' }, { name: 'filesDir', label: 'Dateiordner (relativ zum Hauptordner)' }, { name: 'heimnetz', label: 'Darf Geräte im Heimnetz ansprechen (z. B. Lampen, NAS); Admins immer', type: 'checkbox' }, { name: 'admin', label: 'Admin', type: 'checkbox' }];
+  const r = await formDialog(neu ? 'Neuer Benutzer' : `Benutzer ${u.name}`, felder, neu ? { admin: false } : { display: u.display, filesDir: u.filesDir, heimnetz: u.heimnetz, admin: u.admin, password: '' });
   if (!r) return;
   if (neu) await api('POST', 'users', r);
   else {

@@ -13,6 +13,7 @@ mod fernsteuerung;
 pub mod files;
 pub mod gemeinsam;
 mod giveawaypreise;
+mod grenzen;
 mod kanalwache;
 pub mod model;
 pub mod module_ops;
@@ -91,6 +92,8 @@ pub struct Core {
     pub store: Store,
     pub bus: Bus,
     pub http: reqwest::Client,
+    netz: netz::Sperre,
+    grenzen: grenzen::Grenzen,
     ops: RwLock<HashMap<String, (OpFn, String)>>,
     /// Spiele-Module der Offline-Tools
     offline: RwLock<Vec<&'static offline::Modul>>,
@@ -115,11 +118,12 @@ pub struct Core {
 
 impl Core {
     pub fn new(config: Config, store: Store) -> CoreRef {
+        let netz = netz::Sperre::neu(config.internet);
         let http = netz::schuetzen(
             reqwest::Client::builder()
                 .user_agent(concat!("streambot-server/", env!("CARGO_PKG_VERSION")))
                 .timeout(std::time::Duration::from_secs(30)),
-            config.internet,
+            netz.clone(),
         )
         .build()
         .expect("HTTP-Client");
@@ -128,6 +132,8 @@ impl Core {
             store,
             bus: Bus::default(),
             http,
+            netz,
+            grenzen: Default::default(),
             ops: RwLock::new(HashMap::new()),
             offline: RwLock::default(),
             script: OnceLock::new(),
@@ -168,6 +174,14 @@ impl Core {
 
     pub fn is_stopped(&self) -> bool {
         *self.stop.borrow()
+    }
+
+    /// Wartet auf `stop()`: offene Verbindungen eines gelöschten Benutzers enden damit.
+    pub fn gestoppt(&self) -> impl Future<Output = ()> + Send + use<> {
+        let mut rx = self.stop.subscribe();
+        async move {
+            let _ = rx.wait_for(|s| *s).await;
+        }
     }
 
     /// Modul-Funktion anmelden, z. B. `twitch.sendMessage`.

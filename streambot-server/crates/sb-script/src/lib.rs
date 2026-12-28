@@ -45,10 +45,12 @@ impl Default for JsRunner {
 #[async_trait]
 impl ScriptRunner for JsRunner {
     async fn run(&self, core: CoreRef, name: &str, code: &str, args: Args) -> Result<(bool, Args)> {
+        let platz = core.skript_platz()?;
         let handle = tokio::runtime::Handle::current();
         let (name, code) = (name.to_string(), code.to_string());
         let (timeout, mem) = (self.timeout, self.memory_limit);
         tokio::task::spawn_blocking(move || {
+            let _platz = platz;
             run_blocking(handle, core, &name, &code, args, timeout, mem)
         })
         .await?

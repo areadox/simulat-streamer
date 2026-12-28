@@ -17,8 +17,9 @@ pub struct Config {
     pub ws_port: u16,
     /// Port der Weboberfläche und HTTP-API.
     pub http_port: u16,
-    /// Eigener Port für die Overlays. Damit laufen sie im Browser getrennt von der Weboberfläche und
-    /// kommen nicht an deren Anmeldung; nötig nur, wenn Leute mitbenutzen, denen man nicht traut.
+    /// Port der Overlays, wenn er ein anderer ist als der der Weboberfläche. Damit laufen sie im Browser
+    /// getrennt von ihr und kommen nicht an deren Anmeldung. Ohne Angabe ist es der WebSocket-Port, den
+    /// jedes Overlay ohnehin erreicht; `0` schaltet die Trennung aus.
     pub overlay_port: Option<u16>,
     /// Port nur für eingehende Webhooks (Ko-fi). Darf ins Internet freigegeben werden.
     pub webhook_port: u16,
@@ -82,6 +83,10 @@ impl Config {
         let files_dir = std::env::var("STREAMBOT_FILES_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|_| data_dir.join("files"));
+        let ws_port = env("STREAMBOT_WS_PORT", "8080").parse().unwrap_or(8080);
+        let internet = env("STREAMBOT_STANDORT", "heimnetz")
+            .trim()
+            .eq_ignore_ascii_case("internet");
         Config {
             data_dir,
             schluessel_dir: std::env::var("STREAMBOT_SCHLUESSEL_DIR")
@@ -90,13 +95,14 @@ impl Config {
                 .map(PathBuf::from),
             stand_dir: std::env::var_os("STREAMBOT_STAND_DIR").map(PathBuf::from),
             files_dir,
-            ws_port: env("STREAMBOT_WS_PORT", "8080").parse().unwrap_or(8080),
+            ws_port,
             http_port: env("STREAMBOT_HTTP_PORT", "8091").parse().unwrap_or(8091),
-            overlay_port: env("STREAMBOT_OVERLAY_PORT", "")
-                .trim()
-                .parse()
-                .ok()
-                .filter(|p| *p != 0),
+            overlay_port: match env("STREAMBOT_OVERLAY_PORT", "").trim().parse() {
+                Ok(0) => None,
+                Ok(p) => Some(p),
+                // Im Internet nimmt Caddy nur 443 an, ein weiterer Port muss dort erst eingerichtet sein
+                Err(_) => (!internet).then_some(ws_port),
+            },
             webhook_port: env("STREAMBOT_WEBHOOK_PORT", "8092")
                 .parse()
                 .unwrap_or(8092),
@@ -107,9 +113,7 @@ impl Config {
             twitch_client_secret: env("TWITCH_CLIENT_SECRET", ""),
             instance_name: env("STREAMBOT_NAME", "Simulat-Streamer"),
             bundled_dir: PathBuf::from(env("STREAMBOT_BUNDLED_DIR", "..")),
-            internet: env("STREAMBOT_STANDORT", "heimnetz")
-                .trim()
-                .eq_ignore_ascii_case("internet"),
+            internet,
             domain: env("STREAMBOT_DOMAIN", "").trim().to_lowercase(),
             tailscale_proxy: env("STREAMBOT_TAILSCALE_PROXY", ""),
             programm: an("STREAMBOT_PROGRAMM"),

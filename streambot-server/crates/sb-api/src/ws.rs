@@ -129,7 +129,12 @@ impl Client {
 }
 
 pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
-    let app = Router::new().fallback(upgrade).with_state(host.clone());
+    let mut app = Router::new().fallback(upgrade).with_state(host.clone());
+    // Die Overlays laufen hier statt auf dem Port der Weboberfläche: Für den Browser ist das eine andere
+    // Herkunft, sie kommen damit nicht an deren Anmeldung. Diesen Port braucht jedes Overlay ohnehin.
+    if host.config.overlay_port == Some(host.config.ws_port) {
+        app = app.merge(crate::http::overlay_router(host.clone()));
+    }
     let addr = host.lausch_adresse(host.config.ws_port);
     let listener = crate::lauschen(addr).await?;
     tracing::info!("WebSocket-Server (Streamer.bot-kompatibel) auf ws://{addr}/");
@@ -387,6 +392,13 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
                 writer_fertig = true;
                 break;
             }
+            // Benutzer gelöscht oder neu gestartet: seine Overlays und Programme verbinden sich neu
+            _ = async {
+                match &bound {
+                    Some(i) => i.core.gestoppt().await,
+                    None => std::future::pending().await,
+                }
+            } => break,
         };
         let text = match msg {
             Message::Text(t) => t.to_string(),

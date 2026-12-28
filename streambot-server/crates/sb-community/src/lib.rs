@@ -565,11 +565,14 @@ impl Community {
             self.core.url_erlaubt(n)?;
             return Ok(n.to_string());
         }
-        cfg.webhooks
+        let url = cfg
+            .webhooks
             .iter()
             .find(|w| w.name.eq_ignore_ascii_case(n) || (n.is_empty() && !w.url.is_empty()))
             .map(|w| w.url.clone())
-            .ok_or_else(|| anyhow!("Discord-Webhook „{n}“ ist nicht eingerichtet"))
+            .ok_or_else(|| anyhow!("Discord-Webhook „{n}“ ist nicht eingerichtet"))?;
+        self.core.url_erlaubt(&url)?;
+        Ok(url)
     }
 
     pub async fn discord_send(&self, v: &Value) -> Result<Value> {

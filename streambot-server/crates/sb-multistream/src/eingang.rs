@@ -47,6 +47,17 @@ pub(crate) fn anmelden(m: &Arc<Multistream>) {
     l.push(Arc::downgrade(m));
 }
 
+/// UDP-Ports, auf denen der Multistream anderer Benutzer Bild und Ton annimmt.
+pub(crate) fn fremde_ports(ich: &sb_core::CoreRef) -> Vec<u16> {
+    let alle: Vec<_> = BENUTZER.lock().iter().filter_map(Weak::upgrade).collect();
+    alle.into_iter()
+        .filter(|m| !m.core.is_stopped() && !Arc::ptr_eq(&m.core, ich))
+        .map(|m| m.einstellungen())
+        .filter(|e| e.an)
+        .map(|e| e.port)
+        .collect()
+}
+
 /// Port öffnen und Verbindungen annehmen. Ist er belegt, läuft der Server ohne diesen Eingang weiter.
 pub async fn start(adresse: SocketAddr) {
     match TcpListener::bind(adresse).await {
