@@ -40,6 +40,12 @@ target_sources(
           src/schluessel.cpp src/monocypher/monocypher.c
 )
 
+# Fremder Code, unverändert: seine Umwandlungen sollen den Bau nicht als Warnung abbrechen
+set_source_files_properties(
+  src/monocypher/monocypher.c
+  PROPERTIES COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/wd4244,-w>"
+)
+
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
 
 # Lizenz und Hinweise auf fremden Code mitliefern
