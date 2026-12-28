@@ -189,6 +189,7 @@ pub(crate) fn register_file_ops(core: &crate::CoreRef) {
             match tokio::fs::metadata(&f).await {
                 Ok(m) if m.is_file() => {
                     tokio::fs::remove_file(&f).await?;
+                    c.overlay_rechte_vergessen(&p_str(&p, "path")?)?;
                     Ok(json!(true))
                 }
                 Ok(_) => anyhow::bail!("Nur Dateien können gelöscht werden"),
@@ -200,8 +201,9 @@ pub(crate) fn register_file_ops(core: &crate::CoreRef) {
         "files.move",
         "Datei oder Ordner umbenennen/verschieben. {from, to}",
         |c, p| async move {
-            let from = c.file_path(&p_str(&p, "from")?)?;
-            let to = c.file_path(&p_str(&p, "to")?)?;
+            let (von, nach) = (p_str(&p, "from")?, p_str(&p, "to")?);
+            let from = c.file_path(&von)?;
+            let to = c.file_path(&nach)?;
             if tokio::fs::metadata(&to).await.is_ok() {
                 anyhow::bail!("Ziel existiert schon");
             }
@@ -209,6 +211,7 @@ pub(crate) fn register_file_ops(core: &crate::CoreRef) {
                 tokio::fs::create_dir_all(dir).await?;
             }
             tokio::fs::rename(&from, &to).await?;
+            c.overlay_rechte_verschieben(&von, Some(&nach))?;
             Ok(Value::Null)
         },
     );

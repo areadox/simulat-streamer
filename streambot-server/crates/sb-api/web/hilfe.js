@@ -524,8 +524,12 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       </ol>
       ${tipp('Gib der KI nie die kopierte Overlay-Adresse, darin steht dein WebSocket-Passwort. Die Vorlage selbst enthält keine Zugangsdaten.')}
 
+      <h3>Was hochgeladene Overlays dürfen</h3>
+      <p>Neue Overlays dürfen nur anzeigen: Sie bekommen Ereignisse und Chat, können aber keine Actions starten, nicht chatten und deine Variablen nicht lesen. Im Browser speichern sie nichts, und Videos von YouTube laufen darin nicht. Braucht dein Overlay das, gib es unter <i>Overlays → Eigene Overlays</i> frei. Overlays von Fremden lässt du besser eingeschränkt.</p>
+
       <h3>Wenn es nicht klappt</h3>
       <ul>
+        <li><b>Bilder oder Daten aus einem anderen Ordner fehlen:</b> Eingeschränkte Overlays kommen nur an ihren eigenen Ordner. Lade alles zusammen als einen Ordner hoch.</li>
         <li><b>Nichts zu sehen:</b> Mit ${c('&test=1')} prüfen, ob die Anzeige geht. Klappt das, aber kein Test-Ereignis, die Adresse in <i>Eigene Overlays</i> neu kopieren.</li>
         <li><b>Bilder fehlen:</b> Im Code nur den Dateinamen angeben, z. B. ${c('bild.png')}, nicht ${c('C:\\Bilder\\bild.png')}. Groß- und Kleinschreibung muss stimmen.</li>
         <li><b>Keine Adresse zum Kopieren:</b> Seiten mit „einstellungen“ im Namen gelten als Einstellseite. Nenne die Datei anders.</li>

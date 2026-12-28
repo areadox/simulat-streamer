@@ -43,7 +43,8 @@ function uuid() {
 const versuch = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
 // Datei im Dateiordner des Streamers speichern (Text, JSON oder hochgeladene Datei)
 async function dateiSchreiben(pfad, inhalt) {
-  const r = await fetch('api/files?path=' + encodeURIComponent(pfad), { method: 'POST', body: inhalt });
+  // eigen: von dieser Oberfläche erzeugt, also keine hochgeladene Seite, die erst freigegeben werden muss
+  const r = await fetch('api/files?eigen=true&path=' + encodeURIComponent(pfad), { method: 'POST', body: inhalt });
   if (!r.ok) throw new Error('Speichern fehlgeschlagen: ' + (await r.text()));
 }
 const jsonSchreiben = (pfad, daten) => dateiSchreiben(pfad, JSON.stringify(daten, null, 2) + '\n');
@@ -3310,7 +3311,8 @@ async function ladeOverlays() {
 
   // eigene Seiten: alles außerhalb der mitgelieferten Overlay-Ordner
   const paketOrdner = pakete.map(p => p.name + '/');
-  const seiten = dateien.filter(d => /\.html?$/i.test(d.path) && !paketOrdner.some(o => d.path.startsWith(o)) && d.path !== 'alle-overlays.html' && !dnIstDienst(d.path));
+  // (und alles, was hochgeladen und noch nicht freigegeben ist)
+  const seiten = dateien.filter(d => /\.html?$/i.test(d.path) && (d.frei === false || !paketOrdner.some(o => d.path.startsWith(o)) && d.path !== 'alle-overlays.html' && !dnIstDienst(d.path)));
   // Overlays fremder Dienste (Tab Dienste)
   const dienste = (await dnListe()).filter(x => x.overlay && x.ort !== 'obs').map(x => ({ name: x.name, pfad: dnSeite(x.id) }));
 
@@ -3318,9 +3320,19 @@ async function ladeOverlays() {
   $('#overlay-seiten').innerHTML = seiten.length ? seiten.map(d => {
     const url = overlayUrl(d.path);
     const einst = istEinst(d.path);
-    return `<tr><td><b>${esc(d.path)}</b>${einst ? '<br><span class="hinweis">Einstellseite: im Browser öffnen, nicht in OBS</span>' : ''}</td>
-      <td class="ov-aktionen">${einst ? '' : `<button class="primaer klein" data-kopie="${esc(url)}">Adresse kopieren</button> `}<a class="knopf klein" href="${esc(url)}" target="_blank" rel="noopener">${einst ? 'Öffnen' : 'Vorschau'}</a> <button class="gefahr klein" data-seite-weg="${esc(d.path)}">Löschen</button></td></tr>`;
+    return `<tr><td><b>${esc(d.path)}</b>${einst ? '<br><span class="hinweis">Einstellseite: im Browser öffnen, nicht in OBS</span>' : ''}<br><span class="hinweis">${d.frei === false ? '🔒 Darf nur anzeigen' : 'Darf alles'}</span></td>
+      <td class="ov-aktionen"><button class="klein" data-freigabe="${esc(d.path)}" data-frei="${d.frei === false}">${d.frei === false ? 'Freigeben …' : 'Einschränken …'}</button> ${einst ? '' : `<button class="primaer klein" data-kopie="${esc(url)}">Adresse kopieren</button> `}<a class="knopf klein" href="${esc(url)}" target="_blank" rel="noopener">${einst ? 'Öffnen' : 'Vorschau'}</a> <button class="gefahr klein" data-seite-weg="${esc(d.path)}">Löschen</button></td></tr>`;
   }).join('') : '<tr><td colspan="2" class="hinweis">Noch keine eigenen Overlays. Unten kannst du welche hochladen.</td></tr>';
+  $('#ov-ohne-passwort').hidden = !!ich.wsPassword || !seiten.some(d => d.frei === false);
+  $('#overlay-seiten').querySelectorAll('[data-freigabe]').forEach(b => b.onclick = versuch(async () => {
+    const pfad = b.dataset.freigabe, frei = b.dataset.frei === 'true';
+    if (!confirm(frei
+      ? `„${pfad}“ freigeben?\n\nEs bekommt dein WebSocket-Passwort und darf dann Actions starten, in den Chat schreiben und Variablen lesen. Gib nur Overlays frei, denen du vertraust.`
+      : `„${pfad}“ einschränken?\n\nEs darf dann nur noch anzeigen: keine Actions starten, nicht in den Chat schreiben und im Browser nichts speichern.`)) return;
+    await api('PUT', 'files/freigabe', { path: pfad, frei });
+    toast(frei ? 'Freigegeben. In OBS lädt es sich gleich von selbst neu.' : 'Eingeschränkt. Dein bisheriges Passwort kennt es schon: Traust du ihm nicht, oben „Adressen in OBS erneuern“ wählen und ein neues Passwort erzeugen.');
+    await ladeOverlays();
+  }));
   // Eigene Seite löschen: liegt sie allein in einem Ordner, geht der ganze Ordner (Bilder, Sounds …) mit
   $('#overlay-seiten').querySelectorAll('[data-seite-weg]').forEach(b => b.onclick = versuch(async () => {
     const pfad = b.dataset.seiteWeg;

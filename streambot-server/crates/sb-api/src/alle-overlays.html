@@ -75,8 +75,14 @@
   function stumm(f, an) {
     if ((f.dataset.stumm === '1') === an) return;
     f.dataset.stumm = an ? '1' : '';
-    try { if (f.contentWindow.stummStellen) f.contentWindow.stummStellen(); } catch {}
+    try { if (f.contentWindow.stummStellen) f.contentWindow.stummStellen(); } catch { stummMelden(f); }
   }
+  // Overlays, die nur anzeigen dürfen, sehen dieses Fenster nicht: Sie fragen beim Laden und bekommen Nachrichten
+  const stummMelden = f => f.contentWindow.postMessage({ typ: 'simulat-stumm', an: f.dataset.stumm === '1' }, '*');
+  window.addEventListener('message', e => {
+    if (e.data !== 'simulat-stumm?') return;
+    for (const f of ebenen.values()) if (f.contentWindow === e.source) stummMelden(f);
+  });
 
   // ein- und ausblenden, mit Übergang falls eingestellt
   function zeigen(f, e) {
@@ -129,6 +135,8 @@
         const frage = [auswahl, suche].filter(Boolean).join('&');
         f.src = datei.split('/').map(encodeURIComponent).join('/') + (frage ? '?' + frage : '');
         f.allow = 'autoplay';
+        // Die Adresse dieser Seite enthält das Passwort, das geht hochgeladene Overlays nichts an
+        f.referrerPolicy = 'no-referrer';
         f.title = e.pfad;
         if (!da) { f.style.display = 'none'; f.dataset.stumm = '1'; }
         document.body.appendChild(f);
@@ -164,7 +172,8 @@
    'obsRecordingStarted', 'obsRecordingStopped', 'obsSceneListChanged', 'obsTransitionBegin', 'obsTransitionEnd']
     .forEach(name => window.addEventListener(name, e => {
       for (const f of ebenen.values()) {
-        try { f.contentWindow.dispatchEvent(new CustomEvent(name, { detail: e.detail })); } catch {}
+        try { f.contentWindow.dispatchEvent(new CustomEvent(name, { detail: e.detail })); }
+        catch { f.contentWindow.postMessage({ typ: 'simulat-obs', name, detail: e.detail }, '*'); }
       }
     }));
 

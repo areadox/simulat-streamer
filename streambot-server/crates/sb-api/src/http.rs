@@ -432,6 +432,10 @@ pub fn router(host: Arc<Host>) -> Router {
                 .post(overlays::upload_file)
                 .delete(overlays::delete_file),
         )
+        .route(
+            "/api/files/freigabe",
+            axum::routing::put(overlays::freigeben),
+        )
         .route("/api/overlays", get(overlays::list_bundled))
         .route("/api/overlays/{name}", delete(overlay_weg::entfernen))
         .route(

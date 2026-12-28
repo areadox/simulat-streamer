@@ -7,8 +7,8 @@ use axum::extract::{Path, Query, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Extension, Json};
-use sb_core::CoreRef;
-use sb_host::{Host, Instance};
+use sb_core::{CoreRef, overlay_rechte};
+use sb_host::{AnzeigeSeite, Host, Instance};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::{Path as FsPath, PathBuf};
@@ -62,9 +62,59 @@ pub async fn serve(
     RawQuery(query): RawQuery,
     headers: HeaderMap,
 ) -> Response {
-    let Some(inst) = host.find_by_overlay_key(&key) else {
+    if let Some(inst) = host.find_by_overlay_key(&key) {
+        return ausliefern(&host, inst, &key, path, query, &headers, None).await;
+    }
+    let Some((inst, seite)) = host.find_by_anzeige_key(&key) else {
         return (StatusCode::NOT_FOUND, "Unbekannte Overlay-Adresse").into_response();
     };
+    let Some(path) =
+        overlay_rechte::normal(&path).filter(|p| overlay_rechte::darf_laden(&seite.pfad, p))
+    else {
+        return (StatusCode::NOT_FOUND, "Datei nicht gefunden").into_response();
+    };
+    let mut r = ausliefern(&host, inst, &key, path, query, &headers, Some(&seite)).await;
+    // Der Browser gibt der Seite eine eigene Herkunft: Sie kann weder andere Overlays noch, wenn beide
+    // unter derselben Adresse laufen, die Weboberfläche ansprechen. Ihre eigenen Dateien braucht sie.
+    for (k, v) in [
+        (header::CONTENT_SECURITY_POLICY, "sandbox allow-scripts"),
+        (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+    ] {
+        r.headers_mut()
+            .insert(k, header::HeaderValue::from_static(v));
+    }
+    r
+}
+
+/// Adresse, unter der die Seite nach einer geänderten Freigabe läuft. Verbindung und Passwort der
+/// alten Adresse fallen weg, [`ausliefern`] hängt die passenden an.
+fn umziehen(key: &str, path: &str, query: &str) -> Response {
+    let rest: Vec<&str> = query
+        .split('&')
+        .filter(|kv| {
+            let k = kv.split('=').next().unwrap_or("");
+            !["", "host", "port", "endpoint", "passwort"].contains(&k)
+        })
+        .collect();
+    let ziel = format!("/o/{}/{}", enc(key), enc_path(path));
+    Redirect::temporary(&if rest.is_empty() {
+        ziel
+    } else {
+        format!("{ziel}?{}", rest.join("&"))
+    })
+    .into_response()
+}
+
+/// `anzeige`: Die Seite, zu der der Schlüssel gehört, wenn sie nicht (oder erst seit Kurzem) alles darf.
+async fn ausliefern(
+    host: &Host,
+    inst: Arc<Instance>,
+    key: &str,
+    path: String,
+    query: Option<String>,
+    headers: &HeaderMap,
+    anzeige: Option<&AnzeigeSeite>,
+) -> Response {
     // Aktuelle OBS-Szene für alle-overlays.html, leer = unbekannt
     if path == OBS_SZENE {
         let szene = inst.core.status()["obs"]["scene"].clone();
@@ -78,27 +128,47 @@ pub async fn serve(
         Ok(f) => f,
         Err(_) => return (StatusCode::BAD_REQUEST, "Pfad nicht erlaubt").into_response(),
     };
-    let is_html = matches!(
-        file.extension().and_then(|e| e.to_str()),
-        Some("html" | "htm")
-    );
+    let is_html = overlay_rechte::ist_seite(&path);
     let q = query.unwrap_or_default();
+    // Hat sich die Freigabe geändert, zieht die Seite auf die passende Adresse um
+    let neuer_key = match anzeige {
+        Some(s) if s.frei && s.pfad == path => Some(inst.overlay_key()),
+        None if is_html => {
+            let p = overlay_rechte::normal(&path);
+            inst.anzeige_seiten()
+                .into_iter()
+                .find(|s| !s.frei && Some(&s.pfad) == p.as_ref())
+                .map(|s| inst.anzeige_key(&s))
+        }
+        _ => None,
+    };
+    let eingeschraenkt = anzeige.is_some() != neuer_key.is_some();
     // Abfrage aus INJECT: Kennung des aktuellen Stands, damit sich offene Seiten selbst neu laden
     if is_html && q.split('&').any(|kv| kv == "stand=1") {
         return match seite_lesen(&file, &path).await {
-            Ok(d) => ([(header::CACHE_CONTROL, "no-store")], stand_von(&d)).into_response(),
+            Ok(d) => (
+                [(header::CACHE_CONTROL, "no-store")],
+                stand_von(&d, eingeschraenkt),
+            )
+                .into_response(),
             Err(_) => (StatusCode::NOT_FOUND, "Datei nicht gefunden").into_response(),
         };
+    }
+    if let Some(k) = neuer_key {
+        return umziehen(&k, &path, &q);
     }
     if is_html && !q.split('&').any(|kv| kv.starts_with("host=")) {
         // Im Internet ist nur HTTPS auf Port 443 offen; Caddy leitet WebSockets weiter
         let (req_host, ws_port) = if host.config.internet {
             (host.config.domain.clone(), 443)
         } else {
-            (host_aus(&headers), host.config.ws_port)
+            (host_aus(headers), host.config.ws_port)
         };
         let mut extra = format!("host={}&port={ws_port}", enc(&req_host));
-        let pw = inst.user.read().ws_password.clone();
+        let pw = match anzeige {
+            Some(s) => s.passwort.clone(),
+            None => inst.user.read().ws_password.clone(),
+        };
         // Der Pfad /u/<name> ordnet die Verbindung dem Benutzer zu, auch ohne Passwort
         extra.push_str(&format!("&endpoint=/u/{}", enc(&inst.name())));
         if !pw.is_empty() {
@@ -109,12 +179,8 @@ pub async fn serve(
         } else {
             format!("{q}&")
         };
-        return Redirect::temporary(&format!(
-            "/o/{}/{}?{sep}{extra}",
-            enc(&key),
-            enc_path(&path)
-        ))
-        .into_response();
+        return Redirect::temporary(&format!("/o/{}/{}?{sep}{extra}", enc(key), enc_path(&path)))
+            .into_response();
     }
     match seite_lesen(&file, &path).await {
         Ok(data) if is_html => (
@@ -122,7 +188,10 @@ pub async fn serve(
                 (header::CONTENT_TYPE, mime(&file)),
                 (header::CACHE_CONTROL, "no-store"),
             ],
-            inject(&String::from_utf8_lossy(&data), &stand_von(&data)),
+            inject(
+                &String::from_utf8_lossy(&data),
+                &stand_von(&data, eingeschraenkt),
+            ),
         )
             .into_response(),
         Ok(data) => (
@@ -208,11 +277,15 @@ async fn seite_lesen(file: &FsPath, path: &str) -> std::io::Result<Vec<u8>> {
 }
 
 /// Kennung für den Inhalt einer Seite (samt eingefügtem Skript); ändert sich bei jeder neuen Version.
-fn stand_von(data: &[u8]) -> String {
+/// Eine geänderte Freigabe zählt mit, damit offene Seiten dann umziehen.
+fn stand_von(data: &[u8], eingeschraenkt: bool) -> String {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     data.hash(&mut h);
     INJECT.hash(&mut h);
+    if eingeschraenkt {
+        1.hash(&mut h);
+    }
     format!("{:016x}", h.finish())
 }
 
@@ -229,6 +302,14 @@ const MULTISTREAM_DOCK_HTML: &str = include_str!("multistream-dock.html");
 
 const INJECT: &str = r#"<script>
 window.STREAMBOT_SERVER = true;
+// Overlays, die nur anzeigen dürfen, haben im Browser keinen Speicher. Ohne Ersatz brechen manche dort ab.
+for (const name of ['localStorage', 'sessionStorage']) try { window[name]; } catch (e) {
+  const m = new Map();
+  Object.defineProperty(window, name, { value: {
+    getItem: k => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); },
+    removeItem: k => { m.delete(String(k)); }, clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; }
+  } });
+}
 // Kommt die Seite über eine alte Adresse (UMZUG), übernimmt sie die dort gemerkten Daten, falls hier noch keine sind
 (function () {
   const m = /^#umzug=([^#]*)(#.*)?$/.exec(location.hash);
@@ -258,10 +339,19 @@ if (location.protocol === 'https:') window.WebSocket = class extends WebSocket {
 if (!window.obsstudio && window.parent !== window) { try { if (window.parent.obsstudio) window.obsstudio = window.parent.obsstudio; } catch (e) {} }
 // Ebene in der gemeinsamen Seite ausgeblendet (ausgeschaltet oder andere OBS-Szene): Töne stummschalten
 (function () {
-  let rahmen = null;
+  let rahmen = null, stumm = false;
   try { rahmen = window.frameElement; } catch (e) {}
-  if (!rahmen) return;
-  const still = () => rahmen.dataset.stumm === '1';
+  if (!rahmen && window.parent === window) return;
+  // Darf das Overlay nur anzeigen, sieht es sein Elternfenster nicht und bekommt alles als Nachricht
+  if (!rahmen) {
+    addEventListener('message', e => {
+      const d = e.source === window.parent && e.data || {};
+      if (d.typ === 'simulat-stumm') { stumm = d.an === true; window.stummStellen(); }
+      if (d.typ === 'simulat-obs' && /^obs[A-Z]/.test(d.name)) window.dispatchEvent(new CustomEvent(d.name, { detail: d.detail }));
+    });
+    window.parent.postMessage('simulat-stumm?', '*');
+  }
+  const still = () => rahmen ? rahmen.dataset.stumm === '1' : stumm;
   const medien = new Set(), regler = new Set();
   const stellen = m => {
     if (still()) { if (!m.muted) { m.muted = true; m._stumm = true; } }
@@ -368,6 +458,9 @@ pub struct PathQuery {
     path: String,
     #[serde(default)]
     overwrite: Option<bool>,
+    /// Die Weboberfläche hat die Seite selbst erzeugt (Tab Dienste), sie ist nicht hochgeladen
+    #[serde(default)]
+    eigen: bool,
 }
 
 /// Alle Dateien (rekursiv, max. 2000) im Dateiordner bzw. Unterordner.
@@ -377,6 +470,7 @@ pub async fn list_files(
 ) -> ApiResult<Json<Value>> {
     let root = core.file_path(&q.path)?;
     let base = core.file_path("")?;
+    let rechte = core.overlay_rechte();
     let mut out = Vec::new();
     let mut stack = vec![root];
     while let Some(dir) = stack.pop() {
@@ -401,7 +495,12 @@ pub async fn list_files(
                     .to_string_lossy()
                     .replace('\\', "/");
                 let size = e.metadata().await.map(|m| m.len()).unwrap_or(0);
-                out.push(json!({ "path": rel, "size": size }));
+                let mut d = json!({ "path": rel, "size": size });
+                // Seiten ohne Eintrag gab es schon vorher, sie dürfen alles
+                if let Some(frei) = overlay_rechte::normal(&rel).and_then(|p| rechte.get(&p)) {
+                    d["frei"] = json!(frei);
+                }
+                out.push(d);
                 if out.len() >= 2000 {
                     break;
                 }
@@ -426,7 +525,35 @@ pub async fn upload_file(
             "Datei zu groß (max. 50 MB)",
         ));
     }
+    // Neue Seiten dürfen nur anzeigen, bis der Streamer sie freigibt. Zuerst merken, dann schreiben:
+    // sie soll nie, auch nicht kurz, mit allen Rechten erreichbar sein.
+    let neu = !q.eigen
+        && overlay_rechte::ist_seite(&q.path)
+        && !tokio::fs::try_exists(core.file_path(&q.path)?)
+            .await
+            .unwrap_or(true);
+    if neu {
+        core.overlay_freigeben(&q.path, false)?;
+    }
     core.write_bytes(&q.path, &body, false).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub struct Freigabe {
+    path: String,
+    frei: bool,
+}
+
+/// Darf eine Seite nur anzeigen oder alles?
+pub async fn freigeben(
+    Extension(core): Extension<CoreRef>,
+    Json(f): Json<Freigabe>,
+) -> ApiResult<StatusCode> {
+    if !overlay_rechte::ist_seite(&f.path) || !core.file_path(&f.path)?.is_file() {
+        return Err(err(StatusCode::NOT_FOUND, "Datei nicht gefunden"));
+    }
+    core.overlay_freigeben(&f.path, f.frei)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -450,6 +577,7 @@ pub async fn delete_file(
             .map_err(|e| err(StatusCode::BAD_REQUEST, e.to_string()))?,
         Err(_) => return Err(err(StatusCode::NOT_FOUND, "Nicht gefunden")),
     }
+    core.overlay_rechte_vergessen(&q.path)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -706,11 +834,10 @@ pub async fn install_bundled(
         .map(|f| target.join(f))
         .filter(|p| !p.exists())
         .collect();
-    let t2 = target.clone();
+    let (d2, t2) = (dir.clone(), target.clone());
     let copied = tokio::task::spawn_blocking(move || {
-        let target = t2;
         let mut count = 0;
-        copy_dir(&dir, &target, overwrite, &mut count).map(|_| count)
+        copy_dir(&d2, &t2, overwrite, &mut count).map(|_| count)
     })
     .await
     .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
@@ -720,6 +847,12 @@ pub async fn install_bundled(
             format!("Kopieren fehlgeschlagen: {e}"),
         )
     })?;
+    // War eine Seite davon hochgeladen und eingeschränkt, ist sie jetzt die mitgelieferte
+    for f in html_files(&dir) {
+        if std::fs::read(dir.join(&f)).ok() == std::fs::read(target.join(&f)).ok() {
+            inst.core.overlay_rechte_vergessen(&format!("{name}/{f}"))?;
+        }
+    }
     let (display, login) = streamer_name(&inst);
     for f in fresh.iter().filter(|f| f.exists()) {
         if let Err(e) = personalize(f, &display, &login) {

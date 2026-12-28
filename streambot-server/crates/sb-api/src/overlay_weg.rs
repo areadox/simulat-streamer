@@ -118,6 +118,7 @@ async fn weg(core: &CoreRef, paket: &FsPath, name: &str, alles: bool) -> Result<
     if alles {
         core.store.delete_setting(&merker(name))?;
         tokio::fs::remove_dir_all(&ordner).await?;
+        core.overlay_rechte_vergessen(name)?;
     } else {
         core.store.set_setting(&merker(name), &g)?;
         programm_loeschen(paket, &ordner)?;
