@@ -107,7 +107,7 @@ const ActionEditor = (() => {
   let befehle = [], timer = [], sounds = [];
 
   const neueId = () => uuid();
-  const ops = () => (status.ops || []).filter(o => !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|aktivitaeten\..*|dashboard\..*|discord\.testLive(Ende)?|discordBot\..*|chat\.(status|verlauf|einstellen|kickWebhook)|meldungen\.(get|ziele|planen|geplantLoeschen|vorlage.*|verlaufLeeren)|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|backupZiel(Setzen)?|nextcloud(Start|Warten|Trennen)|queues|codeTriggers)|module\.liste|tools\..*)$/.test(o.name));
+  const ops = () => (status.ops || []).filter(o => !o.nurOberflaeche && !/^(twitch\.(status|startLogin|logout|testEvent|eventArgs)|obs\.(status|configure)|community\..*|points\.reset|aktivitaeten\..*|dashboard\..*|discord\.testLive(Ende)?|discordBot\..*|chat\.(status|verlauf|einstellen|kickWebhook)|meldungen\.(get|ziele|planen|geplantLoeschen|vorlage.*|verlaufLeeren)|donations\..*|medien\..*|multistream\.(config|setConfig|obsProfil|status)|core\.(history|historyClear|backups|backupNow|backupZiel(Setzen)?|nextcloud(Start|Warten|Trennen)|queues|codeTriggers)|module\.liste|tools\..*)$/.test(o.name));
 
   // Verständliche Namen: aus der Beschreibung, ein paar von Hand
   const OP_NAMEN = {

@@ -1696,6 +1696,7 @@ Import => Import
 Für alles, was mit Schritten zu umständlich ist, gibt es den Schritt <b>Skript</b>. Statt C# wie bei Streamer.bot schreibst du <b>JavaScript</b>. Das Objekt {} und die Argumente in {} gibt es wie gewohnt. => For everything that would be too cumbersome with steps there is the <b>Script</b> step. Instead of C# as in Streamer.bot you write <b>JavaScript</b>. The object {} and the arguments in {} are available as usual.
 Alles läuft der Reihe nach; {} wartet eine Sekunde. => Everything runs in order; {} waits one second.
 Jede Funktion aus {} erreichst du mit {}. => You can reach every function from {} with {}.
+Zugangsdaten und Stream-Keys sind für Skripte gesperrt. Trotzdem nur Skripte von Leuten nehmen, denen du vertraust: Sie dürfen chatten, bannen und Dateien ändern. => Credentials and stream keys are blocked for scripts. Still, only use scripts from people you trust: they may chat, ban and change files.
 Dateien nur im eigenen Dateiordner ({}, {}). => Files only in your own file folder ({}, {}).
 Alle Befehle stehen unter {}. => All commands are listed under {}.
 C#-Code aus Streamer.bot übernehmen => Taking over C# code from Streamer.bot

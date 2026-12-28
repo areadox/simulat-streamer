@@ -398,6 +398,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li>Alles läuft der Reihe nach; ${c('CPH.Wait(1000)')} wartet eine Sekunde.</li>
         <li>${c('console.log(...)')} und ${c('CPH.LogInfo(...)')} schreiben ins Live-Log.</li>
         <li>Jede Funktion aus ${link('funktionen', 'Funktionen')} erreichst du mit ${c('CPH.Call("name", {…})')}.</li>
+        <li>Zugangsdaten und Stream-Keys sind für Skripte gesperrt. Trotzdem nur Skripte von Leuten nehmen, denen du vertraust: Sie dürfen chatten, bannen und Dateien ändern.</li>
         <li>Dateien nur im eigenen Dateiordner (${c('CPH.ReadFile')}, ${c('CPH.WriteFile')}).</li>
       </ul>
       <p>Alle Befehle stehen unter ${link('cph', 'CPH-Befehle')}.</p>
@@ -1086,6 +1087,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
     const AE = ActionEditor;
     const gruppen = {};
     for (const o of status.ops || []) {
+      if (o.nurOberflaeche) continue;
       const g = AE.OP_GRUPPEN[o.name.split('.')[0]] || o.name.split('.')[0];
       (gruppen[g] = gruppen[g] || []).push(o);
     }
