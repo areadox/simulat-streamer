@@ -8,6 +8,9 @@
 //! `merken` speichert den Namen des Zuschauers im Spiel (`null` löscht ihn). Beim nächsten Mal
 //! steht er in `gemerkt`. Fragt jemand nach `@anna`, ist `von` „anna“ und `gemerkt` deren Name.
 //!
+//! Merkt sich ein Befehl den Namen, heißt er `ich`: Er antwortet auch im Stream, solange das
+//! Giveaway-Tool verbunden ist, denn das holt sich die Namen von hier (`GetSpielnamen`).
+//!
 //! Installieren, Einstellungen, Abklingzeit und Chat erledigt `sb-community/src/offline.rs`, die
 //! Oberfläche baut sich aus der Beschreibung auf. Ein Beispiel ist `sb-medien/src/eve_chat.rs`.
 

@@ -3496,3 +3496,27 @@ Startest du den Multistream in der Weboberfläche oder im Dock in OBS, erscheint
 Im Tab <i>Checkliste</i> trägst du ein, was vor dem Stream zu tun ist, und hakst es ab. Startest du den Multistream in der Weboberfläche oder im Dock in OBS, erscheint sie, solange noch etwas offen ist. <b>Trotzdem starten</b> geht immer. => In the <i>Checklist</i> tab you enter what has to be done before the stream and tick it off. When you start the multistream in the web interface or in the dock in OBS, it appears as long as something is still open. <b>Start anyway</b> always works.
 OBS, Ziele, Titel, Twitch und Mikrofon prüft der Server selbst. Sobald der Stream läuft, sind alle Haken wieder weg, sonst nach 12 Stunden. => The server checks OBS, targets, title, Twitch and microphone itself. Once the stream is running, all ticks are cleared, otherwise after 12 hours.
 Hotkey, Stream Deck, Actions und „Stream starten“ in OBS starten ohne Nachfrage. => Hotkey, Stream Deck, actions and “Start Streaming” in OBS start without asking.
+# Meine Tools (Dienste)
+Meine Tools => My tools
+Giveaway-Tool => Giveaway tool
+Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server. => Giveaways with an OBS overlay. Chat, triggers for actions and control run through this server.
+Zu den Offline-Tools => To the offline tools
+Installierst du bei den Offline-Tools das Modul EVE Online, nimmt das Giveaway-Tool die dort gemerkten Piloten. => If you install the EVE Online module in the offline tools, the giveaway tool uses the pilots remembered there.
+Das EVE-Modul der Offline-Tools ist ausgeschaltet, das Giveaway-Tool nutzt seine eigene EVE-Einstellung. => The EVE module of the offline tools is switched off, the giveaway tool uses its own EVE setting.
+EVE-Piloten kommen vom Server. Gemerkt: {} => EVE pilots come from the server. Remembered: {}
+Zuschauer tragen sich mit <code>{} Pilotenname</code> ein{}. => Viewers register with <code>{} pilot name</code>{}.
+, auch im Stream => , also during the stream
+Der Befehl zum Eintragen des Piloten ist bei den Offline-Tools abgewählt. => The command for registering a pilot is deselected in the offline tools.
+{} verbinden => Connect {}
+Der Server steht im Internet und nimmt nur verschlüsselte Verbindungen an. Programme, die das nicht können, lassen sich dann nicht verbinden. => The server is on the internet and only accepts encrypted connections. Programs that cannot do that cannot be connected.
+<a>Programm herunterladen</a>{} und starten. => <a>Download the program</a>{} and start it.
+(mindestens Version {}) => (at least version {})
+In seinen Einstellungen die Verbindung zum Server einschalten und diese Adresse eintragen: <code>{}</code> => In its settings, switch on the connection to the server and enter this address: <code>{}</code>
+Dazu dein WebSocket-Passwort: => And your WebSocket password:
+Passwort kopieren => Copy password
+Passwort kopiert => Password copied
+Ein WebSocket-Passwort hast du nicht festgelegt, das Feld bleibt leer. => You have not set a WebSocket password, leave the field empty.
+Sobald das Programm verbunden ist, wird die Karte grün. => As soon as the program is connected, the card turns green.
+Eigene Programme anzeigen => Show your own programs
+Meldet sich ein Programm nach der Anmeldung mit {}, steht es im Status als verbunden. {} und {} zeigen dazu einen kurzen Text und lassen sich mit derselben Anfrage ändern. Die Karten dazu findest du im Tab <i>Dienste</i> unter <b>Meine Tools</b>. => If a program announces itself with {} after signing in, it is listed as connected in the status. {} and {} add a short text and can be changed with the same request. You find the cards in the <i>Services</i> tab under <b>My tools</b>.
+Ist dein Giveaway-Tool mit dem Server verbunden, nimmt es die gemerkten Piloten von hier. Dann funktioniert {} auch im Stream. => If your giveaway tool is connected to the server, it uses the pilots remembered here. {} then also works during the stream.
