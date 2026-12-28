@@ -906,6 +906,34 @@ aside input { width: 100%; }
 .fs-balken { height: 5px; margin: 8px 0 4px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
 .fs-balken i { display: block; height: 100%; background: var(--accent); }
 .fs-uhr { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+/* Reiter unter Dienste */
+#dn-reiter:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 16px; align-items: start; }
+#dn-reiter h2 { margin-top: 0; }
+#dn-reiter .db-inhalt { padding: 0; }
+#dn-reiter .dn-breit { grid-column: 1 / -1; }
+.dn-reiterkarten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 14px; }
+.dn-reiterkarten .dn-klapp { pointer-events: none; }
+.dn-reiterkarten .dn-klapp::after { content: none; }
+/* Giveaway-Preise */
+.fs-feld { border: 0; margin: 0; padding: 0; min-width: 0; }
+.fs-kopf label { display: grid; gap: 3px; color: var(--muted); font-size: 13px; }
+.fs-kopf + .hinweis { margin-top: 6px; }
+.fs-kopf .fs-schmal { flex: 0 0 90px; }
+.fs-zeile .fs-schmal input { width: 100%; }
+.fs-menge { width: 92px; flex: 0 0 auto !important; }
+.fs-preise { list-style: none; margin: 8px 0 0; padding: 0; counter-reset: preis; }
+.fs-preise li[data-i] { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); counter-increment: preis; }
+.fs-preise li[data-i]::before { content: counter(preis) '.'; min-width: 22px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fs-bild { flex: 0 0 32px; height: 32px; }
+.fs-bild img { width: 32px; height: 32px; display: block; border-radius: 4px; }
+.fs-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fs-name input { width: 100%; }
+.fs-name small { display: block; color: var(--muted); }
+.fs-suche > input { width: 100%; margin-top: 8px; }
+.fs-assets { max-height: 420px; overflow: auto; margin-top: 8px; }
+.fs-asset { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+.fs-drin { color: var(--ok, #3ddc84); white-space: nowrap; }
+@media (max-width: 560px) { .fs-preise li[data-i] { flex-wrap: wrap; } .fs-preise .fs-name { flex-basis: 60%; } }
 .fs-dialog { width: min(480px, 95vw); }
 .fs-dialog .db-inhalt { padding: 12px 0 0; }
 .db-auswahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }

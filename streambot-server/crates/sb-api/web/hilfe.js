@@ -158,6 +158,8 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
     { id: 'dienste', gruppe: 'Verbindungen', titel: 'Dienste verwalten', text: `
       <p>Im Tab <b>Dienste</b> stehen alle Dienste mit Status: grün läuft, rot hat ein Problem, grau ist aus. Der Schalter schaltet den Dienst ein oder aus, <i>Einstellen</i> öffnet seine Einstellungen.</p>
       <p>Ein Klick auf den Namen klappt eine Karte ein, dann stehen dort nur noch Name und Status. Mit <b>Alle einklappen</b> geht das für alle auf einmal. Der Browser merkt sich, was eingeklappt ist.</p>
+      <h3>Reiter für deine Tools</h3>
+      <p>Verbundene Programme wie das Giveaway-Tool, Jellyfin Stream Music oder die Chat-Collection bekommen neben „Dienste“ einen eigenen Reiter mit ihrer Bedienung und ihren Einstellungen. ${link('eve', 'EVE Online')} hat einen Reiter, sobald du es eingerichtet oder bei den Offline-Tools installiert hast. Was nicht verbunden ist, bekommt keinen.</p>
       <h3>Updates deiner Tools und Plugins</h3>
       <p>Der Server merkt sich, welche Version deine Tools, das OBS-Plugin und das Stream-Deck-Plugin zuletzt gemeldet haben, und vergleicht sie jede Stunde mit GitHub, solange die Weboberfläche offen ist. Gibt es etwas Neueres, steht es auf der Übersicht und im Tab <a href="#tools">Tools herunterladen</a>.</p>
       <h3>Tangia, Sound Alerts und andere</h3>
@@ -569,6 +571,13 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li><b>Alerts</b>: im Baukasten bei einer Bild-Ebene auf <b>EVE-Bilder suchen</b>.</li>
       </ul>
       <p>Spieler, Corporations und Allianzen brauchen den genauen, vollständigen Namen. Bei Schiffen und Gegenständen reicht ein Teil des englischen Namens. Die Namensliste dafür lädt der Server bei der ersten Suche einmalig herunter.</p>
+      <h3>Giveaway-Preise aus deinen Assets</h3>
+      <ol>
+        <li>Das Giveaway-Tool (mindestens Version 0.0.20) mit dem Server verbinden und dort die Steuerbefehle einschalten.</li>
+        <li>Im Giveaway-Tool unter <i>Einstellungen → Preise</i> mit EVE verbinden. Diese Anmeldung bleibt im Tool, der Server braucht keine eigene.</li>
+        <li><i>Dienste → <a href="#dienste/eve">EVE Online</a></i>: Assets laden, suchen und mit <b>+ Als Preis</b> übernehmen. Menge, Name und Reihenfolge änderst du direkt in der Liste.</li>
+      </ol>
+      <p>Der erste Preis geht an Gewinner 1, der zweite an Gewinner 2. Jede Änderung gilt sofort im Giveaway-Tool. Trennt es sich, vergisst der Server deine Assets wieder. Übergeben musst du die Preise im Spiel selbst.</p>
       <h3>ISK seit Streamstart</h3>
       <ol>
         <li>Tab <i>Dienste</i> → bei <i>EVE Online</i> auf <b>Einrichten</b> und den Schritten im Fenster folgen (eine App bei CCP anlegen, dann anmelden).</li>

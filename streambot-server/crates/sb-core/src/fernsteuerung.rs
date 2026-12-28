@@ -15,7 +15,7 @@ pub const GIVEAWAY: &str = "giveaway_tool";
 pub const SAMMLUNG: &str = "chat_collection";
 const MAX_ZIEHUNGEN: usize = 20;
 /// Das Giveaway-Tool lässt höchstens so viele Gewinner zu
-const MAX_GEWINNER: u64 = 100;
+pub(crate) const MAX_GEWINNER: u64 = 100;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 enum Phase {
@@ -190,7 +190,7 @@ fn dauer_ok(s: &str) -> bool {
 
 impl Core {
     /// `seit` der Verbindung eines eigenen Programms, `None` = nicht verbunden
-    fn tool_seit(&self, id: &str) -> Option<String> {
+    pub(crate) fn tool_seit(&self, id: &str) -> Option<String> {
         let s = self.status();
         let t = s.get("tools")?.get(id).filter(|t| !t.is_null())?;
         Some(t["seit"].as_str().unwrap_or("").to_string())

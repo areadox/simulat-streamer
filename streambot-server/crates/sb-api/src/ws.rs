@@ -4,7 +4,7 @@
 //! `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`,
 //! `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`,
 //! `GetActiveViewers`, `GetCodeTriggers`, `ExecuteCodeTrigger` und die Credits-Anfragen. Eigene Erweiterungen
-//! kommen dazu, z. B. `GetMusik`, `MusikStand` und `MusikAntwort`.
+//! kommen dazu, z. B. `GetMusik`, `MusikStand`, `MusikAntwort` und `GiveawayPreise`.
 
 use axum::Router;
 use axum::extract::State;
@@ -187,7 +187,11 @@ fn tool_abmelden(inst: &Instance, verbindung: u64) {
 fn tools_status(inst: &Instance, l: &[(u64, String, Value)]) {
     let m: serde_json::Map<String, Value> =
         l.iter().map(|(_, t, x)| (t.clone(), x.clone())).collect();
+    let giveaway_weg = !m.contains_key("giveaway_tool");
     inst.core.set_status("tools", Value::Object(m));
+    if giveaway_weg {
+        inst.core.giveaway_preise_vergessen();
+    }
 }
 
 pub fn update_status(inst: &Instance) {
@@ -644,6 +648,11 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 .publish(Event::new("Custom", "CodeTrigger", args).internal());
             ok(&id, json!({}))
         }
+        // Giveaway-Tool: Preisliste und EVE-Assets, die man hier bearbeiten kann
+        "GiveawayPreise" => match core.giveaway_preise_empfangen(req) {
+            Ok(()) => ok(&id, json!({})),
+            Err(e) => err(&id, e),
+        },
         "KanalwacheLive" => match core.kanalwache_live(req) {
             Ok(neu) => ok(&id, json!({ "neu": neu })),
             Err(e) => err(&id, e),
