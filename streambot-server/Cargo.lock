@@ -2510,6 +2510,7 @@ dependencies = [
  "sigstore-verify",
  "tokio",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

@@ -6,6 +6,8 @@ use anyhow::{Context, Result};
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // zeigt, falls die Schlüssel von Sigstore nicht aus dem Netz kamen
+    tracing_subscriber::fmt().init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [datei, nachweis, rest @ ..] = args.as_slice() else {
         anyhow::bail!("Aufruf: sb-echtheit <Datei> <Nachweis> [<Branch>]");

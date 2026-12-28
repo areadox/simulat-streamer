@@ -72,3 +72,41 @@ pub fn pruefen(datei: &[u8], nachweis: &str, schluessel: &TrustedRoot, branch: &
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // echte Ausgabe eines Probelaufs auf GitHub, deshalb mit dessen Branch
+    const STAND: &[u8] = include_bytes!("../testdaten/stand-linux.json");
+    const NACHWEIS: &str = include_str!("../testdaten/stand-linux.sigstore.json");
+    const PROBE: &str = "refs/heads/claude/project-thread-ufx4nf";
+
+    fn p(datei: &[u8], nachweis: &str, branch: &str) -> Result<()> {
+        let schluessel = TrustedRoot::from_embedded(SigstoreInstance::PublicGood).unwrap();
+        pruefen(datei, nachweis, &schluessel, branch)
+    }
+
+    #[test]
+    fn echte_datei() {
+        p(STAND, NACHWEIS, PROBE).unwrap();
+    }
+
+    #[test]
+    fn faelschungen() {
+        // Nachweis von einem anderen Branch
+        let e = p(STAND, NACHWEIS, BRANCH).unwrap_err().to_string();
+        assert!(e.contains("identity mismatch"), "{e}");
+        // Datei verändert, Nachweis echt
+        let anders = String::from_utf8_lossy(STAND).replace("422", "999");
+        assert!(p(anders.as_bytes(), NACHWEIS, PROBE).is_err());
+        // Unterschrift verändert
+        let mut n: serde_json::Value = serde_json::from_str(NACHWEIS).unwrap();
+        let sig = n["dsseEnvelope"]["signatures"][0]["sig"].as_str().unwrap();
+        let sig = sig.replacen("ME", "MF", 1);
+        n["dsseEnvelope"]["signatures"][0]["sig"] = sig.into();
+        assert!(p(STAND, &n.to_string(), PROBE).is_err());
+        assert!(p(STAND, "{}", PROBE).is_err());
+        assert!(p(STAND, "", PROBE).is_err());
+    }
+}

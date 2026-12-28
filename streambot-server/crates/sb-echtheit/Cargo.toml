@@ -14,3 +14,4 @@ sigstore-types = "0.18"
 sigstore-verify = "0.18"
 tokio.workspace = true
 tracing.workspace = true
+tracing-subscriber.workspace = true
