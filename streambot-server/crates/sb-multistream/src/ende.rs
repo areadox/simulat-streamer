@@ -118,7 +118,7 @@ impl Multistream {
     }
 
     /// Namen aller Mikrofone in OBS: die festen aus Einstellungen → Audio und eigene Quellen.
-    async fn mikrofone(&self) -> anyhow::Result<Vec<String>> {
+    pub(crate) async fn mikrofone(&self) -> anyhow::Result<Vec<String>> {
         let fest = self.obs("GetSpecialInputs", json!({})).await?;
         let mut namen: Vec<String> = ["mic1", "mic2", "mic3", "mic4"]
             .iter()

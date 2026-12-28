@@ -935,6 +935,19 @@ body.db-voll > main { max-width: none; padding: 12px; }
   .ot-befehl { grid-template-columns: auto 90px 1fr; }
 }
 
+/* Checkliste vor dem Livegehen */
+.sc-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sc-liste li { display: flex; gap: 8px; }
+.sc-liste i { flex: none; width: 1.2em; font-style: normal; font-weight: 700; text-align: center; }
+.sc-ok i { color: var(--ok); }
+.sc-offen i { color: var(--err); }
+.sc-liste .hinweis { display: block; overflow-wrap: anywhere; }
+.sc-punkte { display: grid; gap: 8px; }
+.sc-punkte label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.sc-punkte input, .sc-zeile input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; }
+.sc-zeile, .sc-neu { display: flex; gap: 6px; align-items: center; max-width: 720px; margin-bottom: 6px; }
+.sc-zeile [data-text], .sc-neu input { flex: 1 1 auto; min-width: 0; }
+
 /* Streamplan */
 .sp-leiste { align-items: center; }
 .sp-leiste h2 { margin: 0 0 0 8px; }

@@ -19,6 +19,7 @@ mod emotes;
 mod ende;
 mod ffmpeg;
 mod rtmp;
+mod startcheck;
 mod steamkategorie;
 mod streaminfo;
 mod vod;
@@ -310,6 +311,7 @@ pub struct Multistream {
     rtmp_tx: mpsc::Sender<eingang::Verbindung>,
     ende: ende::Ende,
     dockchat: dockchat::DockChat,
+    startcheck: startcheck::Startcheck,
     /// OBS läuft nicht auf Deutsch (meldet das Plugin): Meldungen für das Dock auf Englisch schicken
     dock_englisch: std::sync::atomic::AtomicBool,
 }
@@ -1098,6 +1100,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         rtmp_tx,
         ende: ende::Ende::neu(),
         dockchat: Default::default(),
+        startcheck: Default::default(),
         dock_englisch: Default::default(),
     });
     if core.config.internet {
@@ -1114,6 +1117,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     core.spawn_task(m.clone().ende_laufen());
     core.spawn_task(m.clone().dockchat_sammeln());
     core.spawn_task(m.clone().dockchat_melden());
+    startcheck::start(&m);
     let me = m.clone();
     core.register_op(
         "streamende.raidFensterTest",
@@ -1287,6 +1291,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                     "zustand": me.status_json(),
                     "plugin": me.plugin_status().await,
                     "ziele": ziele,
+                    "startcheck": me.check_fuer_dock().await,
                 }))
             }
         },
@@ -1403,6 +1408,8 @@ impl Multistream {
 
     /// Meldet dem OBS-Plugin alle 2 s den Zustand der Ziele (für sein Dock in OBS).
     async fn melden(self: Arc<Self>) {
+        // Ohne Plugin sieht die Checkliste niemand, dann auch nichts dafür prüfen
+        let mut dock_da = false;
         loop {
             // im Test öfter, damit die Pegel im OBS-Dock flüssig laufen
             let takt = if self.zustand.lock().eingang == "test" {
@@ -1442,6 +1449,9 @@ impl Multistream {
                 })
                 .collect();
             let mut daten = json!({ "eingang": st.eingang, "tonspuren": st.tonspuren, "video": st.video, "pegel": pegel, "ziele": ziele, "titel": info.titel, "spiel": info.spiel, "tags": info.tags.join(", "), "infoErgebnis": self.info.dock_ergebnis.lock().clone(), "ende": self.ende.json() });
+            if dock_da && st.eingang != "live" {
+                daten["startcheck"] = self.check_fuer_dock().await;
+            }
             if self.dock_englisch() {
                 // „zustand“ und „phase“ sind Kennungen und bleiben, nur die Meldungen wechseln
                 for z in daten["ziele"].as_array_mut().into_iter().flatten() {
@@ -1449,8 +1459,13 @@ impl Multistream {
                 }
                 dock_text(&mut daten["ende"]["meldung"]);
                 sb_sprache::json_uebersetzen(&mut daten["infoErgebnis"]);
+                if let Some(c) = daten.get_mut("startcheck") {
+                    sb_sprache::json_uebersetzen(c);
+                }
             }
-            if let Ok(r) = self.plugin("melden", daten).await {
+            let antwort = self.plugin("melden", daten).await;
+            dock_da = antwort.is_ok();
+            if let Ok(r) = antwort {
                 self.dock_englisch.store(
                     r["sprache"].as_str() == Some("en"),
                     std::sync::atomic::Ordering::Relaxed,
