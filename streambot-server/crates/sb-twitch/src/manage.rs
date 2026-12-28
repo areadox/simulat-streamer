@@ -427,7 +427,7 @@ impl Twitch {
 }
 
 /// Meldet eine Funktion an, die das Twitch-Objekt und die Parameter bekommt.
-fn reg<F, Fut>(core: &CoreRef, tw: &Arc<Twitch>, name: &str, desc: &str, f: F)
+pub(crate) fn reg<F, Fut>(core: &CoreRef, tw: &Arc<Twitch>, name: &str, desc: &str, f: F)
 where
     F: Fn(Arc<Twitch>, Value) -> Fut + Send + Sync + Clone + 'static,
     Fut: Future<Output = Result<Value>> + Send + 'static,

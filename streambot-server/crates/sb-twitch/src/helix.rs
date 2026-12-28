@@ -185,6 +185,32 @@ impl Twitch {
         Ok(())
     }
 
+    /// ID einer Kategorie (Spiel) zu ihrem Namen.
+    pub(crate) async fn category_id(&self, name: &str) -> Result<String> {
+        let q = [("name", name.to_string())];
+        let r = self
+            .helix(Role::Broadcaster, Method::GET, "/games", &q, None)
+            .await?;
+        if let Some(id) = r["data"][0]["id"].as_str() {
+            return Ok(id.to_string());
+        }
+        // nicht exakt gefunden: Suche nehmen (z. B. andere Schreibweise)
+        let q = [("query", name.to_string()), ("first", "1".into())];
+        let r = self
+            .helix(
+                Role::Broadcaster,
+                Method::GET,
+                "/search/categories",
+                &q,
+                None,
+            )
+            .await?;
+        r["data"][0]["id"]
+            .as_str()
+            .map(String::from)
+            .ok_or_else(|| anyhow!("Spiel „{name}“ nicht gefunden"))
+    }
+
     pub async fn update_channel(
         &self,
         title: Option<&str>,
@@ -212,35 +238,7 @@ impl Twitch {
             body["title"] = json!(t);
         }
         if let Some(g) = game.filter(|g| !g.is_empty()) {
-            let res = self
-                .helix(
-                    Role::Broadcaster,
-                    Method::GET,
-                    "/games",
-                    &[("name", g.to_string())],
-                    None,
-                )
-                .await?;
-            let id = match res["data"][0]["id"].as_str() {
-                Some(id) => id.to_string(),
-                None => {
-                    // nicht exakt gefunden: Suche nehmen (z. B. andere Schreibweise)
-                    let s = self
-                        .helix(
-                            Role::Broadcaster,
-                            Method::GET,
-                            "/search/categories",
-                            &[("query", g.to_string()), ("first", "1".into())],
-                            None,
-                        )
-                        .await?;
-                    s["data"][0]["id"]
-                        .as_str()
-                        .ok_or_else(|| anyhow!("Spiel „{g}“ nicht gefunden"))?
-                        .to_string()
-                }
-            };
-            body["game_id"] = json!(id);
+            body["game_id"] = json!(self.category_id(g).await?);
         }
         self.helix(
             Role::Broadcaster,

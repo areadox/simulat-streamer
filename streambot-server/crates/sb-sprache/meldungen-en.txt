@@ -869,6 +869,19 @@ Kamera an und Bild scharf => Camera on and in focus
 Spiel und alle Programme gestartet => Game and all programs started
 Handy und Benachrichtigungen stumm => Phone and notifications muted
 Getränk steht bereit => Drink is ready
+Ungültige Zeitangabe: {} => Invalid time: {}
+Zeitzone fehlt, z. B. Europe/Berlin => Time zone is missing, e.g. Europe/Berlin
+Der Titel darf höchstens 140 Zeichen haben => The title may have at most 140 characters
+Ein Termin dauert mindestens 30 Minuten und höchstens 23 Stunden => A stream lasts at least 30 minutes and at most 23 hours
+Termin fehlt (id) => Stream is missing (id)
+Der Termin ließ sich nicht verschieben und steht nicht mehr im Plan, bitte neu anlegen: {} => The stream could not be moved and is no longer in the schedule, please add it again: {}
+Das Ende muss nach dem Anfang liegen => The end must be after the start
+Streamplan lesen. {from?, to? (RFC 3339, sonst die nächsten 7 Tage)}. Ergebnis: {segments, vacation, singleAllowed} => Read the stream schedule. {from?, to? (RFC 3339, otherwise the next 7 days)}. Result: {segments, vacation, singleAllowed}
+Termin in den Streamplan eintragen. {start (RFC 3339), timezone (z. B. Europe/Berlin), duration? (Min.), recurring? (jede Woche), title?, category?} => Add a stream to the schedule. {start (RFC 3339), timezone (e.g. Europe/Berlin), duration? (min.), recurring? (every week), title?, category?}
+Termin im Streamplan ändern, bei einer Serie alle Wochen. {id, title?, category?, duration?, start? (dann auch timezone)} => Change a stream in the schedule, a weekly one in all weeks. {id, title?, category?, duration?, start? (then also timezone)}
+Termin absagen, bei einer Serie nur den nächsten. {id, canceled? (false = findet doch statt)} => Cancel a stream, for a weekly one only the next. {id, canceled? (false = takes place after all)}
+Termin aus dem Streamplan löschen, bei einer Serie alle Wochen. {id} => Delete a stream from the schedule, a weekly one in all weeks. {id}
+Pause im Streamplan. {from, to, timezone} oder {enabled: false} zum Beenden => Break in the stream schedule. {from, to, timezone} or {enabled: false} to end it
 # Chat-Schutz (sb-community/src/schutz.rs)
 Einstellungen fehlen => Settings are missing
 Die Liste der gesperrten Wörter ist zu groß oder ungültig => The list of blocked words is too large or invalid

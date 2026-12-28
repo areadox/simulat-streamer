@@ -947,3 +947,34 @@ body.db-voll > main { max-width: none; padding: 12px; }
 .sc-punkte input, .sc-zeile input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; }
 .sc-zeile, .sc-neu { display: flex; gap: 6px; align-items: center; max-width: 720px; margin-bottom: 6px; }
 .sc-zeile [data-text], .sc-neu input { flex: 1 1 auto; min-width: 0; }
+
+/* Streamplan */
+.sp-leiste { align-items: center; }
+.sp-leiste h2 { margin: 0 0 0 8px; }
+#sp-tage { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.sp-tag { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 220px; }
+.sp-tag h3 { margin: 0; font-size: 14px; }
+.sp-tag h3 .hinweis { display: block; font-weight: 400; }
+.sp-heute { border-color: var(--accent); }
+.sp-tag ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sp-termin { display: grid; gap: 2px; padding: 8px; background: var(--panel2); border-left: 3px solid var(--accent); border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; }
+.sp-zeit { font-variant-numeric: tabular-nums; }
+.sp-abgesagt { border-left-color: var(--err); }
+.sp-abgesagt b, .sp-abgesagt .sp-zeit { text-decoration: line-through; }
+.sp-vorbei { opacity: .55; }
+.sp-knoepfe { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.sp-pause { margin: 0; padding: 4px 8px; border: 1px dashed var(--accent2); border-radius: 6px; font-size: 13px; }
+.sp-plus { margin-top: auto; }
+.sp-von-bis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sp-wochentage { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.sp-wochentage[hidden], .formular label[hidden] { display: none; }
+.sp-wochentage legend { color: var(--muted); font-size: 13px; padding: 0 0 4px; }
+.formular .sp-wochentage label { display: flex; gap: 5px; align-items: center; color: var(--text); }
+.sp-ende { margin-top: 14px; }
+.formular input[type=date], .formular input[type=time] { color-scheme: dark; }
+@media (max-width: 1250px) {
+  #sp-tage { grid-template-columns: 1fr; }
+  .sp-tag { min-height: 0; }
+  .sp-tag h3 .hinweis { display: inline; }
+  .sp-plus { align-self: start; }
+}
