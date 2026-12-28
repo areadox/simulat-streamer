@@ -18,7 +18,7 @@ As of 24 December 2026. The source code of the server, Docker setup and web inte
 | Passwords could be tried out without limit | high | Lock for 15 minutes after 10 different wrong passwords, failed attempts are in the log | always |
 | WebSocket possible without a password: anyone could start actions | high | Every user gets a random WebSocket password, empty is not allowed | Internet |
 | Multistream input without a password: anyone could stream on your channels | high | SRT password is generated and mandatory | Internet |
-| Picture and sound from the OBS plugin reached the server unencrypted on the home network, and anyone on the network could send there (28 Dec 2026) | medium | The server creates the SRT password by itself and sends it to the plugin; the input then only accepts encrypted streams. On the home network this password travels over obs-websocket without encryption, and the stream key route (RTMP) stays unencrypted | Home network |
+| Picture and sound from the OBS plugin reached the server unencrypted on the home network, and anyone on the network could send there (28 Dec 2026) | medium | The server creates the SRT password by itself and sends it to the plugin; the input then only accepts encrypted streams. OBS can also send encrypted without the plugin | Home network |
 | Example password or no password at all possible | high | Server does not start with it, at least 12 characters | Internet |
 | Third-party websites could trigger actions in the browser of a signed-in user (CSRF) | medium | Requests from third-party pages are rejected | always |
 | Scripts and "fetch URL" reach internal addresses, e.g. the hosting provider's credentials (SSRF) | medium | Internal addresses blocked, also via detours such as redirects | Internet |

@@ -1221,12 +1221,6 @@ function msZieleZeigen() {
 const MS_PLUGIN_URL = 'https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-';
 
 function msObs() {
-  const host = $('#ms-host').value.trim() || location.hostname;
-  const port = $('#ms-port').value || msCfg.port;
-  const lat = Number($('#ms-latenz').value || msCfg.latenz) * 1000;
-  const pass = $('#ms-krypt').checked && ($('#ms-pass').value || msCfg.passphraseGesetzt);
-  const ohnePass = `srt://${host}:${port}?mode=caller&latency=${lat}`;
-  const url = ohnePass + (pass ? '&passphrase=•••' : '');
   const dockUrl = overlayUrl('multistream-dock.html');
   $('#ms-obs').innerHTML = `<h3>So richtest du OBS ein (einmalig)</h3>
     <div id="ms-plugin" class="ms-zeile"></div>
@@ -1249,46 +1243,48 @@ function msObs() {
     <details><summary>Dasselbe als Browser-Dock (z. B. für einen zweiten Rechner)</summary>
       <p>In OBS: <b>Docks → Benutzerdefinierte Browser-Docks</b> und diese Adresse eintragen: <code class="ms-url">${esc(dockUrl)}</code> <button class="klein" id="ms-dock-kopie">kopieren</button></p>
     </details>
-    <details><summary>Adresse zum Nachschauen</summary>
-      <p>Das Plugin verbindet sich mit <code class="ms-url">${esc(url)}</code> <button class="klein" id="ms-url-kopie">kopieren</button></p>
-      <p class="hinweis">Die Adresse stellst du unter <b>Übertragung</b> bei „Server-Adresse für OBS“ ein (${netz.programm ? '127.0.0.1, wenn OBS auf diesem PC läuft' : 'IP der VM, so wie der OBS-PC sie erreicht'}).</p>
-    </details>
     <p class="hinweis">Die Aufnahme bleibt frei und du kannst wie gewohnt aufnehmen.</p>
     <p class="hinweis">Läuft der Server bei dir zu Hause, geht jeder Stream einzeln über deine Leitung raus. Rechne mit Bitrate × Anzahl der Ziele an Upload.${netz.programm ? '' : ' Der SRT-Port (UDP) muss in Docker freigegeben sein (siehe Hilfe).'}</p>`;
-  $('#ms-url-kopie').onclick = versuch(async () => {
-    const p = pass ? $('#ms-pass').value || (await op('multistream.srt')).passphrase : '';
-    await kopieren(ohnePass + (p ? `&passphrase=${p}` : ''));
-    toast(p ? 'Adresse mit Passwort kopiert' : 'Adresse kopiert');
-  });
   $('#ms-dock-kopie').onclick = versuch(async () => { await kopieren(dockUrl); toast('Dock-Adresse kopiert'); });
 }
-// Ohne Plugin: OBS sendet mit Streamschlüssel an den Server wie an eine Plattform
+// Adresse des SRT-Eingangs wie in den Feldern unter Übertragung
+const msSrtAdresse = pass => `srt://${$('#ms-host').value.trim() || location.hostname}:${$('#ms-port').value || msCfg.port}?mode=caller&latency=${Number($('#ms-latenz').value || msCfg.latenz) * 1000}` + (pass ? `&passphrase=${pass}` : '');
+
+// Ohne Plugin: OBS sendet mit „Stream starten“ an den Server wie an eine Plattform
 function msRtmpZeigen() {
   if (!msRtmp) return;
   const el = $('#ms-rtmp');
-  if (msRtmp.internet) {
-    el.innerHTML = `<h3>Ohne Plugin: mit Streamschlüssel</h3>
-      <p class="hinweis">Das geht nur, wenn der Server im Heimnetz steht. OBS überträgt den Schlüssel unverschlüsselt, im Internet könnte ihn jemand mitlesen. Nimm hier das Plugin.</p>`;
-    return;
-  }
+  const krypt = msCfg.verschluesseln;
   const host = $('#ms-host').value.trim() || location.hostname;
   const server = `rtmp://${host}${msRtmp.port === 1935 ? '' : ':' + msRtmp.port}/live`;
-  el.innerHTML = `<h3>Ohne Plugin: mit Streamschlüssel</h3>
+  el.innerHTML = `<h3>Ohne Plugin</h3>
     <p>OBS sendet dann mit „Stream starten“ an diesen Server, so wie sonst an Twitch.</p>
-    <p class="hinweis">Dieser Weg ist nicht verschlüsselt. Wer in deinem Heimnetz mitlesen kann, sieht Bild, Ton und diesen Streamschlüssel. Verschlüsselt sendet das Plugin.</p>
-    ${msRtmp.fehler ? `<p class="ms-warn">Der Eingang läuft gerade nicht: ${esc(msRtmp.fehler)}</p>` : ''}
     <div class="formular ms-schluessel">
-      <label>Server <span class="ms-feld"><input id="ms-rtmp-server" readonly value="${esc(server)}"><button class="klein" id="ms-rtmp-server-kopie">Kopieren</button></span></label>
-      <label>Streamschlüssel <span class="ms-feld"><input id="ms-rtmp-key" type="password" readonly autocomplete="off" value="${esc(msRtmp.key)}"><button class="klein" id="ms-rtmp-zeigen">Anzeigen</button><button class="klein" id="ms-rtmp-key-kopie">Kopieren</button><button class="klein gefahr" id="ms-rtmp-neu">Neu erzeugen</button></span></label>
+      <label>Server <span class="ms-feld"><input id="ms-srt" readonly value="${esc(msSrtAdresse(krypt ? '•••' : ''))}"><button class="klein" id="ms-srt-kopie">Kopieren</button></span></label>
     </div>
     <ol>
-      <li>In OBS <b>Einstellungen → Stream</b> öffnen und als Plattform <b>Benutzerdefiniert</b> wählen. Server und Streamschlüssel von oben eintragen.</li>
+      <li>In OBS <b>Einstellungen → Stream</b> öffnen und als Plattform <b>Benutzerdefiniert</b> wählen. Die Adresse von oben bei <b>Server</b> einfügen, den <b>Streamschlüssel</b> leer lassen.</li>
       <li>Unter <b>Einstellungen → Ausgabe</b> den Modus <b>Erweitert</b> wählen und beim Streaming das <b>Keyframe-Intervall</b> auf <b>2 s</b> stellen. Twitch, YouTube und Kick erwarten das, und OBS setzt es hier nicht von selbst.</li>
       <li>Unter <b>Ziele</b> muss <b>Multistream eingeschaltet</b> angehakt sein und <b>Zusammen mit „Stream starten“</b> nicht, sonst sendet das Plugin zusätzlich.</li>
       <li><b>Stream starten</b> in OBS schickt den Stream sofort an alle eingeschalteten Ziele.</li>
     </ol>
     <p class="hinweis">So kommt nur <b>Tonspur 1</b> an. Ziele mit einer anderen Spur bekommen keinen Stream, und Twitch bekommt keine eigene VOD-Spur. Bild und Bitrate stellst du in OBS ein (H.264), der Test geht nur mit dem Plugin.</p>
-    <p class="hinweis">Wer den Schlüssel kennt, kann auf deinen Kanälen live gehen. Zeig ihn nicht im Stream.</p>`;
+    <p class="hinweis">${krypt ? 'Der Stream kommt verschlüsselt an, das Passwort steckt in der Adresse. Wer sie kennt, kann auf deinen Kanälen live gehen.' : 'Der Stream ist nicht verschlüsselt. Das schaltest du unter Übertragung ein.'}</p>
+    ${msRtmp.internet ? '' : `<details><summary>Für andere Programme: RTMP mit Streamschlüssel</summary>
+      <p class="hinweis">Dieser Weg ist nicht verschlüsselt. Nimm ihn nur, wenn dein Programm kein SRT kann.</p>
+      ${msRtmp.fehler ? `<p class="ms-warn">Der Eingang läuft gerade nicht: ${esc(msRtmp.fehler)}</p>` : ''}
+      <div class="formular ms-schluessel">
+        <label>Server <span class="ms-feld"><input id="ms-rtmp-server" readonly value="${esc(server)}"><button class="klein" id="ms-rtmp-server-kopie">Kopieren</button></span></label>
+        <label>Streamschlüssel <span class="ms-feld"><input id="ms-rtmp-key" type="password" readonly autocomplete="off" value="${esc(msRtmp.key)}"><button class="klein" id="ms-rtmp-zeigen">Anzeigen</button><button class="klein" id="ms-rtmp-key-kopie">Kopieren</button><button class="klein gefahr" id="ms-rtmp-neu">Neu erzeugen</button></span></label>
+      </div>
+      <p class="hinweis">Wer den Schlüssel kennt, kann auf deinen Kanälen live gehen. Zeig ihn nicht im Stream.</p>
+    </details>`}`;
+  $('#ms-srt-kopie').onclick = versuch(async () => {
+    const p = krypt ? (await op('multistream.srt')).passphrase : '';
+    await kopieren(msSrtAdresse(p));
+    toast(p ? 'Adresse mit Passwort kopiert' : 'Adresse kopiert');
+  });
+  if (msRtmp.internet) return;
   $('#ms-rtmp-server-kopie').onclick = versuch(async () => { await kopieren(server); toast('Adresse kopiert'); });
   $('#ms-rtmp-key-kopie').onclick = versuch(async () => { await kopieren(msRtmp.key); toast('Streamschlüssel kopiert'); });
   $('#ms-rtmp-zeigen').onclick = () => {
@@ -1463,10 +1459,10 @@ async function msStatus() {
   else if (st.eingang === 'test') text = msMarke('test', 'Test von OBS') + ` Kommt an: ${esc(st.video || '?')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}. Es wird nichts an die Plattformen gesendet.` + msKryptMarke(st)
     + '<div class="ms-pegel">' + msPegelHtml(st.pegel) + '</div>';
   else if (st.eingang === 'live') text = msMarke('live') + ` OBS sendet seit ${esc(seit)} · ${esc(st.video || '')} · <b>${st.tonspuren}</b> Tonspur${st.tonspuren === 1 ? '' : 'en'}`
-    + (st.fps ? ` · ${Math.round(st.fps * 100) / 100} fps` : '') + (st.bitrate ? ` · ${st.bitrate} kbit/s` : '') + (st.quelle === 'rtmp' ? ' · mit Streamschlüssel' : '') + msKryptMarke(st);
+    + (st.fps ? ` · ${Math.round(st.fps * 100) / 100} fps` : '') + (st.bitrate ? ` · ${st.bitrate} kbit/s` : '') + (st.quelle === 'rtmp' ? ' · mit Streamschlüssel' : st.ohnePlugin ? ' · ohne Plugin' : '') + msKryptMarke(st);
   else text = msMarke('fehler') + ' ' + esc(st.fehler);
   const warn = st.eingang === 'live' && msCfg && msCfg.ziele.some(z => z.an && Math.max(z.tonspur, z.plattform === 'twitch' ? z.vodspur || 0 : 0) > st.tonspuren)
-    ? st.quelle === 'rtmp' ? '<p class="ms-warn">Mit Streamschlüssel kommt nur Tonspur 1 an, ein Ziel will aber eine andere Spur oder eine VOD-Spur. Stelle unter Ziele Spur 1 ein oder nimm das Plugin.</p>'
+    ? st.ohnePlugin ? '<p class="ms-warn">Ohne Plugin kommt nur Tonspur 1 an, ein Ziel will aber eine andere Spur oder eine VOD-Spur. Stelle unter Ziele Spur 1 ein oder nimm das Plugin.</p>'
     : `<p class="ms-warn">OBS schickt nur ${st.tonspuren} Tonspur(en), ein Ziel will eine höhere. Bitte unter Ziele speichern, während OBS verbunden ist, und den Multistream neu starten.</p>` : '';
   const codec = ((st.video || '').split(' ')[1] || '').toLowerCase();
   const falsch = ['hevc', 'av1'].includes(codec)

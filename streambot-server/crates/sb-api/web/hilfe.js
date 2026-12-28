@@ -661,12 +661,12 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li><b>Dock in OBS:</b> unter <i>Docks → Simulat-Streamer Multistream</i> einschalten. Dort siehst du Live-Zeit, Bitrate, Tonspuren und die Ziele und hast einen Start/Stopp-Knopf. Im Reiter <i>Chat</i> liest du Twitch, YouTube und Kick zusammen und schreibst zurück. Brauchst du ihn nicht, schalte ihn im Reiter <i>Einstellungen</i> aus.</li>
         <li>Für das Stream Deck: eine Action mit dem Schritt <i>Funktion aufrufen → Multistream starten</i> (bzw. <i>Multistream beenden</i>) anlegen.</li>
       </ol>
-      <h3>Ohne Plugin: mit Streamschlüssel</h3>
-      <p>Steht der Server im Heimnetz, kann OBS auch wie an eine Plattform senden. Unter <i>Multistream → OBS einrichten</i> stehen dafür Server und Streamschlüssel. Trage beides in OBS unter <i>Einstellungen → Stream → Benutzerdefiniert</i> ein. <b>Stream starten</b> geht dann sofort auf allen eingeschalteten Zielen live. Der Server nimmt nur H.264 an, und es kommt nur Tonspur 1 an.</p>
+      <h3>Ohne Plugin</h3>
+      <p>OBS kann auch wie an eine Plattform senden. Unter <i>Multistream → OBS einrichten</i> steht dafür eine Adresse. Trage sie in OBS unter <i>Einstellungen → Stream → Benutzerdefiniert</i> bei <i>Server</i> ein und lass den Streamschlüssel leer. <b>Stream starten</b> geht dann sofort auf allen eingeschalteten Zielen live. Der Stream kommt verschlüsselt an, aber nur mit Tonspur 1.</p>
       ${tabelle(['Wichtig', ''], [
         ['Upload', 'Läuft der Server zu Hause, geht jedes Ziel einzeln über deine Leitung: Bitrate × Anzahl Ziele. Bei 6000 Kbps und 3 Zielen also etwa 18 Mbit/s Upload.'],
         ['Port', 'Der SRT-Eingang nutzt UDP-Port 9000 (pro Benutzer ein eigener Port 9000–9009). In der mitgelieferten docker-compose.yml ist er freigegeben. Nicht ins Internet freigeben.'],
-        ['Verschlüsselung', 'Das OBS-Plugin sendet Bild und Ton verschlüsselt an den Server. Das Passwort erzeugt der Server und schickt es dem Plugin. Abschalten kannst du das unter <i>Übertragung</i>. Der Weg mit Streamschlüssel ist nicht verschlüsselt.'],
+        ['Verschlüsselung', 'Das OBS-Plugin sendet Bild und Ton verschlüsselt an den Server. Das Passwort erzeugt der Server und schickt es dem Plugin. Abschalten kannst du das unter <i>Übertragung</i>. Nicht verschlüsselt ist nur RTMP mit Streamschlüssel.'],
         ['Twitch-VOD-Spur', 'Nur bei Twitch: Unter <i>VOD-Spur</i> wählst du eine zweite Tonspur, die Twitch ins VOD speichert. Zuschauer hören live die normale Tonspur (z. B. mit Musik), das VOD bekommt die andere (ohne Musik). Das funktioniert wie „Twitch-VOD-Spur“ in OBS. OBS muss dafür beide Spuren an den Server schicken.'],
         ['Ausfälle', 'Fällt ein Ziel aus (falscher Key, Plattform weg), laufen die anderen weiter. Das Ziel versucht es alle paar Sekunden neu.'],
         ['Stream-Keys', 'werden nur auf dem Server gespeichert und nie wieder angezeigt.'],

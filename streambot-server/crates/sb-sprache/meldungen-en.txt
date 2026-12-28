@@ -462,7 +462,11 @@ Abspann-Overlay meldet: Rolltext ist durch (für „Stream nach dem Abspann been
 Multistream-Einstellungen (ohne Stream-Keys). => Multistream settings (without stream keys).
 Multistream-Einstellungen speichern. {an, port, verschluesseln? (false = SRT-Passwort entfernen), passphrase?, latenz, ziele: [{id, name, plattform, url, key? (leer = behalten), tonspur, vodspur (nur Twitch, 0 = keine), an}]} => Save the multistream settings. {an, port, verschluesseln? (false = remove the SRT password), passphrase?, latenz, ziele: [{id, name, plattform, url, key? (empty = keep), tonspur, vodspur (Twitch only, 0 = none), an}]}
 Steht der Server im Internet, braucht der Multistream ein SRT-Passwort => If the server is on the internet, the multistream needs an SRT password
-SRT-Passwort des Eingangs, um die Adresse ohne Plugin in OBS einzutragen (leer = unverschlüsselt). => SRT password of the input, for entering the address in OBS without the plugin (empty = unencrypted).
+SRT-Passwort des Eingangs, um die Adresse ohne Plugin in OBS einzutragen (leer = unverschlüsselt). Fehlt es noch, entsteht es dabei. => SRT password of the input, for entering the address in OBS without the plugin (empty = unencrypted). If it does not exist yet, it is created.
+Das Passwort entsteht erst, wenn kein Stream läuft => The password is only created when no stream is running
+Das OBS-Plugin konnte die Adresse nicht entschlüsseln, bitte noch einmal speichern => The OBS plugin could not decrypt the address, please save again
+Das OBS-Plugin hat einen ungültigen Schlüssel geschickt => The OBS plugin sent an invalid key
+Schlüsselaustausch mit dem OBS-Plugin fehlgeschlagen => The key exchange with the OBS plugin failed
 Ein Stream ohne Passwort wurde abgewiesen, dieser Server nimmt nur verschlüsselte an. Mit dem OBS-Plugin: neu starten, während OBS mit dem Server verbunden ist. Ohne Plugin: die Adresse unter „OBS einrichten“ neu kopieren. => A stream without a password was rejected, this server only accepts encrypted ones. With the OBS plugin: start again while OBS is connected to the server. Without the plugin: copy the address under “Set up OBS” again.
 Ein Stream mit falschem SRT-Passwort wurde abgewiesen. Mit dem OBS-Plugin: neu starten, während OBS mit dem Server verbunden ist. Ohne Plugin: die Adresse unter „OBS einrichten“ neu kopieren. => A stream with a wrong SRT password was rejected. With the OBS plugin: start again while OBS is connected to the server. Without the plugin: copy the address under “Set up OBS” again.
 Das SRT-Passwort muss 10 bis 79 Zeichen lang sein => The SRT password must be 10 to 79 characters long
@@ -481,7 +485,7 @@ Zustand des OBS-Plugins „Simulat-Streamer Multistream“. => State of the OBS 
 Multistream starten: das OBS-Plugin „Simulat-Streamer Multistream“ verbindet sich mit dem Server. {test?: true = nur bis zum Server} => Start the multistream: the OBS plugin “Simulat-Streamer Multistream” connects to the server. {test?: true = only as far as the server}
 Multistream beenden: OBS hört auf, an den Server zu senden. => End the multistream: OBS stops sending to the server.
 Adresse und Streamschlüssel, mit denen OBS ohne Plugin an den Server sendet. {neu?: true = neuen Schlüssel erzeugen} => Address and stream key with which OBS sends to the server without the plugin. {neu?: true = create a new key}
-Mit Streamschlüssel schickt OBS nur Tonspur 1, eingestellt ist Spur {} => With a stream key OBS only sends audio track 1, but track {} is set
+Ohne Plugin schickt OBS nur Tonspur 1, eingestellt ist Spur {} => Without the plugin OBS only sends audio track 1, but track {} is set
 OBS sendet kein H.264. Bitte in OBS unter Einstellungen → Ausgabe einen H.264-Encoder wählen. => OBS is not sending H.264. Please choose an H.264 encoder in OBS under Settings → Output.
 OBS ist nicht mit dem Server verbunden (Übersicht → OBS) => OBS is not connected to the server (Overview → OBS)
 Das OBS-Plugin „Simulat-Streamer Multistream“ ist nicht installiert (Anleitung im Tab Multistream) => The OBS plugin “Simulat-Streamer Multistream” is not installed (instructions in the Multistream tab)
