@@ -62,6 +62,8 @@ pub struct Instance {
     pub core: CoreRef,
     /// verbundene WebSocket-Clients
     pub clients: AtomicUsize,
+    /// eigene Programme, die sich mit `ToolAnmelden` gemeldet haben: (Verbindung, Tool-ID, Angaben)
+    pub tools: Mutex<Vec<(u64, String, serde_json::Value)>>,
     /// Beim letzten Login war das Passwort kürzer, als es der Internetbetrieb verlangt.
     pub passwort_schwach: AtomicBool,
     /// Zeitschritt des zuletzt benutzten Einmalcodes, siehe [`zweitfaktor`]
@@ -293,6 +295,7 @@ impl Host {
             user: RwLock::new(user),
             core,
             clients: AtomicUsize::new(0),
+            tools: Mutex::default(),
             passwort_schwach: AtomicBool::new(false),
             letzter_code: Mutex::new(0),
         });
