@@ -27,21 +27,23 @@ const ladeSchutz = (() => {
     return `<div class="cs-filter ${f.an ? '' : 'cs-aus'}" data-filter="${id}">
       <div class="cs-kopf"><label class="schalter"><input type="checkbox" name="${n('an')}" aria-label="${d.name} an oder aus" ${f.an ? 'checked' : ''}><i></i></label>
         <div><h3>${d.name}</h3><p class="hinweis">${d.text}</p></div></div>
-      <div class="formular cs-felder">
+      <details class="cs-felder"><summary>Einstellungen</summary><div class="formular">
         ${d.wert ? `<div class="cs-paar">${zahl(n('wert'), d.wert, f.wert)}${d.wert2 ? zahl(n('wert2'), d.wert2, f.wert2) : ''}</div>` : ''}
         ${d.liste ? liste(n('liste'), f.liste, d.liste) : ''}
         ${id === 'links' ? `<div class="cs-paar"><label>Befehl für Moderatoren, um einem Zuschauer Links zu erlauben <input name="erlauben" maxlength="30" value="${esc(daten.einst.erlauben)}" placeholder="!permit"></label>${zahl('erlaubenSekunden', ['Erlaubt für Sekunden', 10, 3600], daten.einst.erlaubenSekunden)}</div>` : ''}
         <label>Hinweis im Chat <input name="${n('hinweis')}" maxlength="300" value="${esc(f.hinweis)}" placeholder="leer = kein Hinweis"></label>
         ${haken(n('sofort'), f.sofort, 'Gleich beim ersten Mal Timeout geben')}
-      </div></div>`;
+      </div></details></div>`;
   }
 
   function formular() {
     const e = daten.einst;
+    // nach dem Speichern bleibt offen, was offen war
+    const offen = [...document.querySelectorAll('#cs-form details[open]')].map(d => d.closest('[data-filter]').dataset.filter);
     $('#cs-form').innerHTML = `
       <div class="karte"><h2>Filter</h2><p class="hinweis">In den Hinweisen steht <code>{user}</code> für den Namen des Zuschauers.</p>
-        ${daten.reihenfolge.map(filterFormular).join('')}</div>
-      <div class="karte formular"><h2>Was dann passiert</h2>
+        <div class="cs-raster">${daten.reihenfolge.map(filterFormular).join('')}</div></div>
+      <div class="cs-spalten"><div class="karte formular"><h2>Was dann passiert</h2>
         <p class="hinweis">Die Nachricht wird immer gelöscht.</p>
         ${haken('hinweise', e.hinweise, 'Den Zuschauer im Chat darauf hinweisen (höchstens alle 5 Sekunden ein Hinweis)')}
         <div class="cs-paar">${zahl('timeoutAb', ['Timeout ab dem wievielten Verstoß (0 = nie)', 0, 20], e.timeoutAb)}
@@ -50,10 +52,14 @@ const ladeSchutz = (() => {
       <div class="karte formular"><h2>Wer ausgenommen ist</h2>
         ${haken('vips', e.vips, 'VIPs')}
         ${haken('abos', e.abos, 'Abonnenten und Kanalmitglieder')}
-        ${liste('ausnahmen', e.ausnahmen, 'Diese Zuschauer und Bots, ein Name je Zeile')}</div>
+        ${liste('ausnahmen', e.ausnahmen, 'Diese Zuschauer und Bots, ein Name je Zeile')}</div></div>
       <div class="knoepfe" style="margin-bottom:14px"><button class="primaer">Speichern</button></div>`;
     $('#cs-form').querySelectorAll('[data-filter]').forEach(k => {
+      const mehr = k.querySelector('details');
+      mehr.open = offen.includes(k.dataset.filter);
       k.querySelector('.schalter input').onchange = e => k.classList.toggle('cs-aus', !e.target.checked);
+      // ein ungültiges Feld muss sichtbar sein, sonst zeigt der Browser seine Meldung nicht
+      k.addEventListener('invalid', () => { mehr.open = true; }, true);
     });
   }
 

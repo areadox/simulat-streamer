@@ -82,28 +82,25 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       </ol>
       ${tipp('Du kommst von Streamer.bot? Lies ' + link('umstieg', 'Von Streamer.bot umsteigen') + '. Fast alles heißt gleich.')}` },
 
-    { id: 'oberflaeche', gruppe: 'Los geht’s', titel: 'Die Weboberfläche', text: () => tabelle(['Tab', 'Wofür'], [
+    { id: 'oberflaeche', gruppe: 'Los geht’s', titel: 'Die Weboberfläche', text: () => tabelle(['Im Menü', 'Wofür'], [
         ['Übersicht', 'Auf einen Blick: Kacheln für Twitch, OBS, Overlays und Dienste, letzte Ereignisse, Test-Ereignis, Mein Konto, Sichern'],
         ['Dashboard', 'Deine eigene Seite für den Stream: Chat, Titel, OBS, Umfragen und mehr als Kacheln. ' + link('dashboard', 'Mehr')],
-        ['Dienste', 'Alle Dienste an einer Stelle: Status, an/aus, Einstellungen. ' + link('dienste', 'Mehr')],
+        ['Dienste & Tools', 'Alle Dienste an einer Stelle: Status, an/aus, Einstellungen. ' + link('dienste', 'Mehr') + '<br>Weitere Streamer-Tools herunterladen'],
         ['Overlays', 'Fertige Overlays installieren, alle zusammen im Bild anordnen, eigene hochladen. ' + link('overlays', 'Mehr')],
-        ['Actions', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr')],
-        ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr')],
-        ['Kanalpunkte', 'Kanalpunkte-Belohnungen anlegen und mit einer Action verknüpfen. ' + link('kanalpunkte', 'Mehr')],
         ['Soundboard', 'Sounds mit GIFs per Knopf, Chatbefehl oder Kanalpunkte. ' + link('soundboard', 'Mehr')],
         ['Multistream', 'Gleichzeitig auf Twitch, YouTube und Kick, mit eigener Tonspur pro Plattform. ' + link('multistream', 'Mehr')],
-        ['Streamplan', 'Deinen Zeitplan bei Twitch pflegen. ' + link('streamplan', 'Mehr')],
-        ['Timer', 'Actions regelmäßig auslösen. ' + link('timer', 'Mehr')],
+        ['Streamplan & Checkliste', 'Deinen Zeitplan bei Twitch pflegen. ' + link('streamplan', 'Mehr') + '<br>Was vor dem Livegehen zu tun ist. ' + link('checkliste', 'Mehr')],
+        ['Actions & Timer', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr') + '<br>Actions regelmäßig auslösen. ' + link('timer', 'Mehr') + '<br>Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
+        ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr')],
+        ['Kanalpunkte', 'Kanalpunkte-Belohnungen anlegen und mit einer Action verknüpfen. ' + link('kanalpunkte', 'Mehr')],
+        ['Chat-Schutz', 'Spam, Links und Geschrei aus dem Chat halten. ' + link('chatschutz', 'Mehr')],
         ['Offline-Tools', 'Info-Bot und Spiele-Bots für den Chat, solange kein Stream läuft. ' + link('offline', 'Mehr')],
-        ['Aktivitäten', 'Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat, mit Filtern. ' + link('aktivitaeten', 'Mehr')],
-        ['Auswertung', 'Wie läuft der Stream? Zuschauer, Chat, Titel und Kategorie im Verlauf. ' + link('auswertung', 'Mehr')],
+        ['Aktivitäten & Auswertung', 'Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat, mit Filtern. ' + link('aktivitaeten', 'Mehr') + '<br>Wie läuft der Stream? Zuschauer, Chat, Titel und Kategorie im Verlauf. ' + link('auswertung', 'Mehr')],
         ['Community', 'Punkte, Zitate, Discord, Nutzergruppen. ' + link('community', 'Mehr')],
-        ['Variablen', 'Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
         ['Live-Log', 'Alles, was gerade passiert: Ereignisse, ausgeführte Actions, Fehler'],
-        ['Hilfe', 'Dieses Wiki'],
-        ['Über & Fehler melden', 'Von wem das Programm ist, <a href="#ueber">Fehler melden</a>, verwendete Open-Source-Software'],
-        ['Benutzer', 'Nur für Admins: weitere Streamer anlegen. ' + link('benutzer', 'Mehr')],
-      ]) },
+        ['Benutzer & Update', 'Nur für Admins: Server aktualisieren, weitere Streamer anlegen. ' + link('benutzer', 'Mehr')],
+        ['Hilfe & Fehler melden', 'Dieses Wiki, <a href="#ueber">Fehler melden</a>, von wem das Programm ist, verwendete Open-Source-Software'],
+      ]) + '<p>Teilen sich mehrere Seiten einen Eintrag im Menü, wechselst du oben auf der Seite zwischen ihnen.</p>' },
 
     { id: 'dashboard', gruppe: 'Los geht’s', titel: 'Dashboard', text: `
       <p>Im Tab <i>Dashboard</i> stellst du dir zusammen, was du beim Streamen brauchst: Chat, Stream-Infos, Zahlen, OBS, Umfragen, Werbung, Soundboard, Notizen und mehr.</p>

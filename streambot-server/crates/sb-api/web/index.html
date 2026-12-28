@@ -13,32 +13,26 @@
   <nav id="tabs">
     <button data-tab="uebersicht" class="aktiv">Übersicht</button>
     <button data-tab="dashboard">Dashboard</button>
-    <button data-tab="dienste">Dienste</button>
+    <button data-tab="dienste">Dienste &amp; Tools</button>
     <h2>Im Stream</h2>
     <button data-tab="overlays">Overlays</button>
     <button data-tab="soundboard">Soundboard</button>
-    <button data-tab="checkliste">Checkliste</button>
     <button data-tab="multistream">Multistream</button>
-    <button data-tab="streamplan">Streamplan</button>
+    <button data-tab="streamplan">Streamplan &amp; Checkliste</button>
     <h2>Automatik</h2>
-    <button data-tab="actions">Actions</button>
+    <button data-tab="actions">Actions &amp; Timer</button>
     <button data-tab="befehle">Befehle</button>
     <button data-tab="kanalpunkte">Kanalpunkte</button>
-    <button data-tab="timer">Timer</button>
-    <button data-tab="globals">Variablen</button>
     <button data-tab="schutz">Chat-Schutz</button>
     <button data-tab="offline">Offline-Tools</button>
     <h2>Zuschauer</h2>
-    <button data-tab="aktivitaeten">Aktivitäten</button>
-    <button data-tab="auswertung">Auswertung</button>
+    <button data-tab="aktivitaeten">Aktivitäten &amp; Auswertung</button>
     <button data-tab="community">Community</button>
     <h2>Server</h2>
     <button data-tab="log">Live-Log</button>
-    <button data-tab="tools">Tools</button>
     <button data-tab="benutzer" id="tab-benutzer" hidden>Benutzer</button>
     <hr>
-    <button data-tab="hilfe">Hilfe</button>
-    <button data-tab="ueber">Über &amp; Fehler melden</button>
+    <button data-tab="hilfe">Hilfe &amp; Fehler melden</button>
     <button id="ich" class="hinweis" title="Mein Konto" hidden></button>
     <label class="sprachwahl">Sprache / Language
       <select id="sprachwahl"><option value="">automatisch</option><option value="de">Deutsch</option><option value="en">English</option></select>
@@ -52,6 +46,13 @@
     <a id="seite-hilfe" href="#hilfe/start">Hilfe zu dieser Seite</a>
     <p id="seite-text" class="hinweis"></p>
   </div>
+
+  <!-- Seiten, die sich einen Eintrag im Menü teilen. Der erste Knopf ist die Seite, die das Menü öffnet. -->
+  <div class="unternav verbund"><button data-tab="dienste">Dienste</button><button data-tab="tools">Tools herunterladen</button></div>
+  <div class="unternav verbund"><button data-tab="streamplan">Streamplan</button><button data-tab="checkliste">Checkliste</button></div>
+  <div class="unternav verbund"><button data-tab="actions">Actions</button><button data-tab="timer">Timer</button><button data-tab="globals">Variablen</button></div>
+  <div class="unternav verbund"><button data-tab="aktivitaeten">Aktivitäten</button><button data-tab="auswertung">Auswertung</button></div>
+  <div class="unternav verbund"><button data-tab="hilfe">Hilfe</button><button data-tab="ueber">Über &amp; Fehler melden</button></div>
 
   <!-- Übersicht -->
   <section id="uebersicht" class="tab aktiv">
@@ -95,13 +96,18 @@
       </div>
     </div>
     <div class="ue-fuss">
-      <button id="assistent-knopf">Einrichtungs-Assistent</button>
-      <button id="konto-knopf">Mein Konto</button>
-      <button id="zweitfaktor-knopf" hidden>Zweiter Faktor</button>
-      <a class="knopf" href="api/export" download>Sichern (Export)</a>
-      <label class="knopf">Einspielen (Import) <input type="file" id="import-datei" accept=".json" hidden></label>
-      <button id="sicherungen-knopf">Tägliche Sicherungen</button>
-      <a class="knopf" href="#hilfe/start">Hilfe</a>
+      <div><h2>Einrichten und Konto</h2><div class="knoepfe">
+        <button id="assistent-knopf">Einrichtungs-Assistent</button>
+        <button id="konto-knopf">Mein Konto</button>
+        <button id="zweitfaktor-knopf" hidden>Zweiter Faktor</button>
+      </div></div>
+      <div><h2>Sicherung</h2><div class="knoepfe">
+        <a class="knopf" href="api/export" download>Sichern (Export)</a>
+        <label class="knopf">Einspielen (Import) <input type="file" id="import-datei" accept=".json" hidden></label>
+        <button id="sicherungen-knopf">Tägliche Sicherungen</button>
+      </div></div>
+    </div>
+    <div class="ue-version">
       <span class="hinweis" id="ue-version"></span>
       <span class="hinweis">von Areadox · <a style="color:inherit" href="#ueber">Fehler melden</a> · <a style="color:inherit" href="https://github.com/areadox/simulat-streamer" target="_blank" rel="noopener">Quellcode</a> (AGPL-3.0)</span>
     </div>
