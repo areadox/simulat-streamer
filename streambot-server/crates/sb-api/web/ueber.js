@@ -71,9 +71,9 @@ const ladeUeber = (() => {
       </div>
       <div class="karte">
         <h2>Verwendete Open-Source-Software</h2>
-        <p>Danke an alle, die daran arbeiten! Das sind die wichtigsten Bestandteile:</p>
-        <table class="tabelle"><thead><tr><th>Name</th><th>Wofür</th><th>Lizenz</th></tr></thead><tbody>${SOFTWARE.map(([name, adresse, wofuer, lizenz]) =>
-          `<tr><td>${web(adresse, esc(name))}</td><td>${esc(wofuer)}</td><td>${esc(lizenz)}</td></tr>`).join('')}</tbody></table>
+        <p>Danke an alle, die daran arbeiten!</p>
+        <details><summary>Die wichtigsten Bestandteile</summary><table class="tabelle"><thead><tr><th>Name</th><th>Wofür</th><th>Lizenz</th></tr></thead><tbody>${SOFTWARE.map(([name, adresse, wofuer, lizenz]) =>
+          `<tr><td>${web(adresse, esc(name))}</td><td>${esc(wofuer)}</td><td>${esc(lizenz)}</td></tr>`).join('')}</tbody></table></details>
         <div class="knoepfe"><a class="knopf" href="lizenzen.txt" target="_blank">Alle Bestandteile und Lizenztexte</a></div>
       </div>
       <div class="karte">

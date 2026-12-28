@@ -97,13 +97,18 @@ const SEITEN = {
   hilfe: ['', ''],
   ueber: ['Von wem der Simulat-Streamer ist, wo du Fehler meldest und welche Software darin steckt.', ''],
 };
-const tabKnopf = tab => document.querySelector(`#tabs button[data-tab="${CSS.escape(tab)}"]`);
-document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.onclick = () => {
+// Mehrere Seiten können sich einen Eintrag im Menü teilen (.verbund), jede behält ihre eigene Adresse
+const verbundKnopf = tab => document.querySelector(`.verbund [data-tab="${CSS.escape(tab)}"]`);
+const tabKnopf = tab => verbundKnopf(tab) || document.querySelector(`#tabs [data-tab="${CSS.escape(tab)}"]`);
+document.querySelectorAll('#tabs [data-tab], .verbund [data-tab]').forEach(b => b.onclick = () => {
   const tab = b.dataset.tab;
-  document.querySelectorAll('#tabs button, .tab').forEach(x => x.classList.remove('aktiv'));
-  b.classList.add('aktiv');
-  b.scrollIntoView({ block: 'nearest' });
-  $('#menue-titel').textContent = $('#seite-titel').textContent = b.textContent;
+  const imVerbund = verbundKnopf(tab), verbund = imVerbund && imVerbund.parentElement;
+  const menue = document.querySelector(`#tabs [data-tab="${verbund ? verbund.firstElementChild.dataset.tab : tab}"]`);
+  document.querySelectorAll('#tabs button, .verbund, .verbund button, .tab').forEach(x => x.classList.remove('aktiv'));
+  menue.classList.add('aktiv');
+  menue.scrollIntoView({ block: 'nearest' });
+  if (verbund) { verbund.classList.add('aktiv'); imVerbund.classList.add('aktiv'); }
+  $('#menue-titel').textContent = $('#seite-titel').textContent = (imVerbund || menue).textContent;
   const [text, hilfe] = SEITEN[tab];
   $('#seite-text').textContent = text;
   $('#seite-hilfe').hidden = !hilfe;
