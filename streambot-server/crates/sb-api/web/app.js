@@ -3693,9 +3693,19 @@ function ovMitteMerken(e, box) {
 async function kopieren(text) {
   try { await navigator.clipboard.writeText(text); }
   catch {
-    // ohne HTTPS gibt es keine Zwischenablage-API: Umweg über ein Textfeld
-    const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select();
-    document.execCommand('copy'); t.remove();
+    // ohne HTTPS gibt es keine Zwischenablage-API: Umweg über ein Textfeld. Ist ein Dialog offen,
+    // muss es darin liegen, alles dahinter lässt sich nicht markieren.
+    const vorher = document.activeElement;
+    const offen = (vorher && vorher.closest('dialog:modal')) || [...document.querySelectorAll('dialog:modal')].pop();
+    const t = document.createElement('textarea');
+    t.value = text;
+    t.style.cssText = 'position:fixed;top:0;opacity:0';
+    (offen || document.body).append(t);
+    t.select();
+    const ok = document.activeElement === t && document.execCommand('copy');
+    t.remove();
+    if (vorher) vorher.focus();
+    if (!ok) throw new Error('Kopieren hat nicht geklappt');
   }
 }
 
