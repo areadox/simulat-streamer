@@ -12,7 +12,8 @@ fn flag(args: &Args, key: &str) -> bool {
     matches!(args.get(key), Some(Value::Bool(true)))
 }
 
-fn user_level(args: &Args) -> Permission {
+/// Rolle des Schreibers einer Chatnachricht
+pub fn user_level(args: &Args) -> Permission {
     if flag(args, "isBroadcaster") {
         Permission::Broadcaster
     } else if flag(args, "isModerator") {

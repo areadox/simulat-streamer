@@ -207,6 +207,25 @@ const MODULE: &[Modul] = &[
         aktionen: &[ak("nullen", "Zähler seit Streamstart auf 0", "")],
     },
     Modul {
+        id: "musik",
+        name: "Musik (Jellyfin Stream Music)",
+        seite: "",
+        aktionen: &[
+            ak("umschalten", "Play / Pause", ""),
+            ak("start", "Abspielen", ""),
+            ak("pause", "Pause", ""),
+            ak("weiter", "Nächster Titel", ""),
+            ak("zurueck", "Voriger Titel", ""),
+            ak("lauter", "Lauter", ""),
+            ak("leiser", "Leiser", ""),
+            ak("wunsch", "Songwunsch", "Titel, z. B. Africa - Toto")
+                .vorgabe("%rawInput%")
+                .nutzer(USER),
+            ak("wuenscheAn", "Songwünsche an", ""),
+            ak("wuenscheAus", "Songwünsche aus", ""),
+        ],
+    },
+    Modul {
         id: "chatcollection",
         name: "Chat-Collection",
         seite: "",
@@ -447,6 +466,14 @@ impl Core {
                 return self.call_op("sound.play", json!({ "file": wert })).await;
             }
             ("zaehler", "nullen") => return self.call_op("zaehler.nullen", json!({})).await,
+            ("musik", "wunsch") => {
+                if wert.is_empty() {
+                    bail!("Titel fehlt");
+                }
+                let v = json!({ "text": wert, "user": nutzer, "antworten": true });
+                return self.call_op("musik.wunsch", v).await;
+            }
+            ("musik", _) => return self.call_op("musik.steuern", json!({ "aktion": aktion })).await,
             ("maskottchen", "sagen") => {
                 if wert.is_empty() {
                     bail!("Text fehlt");

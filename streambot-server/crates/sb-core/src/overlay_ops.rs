@@ -62,6 +62,7 @@ pub fn ebenen_name(pfad: &str) -> String {
         ("steam-overlay", "steam.html?nur=spiel") => "Steam: Spiel".into(),
         ("steam-overlay", "steam.html?nur=erfolg") => "Steam: Neuer Erfolg".into(),
         ("steam-overlay", _) => "Steam".into(),
+        ("musik-overlay", _) => "Musik".into(),
         _ => pfad.to_string(),
     }
 }

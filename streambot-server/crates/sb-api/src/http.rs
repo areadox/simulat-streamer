@@ -98,6 +98,7 @@ static EDITOR_JS: Seite = seite!("editor.js");
 static HILFE_JS: Seite = seite!("hilfe.js");
 static DIENSTE_JS: Seite = seite!("dienste.js");
 static EVE_JS: Seite = seite!("eve.js");
+static MUSIK_JS: Seite = seite!("musik.js");
 static BEFEHLEPANEL_JS: Seite = seite!("befehlepanel.js");
 static AUSWERTUNG_JS: Seite = seite!("auswertung.js");
 static AKTIVITAETEN_JS: Seite = seite!("aktivitaeten.js");
@@ -283,6 +284,12 @@ pub fn router(host: Arc<Host>) -> Router {
             "/offline.js",
             get(|h: HeaderMap| async move {
                 OFFLINE_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/musik.js",
+            get(|h: HeaderMap| async move {
+                MUSIK_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
@@ -1470,6 +1477,7 @@ mod tests {
             ("hilfe.js", &HILFE_JS),
             ("dienste.js", &DIENSTE_JS),
             ("eve.js", &EVE_JS),
+            ("musik.js", &MUSIK_JS),
             ("befehlepanel.js", &BEFEHLEPANEL_JS),
             ("auswertung.js", &AUSWERTUNG_JS),
             ("aktivitaeten.js", &AKTIVITAETEN_JS),

@@ -2140,6 +2140,7 @@ const EINSTELLUNGEN = {
   'maskottchen-overlay': maskottchenEinstellungen,
   'eve-overlay': eveEinstellungen,
   'steam-overlay': steamEinstellungen,
+  'musik-overlay': musikEinstellungen,
 };
 const EINST_TEXT = { 'subathon-overlay': '⏱ Steuerung', 'soundboard-overlay': '🔊 Einträge' };
 
@@ -3104,6 +3105,7 @@ const OV_TEST = {
   'roulette-overlay': async () => ({ areadox: 'roulette', test: true }),
   'maskottchen-overlay': async () => ({ areadox: 'maskottchen', aktion: 'follow', name: (ich && ich.name) || 'Testzuschauer' }),
   'steam-overlay': async () => ({ areadox: 'steam', test: true }),
+  'musik-overlay': async () => ({ areadox: 'musik', test: true }),
   'soundboard-overlay': async () => {
     const e = (await sbdLaden()).eintraege.find(x => x.sound || x.bild || x.text);
     if (!e) throw new Error('Im Soundboard ist noch kein Eintrag');
@@ -3176,6 +3178,7 @@ const OV_INFO = {
   'maskottchen-overlay': { symbol: '🐻', name: 'Maskottchen', kurz: 'Brummbyte fliegt durchs Bild und reagiert auf Ereignisse' },
   'eve-overlay': { symbol: '🚀', name: 'EVE-Charakter', kurz: 'Porträt, Corporation, Allianz und Schiff aus EVE Online' },
   'steam-overlay': { symbol: '🏆', name: 'Steam', kurz: 'Aktuelles Spiel, Spielzeit und neue Erfolge' },
+  'musik-overlay': { symbol: '🎵', name: 'Musik', kurz: 'Laufendes Lied mit Cover aus Jellyfin Stream Music' },
   'soundboard-overlay': { symbol: '🎛️', name: 'Soundboard', kurz: 'Sounds mit Bild, GIF oder Video auf Knopfdruck' },
   'sound-overlay': { symbol: '🔊', name: 'Sounds', kurz: 'Spielt Sounds aus deinen Actions ab, ohne Bild' },
   'roulette-overlay': { symbol: '🎡', name: 'Roulette', kurz: 'Glücksrad mit eigenen Feldern' },

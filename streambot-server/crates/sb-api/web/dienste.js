@@ -25,6 +25,8 @@ const DN_WEB = {
 const DN_TOOLS = [
   { id: 'giveaway_tool', name: 'Giveaway-Tool', repo: 'areadox/giveaway_tool', ab: '0.0.19',
     text: 'Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server.', inhalt: dnGiveaway },
+  { id: 'jellyfin_overlay', name: 'Jellyfin Stream Music', repo: 'areadox/jellyfin_overlay', ab: '0.0.6', einst: dnMusik,
+    text: 'Spielt Musik von Jellyfin, Emby, Plex oder Navidrome im Stream. Songwünsche aus dem Chat und mit Kanalpunkten, dazu das laufende Lied für Befehle, Actions und Overlays.', inhalt: dnMusikInhalt },
   { id: 'kanalwache', name: 'Kanalwache', repo: 'areadox/Kanalwache', ab: '0.0.48',
     text: 'Meldet, wenn einer deiner Lieblingskanäle live geht. Dafür gibt es bei Actions den Trigger „Kanalwache: Lieblingskanal ist live“.' },
   { id: 'chatgameoverlay', name: 'ChatGameOverlay', repo: 'areadox/ChatGameOverlay', ab: '0.0.12',

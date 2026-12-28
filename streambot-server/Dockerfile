@@ -1,6 +1,6 @@
 # Simulat-Streamer – Build in zwei Stufen, am Ende ein kleines Debian-Image.
 # Build-Kontext ist das ganze Repo (siehe docker-compose.yml), damit die
-# mitgelieferten Overlays (alert-, shoutout-, werbe-, sound-, subathon-, soundboard-, roulette-, zaehler-, chat-, maskottchen-, eve- und steam-overlay) ins Image kommen.
+# mitgelieferten Overlays (alert-, shoutout-, werbe-, sound-, subathon-, soundboard-, roulette-, zaehler-, chat-, maskottchen-, eve-, steam- und musik-overlay) ins Image kommen.
 FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY streambot-server/ .
@@ -25,6 +25,7 @@ COPY chat-overlay/ /app/overlays/chat-overlay/
 COPY maskottchen-overlay/ /app/overlays/maskottchen-overlay/
 COPY eve-overlay/ /app/overlays/eve-overlay/
 COPY steam-overlay/ /app/overlays/steam-overlay/
+COPY musik-overlay/ /app/overlays/musik-overlay/
 COPY LICENSE streambot-server/crates/sb-api/web/lizenzen.txt /app/
 ENV STREAMBOT_DATA_DIR=/data \
     STREAMBOT_FILES_DIR=/data/files \

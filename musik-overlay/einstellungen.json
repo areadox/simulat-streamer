@@ -1,0 +1,13 @@
+{
+  "anzeigen": "immer",
+  "dauer": 15,
+  "position": "unten-links",
+  "cover": true,
+  "fortschritt": true,
+  "wunsch": true,
+  "naechster": false,
+  "groesse": 100,
+  "farbe": "#9146ff",
+  "hintergrund": 75,
+  "sprache": "de"
+}
