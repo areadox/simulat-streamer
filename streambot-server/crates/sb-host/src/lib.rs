@@ -1034,10 +1034,7 @@ mod tests {
             "wsadmin"
         );
         assert_eq!(klartext(&c.data_dir, "live_geheim"), Vec::<PathBuf>::new());
-        assert_eq!(
-            klartext(&c.data_dir, "wsadmin"),
-            Vec::<PathBuf>::new()
-        );
+        assert_eq!(klartext(&c.data_dir, "wsadmin"), Vec::<PathBuf>::new());
         beenden(host, &mut c);
 
         // Sicherung zurückspielen
