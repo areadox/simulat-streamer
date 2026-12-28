@@ -704,6 +704,9 @@ impl Host {
             .execute("DELETE FROM users WHERE name = ?1", [&user.name])?;
         if let Some(inst) = self.instances.write().remove(&user.name) {
             inst.core.stop();
+            if let Err(e) = inst.core.store.schliessen() {
+                tracing::warn!("Datenbank von „{}“ nicht geschlossen: {e:#}", user.name);
+            }
         }
         self.ordner_abgrenzen();
         tracing::info!(
@@ -1124,10 +1127,14 @@ mod tests {
         assert!(intern(&anna.core));
 
         // gelöscht und neu angelegt: weder Daten noch Dateien des Vorgängers, und die bleiben zu
+        let wal = host.user_data_dir("anna").join("streambot.db-wal");
+        assert!(wal.exists());
         host.delete_user("anna").unwrap();
         tokio::time::timeout(std::time::Duration::from_secs(1), anna.core.gestoppt())
             .await
             .unwrap();
+        // die Datenbank ist zu, obwohl `anna` noch lebt: Windows verschiebt keine offenen Dateien
+        assert!(!wal.exists());
         assert!(admin.file_path("anna/x.html").is_err());
         let neu = host.create_user("anna", "", "geheim2", false).unwrap();
         assert_eq!(neu.core.store.get_global("g", true), None);

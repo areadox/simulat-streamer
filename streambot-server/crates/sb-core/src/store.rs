@@ -54,6 +54,14 @@ impl Store {
         Self::init(Connection::open_in_memory()?, Arc::new(Tresor::neu()))
     }
 
+    /// Gibt die Datei frei, sonst ließe sich ihr Ordner unter Windows nicht verschieben. Was danach noch
+    /// geschrieben wird, landet nur im Arbeitsspeicher.
+    pub fn schliessen(&self) -> Result<()> {
+        let leer = Self::in_memory()?.db.into_inner();
+        *self.db.lock() = leer;
+        Ok(())
+    }
+
     fn init(conn: Connection, tresor: Arc<Tresor>) -> Result<Self> {
         conn.execute_batch(
             "PRAGMA journal_mode=WAL;
