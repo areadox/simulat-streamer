@@ -890,6 +890,27 @@ body.db-voll > main { max-width: none; padding: 12px; }
 .zf-bild { background: #fff; padding: 8px; border-radius: 8px; width: fit-content; }
 .zf-bild svg { display: block; width: 220px; height: 220px; }
 
+/* Chat-Schutz */
+#schutz .karte { margin-bottom: 14px; max-width: 900px; }
+#schutz h2 { margin: 0; }
+#schutz p { margin: 4px 0; }
+.cs-haupt, .cs-kopf { display: flex; gap: 12px; align-items: flex-start; }
+.cs-kopf > div { flex: 1; min-width: 0; }
+.cs-kopf h3 { margin: 0; font-size: 15px; }
+.cs-aus .cs-felder { display: none; }
+.cs-felder { padding-left: 52px; }
+.cs-filter { margin-top: 12px; }
+.cs-filter + .cs-filter { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+.cs-paar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
+.cs-text { overflow-wrap: anywhere; }
+#cs-probe .zeile { display: flex; gap: 8px; }
+#cs-probe input { flex: 1; min-width: 0; }
+#cs-antwort { min-height: 1.4em; }
+@media (max-width: 640px) {
+  .cs-paar { grid-template-columns: 1fr; }
+  .cs-felder { padding-left: 0; }
+}
+
 /* Offline-Tools */
 .ot-karte { margin-bottom: 14px; max-width: 900px; }
 .ot-kopf { display: flex; gap: 12px; align-items: flex-start; }

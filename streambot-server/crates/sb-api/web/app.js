@@ -84,6 +84,7 @@ const SEITEN = {
   kanalpunkte: ['Belohnungen anlegen und festlegen, was sie auslösen.', 'kanalpunkte'],
   timer: ['Actions regelmäßig oder zu festen Zeiten starten.', 'timer'],
   globals: ['Werte, die sich deine Actions merken.', 'variablen'],
+  schutz: ['Spam, Links und Geschrei aus dem Chat halten.', 'chatschutz'],
   offline: ['Was der Bot im Chat macht, solange du nicht streamst.', 'offline'],
   aktivitaeten: ['Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat.', 'aktivitaeten'],
   auswertung: ['Wie dein Stream läuft und gelaufen ist.', 'auswertung'],
@@ -1577,7 +1578,8 @@ function siKontenZeigen() {
       </details>
     </div>
     <div class="ms-konto"><h4>Kick ${status(k)}</h4>
-      ${k.clientGesetzt ? `<div class="knoepfe">${k.verbunden ? '<button data-si-ab="kick">Trennen</button>' : ''}<button class="primaer" id="si-kick-an">${k.verbunden ? 'Neu verbinden' : 'Mit Kick verbinden'}</button></div>
+      ${k.clientGesetzt ? `<label class="check"><input type="checkbox" id="si-kick-mod" ${siChat && siChat.kick && siChat.kick.moderiert ? 'checked' : ''}> Für den <a href="#schutz">Chat-Schutz</a> auch Nachrichten löschen und Timeouts geben (dafür in der Kick-App beide Rechte zur Moderation anhaken)</label>
+        <div class="knoepfe">${k.verbunden ? '<button data-si-ab="kick">Trennen</button>' : ''}<button class="primaer" id="si-kick-an">${k.verbunden ? 'Neu verbinden' : 'Mit Kick verbinden'}</button></div>
         <p class="hinweis">Nach der Anmeldung bei Kick landet der Browser auf einer Seite, die nicht lädt („localhost“). Das ist richtig so: <b>die ganze Adresse oben aus der Adresszeile kopieren</b> und hier einfügen.</p>
         <div class="sbd-zeile"><label>Adresse nach der Anmeldung <input id="si-kick-url" placeholder="${esc(redirect)}?code=…"></label></div><button id="si-kick-fertig">Anmeldung abschließen</button>` : ''}
       ${siChatZeile('kick')}
@@ -1620,7 +1622,7 @@ function siKontenZeigen() {
     }, 3000);
   });
   if ($('#si-kick-an')) $('#si-kick-an').onclick = versuch(async () => {
-    const r = await op('streaminfo.kickAnmelden', { redirect });
+    const r = await op('streaminfo.kickAnmelden', { redirect, moderation: $('#si-kick-mod').checked });
     window.open(r.url, '_blank', 'noopener');
     setTimeout(() => $('#si-kick-url') && $('#si-kick-url').focus(), 300);
   });
@@ -4360,6 +4362,7 @@ const ST_REGELN = [
   ['begruessen', 'Begrüßt werden', 'Alles mit dem Trigger „Erste Nachricht im Stream“, z. B. Shoutouts und VIP-Begrüßung.'],
   ['ausloeser', 'Actions und Maskottchen auslösen', 'Gilt für normale Nachrichten, die kein Befehl sind.'],
   ['zaehlen', 'In Zahlen und Abspann aufnehmen', 'Zähler, Auswertung und die Liste der Chatter im Abspann.'],
+  ['schutz', 'Vom Chat-Schutz prüfen lassen', 'Fremde Nachrichten werden nur gelöscht, und nur in deinem Chat. Hinweise und Timeouts gibt es dafür nicht.'],
 ];
 async function ladeTogether() {
   const [regeln, tw] = await Promise.all([op('chat.gemeinsam'), op('twitch.status')]);
@@ -4384,7 +4387,7 @@ $('#st-test').onsubmit = versuch(async e => {
 
 const befehleTeil = () => ({ panel: ladeBefehlePanel, together: ladeTogether }[teilVon('befehle')] || ladeBefehle)();
 const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
-const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
+const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, schutz: () => ladeSchutz(), offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
 const start = location.hash.slice(1).split('/')[0];

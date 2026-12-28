@@ -21,6 +21,7 @@ pub struct Regeln {
     pub begruessen: bool,
     pub punkte: bool,
     pub zaehlen: bool,
+    pub schutz: bool,
 }
 
 impl Default for Regeln {
@@ -32,6 +33,7 @@ impl Default for Regeln {
             begruessen: false,
             punkte: false,
             zaehlen: false,
+            schutz: false,
         }
     }
 }
@@ -50,6 +52,8 @@ pub enum Was {
     Punkte,
     /// Zähler, Auswertung und Abspann
     Zaehlen,
+    /// vom Chat-Schutz prüfen und löschen
+    Schutz,
 }
 
 impl Regeln {
@@ -62,6 +66,7 @@ impl Regeln {
             (self.begruessen, Was::Begruessen),
             (self.punkte, Was::Punkte),
             (self.zaehlen, Was::Zaehlen),
+            (self.schutz, Was::Schutz),
         ]
         .into_iter()
         .filter_map(|(an, was)| an.then_some(was))
@@ -122,7 +127,7 @@ pub(crate) fn register(core: &CoreRef) {
     );
     core.register_op(
         "chat.gemeinsamEinstellen",
-        "Stream Together einstellen. {anzeigen?, befehle?, ausloeser?, begruessen?, punkte?, zaehlen?} (je true oder false)",
+        "Stream Together einstellen. {anzeigen?, befehle?, ausloeser?, begruessen?, punkte?, zaehlen?, schutz?} (je true oder false)",
         |c, v| async move {
             let mut r = json!(c.gemeinsam_regeln());
             if let (Some(alt), Some(neu)) = (r.as_object_mut(), v.as_object()) {

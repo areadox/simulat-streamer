@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Utc};
 use serde_json::{Map, Value};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use tokio::sync::broadcast;
 
 pub type Args = Map<String, Value>;
@@ -73,22 +73,40 @@ impl Event {
     }
 }
 
+type Waechter = Box<dyn Fn(&Event) -> bool + Send + Sync>;
+
 #[derive(Clone)]
 pub struct Bus {
     tx: broadcast::Sender<Arc<Event>>,
+    /// Chat-Schutz: `false` = die Nachricht wird niemandem gemeldet
+    waechter: Arc<OnceLock<Waechter>>,
 }
 
 impl Default for Bus {
     fn default() -> Self {
         let (tx, _) = broadcast::channel(1024);
-        Bus { tx }
+        Bus {
+            tx,
+            waechter: Arc::default(),
+        }
     }
 }
 
 impl Bus {
-    pub fn publish(&self, event: Event) {
+    /// `false`, wenn der Chat-Schutz die Nachricht abgefangen hat. Befehle, Punkte und Overlays
+    /// bekommen sie dann gar nicht erst zu sehen.
+    pub fn publish(&self, event: Event) -> bool {
+        if event.is_chat() && self.waechter.get().is_some_and(|w| !w(&event)) {
+            return false;
+        }
         tracing::debug!(event = %event.name(), "Ereignis");
         let _ = self.tx.send(Arc::new(event));
+        true
+    }
+
+    /// Prüft jede Chatnachricht, bevor sie gemeldet wird (nur einmal je Instanz).
+    pub fn waechter(&self, f: impl Fn(&Event) -> bool + Send + Sync + 'static) {
+        let _ = self.waechter.set(Box::new(f));
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<Arc<Event>> {

@@ -345,9 +345,14 @@ impl Twitch {
                 f.kind = "FirstWord".into();
                 f
             });
-            self.core.bus.publish(ev);
+            let durch = self.core.bus.publish(ev);
             if let Some(f) = first_ev {
-                self.core.bus.publish(f);
+                if durch {
+                    self.core.bus.publish(f);
+                } else if let Some(id) = f.args.get("userId").and_then(|v| v.as_str()) {
+                    // abgefangene Nachrichten zählen nicht als erste
+                    self.first_words.lock().remove(id);
+                }
             }
         }
     }

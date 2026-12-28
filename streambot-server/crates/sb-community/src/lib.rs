@@ -7,6 +7,7 @@ mod credits;
 pub mod follower;
 pub mod meldungen;
 mod offline;
+mod schutz;
 pub mod zaehler;
 
 use anyhow::{Result, anyhow, bail};
@@ -897,6 +898,7 @@ pub fn start(core: &CoreRef) -> Arc<Community> {
     auswertung::start(core, zaehler);
     aktivitaeten::start(core);
     offline::start(core, &c);
+    schutz::start(core, &c);
     c
 }
 

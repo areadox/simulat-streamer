@@ -44,7 +44,7 @@ impl Eintrag {
     /// Offline-Tools bekommt seinen eigenen.
     fn bereich(&self) -> (u8, &str) {
         match self.quelle.as_str() {
-            "Eigene Befehle" | "Werbung" => (0, "Allgemein"),
+            "Eigene Befehle" | "Werbung" | "Chat-Schutz" => (0, "Allgemein"),
             "Punkte" | "Zitate" => (1, "Punkte und Zitate"),
             "Soundboard" | "Alerts" => (2, "Sounds und Alerts"),
             "Maskottchen" => (3, "Brummbyte"),
@@ -224,6 +224,18 @@ pub async fn sammeln(core: &CoreRef) -> anyhow::Result<Vec<Eintrag>> {
         ] {
             dazu(id.into(), vec![namen], text, true, recht, "Zitate");
         }
+    }
+
+    let schutz = core.call_op("schutz.liste", Value::Null).await?["einst"].take();
+    if schutz["an"] == true && schutz["filter"]["links"]["an"] == true {
+        dazu(
+            "schutz:erlauben".into(),
+            einzeln(&wort(&schutz["erlauben"])),
+            "Zuschauer darf kurz Links schreiben, mit Namen dahinter",
+            true,
+            Moderator,
+            "Chat-Schutz",
+        );
     }
 
     let offline = core.call_op("offline.liste", Value::Null).await?;

@@ -2208,6 +2208,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "parking_lot",
+ "regex",
  "sb-core",
  "serde",
  "serde_json",

@@ -271,10 +271,10 @@ impl Obs {
                 };
                 match data["outputState"].as_str().unwrap_or("") {
                     "OBS_WEBSOCKET_OUTPUT_STARTED" => {
-                        bus.publish(Event::new("Obs", &format!("{what}Started"), a.clone()))
+                        bus.publish(Event::new("Obs", &format!("{what}Started"), a.clone()));
                     }
                     "OBS_WEBSOCKET_OUTPUT_STOPPED" => {
-                        bus.publish(Event::new("Obs", &format!("{what}Stopped"), a.clone()))
+                        bus.publish(Event::new("Obs", &format!("{what}Stopped"), a.clone()));
                     }
                     _ => {}
                 }

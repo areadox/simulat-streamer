@@ -10,7 +10,7 @@
 //! `userName` bekommt den Zusatz `@youtube` bzw. `@kick`: Namen sind nur pro Plattform eindeutig,
 //! sonst könnte jemand mit dem Namen eines Twitch-Zuschauers dessen Punkte ausgeben.
 
-use crate::streaminfo::{HttpFehler, StreamInfo};
+use crate::streaminfo::{HttpFehler, KICK_LOESCHEN, KICK_TIMEOUT, StreamInfo};
 use anyhow::{Result, anyhow, bail};
 use base64::Engine as _;
 use chrono::{DateTime, Utc};
@@ -801,18 +801,7 @@ impl Chat {
             return Err(e);
         }
         tracing::info!("{e:#}: Kick-App ohne Bot, schreibe mit dem eigenen Konto");
-        let token = self.info.kick_token().await?;
-        let v = self
-            .info
-            .json(
-                self.info
-                    .http
-                    .get(format!("{}/v1/users", self.info.kick_api))
-                    .bearer_auth(token),
-                "Kick-Benutzer",
-            )
-            .await?;
-        let id = v["data"][0]["user_id"].as_i64().ok_or(e)?;
+        let id = self.kick_kanal().await?.ok_or(e)?;
         self.kick_post(text, Some(id)).await?;
         self.z.lock().kick_ich = Some((Instant::now(), id));
         Ok(())
@@ -839,6 +828,109 @@ impl Chat {
             .await?;
         if v["data"]["is_sent"].as_bool() == Some(false) {
             bail!("Kick-Chat: Kick hat die Nachricht nicht angenommen");
+        }
+        Ok(())
+    }
+
+    /// Benutzer-ID des angemeldeten Kick-Kontos
+    async fn kick_kanal(&self) -> Result<Option<i64>> {
+        let token = self.info.kick_token().await?;
+        let v = self
+            .info
+            .json(
+                self.info
+                    .http
+                    .get(format!("{}/v1/users", self.info.kick_api))
+                    .bearer_auth(token),
+                "Kick-Benutzer",
+            )
+            .await?;
+        Ok(v["data"][0]["user_id"].as_i64())
+    }
+
+    // ---------- Moderation ----------
+
+    async fn loeschen(&self, plattform: &str, id: &str) -> Result<()> {
+        if id.is_empty() {
+            bail!("msgId fehlt");
+        }
+        if plattform == "youtube" {
+            let token = self.info.yt_token().await?;
+            self.yt_verbrauch(20);
+            let r = self
+                .info
+                .http
+                .delete(format!("{}/liveChat/messages", self.info.yt_api))
+                .query(&[("id", id)])
+                .bearer_auth(token);
+            self.info.json(r, "YouTube-Chat").await?;
+        } else {
+            self.kick_moderieren(KICK_LOESCHEN)?;
+            let token = self.info.kick_token().await?;
+            let mut url = reqwest::Url::parse(&format!("{}/v1/chat", self.info.kick_api))?;
+            url.path_segments_mut()
+                .map_err(|_| anyhow!("Ungültige Adresse"))?
+                .push(id);
+            let r = self.info.http.delete(url).bearer_auth(token);
+            self.info.json(r, "Kick-Chat").await?;
+        }
+        Ok(())
+    }
+
+    async fn timeout(&self, plattform: &str, wer: &str, sekunden: i64, grund: &str) -> Result<()> {
+        if wer.is_empty() {
+            bail!("userId fehlt");
+        }
+        if plattform == "youtube" {
+            let chat = self
+                .z
+                .lock()
+                .yt_chat
+                .clone()
+                .ok_or_else(|| anyhow!("Auf YouTube läuft gerade kein Livestream mit Chat"))?;
+            let token = self.info.yt_token().await?;
+            // die Kosten nennt Google nicht, 50 ist der übliche Wert fürs Schreiben
+            self.yt_verbrauch(50);
+            let r = self
+                .info
+                .http
+                .post(format!("{}/liveChat/bans", self.info.yt_api))
+                .query(&[("part", "snippet")])
+                .bearer_auth(token)
+                .json(&json!({ "snippet": {
+                    "liveChatId": chat, "type": "temporary",
+                    "banDurationSeconds": sekunden.clamp(1, 86_400),
+                    "bannedUserDetails": { "channelId": wer },
+                } }));
+            self.info.json(r, "YouTube-Chat").await?;
+        } else {
+            self.kick_moderieren(KICK_TIMEOUT)?;
+            let kanal = self
+                .kick_kanal()
+                .await?
+                .ok_or_else(|| anyhow!("Kick ist nicht verbunden"))?;
+            let wer: i64 = wer.parse()?;
+            let token = self.info.kick_token().await?;
+            // Kick rechnet in Minuten
+            let minuten = ((sekunden + 59) / 60).clamp(1, 10_080);
+            let grund: String = grund.chars().take(100).collect();
+            let r = self
+                .info
+                .http
+                .post(format!("{}/v1/moderation/bans", self.info.kick_api))
+                .bearer_auth(token)
+                .json(&json!({ "broadcaster_user_id": kanal, "user_id": wer,
+                               "duration": minuten, "reason": grund }));
+            self.info.json(r, "Kick-Chat").await?;
+        }
+        Ok(())
+    }
+
+    fn kick_moderieren(&self, recht: &str) -> Result<()> {
+        if !self.info.kick_hat_recht(recht) {
+            bail!(
+                "Kick: Zum Löschen und für Timeouts fehlt die Berechtigung, siehe Seite Chat-Schutz"
+            );
         }
         Ok(())
     }
@@ -1274,6 +1366,7 @@ impl Chat {
                 "an": e.kick, "verbunden": self.info.kick_verbunden(), "fehler": z.kick_fehler,
                 "neuAnmelden": self.info.kick_verbunden()
                     && !(self.info.kick_hat_recht("chat:write") && self.info.kick_hat_recht("events:subscribe")),
+                "moderiert": self.info.kick_hat_recht(KICK_LOESCHEN) && self.info.kick_hat_recht(KICK_TIMEOUT),
                 "abonniert": z.kick_abos.contains("chat.message.sent"),
                 "zuletzt": z.kick_zuletzt, "pfad": format!("/kick/{}", e.kick_schluessel),
             },
@@ -1380,6 +1473,35 @@ pub fn start(core: &CoreRef, info: Arc<StreamInfo>) -> Arc<Chat> {
                 let me = me.clone();
                 async move {
                     me.senden(name, &s(&v["message"])).await?;
+                    Ok(Value::Null)
+                }
+            },
+        );
+    }
+    for name in ["youtube", "kick"] {
+        let titel = if name == "youtube" { "YouTube" } else { "Kick" };
+        let me = c.clone();
+        core.register_op(
+            &format!("{name}.deleteMessage"),
+            &format!("{titel}-Chatnachricht löschen. {{msgId}}"),
+            move |_, v| {
+                let me = me.clone();
+                async move {
+                    me.loeschen(name, &s(&v["msgId"])).await?;
+                    Ok(Value::Null)
+                }
+            },
+        );
+        let me = c.clone();
+        core.register_op(
+            &format!("{name}.timeout"),
+            &format!("{titel}-Timeout. {{userId, duration (Sek.), reason?}}"),
+            move |_, v| {
+                let me = me.clone();
+                async move {
+                    let sek = s(&v["duration"]).trim().parse().unwrap_or(600);
+                    me.timeout(name, &s(&v["userId"]), sek, &s(&v["reason"]))
+                        .await?;
                     Ok(Value::Null)
                 }
             },

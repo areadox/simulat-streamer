@@ -200,6 +200,7 @@ const ActionEditor = (() => {
       'YouTube.NewSponsor': 'YouTube: neues Kanalmitglied', 'YouTube.MemberMileStone': 'YouTube: Mitglied seit … Monaten', 'YouTube.MembershipGift': 'YouTube: Mitgliedschaften verschenkt',
       'YouTube.GiftMembershipReceived': 'YouTube: Mitgliedschaft geschenkt bekommen', 'YouTube.JewelsGifted': 'YouTube: Geschenk (Jewels)', 'YouTube.BroadcastStarted': 'YouTube: Stream-Chat verbunden', 'YouTube.BroadcastEnded': 'YouTube: Stream beendet',
       'YouTube.MessageDeleted': 'YouTube: Nachricht gelöscht', 'YouTube.UserBanned': 'YouTube: Nutzer gesperrt', 'YouTube.UserTimedOut': 'YouTube: Nutzer im Timeout' }],
+    ['Chat-Schutz', { 'ChatSchutz.Blockiert': 'Chat-Schutz: Nachricht entfernt' }],
     ['Kick', { 'Kick.ChatMessage': 'Kick: Chatnachricht', 'Kick.Follow': 'Kick: Follow', 'Kick.Subscription': 'Kick: Sub', 'Kick.Resubscription': 'Kick: Resub',
       'Kick.GiftSubscription': 'Kick: Gift-Sub', 'Kick.MassGiftSubscription': 'Kick: mehrere Gift-Subs', 'Kick.KicksGifted': 'Kick: Kicks bekommen', 'Kick.RewardRedemption': 'Kick: Belohnung eingelöst',
       'Kick.StreamOnline': 'Kick: Stream startet', 'Kick.StreamOffline': 'Kick: Stream endet', 'Kick.ChannelUpdate': 'Kick: Titel/Kategorie geändert',
