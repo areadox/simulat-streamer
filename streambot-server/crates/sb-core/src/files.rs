@@ -7,7 +7,11 @@ use std::path::PathBuf;
 
 impl Core {
     pub fn file_path(&self, rel: &str) -> Result<PathBuf> {
-        safe_path(&self.config.files_dir, rel)
+        let p = safe_path(&self.config.files_dir, rel)?;
+        if self.ist_fremd(&p) {
+            anyhow::bail!("Dieser Ordner gehört einem anderen Benutzer");
+        }
+        Ok(p)
     }
 
     pub async fn read_text(&self, rel: &str) -> Result<Option<String>> {
@@ -21,6 +25,7 @@ impl Core {
 
     pub async fn write_bytes(&self, rel: &str, data: &[u8], append: bool) -> Result<()> {
         let p = self.file_path(rel)?;
+        self.platz_pruefen(data.len()).await?;
         if let Some(dir) = p.parent() {
             tokio::fs::create_dir_all(dir).await?;
         }
@@ -167,7 +172,7 @@ pub(crate) fn register_file_ops(core: &crate::CoreRef) {
             let mut out = Vec::new();
             if let Ok(mut rd) = tokio::fs::read_dir(&dir).await {
                 while let Some(e) = rd.next_entry().await? {
-                    if e.file_type().await?.is_dir() {
+                    if e.file_type().await?.is_dir() && !c.ist_fremd(&e.path()) {
                         out.push(e.file_name().to_string_lossy().to_string());
                     }
                 }

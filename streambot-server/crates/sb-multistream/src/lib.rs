@@ -894,6 +894,13 @@ impl Multistream {
         loop {
             self.setze_ziel(&ziel.id, "verbindet", "");
             let url = ziel_url(&ziel);
+            if let Err(e) = self.core.ziel_erlaubt(&url).await {
+                let text = schwaerzen(&format!("{e:#}"), &alle);
+                if self.ziel_pause(&ziel, &text, &mut beendet).await {
+                    return;
+                }
+                continue;
+            }
             // Mit Streamschlüssel schickt OBS nur eine Tonspur. Ein Ziel soll nicht ausfallen, nur
             // weil die zusätzliche VOD-Spur fehlt.
             let (per_rtmp, spuren) = {
@@ -1230,6 +1237,18 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                 }
                 if neu.port < 1024 {
                     bail!("Bitte einen Port ab 1024 wählen");
+                }
+                let erster = standard_port();
+                let bereich = erster..=erster.saturating_add(9);
+                if me.core.begrenzt() && !bereich.contains(&neu.port) {
+                    bail!("Bitte einen Port von {} bis {} wählen", bereich.start(), bereich.end());
+                }
+                let belegt = eingang::fremde_ports(&me.core);
+                if neu.an && belegt.contains(&neu.port) {
+                    match bereich.into_iter().find(|p| !belegt.contains(p)) {
+                        Some(p) => bail!("Port {} benutzt schon ein anderer Benutzer, frei ist {p}", neu.port),
+                        None => bail!("Port {} benutzt schon ein anderer Benutzer", neu.port),
+                    }
                 }
                 for z in &mut neu.ziele {
                     if z.key.is_empty()

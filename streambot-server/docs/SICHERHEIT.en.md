@@ -8,7 +8,7 @@ As of 24 December 2026. The source code of the server, Docker setup and web inte
 
 - **State before this review (`40b3486`): no.** It was built for a home network. On the internet, passwords would have been transmitted unencrypted and could have been tried out any number of times.
 - **Now, installed with the location "Internet" (`./install.sh`): yes, for one streamer or people you trust.**
-- **As a service for customers you do not know: no.** The users are not yet separated from each other strictly enough for that, see below.
+- **As a service for outside customers: no.** The users are separated from each other but share one program and its performance, see below.
 
 ## Found and fixed
 
@@ -35,10 +35,19 @@ As of 24 December 2026. The source code of the server, Docker setup and web inte
 | Viewer text could trigger `@everyone` through Discord webhooks and alter JSON or addresses (2026-12-27) | low to medium | Values are escaped, `@everyone` only counts when the streamer writes it | always |
 | The update service wrote as root into a folder the container also writes to (2026-12-27) | low | It now writes to `stand/`, which is read-only for the container | always |
 | Roles given through the Discord bot could go to the wrong person with similar names (2026-12-27) | low | Only exact matches count | always |
+| Overlays ran under the same address as the web interface: another user's overlay could misuse its sign-in (2026-12-28) | high | Overlays run on the WebSocket port, a different origin for the browser. Old addresses are redirected | home network |
+| Whoever uses the main folder also had the folders of the other users in it (2026-12-28) | medium | Folders of other users are blocked for file access and overlay addresses | always |
+| Scripts of every user reached devices in the home network (2026-12-28) | medium | Blocked without admin rights, the admin can allow it per user | always |
+| A new user with the name of a deleted one got their data, and open connections of a deleted user stayed open (2026-12-28) | medium | Old data is set aside, connections are closed on deletion | always |
+| One user could take up the multistream port, disk or memory for everyone (2026-12-28) | low | Ports are assigned only once; without admin rights at most 5 GB of files and 16 scripts at a time | always |
 
 ## Still open
 
-1. **Users are not strictly separated by default.** Overlays of all users run under the same address as the web interface. A malicious user could upload an overlay that works with the admin's rights when the admin opens it. If people you do not trust use the server, add `COMPOSE_FILE=docker-compose.yml:docker-compose.overlays.yml` to `.env` and run `update --immer`: the overlays then run on a port of their own (home network 8093, internet 8443) and cannot reach the sign-in of the web interface. The overlays of different users still share one address.
+1. **Users share one server.** Each user only reaches their own data, but it is still one program for everyone:
+   - In internet operation, overlays and web interface run under the same address by default, because only port 443 is open to the outside. If people you do not trust use it there, add `COMPOSE_FILE=docker-compose.yml:docker-compose.overlays.yml` to `.env`, open port 8443 (TCP) and run `update --immer`.
+   - The overlays of different users share one address among themselves. They do not store credentials there.
+   - Every user can set up a connection to any OBS. So protect OBS on every PC with a password.
+   - Computing time and bandwidth are not limited per user. Admins may do everything.
 2. **Two-factor sign-in is optional.** Everyone switches it on for themselves under *Overview → Two-factor sign-in*. It protects the web interface. The WebSocket for overlays has its own password, and the app password for the Stream Deck may start actions and call functions, but cannot change users, files or the sign-in.
 3. **The encryption of the credentials has limits.** It protects if only `data/`, a database or a backup falls into the wrong hands. Anyone who has root on the server or the whole disk (including a VM image) will also find the key there. Disk encryption at the hosting provider helps against this.
    - Actions, scripts, variables, points and quotes are not encrypted. So do not write tokens directly into scripts or variables. The values in `.env` are in plain text too.

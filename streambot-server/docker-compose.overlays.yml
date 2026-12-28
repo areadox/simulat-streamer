@@ -1,8 +1,8 @@
-# Overlays auf einem eigenen Port, getrennt von der Weboberfläche. Nötig nur, wenn Leute mitbenutzen,
-# denen du nicht vertraust. Einschalten: in der .env
+# Overlays auf einem eigenen Port, getrennt von der Weboberfläche. Nur für den Internetbetrieb und nur,
+# wenn Leute mitbenutzen, denen du nicht vertraust; im Heimnetz sind sie ohnehin getrennt (Port 8080).
+# Einschalten: in der .env
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.overlays.yml
-# setzen und „update --immer“ aufrufen. Im Heimnetz muss dann Port 8093 erreichbar sein, im
-# Internetbetrieb Port 8443 (TCP). Alte Overlay-Adressen leitet der Server dorthin um.
+# setzen, Port 8443 (TCP) öffnen und „update --immer“ aufrufen. Alte Adressen leitet der Server um.
 services:
   streambot:
     ports:

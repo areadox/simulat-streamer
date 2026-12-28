@@ -138,7 +138,15 @@ pub async fn serve(
     }
 }
 
-/// Laufen die Overlays auf einem eigenen Port, führen die alten Adressen dorthin.
+/// Zwischenseite zum neuen Port. OBS merkt sich Daten der Overlays je Adresse, beim ersten Aufruf nimmt
+/// sie deshalb mit, was dort noch fehlt, z. B. einen laufenden Subathon-Timer (Gegenstück in INJECT).
+const UMZUG: &str = r##"<!DOCTYPE html><meta charset="utf-8"><title>Overlay</title><script>
+var ziel = location.protocol + '//' + location.hostname + ':%PORT%' + location.pathname + location.search, daten = '';
+if (window.obsstudio) try { if (localStorage.length) daten = '#umzug=' + encodeURIComponent(JSON.stringify(Object.assign({}, localStorage))); } catch (e) {}
+location.replace(ziel + daten + location.hash);
+</script>"##;
+
+/// Laufen die Overlays auf einem anderen Port, führen die alten Adressen dorthin.
 pub async fn umleiten(
     State(host): State<Arc<Host>>,
     headers: HeaderMap,
@@ -155,6 +163,19 @@ pub async fn umleiten(
         name
     };
     let port = host.config.overlay_port_aussen().unwrap_or_default();
+    let abfrage = uri
+        .query()
+        .is_some_and(|q| q.split('&').any(|kv| kv == "stand=1"));
+    if !abfrage && (uri.path().ends_with(".html") || uri.path().ends_with(".htm")) {
+        return (
+            [
+                (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            UMZUG.replace("%PORT%", &port.to_string()),
+        )
+            .into_response();
+    }
     let ziel = uri.path_and_query().map_or("/", |p| p.as_str());
     (
         [(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")],
@@ -208,6 +229,29 @@ const MULTISTREAM_DOCK_HTML: &str = include_str!("multistream-dock.html");
 
 const INJECT: &str = r#"<script>
 window.STREAMBOT_SERVER = true;
+// Kommt die Seite über eine alte Adresse (UMZUG), übernimmt sie die dort gemerkten Daten, falls hier noch keine sind
+(function () {
+  const m = /^#umzug=([^#]*)(#.*)?$/.exec(location.hash);
+  if (!m) return;
+  if (window.obsstudio) try {
+    for (const [k, v] of Object.entries(JSON.parse(decodeURIComponent(m[1])))) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+  } catch (e) {}
+  history.replaceState(null, '', location.pathname + location.search + (m[2] || ''));
+})();
+// Die Vorschau in der Weboberfläche fragt, wo im Bild etwas zu sehen ist; hineinsehen kann sie nicht
+if (window.parent !== window) addEventListener('message', e => {
+  if (e.data !== 'simulat-inhalt?' || !document.body) return;
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const el of document.body.querySelectorAll('*')) {
+    if (['SCRIPT', 'STYLE', 'AUDIO'].includes(el.tagName)) continue;
+    const q = el.getBoundingClientRect();
+    if (q.width < 2 || q.height < 2 || (q.width > 1900 && q.height > 1060)) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
+    l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom);
+  }
+  e.source.postMessage({ typ: 'simulat-inhalt', box: isFinite(l) ? [l, t, r, b] : null }, '*');
+});
 // Über https verbietet der Browser ws://. Overlays bauen ihre Adresse selbst zusammen, darum hier auf wss:// umstellen.
 if (location.protocol === 'https:') window.WebSocket = class extends WebSocket { constructor(u, p) { super(String(u).replace(/^ws:/i, 'wss:'), p); } };
 // In der gemeinsamen Seite (alle-overlays.html) laufen die Overlays in iframes: OBS-Funktionen vom Elternfenster nehmen
@@ -345,6 +389,9 @@ pub async fn list_files(
                 Ok(ft) => ft,
                 Err(_) => continue,
             };
+            if core.ist_fremd(&p) {
+                continue;
+            }
             if ft.is_dir() {
                 stack.push(p);
             } else if ft.is_file() {
