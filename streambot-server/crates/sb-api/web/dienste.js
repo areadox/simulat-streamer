@@ -49,8 +49,8 @@ const dnListeSpeichern = dienste => jsonSchreiben(DN_DATEI, { dienste });
 // ---------- Anzeige ----------
 // zustand: 'an' (grün), 'fehler' (rot), 'aus' (grau); schalter: true/false oder null = kein Schalter
 function dnKarte(k) {
-  return `<div class="dn-karte ${k.zustand}">
-    <div class="dn-kopf"><span class="punkt ${k.zustand === 'fehler' ? '' : k.zustand}"></span><h3>${esc(k.name)}</h3>
+  return `<div class="dn-karte ${k.zustand}" data-dn-karte="${esc(k.id || k.name)}">
+    <div class="dn-kopf"><span class="punkt ${k.zustand === 'fehler' ? '' : k.zustand}"></span><h3><button class="dn-klapp">${esc(k.name)}</button></h3>
       ${k.schalter == null ? '' : `<label class="schalter" title="${k.schalter ? 'ausschalten' : 'einschalten'}"><input type="checkbox" data-dn-an="${esc(k.id)}" aria-label="${esc(k.name)} an oder aus" ${k.schalter ? 'checked' : ''}><i></i></label>`}</div>
     <p class="dn-stand">${esc(k.stand)}</p>
     ${k.inhalt || ''}
@@ -59,6 +59,23 @@ function dnKarte(k) {
 }
 
 let dnAktionen = {};
+
+// Eingeklappte Karten zeigen nur Name und Status. Gemerkt wird das je Browser.
+const dnZu = new Set((() => { try { return JSON.parse(localStorage.getItem('diensteZu')) || []; } catch (e) { return []; } })());
+function dnKlappen() {
+  const karten = [...document.querySelectorAll('#dn-inhalt [data-dn-karte]')];
+  karten.forEach(k => {
+    const zu = dnZu.has(k.dataset.dnKarte);
+    k.classList.toggle('zu', zu);
+    k.querySelector('.dn-klapp').setAttribute('aria-expanded', String(!zu));
+  });
+  $('#dn-alle').textContent = karten.every(k => dnZu.has(k.dataset.dnKarte)) ? 'Alle ausklappen' : 'Alle einklappen';
+}
+function dnKlappeUm(ids, zu) {
+  ids.forEach(id => zu ? dnZu.add(id) : dnZu.delete(id));
+  localStorage.setItem('diensteZu', JSON.stringify([...dnZu]));
+  dnKlappen();
+}
 
 // EVE Online: eigene App eintragen und Charaktere für die ISK-Zähler anmelden
 async function dnEve() {
@@ -376,6 +393,17 @@ async function ladeDienste() {
     sprung.append(b);
   });
   box.prepend(sprung);
+  const alle = document.createElement('button');
+  alle.id = 'dn-alle';
+  alle.className = 'klein';
+  sprung.append(alle);
+  const ids = [...box.querySelectorAll('[data-dn-karte]')].map(k => k.dataset.dnKarte);
+  alle.onclick = () => dnKlappeUm(ids, !ids.every(id => dnZu.has(id)));
+  box.querySelectorAll('.dn-klapp').forEach(b => b.onclick = () => {
+    const id = b.closest('[data-dn-karte]').dataset.dnKarte;
+    dnKlappeUm([id], !dnZu.has(id));
+  });
+  dnKlappen();
   const danach = fn => versuch(async () => {
     try { await fn(); } finally {
       box.dataset.stand = '';               // Schalter immer auf den echten Stand zurücksetzen

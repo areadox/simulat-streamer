@@ -154,6 +154,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
 
     { id: 'dienste', gruppe: 'Verbindungen', titel: 'Dienste verwalten', text: `
       <p>Im Tab <b>Dienste</b> stehen alle Dienste mit Status: grün läuft, rot hat ein Problem, grau ist aus. Der Schalter schaltet den Dienst ein oder aus, <i>Einstellen</i> öffnet seine Einstellungen.</p>
+      <p>Ein Klick auf den Namen klappt eine Karte ein, dann stehen dort nur noch Name und Status. Mit <b>Alle einklappen</b> geht das für alle auf einmal. Der Browser merkt sich, was eingeklappt ist.</p>
       <h3>Updates deiner Tools und Plugins</h3>
       <p>Der Server merkt sich, welche Version deine Tools, das OBS-Plugin und das Stream-Deck-Plugin zuletzt gemeldet haben, und vergleicht sie jede Stunde mit GitHub, solange die Weboberfläche offen ist. Gibt es etwas Neueres, steht es auf der Übersicht und im Tab <a href="#tools">Tools herunterladen</a>.</p>
       <h3>Tangia, Sound Alerts und andere</h3>
