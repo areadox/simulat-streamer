@@ -361,8 +361,12 @@
       <div class="sbd-zeile">
         <label>Server-Adresse für OBS <input id="ms-host" placeholder="z. B. 192.168.0.20"></label>
         <label>SRT-Port (UDP, 9000–9009) <input type="number" id="ms-port" min="1024" max="65530"></label>
-        <label>SRT-Passwort (optional, 10–79 Zeichen) <input type="password" id="ms-pass" autocomplete="new-password"></label>
         <label>Latenz in ms <input type="number" id="ms-latenz" min="20" max="8000" step="10"></label>
+      </div>
+      <label id="ms-krypt-zeile"><input type="checkbox" id="ms-krypt"> Verbindung vom OBS-Plugin zum Server verschlüsseln (empfohlen)</label>
+      <div id="ms-pass-feld">
+        <label>Eigenes SRT-Passwort (10–79 Zeichen, sonst erzeugt der Server eins) <input type="password" id="ms-pass" autocomplete="new-password"></label>
+        <p class="hinweis" id="ms-krypt-stand"></p>
       </div>
     </div>
     <h3>Bild und Ton</h3>

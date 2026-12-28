@@ -653,6 +653,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       ${tabelle(['Wichtig', ''], [
         ['Upload', 'Läuft der Server zu Hause, geht jedes Ziel einzeln über deine Leitung: Bitrate × Anzahl Ziele. Bei 6000 Kbps und 3 Zielen also etwa 18 Mbit/s Upload.'],
         ['Port', 'Der SRT-Eingang nutzt UDP-Port 9000 (pro Benutzer ein eigener Port 9000–9009). In der mitgelieferten docker-compose.yml ist er freigegeben. Nicht ins Internet freigeben.'],
+        ['Verschlüsselung', 'Das OBS-Plugin sendet Bild und Ton verschlüsselt an den Server. Das Passwort erzeugt der Server und schickt es dem Plugin. Abschalten kannst du das unter <i>Übertragung</i>. Der Weg mit Streamschlüssel ist nicht verschlüsselt.'],
         ['Twitch-VOD-Spur', 'Nur bei Twitch: Unter <i>VOD-Spur</i> wählst du eine zweite Tonspur, die Twitch ins VOD speichert. Zuschauer hören live die normale Tonspur (z. B. mit Musik), das VOD bekommt die andere (ohne Musik). Das funktioniert wie „Twitch-VOD-Spur“ in OBS. OBS muss dafür beide Spuren an den Server schicken.'],
         ['Ausfälle', 'Fällt ein Ziel aus (falscher Key, Plattform weg), laufen die anderen weiter. Das Ziel versucht es alle paar Sekunden neu.'],
         ['Stream-Keys', 'werden nur auf dem Server gespeichert und nie wieder angezeigt.'],
