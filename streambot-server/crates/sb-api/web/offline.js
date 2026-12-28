@@ -4,7 +4,7 @@
 'use strict';
 
 const ladeOffline = (() => {
-  const INFOBOT = 'infobot';
+  const INFOBOT = 'infobot', AUFRAEUMEN = 'aufraeumen';
   let daten = null, befehle = [], offen = '';
 
   const wahl = (einst, sperre) => `<label>${sperre} <input type="number" name="abstand" min="0" max="3600" value="${einst.abstand}"></label>`;
@@ -35,6 +35,10 @@ const ladeOffline = (() => {
       <h3>Allgemein</h3>
       ${wahl(i, 'Sekunden, bis dieselbe Frage wieder beantwortet wird')}`;
 
+  const aufraeumenFormular = a => `
+      <label>Chat leeren, wenn so viele Minuten niemand geschrieben hat <input type="number" name="minuten" min="1" max="1440" required value="${a.minuten}"></label>
+      <p class="hinweis">Nach einem Stream zählt die Zeit ab dem Streamende. Gelöscht werden alle Nachrichten im Twitch-Chat, das lässt sich nicht rückgängig machen. Bei YouTube und Kick geht das nicht.</p>`;
+
   const befehlAn = (m, id) => !!m.einst.befehle[id] && !m.einst.aus.includes(id);
   const modulFormular = m => `
       <h3>Chatbefehle</h3>
@@ -50,11 +54,14 @@ const ladeOffline = (() => {
   const tools = () => [{
     id: INFOBOT, name: 'Info-Bot', symbol: '💬', einst: daten.infobot,
     description: 'Beantwortet Fragen im Chat, zum Beispiel wann der nächste Stream ist, und begrüßt auf Wunsch Zuschauer im Offline-Chat.',
+  }, {
+    id: AUFRAEUMEN, name: 'Chat aufräumen', symbol: '🧹', einst: daten.aufraeumen, fehler: daten.aufraeumenStand.error,
+    description: 'Leert den Twitch-Chat, wenn eine Weile niemand geschrieben hat.',
   }, ...daten.module];
 
   // Wörter, auf die auch ein eigener Befehl oder ein anderes Tool hört: sonst kommen zwei Antworten
   function doppelte(t) {
-    const worte = x => !x.einst ? [] : (x.id === INFOBOT ? x.einst.eintraege.filter(e => e.an).flatMap(e => e.frage.split(',')) : x.befehle.filter(b => befehlAn(x, b.id)).map(b => x.einst.befehle[b.id]))
+    const worte = x => !x.einst || x.id === AUFRAEUMEN ? [] : (x.id === INFOBOT ? x.einst.eintraege.filter(e => e.an).flatMap(e => e.frage.split(',')) : x.befehle.filter(b => befehlAn(x, b.id)).map(b => x.einst.befehle[b.id]))
       .map(w => w.trim().toLowerCase()).filter(w => w.startsWith('!'));
     const fremd = new Set([...befehle.filter(b => b.enabled).flatMap(b => b.commands.map(c => c.trim().toLowerCase())),
       ...tools().filter(x => x.id !== t.id).flatMap(worte)]);
@@ -68,13 +75,14 @@ const ladeOffline = (() => {
         <div><h2>${esc(t.name)}</h2><p class="hinweis">${esc(t.description)}</p></div>
         ${da ? `<label class="schalter" title="${t.einst.an ? 'ausschalten' : 'einschalten'}"><input type="checkbox" data-an aria-label="${esc(t.name)} an oder aus" ${t.einst.an ? 'checked' : ''}><i></i></label>` : ''}</div>
       ${doppelt.length ? `<p class="dn-warn">Darauf antwortet auch ein anderer Befehl: ${esc(doppelt.join(', '))}</p>` : ''}
+      ${da && t.fehler ? `<p class="dn-warn">Der Chat ließ sich nicht leeren: ${esc(t.fehler)}</p>` : ''}
       <div class="knoepfe">${da ? `<button data-einstellen aria-expanded="${auf}">${auf ? 'Zuklappen' : 'Einstellen'}</button><button class="gefahr" data-entfernen>Entfernen</button>` : '<button class="primaer" data-installieren>Installieren</button>'}</div>
-      ${auf ? `<form class="formular">${t.id === INFOBOT ? infobotFormular(t.einst) : modulFormular(t)}<div class="knoepfe"><button class="primaer">Speichern</button></div></form>` : ''}
+      ${auf ? `<form class="formular">${t.id === INFOBOT ? infobotFormular(t.einst) : t.id === AUFRAEUMEN ? aufraeumenFormular(t.einst) : modulFormular(t)}<div class="knoepfe"><button class="primaer">Speichern</button></div></form>` : ''}
     </div>`;
   }
 
   function zeichnen() {
-    const an = tools().some(t => t.einst);
+    const an = tools().some(t => t.einst && t.id !== AUFRAEUMEN);
     $('#ot-stand').textContent = daten.live === null ? 'Ob gerade ein Stream läuft, ist nicht bekannt. Dafür muss Twitch verbunden sein.'
       : daten.live ? 'Gerade läuft ein Stream, die Offline-Tools machen Pause.' : 'Gerade läuft kein Stream, die Offline-Tools sind aktiv.';
     $('#ot-liste').innerHTML = tools().map(karte).join('');
@@ -119,7 +127,7 @@ const ladeOffline = (() => {
     form.onsubmit = versuch(async e => {
       e.preventDefault();
       const f = form.elements, zahl = n => Math.max(0, Math.round(Number(f[n].value) || 0));
-      const einst = { abstand: zahl('abstand') };
+      const einst = t.id === AUFRAEUMEN ? { minuten: zahl('minuten') } : { abstand: zahl('abstand') };
       if (t.id === INFOBOT) {
         Object.assign(einst, {
           ohnePlan: f.ohnePlan.value.trim(), gruss: f.gruss.checked, grussText: f.grussText.value.trim(),
@@ -128,7 +136,7 @@ const ladeOffline = (() => {
         });
         if (einst.eintraege.some(x => !x.frage !== !x.antwort)) throw new Error('Bitte zu jeder Frage auch eine Antwort eintragen');
         if (einst.gruss && !einst.grussText) throw new Error('Der Text für die Begrüßung fehlt');
-      } else {
+      } else if (t.id !== AUFRAEUMEN) {
         const lies = a => Object.fromEntries([...form.querySelectorAll(`[data-${a}]`)].map(i => [i.dataset[a], i.value.trim()]));
         Object.assign(einst, { befehle: lies('befehl'), aus: [...form.querySelectorAll('.ot-befehl')].filter(z => !z.querySelector('[data-wahl]').checked).map(z => z.querySelector('[data-befehl]').dataset.befehl), felder: lies('feld') });
       }

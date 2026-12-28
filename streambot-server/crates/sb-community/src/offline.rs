@@ -17,6 +17,9 @@ use std::time::{Duration, Instant};
 
 const SETTINGS_KEY: &str = "offline";
 const INFOBOT: &str = "infobot";
+const AUFRAEUMEN: &str = "aufraeumen";
+/// Lehnt Twitch das Leeren ab, erst nach dieser Pause wieder versuchen
+const LEEREN_PAUSE: Duration = Duration::from_secs(600);
 /// Ein verpasstes Ende (OBS abgestürzt, Webhook verloren) soll nicht ewig als Stream gelten
 const LIVE_HOECHSTENS: Duration = Duration::from_secs(24 * 3600);
 /// Nicht mehrere Zuschauer auf einmal begrüßen, z. B. nach einem Raid
@@ -30,8 +33,26 @@ const MAX_ZEICHEN: usize = 480;
 struct Daten {
     /// `None` = nicht installiert
     infobot: Option<Infobot>,
+    aufraeumen: Option<Aufraeumen>,
     /// installierte Spiele-Module nach ID
     module: BTreeMap<String, Spiel>,
+}
+
+/// Leert den Twitch-Chat, wenn eine Weile niemand geschrieben hat.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+struct Aufraeumen {
+    an: bool,
+    minuten: i64,
+}
+
+impl Default for Aufraeumen {
+    fn default() -> Self {
+        Aufraeumen {
+            an: true,
+            minuten: 30,
+        }
+    }
 }
 
 /// Wie ein Zuschauer in einem Spiel heißt. Schlüssel ist `plattform:ID`, die bleibt auch dann,
@@ -185,6 +206,10 @@ pub(crate) struct Stand {
     ende: Option<Instant>,
     begruesst: HashMap<String, Instant>,
     plan: Option<(Instant, Option<Termin>)>,
+    /// letzte Nachricht im Twitch-Chat, `None` = seit dem Leeren (oder Serverstart) keine
+    geschrieben: Option<Instant>,
+    /// Leeren zuletzt fehlgeschlagen
+    leeren_fehler: Option<(Instant, String)>,
 }
 
 #[derive(Clone)]
@@ -199,6 +224,10 @@ impl Stand {
             return;
         }
         let (wo, an) = match (ev.source.as_str(), ev.kind.as_str()) {
+            ("Twitch", "ChatMessage") => {
+                self.geschrieben = Some(Instant::now());
+                return;
+            }
             ("Twitch", "StreamOnline") => return self.twitch(true),
             ("Twitch", "StreamOffline") => return self.twitch(false),
             ("Kick", "StreamOnline") => ("kick", true),
@@ -238,6 +267,19 @@ impl Stand {
     fn ruhe_nach_ende(&self, minuten: i64) -> bool {
         let d = Duration::from_secs(minuten.max(0) as u64 * 60);
         self.ende.is_some_and(|t| t.elapsed() < d)
+    }
+
+    /// Hat seit so vielen Minuten niemand geschrieben? Die Zeit zählt frühestens ab Streamende.
+    fn leeren_faellig(&self, minuten: i64, jetzt: Instant) -> bool {
+        let d = Duration::from_secs(minuten.max(1) as u64 * 60);
+        let her = |t: Instant| jetzt.saturating_duration_since(t);
+        self.live() == Some(false)
+            && self.geschrieben.is_some_and(|t| her(t) >= d)
+            && self.ende.is_none_or(|t| her(t) >= d)
+            && self
+                .leeren_fehler
+                .as_ref()
+                .is_none_or(|(t, _)| her(*t) >= LEEREN_PAUSE)
     }
 
     /// `true`, wenn der Zuschauer jetzt begrüßt werden soll (und merkt ihn sich).
@@ -572,6 +614,36 @@ impl Community {
         }
     }
 
+    /// Jede Minute: Chat leeren, wenn es so weit ist. Nur Twitch kann das.
+    pub(crate) async fn chat_aufraeumen(&self, jetzt: Instant) {
+        let Some(a) = self.offline_daten().aufraeumen.filter(|a| a.an) else {
+            return;
+        };
+        let vorher = {
+            let st = self.state.lock();
+            if !st.offline.leeren_faellig(a.minuten, jetzt) {
+                return;
+            }
+            st.offline.geschrieben
+        };
+        let r = self.core.call_op("twitch.clearChat", json!({})).await;
+        let mut st = self.state.lock();
+        match r {
+            Ok(_) => {
+                st.offline.leeren_fehler = None;
+                // inzwischen Geschriebenes zählt für das nächste Mal
+                if st.offline.geschrieben == vorher {
+                    st.offline.geschrieben = None;
+                }
+                tracing::info!("Offline-Tools: Twitch-Chat geleert");
+            }
+            Err(e) => {
+                tracing::warn!("Offline-Tools: Chat leeren: {e:#}");
+                st.offline.leeren_fehler = Some((jetzt, e.to_string()));
+            }
+        }
+    }
+
     /// Was würde der Bot antworten? Ohne Chat, Abklingzeit und Schalter.
     async fn offline_probe(&self, text: &str) -> Value {
         let d = self.offline_daten();
@@ -625,6 +697,8 @@ impl Community {
         json!({
             "live": self.state.lock().offline.live(),
             "infobot": d.infobot,
+            "aufraeumen": d.aufraeumen,
+            "aufraeumenStand": { "error": self.state.lock().offline.leeren_fehler.as_ref().map(|f| &f.1) },
             "module": module,
         })
     }
@@ -680,17 +754,19 @@ pub(crate) fn start(core: &CoreRef, c: &Arc<Community>) {
     let me = c.clone();
     core.register_op(
         "offline.installieren",
-        "Ein Offline-Tool installieren. {id: infobot oder ein Spiele-Modul}",
+        "Ein Offline-Tool installieren. {id: infobot, aufraeumen oder ein Spiele-Modul}",
         move |_, v| {
             let me = me.clone();
             async move {
                 let id = p(&v, "id");
-                if id != INFOBOT {
+                if id != INFOBOT && id != AUFRAEUMEN {
                     me.offline_modul_id(&id)?;
                 }
                 me.offline_aendern(|d| {
                     if id == INFOBOT {
                         d.infobot.get_or_insert_default();
+                    } else if id == AUFRAEUMEN {
+                        d.aufraeumen.get_or_insert_default();
                     } else {
                         d.module.entry(id).or_default();
                     }
@@ -710,6 +786,9 @@ pub(crate) fn start(core: &CoreRef, c: &Arc<Community>) {
                 me.offline_aendern(|d| {
                     if id == INFOBOT {
                         d.infobot = None;
+                    } else if id == AUFRAEUMEN {
+                        d.aufraeumen = None;
+                        me.state.lock().offline.leeren_fehler = None;
                     } else if d.module.remove(&id).is_some() {
                         me.core.store.delete_setting(&namen_key(&id))?;
                     }
@@ -746,6 +825,12 @@ pub(crate) fn start(core: &CoreRef, c: &Arc<Community>) {
                         i.eintraege.retain(|e| {
                             !e.frage.trim().is_empty() && !e.antwort.trim().is_empty()
                         });
+                    } else if id == AUFRAEUMEN {
+                        let Some(a) = &mut d.aufraeumen else {
+                            bail!("Das Tool ist nicht installiert");
+                        };
+                        *a = misch(a, neu)?;
+                        a.minuten = a.minuten.clamp(1, 1440);
                     } else {
                         let Some(s) = d.module.get_mut(&id) else {
                             bail!("Das Tool ist nicht installiert");
@@ -827,6 +912,67 @@ mod tests {
         assert_eq!(s.live(), Some(false));
         assert!(s.gruss_faellig("twitch:anna".into(), 24));
         assert!(!s.gruss_faellig("twitch:anna".into(), 24));
+    }
+
+    #[tokio::test]
+    async fn chat_leeren() {
+        let core = sb_core::Core::new(
+            sb_core::config::Config::from_env(),
+            sb_core::store::Store::in_memory().unwrap(),
+        );
+        let geleert = Arc::new(parking_lot::Mutex::new((0, false)));
+        let g = geleert.clone();
+        core.register_op("twitch.clearChat", "", move |_, _| {
+            let g = g.clone();
+            async move {
+                let mut g = g.lock();
+                g.0 += 1;
+                if g.1 {
+                    bail!("abgelehnt")
+                }
+                Ok(Value::Null)
+            }
+        });
+        let c = Community {
+            core,
+            state: Default::default(),
+        };
+        let start = Instant::now();
+        let nach = |min: u64| start + Duration::from_secs(min * 60 + 5);
+        let schreiben = || {
+            let ev = Event::new("Twitch", "ChatMessage", args! {});
+            c.state.lock().offline.ereignis(&ev);
+        };
+        schreiben();
+        c.state.lock().offline.twitch(false);
+        c.chat_aufraeumen(nach(60)).await;
+        assert_eq!(geleert.lock().0, 0, "nicht installiert");
+
+        c.offline_aendern(|d| {
+            d.aufraeumen = Some(Aufraeumen::default());
+            Ok(())
+        })
+        .unwrap();
+        c.chat_aufraeumen(nach(29)).await;
+        assert_eq!(geleert.lock().0, 0, "zu früh");
+        c.state.lock().offline.twitch(true);
+        c.chat_aufraeumen(nach(60)).await;
+        assert_eq!(geleert.lock().0, 0, "im Stream");
+        c.state.lock().offline.twitch(false);
+        c.chat_aufraeumen(nach(31)).await;
+        c.chat_aufraeumen(nach(90)).await;
+        assert_eq!(geleert.lock().0, 1, "nur einmal, solange niemand schreibt");
+
+        schreiben();
+        geleert.lock().1 = true;
+        c.chat_aufraeumen(nach(31)).await;
+        c.chat_aufraeumen(nach(35)).await;
+        assert_eq!(geleert.lock().0, 2, "Pause nach einem Fehler");
+        assert_eq!(c.offline_liste()["aufraeumenStand"]["error"], "abgelehnt");
+        geleert.lock().1 = false;
+        c.chat_aufraeumen(nach(45)).await;
+        assert_eq!(geleert.lock().0, 3);
+        assert!(c.offline_liste()["aufraeumenStand"]["error"].is_null());
     }
 
     #[test]

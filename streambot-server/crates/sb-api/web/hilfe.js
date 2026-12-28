@@ -321,6 +321,8 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li><b>Nächster Stream</b>: ${c('{naechster}')} liest den nächsten Termin aus deinem Zeitplan bei Twitch. Den pflegst du im Creator Dashboard unter <i>Einstellungen → Kanal → Zeitplan</i>.</li>
         <li><b>Begrüßung</b>: Wer schreibt, während kein Stream läuft, bekommt auf Wunsch eine Nachricht. Sie ist zuerst ausgeschaltet.</li>
       </ul>
+      <h3>Chat aufräumen</h3>
+      <p>Leert den ganzen Twitch-Chat, wenn eine einstellbare Zeit lang niemand geschrieben hat, zuerst sind das 30 Minuten. Nach einem Stream zählt die Zeit ab dem Streamende. Im Stream bleibt der Chat immer stehen.</p>
       <h3>EVE Online</h3>
       ${tabelle(['Befehl', 'Antwort'], [
         [c('!preis PLEX') + ', ' + c('!preis 100 Tritanium'), 'günstigstes Angebot und höchstes Gebot in Jita, bei PLEX auf dem gemeinsamen Markt'],

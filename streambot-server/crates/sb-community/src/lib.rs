@@ -880,6 +880,7 @@ pub fn start(core: &CoreRef) -> Arc<Community> {
             }
             n = n.wrapping_add(1);
             me.minute_tick().await;
+            me.chat_aufraeumen(Instant::now()).await;
         }
     });
     register_ops(core, &c);

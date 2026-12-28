@@ -809,7 +809,7 @@ Das Tool ist nicht installiert => The tool is not installed
 Unbekanntes Tool {} => Unknown tool {}
 Unbekannter Befehl {} => Unknown command {}
 Offline-Tools mit Einstellungen (null = nicht installiert) und ob gerade ein Stream läuft. => Offline tools with settings (null = not installed) and whether a stream is running right now.
-Ein Offline-Tool installieren. {id: infobot oder ein Spiele-Modul} => Install an offline tool. {id: infobot or a game module}
+Ein Offline-Tool installieren. {id: infobot, aufraeumen oder ein Spiele-Modul} => Install an offline tool. {id: infobot, aufraeumen or a game module}
 Ein Offline-Tool samt Einstellungen entfernen. {id} => Remove an offline tool and its settings. {id}
 Einstellungen eines installierten Offline-Tools ändern. {id, einst}. Nicht genannte Felder bleiben. => Change the settings of an installed offline tool. {id, einst}. Fields not named stay.
 Was die Offline-Tools auf eine Nachricht antworten würden, ohne in den Chat zu schreiben. {text} => What the offline tools would answer to a message, without writing in chat. {text}
