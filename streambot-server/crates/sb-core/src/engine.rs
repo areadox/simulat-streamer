@@ -669,7 +669,7 @@ impl crate::Core {
                 if op.ends_with(".sendMessage") || op == "twitch.announce" {
                     p["__von"] = crate::doppelt::von(&ctx.args);
                 }
-                let res = self.call_op(op, p).await?;
+                let res = self.call_op_action(op, p).await?;
                 if let Some(into) = into {
                     ctx.args.insert(into.clone(), res);
                 }

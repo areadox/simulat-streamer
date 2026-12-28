@@ -97,7 +97,7 @@ fn run_blocking(
         let core2 = core.clone();
         let call = Function::new(ctx.clone(), move |op: String, params: String| -> String {
             let params: Value = serde_json::from_str(&params).unwrap_or(Value::Null);
-            match handle.block_on(core2.call_op(&op, params)) {
+            match handle.block_on(core2.call_op_action(&op, params)) {
                 Ok(v) => json!({ "value": v }).to_string(),
                 Err(e) => json!({ "__error": format!("{op}: {e:#}") }).to_string(),
             }
@@ -210,6 +210,35 @@ public class CPHInline
             .await
             .unwrap();
         assert!(!ok);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn keine_zugangsdaten() {
+        let c = core();
+        for op in sb_core::rechte::NUR_OBERFLAECHE
+            .iter()
+            .chain(&["obs.request"])
+        {
+            c.register_op(op, "", |_, _| async { Ok(json!("geheim")) });
+        }
+        for code in [
+            "CPH.Call('multistream.rtmp')",
+            "CPH.Call('multistream.setConfig', { ziele: [] })",
+            "CPH.ObsSendRaw('GetStreamServiceSettings', '{}')",
+            "__sb_call('multistream.srt', '{}').includes('geheim') || CPH.Call('multistream.srt')",
+        ] {
+            let e = JsRunner::default()
+                .run(c.clone(), "T", code, Args::new())
+                .await
+                .unwrap_err();
+            assert!(e.to_string().contains("nur in der Weboberfläche"), "{e}");
+        }
+        let code = "function execute() { return CPH.ObsSendRaw('GetStats', '{}') === 'geheim'; }";
+        let (ok, _) = JsRunner::default()
+            .run(c, "T", code, Args::new())
+            .await
+            .unwrap();
+        assert!(ok, "andere OBS-Anfragen gehen weiter");
     }
 
     #[tokio::test(flavor = "multi_thread")]

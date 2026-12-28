@@ -41,6 +41,7 @@ Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und We
 | Skripte jedes Benutzers erreichten Geräte im Heimnetz (28.12.2026) | mittel | Ohne Admin-Rechte gesperrt, der Admin kann es je Benutzer erlauben | immer |
 | Ein neuer Benutzer mit dem Namen eines gelöschten bekam dessen Daten, und offene Verbindungen eines gelöschten blieben bestehen (28.12.2026) | mittel | Alte Daten werden beiseitegelegt, Verbindungen beim Löschen getrennt | immer |
 | Ein Benutzer konnte Multistream-Port, Festplatte oder Arbeitsspeicher für alle belegen (28.12.2026) | niedrig | Ports nur einmal vergeben; ohne Admin-Rechte höchstens 5 GB Dateien und 16 Skripte zugleich | immer |
+| Skripte und Actions, auch importierte, konnten den Streamschlüssel für den OBS-Eingang, das SRT-Passwort, Discord-Webhooks und über OBS dessen Stream-Key lesen oder gespeicherte Stream-Keys an eine andere Adresse senden lassen (28.12.2026) | hoch | Funktionen für Zugangsdaten und Verbindungen gehen nur noch in der Weboberfläche (`sb-core/src/rechte.rs`) | immer |
 
 ## Noch offen
 
@@ -57,7 +58,8 @@ Stand: 24.12.2026. Geprüft wurde der Quelltext von Server, Docker-Aufbau und We
 4. **Sicherungen liegen ab Werk nur auf demselben Server.** Unter *Übersicht → Tägliche Sicherungen* lässt sich ein zweiter Ort einstellen (Nextcloud mit eigenem App-Passwort oder WebDAV, z. B. ein NAS). Dorthin geht die Datenbank jedes Benutzers, der das einschaltet. Overlays, Sounds und Benutzerliste sind nicht dabei, dafür `data/` und `overlay-server/overlays/` regelmäßig kopieren. `schluessel/` einmal an einen dritten Ort.
 5. **Container laufen als root**, wenn auch mit stark beschnittenen Rechten.
 6. **Programme ohne `wss`** können sich im Internetbetrieb nicht verbinden, z. B. das Giveaway-Tool. OBS-Overlays, das Stream-Deck-Plugin und das Dock funktionieren über https.
-7. **Die Zeit-Bibliothek `chrono` wird nicht mehr gepflegt.** Eine Lücke ist nicht bekannt, sie sollte aber irgendwann ersetzt werden.
+7. **Overlays und Skripte von Fremden sind nicht ganz abgeschottet.** Jedes Overlay bekommt das WebSocket-Passwort und kann damit Actions starten, in den Chat schreiben und Variablen lesen. Skripte dürfen chatten, bannen, OBS steuern und Dateien im eigenen Ordner ändern, auch dort eingetragene Overlay-Adressen anderer Dienste lesen.
+8. **Die Zeit-Bibliothek `chrono` wird nicht mehr gepflegt.** Eine Lücke ist nicht bekannt, sie sollte aber irgendwann ersetzt werden.
 
 ## Was du beim Hoster selbst erledigen musst
 

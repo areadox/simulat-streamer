@@ -763,6 +763,70 @@ mod tests {
         c
     }
 
+    /// Jede Funktion, die nach Zugangsdaten klingt, ist für Skripte gesperrt oder hier als harmlos
+    /// eingetragen. Schlägt das bei einer neuen Funktion an: in `sb-core/src/rechte.rs` aufnehmen?
+    #[tokio::test]
+    async fn skripte_ohne_zugangsdaten() {
+        const HARMLOS: &[&str] = &[
+            "chat.einstellen",
+            "chat.gemeinsamEinstellen",
+            "chat.kickWebhook",
+            "discord.send",
+            "donations.kofiWebhook",
+            "giveaway.stand",
+            "giveaway.steuern",
+            "multistream.dock",
+            "musik.einstellungen",
+            "offline.entfernen",
+            "offline.liste",
+            "offline.speichern",
+            "offline.spielnamen",
+            "offline.vergessen",
+            "schutz.liste",
+            "schutz.speichern",
+            "tools.einstellungen",
+            "tools.einstellungenAendern",
+            "twitch.getUserInfoByLogin",
+            "twitch.getVips",
+            "twitch.liveStreams",
+            "twitch.shoutout",
+        ];
+        let host = Host::open(cfg()).unwrap();
+        let ops = host.instances()[0].core.list_ops();
+        for name in sb_core::rechte::NUR_OBERFLAECHE {
+            assert!(
+                ops.iter().any(|o| o.name == *name),
+                "{name} gibt es nicht mehr"
+            );
+        }
+        let offen: Vec<_> = ops
+            .iter()
+            .filter(|o| !o.nur_oberflaeche && !HARMLOS.contains(&o.name.as_str()))
+            .filter(|o| {
+                let t = format!("{} {}", o.name, o.description).to_lowercase();
+                [
+                    "config",
+                    "anmeld",
+                    "zugang",
+                    "login",
+                    "token",
+                    "schlüssel",
+                    "schluessel",
+                    "passwor",
+                    "secret",
+                    "key",
+                    "einstell",
+                    "verbinden",
+                    "webhook",
+                ]
+                .iter()
+                .any(|w| t.contains(w))
+            })
+            .map(|o| (&o.name, &o.description))
+            .collect();
+        assert!(offen.is_empty(), "{offen:#?}");
+    }
+
     #[tokio::test]
     async fn internet_verlangt_passwoerter() {
         let mut c = cfg();

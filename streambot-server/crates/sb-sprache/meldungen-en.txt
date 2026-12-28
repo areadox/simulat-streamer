@@ -989,3 +989,4 @@ Ungültiger Wert für „{}“ => Invalid value for “{}”
 „{}“ lässt sich nur im Programm ändern => “{}” can only be changed in the program
 Das Programm hat die Verbindung getrennt => The program closed the connection
 Das Programm hat die Änderung nicht bestätigt => The program did not confirm the change
+Zum Schutz deiner Zugangsdaten geht das nur in der Weboberfläche => To protect your credentials, this only works in the web interface

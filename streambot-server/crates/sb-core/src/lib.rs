@@ -20,6 +20,7 @@ pub mod module_ops;
 pub mod netz;
 pub mod offline;
 pub mod overlay_ops;
+pub mod rechte;
 pub mod sb_codes;
 pub mod sbimport;
 mod sicherungsort;
@@ -67,6 +68,9 @@ pub trait ScriptRunner: Send + Sync {
 pub struct OpInfo {
     pub name: String,
     pub description: String,
+    /// nicht in Actions und Skripten, siehe `rechte.rs`
+    #[serde(rename = "nurOberflaeche")]
+    pub nur_oberflaeche: bool,
 }
 
 /// Code-Trigger der eigenen Tools (Giveaway-Tool, Chat-Collection), damit sie im Editor gleich auswählbar sind
@@ -230,6 +234,7 @@ impl Core {
             .map(|(n, (_, d))| OpInfo {
                 name: n.clone(),
                 description: d.clone(),
+                nur_oberflaeche: rechte::NUR_OBERFLAECHE.contains(&n.as_str()),
             })
             .collect();
         v.sort_by(|a, b| a.name.cmp(&b.name));
