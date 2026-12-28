@@ -19,7 +19,7 @@ use sb_host::{Host, Instance};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 use tokio::sync::{Notify, mpsc};
 
@@ -83,6 +83,7 @@ pub fn known_events() -> Value {
         "Obs": ["Connected", "Disconnected", "SceneChanged", "StreamingStarted", "StreamingStopped", "RecordingStarted", "RecordingStopped", "Event"],
         "Custom": ["CodeTrigger"],
         "Dateien": ["Einstellungen"],
+        "Offline": ["Spielnamen"],
         "StreamElements": ["Tip"],
         "Streamlabs": ["Donation"],
         "Kofi": ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"],
@@ -136,6 +137,51 @@ pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
         }
     });
     Ok(())
+}
+
+/// Ein eigenes Programm (Giveaway-Tool, Chat-Collection …) stellt sich vor:
+/// `{"request": "ToolAnmelden", "tool", "name", "version", "stand"?, "fehler"?}`.
+/// Wiederholt es das, gelten die neuen Angaben. Angezeigt wird es im Tab „Dienste“.
+fn tool_anmelden(inst: &Instance, verbindung: u64, req: &Value) -> Result<(), &'static str> {
+    let text = |k: &str, max: usize| -> String {
+        let t = req[k].as_str().unwrap_or("").trim();
+        t.chars().take(max).collect()
+    };
+    let tool = text("tool", 40).to_lowercase();
+    if tool.is_empty() {
+        return Err("Feld „tool“ fehlt");
+    }
+    let mut l = inst.tools.lock();
+    let seit = l
+        .iter()
+        .find(|(v, t, _)| *v == verbindung && *t == tool)
+        .map(|(_, _, x)| x["seit"].clone())
+        .unwrap_or_else(|| json!(chrono::Utc::now().to_rfc3339()));
+    // eine Verbindung ist genau ein Programm
+    l.retain(|(v, _, _)| *v != verbindung);
+    let angaben = json!({
+        "name": text("name", 60), "version": text("version", 30),
+        "stand": text("stand", 200), "fehler": text("fehler", 200), "seit": seit,
+    });
+    l.push((verbindung, tool, angaben));
+    tools_status(inst, &l);
+    Ok(())
+}
+
+fn tool_abmelden(inst: &Instance, verbindung: u64) {
+    let mut l = inst.tools.lock();
+    let vorher = l.len();
+    l.retain(|(v, _, _)| *v != verbindung);
+    if l.len() != vorher {
+        tools_status(inst, &l);
+    }
+}
+
+/// Läuft ein Tool mehrfach, zählt die Verbindung, die sich zuletzt gemeldet hat.
+fn tools_status(inst: &Instance, l: &[(u64, String, Value)]) {
+    let m: serde_json::Map<String, Value> =
+        l.iter().map(|(_, t, x)| (t.clone(), x.clone())).collect();
+    inst.core.set_status("tools", Value::Object(m));
 }
 
 pub fn update_status(inst: &Instance) {
@@ -232,6 +278,8 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
         }
     };
 
+    static NUMMER: AtomicU64 = AtomicU64::new(0);
+    let verbindung = NUMMER.fetch_add(1, Ordering::Relaxed);
     let client = Arc::new(Mutex::new(Client::default()));
     let salt = random_b64(32);
     let challenge = random_b64(32);
@@ -355,6 +403,12 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
         }
 
         let reply = match &bound {
+            Some(inst) if request == "ToolAnmelden" && client.lock().authenticated => {
+                match tool_anmelden(inst, verbindung, &req) {
+                    Ok(()) => ok(&id, json!({})),
+                    Err(e) => err(&id, e),
+                }
+            }
             Some(inst) if client.lock().authenticated || request == "GetInfo" => {
                 handle_request(&inst.core, &client, &req).await
             }
@@ -366,6 +420,9 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
 
     if let Some(f) = forward {
         f.abort();
+    }
+    if let Some(i) = &bound {
+        tool_abmelden(i, verbindung);
     }
     drop(tx);
     // den Rest noch verschicken, aber nicht auf eine tote Gegenseite warten
@@ -595,6 +652,13 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
             Ok(v) => ok(&id, v),
             Err(e) => err(&id, e),
         },
+        "GetSpielnamen" => {
+            let p = json!({ "id": req["spiel"] });
+            match core.call_op("offline.spielnamen", p).await {
+                Ok(v) => ok(&id, v),
+                Err(e) => err(&id, e),
+            }
+        }
         "GetSteam" => match core.call_op("steam.stand", json!({})).await {
             Ok(v) => ok(&id, json!({ "spiel": v["spiel"] })),
             Err(e) => err(&id, e),
