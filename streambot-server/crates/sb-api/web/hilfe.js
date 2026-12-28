@@ -111,6 +111,9 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li><b>Fertig</b> beendet das Anpassen. Gespeichert wird von selbst, auf dem Server, also für alle deine Geräte.</li>
       </ol>
       <p>Mit <b>+ Seite</b> legst du weitere Dashboards an, zum Beispiel eins für die Vorbereitung und eins für den Stream. <b>Eigenes Fenster</b> öffnet die Seite ohne Menü, praktisch für den zweiten Bildschirm.</p>
+      <h3>Giveaway, Musik, Chat-Collection und Subathon</h3>
+      <p>Auch deine eigenen Programme bekommen hier Kacheln: <b>Giveaway</b> startet, lost aus und zeigt die Gewinner, <b>Musik</b> steuert Jellyfin Stream Music, <b>Chat-Collection</b> lässt Zuschauer ziehen, und <b>Subathon-Timer</b> gibt Zeit dazu oder startet die Happy Hour. Die Programme müssen dafür im Tab <i>Dienste</i> verbunden sein, der Subathon-Timer braucht sein Overlay in OBS.</p>
+      <p>Auf den Karten im Tab <i>Dienste</i> öffnet <b>Steuern</b> dasselbe als Fenster. In Actions, bei Kanalpunkten und auf dem Stream Deck geht es mit dem Schritt <i>Overlay-Aktion</i>.</p>
       <h3>Das Creator Dashboard von Twitch</h3>
       <p>Twitch verbietet es, sein Creator Dashboard in andere Seiten einzubauen. Darum gibt es zwei Wege:</p>
       <ul>

@@ -226,6 +226,18 @@ const MODULE: &[Modul] = &[
         ],
     },
     Modul {
+        id: "giveaway",
+        name: "Giveaway-Tool",
+        seite: "",
+        aktionen: &[
+            ak("umschalten", "Starten / Schließen und auslosen", ""),
+            ak("auslosen", "Jetzt auslosen", ""),
+            ak("reset", "Zurücksetzen", ""),
+            ak("autoAn", "Auto-Giveaway an", ""),
+            ak("autoAus", "Auto-Giveaway aus", ""),
+        ],
+    },
+    Modul {
         id: "chatcollection",
         name: "Chat-Collection",
         seite: "",
@@ -508,15 +520,8 @@ impl Core {
                 return Ok(json!({ "pfad": pfad, "an": an }));
             }
             // eigenes Programm auf dem Streaming-PC, siehe `ToolAnmelden` im WebSocket-Server
-            ("chatcollection", "ziehen" | "test" | "entfernen") => {
-                if aktion == "ziehen" && nutzer.is_empty() {
-                    bail!("Zuschauer fehlt");
-                }
-                if self.status().get("tools").is_none_or(|t| t["chat_collection"].is_null()) {
-                    bail!("Die Chat-Collection ist nicht verbunden (Dienste → Meine Tools)");
-                }
-                self.broadcast_json(&json!({ "chatcollection": { "cmd": aktion, "login": nutzer } }).to_string())
-            }
+            ("chatcollection", "ziehen" | "test" | "entfernen") => self.sammlung_steuern(aktion, nutzer)?,
+            ("giveaway", _) => self.giveaway_steuern(aktion, &json!({ "login": nutzer }))?,
             ("roulette", "drehen") => {
                 return self.roulette_drehen(wert, nutzer).await;
             }
@@ -623,7 +628,7 @@ impl Core {
     }
 }
 
-/// Merkt sich Subathon-Stand und letzten Raider (läuft im Hintergrund)
+/// Merkt sich Subathon-Stand, letzten Raider und den Stand der eigenen Programme (läuft im Hintergrund)
 pub fn spawn(core: CoreRef) {
     let mut rx = core.bus.subscribe();
     let c = core.clone();
@@ -646,6 +651,7 @@ pub fn spawn(core: CoreRef) {
                     }
                     let _ = core.store.set_global(STAND, s, false);
                 }
+                ("Custom", "CodeTrigger") => core.fernsteuerung_trigger(&ev.args),
                 ("Twitch", "Raid") => {
                     let login = ev
                         .args

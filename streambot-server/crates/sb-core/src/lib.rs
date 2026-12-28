@@ -9,6 +9,7 @@ pub mod doppelt;
 pub mod einstellungen;
 pub mod engine;
 pub mod event;
+mod fernsteuerung;
 pub mod files;
 pub mod gemeinsam;
 mod kanalwache;
@@ -99,6 +100,8 @@ pub struct Core {
     pub doppelt: doppelt::Doppelt,
     /// von Kanalwache gemeldete Kanäle
     kanalwache: kanalwache::Gemeldet,
+    /// was Giveaway-Tool und Chat-Collection gemeldet haben
+    fernsteuerung: fernsteuerung::Stand,
     cooldowns: Mutex<HashMap<(uuid::Uuid, Option<String>), std::time::Instant>>,
     status: RwLock<BTreeMap<String, Value>>,
     /// begonnene Anmeldung an einer Nextcloud (zweiter Ort der Sicherungen)
@@ -128,6 +131,7 @@ impl Core {
             history: Mutex::new(std::collections::VecDeque::new()),
             doppelt: Default::default(),
             kanalwache: Default::default(),
+            fernsteuerung: Default::default(),
             cooldowns: Mutex::new(HashMap::new()),
             status: RwLock::new(BTreeMap::new()),
             nextcloud: Mutex::new(None),
