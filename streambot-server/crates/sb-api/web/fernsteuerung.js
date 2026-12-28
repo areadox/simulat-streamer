@@ -405,6 +405,102 @@ function fsSubathon(box) {
 // ---------- Einstellungen eines Programms ----------
 // Welche es gibt, beschreibt das Programm selbst (sb-core/src/tooleinstellungen.rs). Geschickt wird
 // nur, was hier geändert wurde; alles andere folgt weiter dem Programm.
+// Auswahl für ein Feld mit einer OBS-Quelle pro Zeile (`obsQuellen` in DN_TOOLS). Die Werte stehen weiter im
+// Textfeld `ta`; ohne Verbindung zu OBS tippt man die Namen dort ein. `neu` = was man anlegen kann.
+const FS_OBS_STUMM = /^(image_source|color_source|slideshow|text_|monitor_capture|xshm_input|screen_capture)/;
+async function fsObsLesen() {
+  if (!((status.modules || {}).obs || {}).connected) return null;
+  const [{ inputs }, s] = await Promise.all([dnObs('GetInputList'), dnObs('GetSceneList')]);
+  const quellen = new Map(inputs.map(i => [i.inputName, { art: i.unversionedInputKind || i.inputKind || '', szenen: [] }]));
+  const szenen = s.scenes.map(x => x.sceneName).reverse();
+  const lesen = async (szene, name, gruppe) => {
+    const { sceneItems } = await dnObs(gruppe ? 'GetGroupSceneItemList' : 'GetSceneItemList', { sceneName: name });
+    await Promise.all(sceneItems.map(i => {
+      const q = quellen.get(i.sourceName);
+      if (q && !q.szenen.includes(szene)) q.szenen.push(szene);
+      return i.isGroup ? lesen(szene, i.sourceName, true) : null;
+    }));
+  };
+  await Promise.all(szenen.map(n => lesen(n, n).catch(() => {})));
+  return { quellen, szenen, aktuell: s.currentProgramSceneName };
+}
+function fsObsFeld(ta, neu, obs, aktualisieren) {
+  const alt = ta.parentNode.querySelector('.fs-obs');
+  // beim Anlegen nicht stören
+  if (alt && obs && !alt.querySelector('.fs-obsneu').hidden) return;
+  if (alt) alt.remove();
+  ta.hidden = !!obs && !ta.disabled;
+  const hilfe = ta.parentNode.querySelector('small');
+  if (hilfe) hilfe.hidden = ta.hidden;
+  const box = document.createElement('div');
+  box.className = 'fs-obs';
+  ta.after(box);
+  if (ta.disabled) return;
+  if (!obs) { box.innerHTML = '<p class="hinweis">OBS ist nicht mit dem Server verbunden. Sobald es verbunden ist, wählst du die Quellen hier aus einer Liste.</p>'; return; }
+  const gewaehlt = ta.value.split('\n').map(x => x.trim()).filter(Boolean);
+  const setzen = l => { ta.value = l.join('\n'); ta.dispatchEvent(new Event('input', { bubbles: true })); fsObsFeld(ta, neu, obs, aktualisieren); };
+  const frei = [...obs.quellen].filter(([n, q]) => !gewaehlt.includes(n) && !FS_OBS_STUMM.test(q.art));
+  const option = ([n]) => `<option value="${esc(n)}">${esc(n)}</option>`;
+  const gruppen = [...obs.szenen.map(s => [s, frei.filter(([, q]) => q.szenen.includes(s))]), ['', frei.filter(([, q]) => !q.szenen.length)]].filter(([, l]) => l.length);
+  const app = neu.art !== 'browser_source';
+  box.innerHTML = `<ul>${gewaehlt.map((n, i) => { const q = obs.quellen.get(n); return `<li data-i="${i}"><div><b>${esc(n)}</b> <small>${!q ? '⚠ gibt es in OBS nicht' : q.szenen.length ? `<span>Szene:</span> ${esc(q.szenen.join(', '))}` : 'in keiner Szene'}</small>${q && q.art === 'wasapi_process_output_capture' ? '<label>Programm <select data-app><option value="">wird geladen …</option></select></label>' : ''}</div><button type="button" class="klein" data-weg title="Aus der Liste nehmen, in OBS bleibt die Quelle">Entfernen</button></li>`; }).join('')}</ul>
+    <div class="fs-obswahl"><select data-wahl aria-label="Quelle aus OBS auswählen"><option value="">Quelle aus OBS auswählen …</option>${gruppen.map(([s, l]) => `<optgroup label="${s ? esc(s) : 'In keiner Szene'}">${l.map(option).join('')}</optgroup>`).join('')}</select><button type="button" data-neu>+ Neue Quelle anlegen</button></div>
+    <div class="fs-obsneu" hidden>
+      <label>Name der Quelle <input type="text" data-name autocomplete="off"></label>
+      <label>Szene <select data-szene>${obs.szenen.map(s => `<option value="${esc(s)}" ${s === obs.aktuell ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+      ${app ? '' : `<label>Adresse des Players <input type="text" data-url value="${esc(neu.url)}" autocomplete="off" spellcheck="false"></label>`}
+      <p class="hinweis">${app ? 'Legt eine Anwendungsaudioaufnahme an. Danach wählst du das Programm aus, dessen Ton du haben willst.' : 'Legt eine Browserquelle an, deren Ton über OBS läuft. Die Adresse gilt, wenn OBS und das Programm auf demselben PC laufen.'}</p>
+      <div><button type="button" class="primaer" data-anlegen>In OBS anlegen</button> <button type="button" data-ab>Abbrechen</button></div>
+    </div>`;
+  const q = s => box.querySelector(s), feld = q('.fs-obsneu');
+  q('[data-wahl]').onchange = e => { if (e.target.value) setzen([...gewaehlt, e.target.value]); };
+  box.querySelectorAll('[data-weg]').forEach(b => { b.onclick = () => setzen(gewaehlt.filter((_, i) => i !== Number(b.closest('li').dataset.i))); });
+  q('[data-neu]').onclick = () => {
+    let name = neu.name;
+    for (let n = 2; obs.quellen.has(name); n++) name = `${neu.name} ${n}`;
+    feld.hidden = false; q('.fs-obswahl').hidden = true;
+    q('[data-name]').value = name; q('[data-name]').focus();
+  };
+  const zu = () => { feld.hidden = true; q('.fs-obswahl').hidden = false; };
+  q('[data-ab]').onclick = zu;
+  const anlegen = q('[data-anlegen]');
+  anlegen.onclick = versuch(async () => {
+    const inputName = q('[data-name]').value.trim(), sceneName = q('[data-szene]').value;
+    if (!inputName) throw new Error('Bitte einen Namen für die Quelle eingeben.');
+    let inputSettings = {};
+    if (!app) {
+      const url = q('[data-url]').value.trim();
+      if (!/^https?:\/\/\S+$/.test(url)) throw new Error('Die Adresse muss mit http:// oder https:// anfangen.');
+      inputSettings = { url, width: 300, height: 100, reroute_audio: true, shutdown: false, restart_when_active: false };
+    }
+    anlegen.disabled = true;
+    try {
+      if (app && !(await dnObs('GetInputKindList')).inputKinds.includes(neu.art)) throw new Error('Anwendungsaudioaufnahmen gibt es nur in OBS unter Windows.');
+      if ((await dnObs('GetInputList')).inputs.some(i => i.inputName === inputName)) throw new Error(`Eine Quelle „${inputName}“ gibt es in OBS schon.`);
+      await dnObs('CreateInput', { sceneName, inputName, inputKind: neu.art, inputSettings, sceneItemEnabled: true });
+    } finally { anlegen.disabled = false; }
+    zu();
+    obs.quellen.set(inputName, { art: neu.art, szenen: [sceneName] });
+    setzen([...gewaehlt, inputName]);
+    toast('In OBS angelegt. Jetzt noch speichern.');
+    aktualisieren();
+  });
+  // Enter soll hier anlegen und nicht die Einstellungen speichern
+  feld.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); anlegen.click(); } };
+  box.querySelectorAll('[data-app]').forEach(async w => {
+    const inputName = gewaehlt[w.closest('li').dataset.i];
+    try {
+      const [{ propertyItems }, { inputSettings }] = await Promise.all([dnObs('GetInputPropertiesListPropertyItems', { inputName, propertyName: 'window' }), dnObs('GetInputSettings', { inputName })]);
+      const jetzt = inputSettings.window || '', l = propertyItems.filter(p => p.itemValue);
+      // Das gewählte Programm läuft vielleicht gerade nicht
+      if (jetzt && !l.some(p => p.itemValue === jetzt)) l.unshift({ itemName: jetzt, itemValue: jetzt });
+      w.innerHTML = `<option value="">Programm auswählen …</option>${l.map(p => `<option value="${esc(p.itemValue)}">${esc(p.itemName)}</option>`).join('')}`;
+      w.value = jetzt;
+      w.onchange = versuch(async () => { if (w.value) { await dnObs('SetInputSettings', { inputName, inputSettings: { window: w.value } }); toast('In OBS übernommen'); } });
+    } catch { w.closest('label').remove(); }
+  });
+}
+
 const fsEinstellungen = t => box => {
   box.innerHTML = `<div class="fs-weg" hidden>${fsNichtDa(t.name)}</div>
     <div class="fs-alt" hidden><p class="dn-warn">Um die Einstellungen hier zu bearbeiten, brauchst du mindestens Version ${esc(t.einstAb)} des Programms und eine bestehende Verbindung.</p><p><a class="knopf klein" href="https://github.com/${esc(t.repo)}/releases" target="_blank" rel="noopener">Programm herunterladen</a></p></div>
@@ -416,7 +512,8 @@ const fsEinstellungen = t => box => {
   const q = s => box.querySelector(s), form = q('form'), leiste = q('.fs-speichern');
   const englisch = document.documentElement.lang === 'en';
   const text = x => x == null ? '' : typeof x === 'string' ? x : englisch ? x.en : x.de;
-  let bauplan = '', felder = new Map(), speichert = false;
+  let bauplan = '', felder = new Map(), speichert = false, obs = null;
+  const obsFelder = Object.entries(t.obsQuellen || {});
   const neueWerte = new Map();   // hier geändert, noch nicht gespeichert
   const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -477,9 +574,20 @@ const fsEinstellungen = t => box => {
     if (plan !== bauplan) { bauen(s.gruppen); bauplan = plan; }
     form.querySelectorAll('.fs-gruppen :is(input, select, textarea)').forEach(el => { el.disabled = !s.aenderbar; });
     fuellen();
+    obsZeigen();
+  }
+  function obsZeigen() {
+    for (const [id, was] of obsFelder) {
+      const ta = form.querySelector(`textarea[data-feld="${id}"]`);
+      if (ta && document.activeElement !== ta && !(ta.parentNode.contains(document.activeElement) && document.activeElement.closest('.fs-obs'))) fsObsFeld(ta, was, obs, obsLesen);
+    }
+  }
+  async function obsLesen() {
+    obs = await fsObsLesen().catch(() => null);
+    obsZeigen();
   }
   async function neu() {
-    const s = await op('tools.einstellungen', { tool: t.id });
+    const [s] = await Promise.all([op('tools.einstellungen', { tool: t.id }), obsFelder.length ? fsObsLesen().catch(() => null).then(o => { obs = o; }) : null]);
     if (!speichert) uebernehmen(s);
   }
   form.addEventListener('input', e => {
@@ -499,7 +607,7 @@ const fsEinstellungen = t => box => {
   });
   // ungültige Eingaben in einer zugeklappten Gruppe zeigen
   form.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
-  q('[data-verwerfen]').onclick = () => { neueWerte.clear(); document.activeElement.blur(); fuellen(); };
+  q('[data-verwerfen]').onclick = () => { neueWerte.clear(); document.activeElement.blur(); fuellen(); obsZeigen(); };
   form.onsubmit = versuch(async e => {
     e.preventDefault();
     if (speichert || !neueWerte.size) return;
