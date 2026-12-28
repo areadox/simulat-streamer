@@ -160,6 +160,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>Ein Klick auf den Namen klappt eine Karte ein, dann stehen dort nur noch Name und Status. Mit <b>Alle einklappen</b> geht das für alle auf einmal. Der Browser merkt sich, was eingeklappt ist.</p>
       <h3>Reiter für deine Tools</h3>
       <p>Verbundene Programme wie das Giveaway-Tool, Jellyfin Stream Music oder die Chat-Collection bekommen neben „Dienste“ einen eigenen Reiter mit ihrer Bedienung und ihren Einstellungen. ${link('eve', 'EVE Online')} hat einen Reiter, sobald du es eingerichtet oder bei den Offline-Tools installiert hast. Was nicht verbunden ist, bekommt keinen.</p>
+      <p>Die Einstellungen eines Programms stehen in seinem Reiter unter <b>Einstellungen</b>. Geänderte Werte schickst du mit <b>Speichern</b> an das Programm, es übernimmt sie sofort. Das geht, solange es läuft und verbunden ist. Passwörter, Tokens, Dateien und die Verbindung zum Server stellst du nur im Programm selbst ein.</p>
       <h3>Updates deiner Tools und Plugins</h3>
       <p>Der Server merkt sich, welche Version deine Tools, das OBS-Plugin und das Stream-Deck-Plugin zuletzt gemeldet haben, und vergleicht sie jede Stunde mit GitHub, solange die Weboberfläche offen ist. Gibt es etwas Neueres, steht es auf der Übersicht und im Tab <a href="#tools">Tools herunterladen</a>.</p>
       <h3>Tangia, Sound Alerts und andere</h3>

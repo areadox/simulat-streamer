@@ -4,7 +4,8 @@
 //! `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`,
 //! `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`,
 //! `GetActiveViewers`, `GetCodeTriggers`, `ExecuteCodeTrigger` und die Credits-Anfragen. Eigene Erweiterungen
-//! kommen dazu, z. B. `GetMusik`, `MusikStand`, `MusikAntwort` und `GiveawayPreise`.
+//! kommen dazu, z. B. `GetMusik`, `MusikStand`, `MusikAntwort`, `GiveawayPreise` und
+//! `ToolEinstellungen`.
 
 use axum::Router;
 use axum::extract::State;
@@ -174,7 +175,27 @@ fn tool_anmelden(inst: &Instance, verbindung: u64, req: &Value) -> Result<(), &'
     Ok(())
 }
 
+/// Einstellungen, die man im Reiter des Programms ändern kann (`sb_core`, `tooleinstellungen.rs`).
+/// Änderungen gehen nur an diese Verbindung.
+fn tool_einstellungen(
+    inst: &Instance,
+    verbindung: u64,
+    req: &Value,
+    tx: &Ausgang,
+) -> anyhow::Result<()> {
+    let tool = inst
+        .tools
+        .lock()
+        .iter()
+        .find_map(|(v, t, _)| (*v == verbindung).then(|| t.clone()));
+    let tool = tool.ok_or_else(|| anyhow::anyhow!("Erst mit ToolAnmelden vorstellen"))?;
+    let tx = tx.clone();
+    inst.core
+        .tool_einstellungen_empfangen(&tool, verbindung, req, Box::new(move |t| tx.send(t)))
+}
+
 fn tool_abmelden(inst: &Instance, verbindung: u64) {
+    inst.core.tool_einstellungen_vergessen(verbindung);
     let mut l = inst.tools.lock();
     let vorher = l.len();
     l.retain(|(v, _, _)| *v != verbindung);
@@ -420,6 +441,12 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
         let reply = match &bound {
             Some(inst) if request == "ToolAnmelden" && client.lock().authenticated => {
                 match tool_anmelden(inst, verbindung, &req) {
+                    Ok(()) => ok(&id, json!({})),
+                    Err(e) => err(&id, e),
+                }
+            }
+            Some(inst) if request == "ToolEinstellungen" && client.lock().authenticated => {
+                match tool_einstellungen(inst, verbindung, &req, &tx) {
                     Ok(()) => ok(&id, json!({})),
                     Err(e) => err(&id, e),
                 }

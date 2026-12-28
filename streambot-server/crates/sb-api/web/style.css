@@ -1046,3 +1046,25 @@ body.db-voll > main { max-width: none; padding: 12px; }
   .sp-plus { align-self: start; }
 }
 #ueber-inhalt details + .knoepfe { margin-top: 12px; }
+
+/* Einstellungen der Programme (Dienste, Reiter) */
+.fs-gruppen details { border-top: 1px solid var(--border); padding: 4px 0; }
+.fs-gruppen details:first-child { border-top: 0; }
+.fs-gruppen summary { cursor: pointer; padding: 8px 0; font-weight: 600; color: var(--accent); }
+.fs-einstzeile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 4px 20px; align-items: center; padding: 8px 0; }
+.fs-einstzeile.breit { grid-template-columns: minmax(0, 1fr); }
+.fs-einstzeile small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.fs-einstzeile > :is(input[type=text], select, textarea) { width: 100%; min-width: 0; }
+.fs-einstzeile textarea { resize: vertical; }
+.fs-einstzeile .schalter { width: 40px; }
+.fs-einstzeile > span { overflow-wrap: anywhere; }
+.fs-einheit input { width: 110px; }
+.fs-matrix { overflow: auto; max-height: 420px; }
+.fs-matrix th { text-align: left; font-weight: normal; }
+.fs-matrix :is(td, thead th:not(:first-child)) { text-align: center; }
+/* sonst klebt die Leiste nicht am unteren Rand */
+.db-inhalt:has(> .fs-einst) { overflow: visible; }
+.fs-speichern { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px 0; background: var(--panel); border-top: 1px solid var(--border); }
+.fs-speichern[hidden] { display: none; }
+.fs-anzahl { margin-right: auto; color: var(--muted); }
+@media (max-width: 640px) { .fs-einstzeile { grid-template-columns: minmax(0, 1fr); } .fs-einstzeile:has(.schalter) { grid-template-columns: minmax(0, 1fr) auto; } }
