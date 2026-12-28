@@ -9,6 +9,7 @@ hier=$(cd "$(dirname "$0")" && pwd)
 aus=$PWD/probe
 mkdir -p "$aus"
 url=http://127.0.0.1:8091
+overlays=http://127.0.0.1:8080
 mac=$([ "$(uname)" = Darwin ] && echo 1 || true)
 
 if [ "$mac" ]; then
@@ -143,7 +144,8 @@ fi
 # ---------- Overlays ----------
 api overlays/alert-overlay/install '{}' >/dev/null
 overlay=$(api me | jq -r .overlayPath)
-pruefe 'Overlay wird ausgeliefert' grep -q STREAMBOT_SERVER <(curl -sL "$url${overlay}alert-overlay/follow-alert.html")
+pruefe 'Overlay wird ausgeliefert' grep -q STREAMBOT_SERVER <(curl -sL "$overlays${overlay}alert-overlay/follow-alert.html")
+pruefe 'alte Overlay-Adresse führt zur neuen' grep -q "':8080'" <(curl -s "$url${overlay}alert-overlay/follow-alert.html")
 
 # ---------- Multistream mit dem mitgelieferten FFmpeg ----------
 pruefe 'FFmpeg gefunden' [ "$(api ops/multistream.status '{}' | jq .ffmpeg)" = true ]

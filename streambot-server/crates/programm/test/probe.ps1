@@ -9,6 +9,7 @@ $app = "$env:LOCALAPPDATA\Programs\Simulat-Streamer"
 $exe = "$app\simulat-streamer.exe"
 $daten = "$env:LOCALAPPDATA\Simulat-Streamer"
 $url = 'http://127.0.0.1:8091'
+$overlays = 'http://127.0.0.1:8080'
 $aus = New-Item -ItemType Directory -Force probe
 $Neu = (Resolve-Path $Neu).Path
 
@@ -51,7 +52,7 @@ try {
   Pruefe 'vier Ports, nur auf diesem PC' ($offen.Count -eq 4 -and -not ($offen | Where-Object LocalAddress -ne '127.0.0.1'))
   Pruefe 'fremder Name wird abgelehnt' ((Code 'Host: boese.example') -eq '403')
   Pruefe 'Programm steht als solches in der API' ((Api internet).programm)
-  Pruefe 'Laufwerk mitten im Pfad wird abgelehnt' ((Code 'X: 1' "$url/o/$($ich.overlayPath.Split('/')[2])/a/C:x") -eq '400')
+  Pruefe 'Laufwerk mitten im Pfad wird abgelehnt' ((Code 'X: 1' "$overlays/o/$($ich.overlayPath.Split('/')[2])/a/C:x") -eq '400')
 
   # ---------- eingebaute Twitch-Anwendung ----------
   Pruefe 'Twitch-Client-ID ist eingebaut' (Api status).modules.twitch.configured
@@ -73,7 +74,8 @@ try {
 
   # ---------- Overlays ----------
   Api 'overlays/alert-overlay/install' POST @{} | Out-Null
-  Pruefe 'Overlay wird ausgeliefert' ((curl.exe -sL "$url$($ich.overlayPath)alert-overlay/follow-alert.html") -join "`n" | Select-String 'STREAMBOT_SERVER' -Quiet)
+  Pruefe 'Overlay wird ausgeliefert' ((curl.exe -sL "$overlays$($ich.overlayPath)alert-overlay/follow-alert.html") -join "`n" | Select-String 'STREAMBOT_SERVER' -Quiet)
+  Pruefe 'alte Overlay-Adresse führt zur neuen' ((curl.exe -s "$url$($ich.overlayPath)alert-overlay/follow-alert.html") -join "`n" | Select-String "':8080'" -SimpleMatch -Quiet)
 
   # ---------- Multistream mit dem mitgelieferten FFmpeg ----------
   Pruefe 'FFmpeg gefunden' (Api 'ops/multistream.status' POST @{}).ffmpeg
