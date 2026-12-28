@@ -37,6 +37,7 @@ pub const BROADCASTER_SCOPES: &[&str] = &[
     "channel:manage:vips",
     "channel:manage:moderators",
     "channel:manage:raids",
+    "channel:manage:schedule",
     "clips:edit",
 ];
 

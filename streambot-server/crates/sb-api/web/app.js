@@ -79,6 +79,7 @@ const SEITEN = {
   overlays: ['Was im Stream eingeblendet wird.', 'overlays'],
   soundboard: ['Sounds, Bilder und GIFs auf Knopfdruck.', 'soundboard'],
   multistream: ['Titel ändern und gleichzeitig auf mehreren Plattformen streamen.', 'multistream'],
+  streamplan: ['Wann du streamst, so wie es auf deinem Twitch-Kanal steht.', 'streamplan'],
   actions: ['Was passieren soll, wenn etwas passiert.', 'actions'],
   befehle: ['Worauf der Bot im Chat hört.', 'befehle'],
   kanalpunkte: ['Belohnungen anlegen und festlegen, was sie auslösen.', 'kanalpunkte'],
@@ -4354,7 +4355,7 @@ $('#gruppe-neu').onclick = versuch(async () => {
 
 const befehleTeil = () => teilVon('befehle') === 'panel' ? ladeBefehlePanel() : ladeBefehle();
 const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
-const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
+const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), streamplan: () => ladeStreamplan(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
 const start = location.hash.slice(1).split('/')[0];
