@@ -27,6 +27,10 @@ const DN_TOOLS = [
     text: 'Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server.', inhalt: dnGiveaway },
   { id: 'jellyfin_overlay', name: 'Jellyfin Stream Music', repo: 'areadox/jellyfin_overlay', ab: '0.0.6', einst: dnMusik,
     text: 'Spielt Musik von Jellyfin, Emby, Plex oder Navidrome im Stream. Songwünsche aus dem Chat und mit Kanalpunkten, dazu das laufende Lied für Befehle, Actions und Overlays.', inhalt: dnMusikInhalt },
+  { id: 'chatgameoverlay', name: 'ChatGameOverlay', repo: 'areadox/ChatGameOverlay', ab: '0.0.12',
+    text: 'Chat als durchsichtiges Fenster über dem Spiel. Der Server liefert dazu den Chat von YouTube und Kick, den du oben unter „Plattformen“ einschaltest.' },
+  { id: 'chat_collection', name: 'Chat-Collection', repo: 'areadox/streamer-hilfen', ab: '0.0.13',
+    text: 'Sammelspiel für den Chat. Mit Server antwortet es ohne eigenes Token, YouTube und Kick spielen mit, und Zuschauer ziehen per Kanalpunkte (Schritt „Overlay-Aktion“).' },
 ];
 const dnSeite = id => `dienste/${id}.html`;
 const dnIstDienst = pfad => pfad.startsWith('dienste/');
@@ -165,7 +169,7 @@ function dnGiveaway(tool, offline) {
 function dnToolVerbinden(t) {
   return new Promise(fertig => {
     const w = (status.modules && status.modules.websocket) || {};
-    const adresse = `ws://${location.hostname}:${w.port || 8080}/u/${ich.name}`;
+    const adresse = netz.standort === 'internet' ? `wss://${location.host}/u/${ich.name}` : `ws://${location.hostname}:${w.port || 8080}/u/${ich.name}`;
     const dlg = document.createElement('dialog');
     dlg.className = 'dn-dialog';
     dlg.innerHTML = `<div class="dn-dialogkopf"><h2>${esc(t.name)} verbinden</h2><button data-zu>Schließen</button></div>
