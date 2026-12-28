@@ -179,6 +179,19 @@ bool sb_ms_streaminfo_senden(const char *titel, const char *spiel, const char *t
 	return ok;
 }
 
+bool sb_ms_haken_senden(const char *id, bool haken)
+{
+	if (!vendor)
+		return false;
+	obs_data_t *d = obs_data_create();
+	obs_data_set_string(d, "art", "startcheck");
+	obs_data_set_string(d, "id", id);
+	obs_data_set_bool(d, "ok", haken);
+	const bool ok = obs_websocket_vendor_emit_event(vendor, "startcheck", d);
+	obs_data_release(d);
+	return ok;
+}
+
 void websocket_chat_neu(void)
 {
 	pthread_mutex_lock(&sb_sperre);

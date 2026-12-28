@@ -63,6 +63,9 @@ OBS 31 or newer (Linux: 30 or newer), obs-websocket switched on and connected to
   only takes place once.
 - **Dock:** OBS → Docks → "Simulat-Streamer Multistream". Shows live time, bitrate, audio tracks and the
   state of every target (reported by the server every 2 seconds) and has a start/stop button.
+- **Checklist:** If something is still open before the start, the start button in the dock (and the entry
+  in the Tools menu) shows the checklist from the server first. “Start anyway” always works. You enter the
+  items in Simulat-Streamer under Multistream → Checklist. Hotkey and “Start Streaming” do not ask.
 - **Chat:** The “Chat” tab in the dock shows the chat of Twitch, YouTube and Kick together. At the
   bottom you write to all of them or to one platform. Emotes from Twitch, Kick, 7TV, BetterTTV
   and FrankerFaceZ appear as images, custom emojis of YouTube channels as text. Switch it on and off:
@@ -90,7 +93,7 @@ Vendor `streambot`, called with `CallVendorRequest`:
 | `start` | `{test?}` | `{ok, fehler}` |
 | `stop` | – | `{ok}` |
 | `status` | – | `{version, aktiv, verbindet, urlGesetzt, spuren, mitStream, fehler}` |
-| `melden` (report) | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}]}` | `{ok, sprache}` (for the dock; `sprache` is `de` or `en`, the server sends its messages accordingly) |
+| `melden` (report) | `{eingang, tonspuren, ziele: [{name, tonspur, vodspur, zustand, fehler}], startcheck?: {an, offen, punkte, automatisch}}` | `{ok, sprache}` (for the dock; `sprache` is `de` or `en`, the server sends its messages accordingly) |
 | `raidFenster` | `{vorschlaege: [{login, name, spiel, zuschauer, titel}], hinweis, kanal}` | `{ok}` (opens the raid window; `kanal` = your own Twitch channel for "Raid immediately") |
 | `chat` | `{lauf, von, bis, liste, kanaele, bilder, bilderVergessen}` | `{an, stand, sprache, emotes}` (chat tab; `an` = switched on, `stand` = last number in the dock) |
 

@@ -594,6 +594,13 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
                 Err(e) => err(&id, e),
             }
         }
+        "SetStartcheck" => {
+            let p = json!({ "id": req["punkt"], "ok": req["ok"] });
+            match core.call_op("startcheck.haken", p).await {
+                Ok(_) => ok(&id, json!({})),
+                Err(e) => err(&id, e),
+            }
+        }
         "" => err(&id, "Feld „request“ fehlt"),
         other => err(&id, format!("Request {other} wird noch nicht unterstützt")),
     }

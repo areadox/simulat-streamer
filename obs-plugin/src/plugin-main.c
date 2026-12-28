@@ -91,7 +91,7 @@ static void menue_umschalten(void *data)
 	if (ausgabe_aktiv())
 		ausgabe_stoppen();
 	else
-		ausgabe_starten(false);
+		sb_dock_starten();
 }
 
 static bool hotkey_start(void *data, obs_hotkey_pair_id id, obs_hotkey_t *hk, bool pressed)

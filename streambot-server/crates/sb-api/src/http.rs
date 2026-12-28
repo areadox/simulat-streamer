@@ -104,6 +104,7 @@ static AKTIVITAETEN_JS: Seite = seite!("aktivitaeten.js");
 static DASHBOARD_JS: Seite = seite!("dashboard.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
 static OFFLINE_JS: Seite = seite!("offline.js");
+static STARTCHECK_JS: Seite = seite!("startcheck.js");
 static UEBER_JS: Seite = seite!("ueber.js");
 static OBSADRESSEN_JS: Seite = seite!("obsadressen.js");
 /// Abfrage des Einmalcodes nach dem Passwort
@@ -274,6 +275,12 @@ pub fn router(host: Arc<Host>) -> Router {
             "/offline.js",
             get(|h: HeaderMap| async move {
                 OFFLINE_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/startcheck.js",
+            get(|h: HeaderMap| async move {
+                STARTCHECK_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
@@ -1455,6 +1462,7 @@ mod tests {
             ("dashboard.js", &DASHBOARD_JS),
             ("assistent.js", &ASSISTENT_JS),
             ("offline.js", &OFFLINE_JS),
+            ("startcheck.js", &STARTCHECK_JS),
             ("ueber.js", &UEBER_JS),
             ("obsadressen.js", &OBSADRESSEN_JS),
             ("code.html", &CODE_HTML),
