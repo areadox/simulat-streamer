@@ -3623,3 +3623,8 @@ Ausblenden => Hide
 <b>Neue Version {}</b> <a>Herunterladen ↗</a> => <b>New version {}</b> <a>Download ↗</a>
 Updates deiner Tools und Plugins => Updates for your tools and plugins
 Der Server merkt sich, welche Version deine Tools, das OBS-Plugin und das Stream-Deck-Plugin zuletzt gemeldet haben, und vergleicht sie jede Stunde mit GitHub, solange die Weboberfläche offen ist. Gibt es etwas Neueres, steht es auf der Übersicht und im Tab <a>Tools herunterladen</a>. => The server remembers which version your tools, the OBS plugin and the Stream Deck plugin last reported and compares it with GitHub every hour while the web interface is open. If there is something newer, it is shown on the overview and in the tab <a>Download tools</a>.
+
+# Dienste einklappen
+Alle einklappen => Collapse all
+Alle ausklappen => Expand all
+Ein Klick auf den Namen klappt eine Karte ein, dann stehen dort nur noch Name und Status. Mit <b>Alle einklappen</b> geht das für alle auf einmal. Der Browser merkt sich, was eingeklappt ist. => Click the name to collapse a card, so that it only shows name and status. <b>Collapse all</b> does this for all cards at once. The browser remembers what is collapsed.

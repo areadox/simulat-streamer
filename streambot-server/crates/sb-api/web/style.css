@@ -616,6 +616,13 @@ textarea.meld-text { font-family: inherit; font-size: 14px; min-height: 0; }
 .dn-karte p a:not(.knopf) { color: var(--accent); }
 .dn-kopf { display: flex; align-items: center; }
 .dn-kopf h3 { margin: 0; font-size: 16px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dn-klapp { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; width: 100%; overflow-wrap: anywhere; }
+.dn-klapp::after { content: '▾'; margin-left: 8px; color: var(--muted); font-weight: 400; }
+.dn-klapp:hover { background: none; color: var(--accent); }
+.dn-karte.zu .dn-klapp::after { content: '▸'; }
+.dn-karte.zu { align-self: start; gap: 2px; padding: 10px 16px; }
+.dn-karte.zu > :not(.dn-kopf, .dn-stand), .dn-karte.zu .schalter { display: none; }
+#dn-alle { margin-left: auto; }
 .dn-stand { color: var(--muted); overflow-wrap: anywhere; }
 .dn-karte.fehler .dn-stand, .dn-warn { color: var(--err); }
 .dn-karte.fehler { color: inherit; }
