@@ -58,7 +58,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ${[['erste-schritte', 'Erste Schritte', 'In 10 Minuten zur ersten eigenen Action'],
            ['actions', 'Actions', 'Trigger, Schritte und Platzhalter verstehen'],
            ['overlays', 'Overlays', 'Alerts, Shoutouts und Werbung in OBS'],
-           ['community', 'Community', 'Punkte, Zitate, Discord, Gruppen'],
+           ['community', 'Community', 'Punkte, Discord, Meldungen, Gruppen'],
            ['spenden', 'Spenden', 'StreamElements, Streamlabs, Ko-fi'],
            ['skripte', 'Skripte', 'JavaScript mit dem CPH-Objekt'],
            ['probleme', 'Häufige Probleme', 'Wenn etwas nicht klappt']]
@@ -91,12 +91,12 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Multistream', 'Gleichzeitig auf Twitch, YouTube und Kick, mit eigener Tonspur pro Plattform. ' + link('multistream', 'Mehr')],
         ['Streamplan & Checkliste', 'Deinen Zeitplan bei Twitch pflegen. ' + link('streamplan', 'Mehr') + '<br>Was vor dem Livegehen zu tun ist. ' + link('checkliste', 'Mehr')],
         ['Actions & Timer', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr') + '<br>Actions regelmäßig auslösen. ' + link('timer', 'Mehr') + '<br>Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
-        ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr')],
+        ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr') + '<br>Zitate aus dem Stream sammeln. ' + link('zitate', 'Mehr')],
         ['Kanalpunkte', 'Kanalpunkte-Belohnungen anlegen und mit einer Action verknüpfen. ' + link('kanalpunkte', 'Mehr')],
         ['Chat-Schutz', 'Spam, Links und Geschrei aus dem Chat halten. ' + link('chatschutz', 'Mehr')],
         ['Offline-Tools', 'Info-Bot und Spiele-Bots für den Chat, solange kein Stream läuft. ' + link('offline', 'Mehr')],
         ['Aktivitäten & Auswertung', 'Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat, mit Filtern. ' + link('aktivitaeten', 'Mehr') + '<br>Wie läuft der Stream? Zuschauer, Chat, Titel und Kategorie im Verlauf. ' + link('auswertung', 'Mehr')],
-        ['Community', 'Punkte, Zitate, Discord, Nutzergruppen. ' + link('community', 'Mehr')],
+        ['Community', 'Punkte, Discord, Meldungen, Nutzergruppen. ' + link('community', 'Mehr')],
         ['Live-Log', 'Alles, was gerade passiert: Ereignisse, ausgeführte Actions, Fehler'],
         ['Benutzer & Update', 'Nur für Admins: Server aktualisieren, weitere Streamer anlegen. ' + link('benutzer', 'Mehr')],
         ['Hilfe & Fehler melden', 'Dieses Wiki, <a href="#ueber">Fehler melden</a>, von wem das Programm ist, verwendete Open-Source-Software'],
@@ -294,7 +294,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p><i>Alle</i>, <i>Abonnenten</i>, <i>VIPs</i>, <i>Moderatoren</i>, <i>Nur Kanal</i>. Höhere Rollen dürfen immer auch das, was niedrigere dürfen.</p>
       <h3>Cooldown</h3>
       <p>Gesamt (für alle) und pro Nutzer, jeweils in Sekunden.</p>
-      ${tipp('Eingebaute Befehle wie !punkte, !top und !zitat kommen aus dem Tab <i>Community</i> und müssen nicht angelegt werden. Siehe ' + link('community', 'Community') + '.')}
+      ${tipp('Eingebaute Befehle wie !punkte, !top und !zitat musst du nicht anlegen. Mehr dazu: ' + link('community', 'Community → Punkte') + ', ' + link('zitate', 'Befehle → Zitate'))}
       <h3>Stream Together</h3>
       <p>Teilst du dir bei Twitch den Chat mit anderen Streamern, bekommt der Bot auch die Nachrichten aus deren Chats. Unter <i>Befehle → Stream Together</i> schaltest du einzeln ein, was er damit darf: anzeigen, Befehle, Punkte, Begrüßung, Actions, Zahlen und Chat-Schutz. Am Anfang zeigt er sie nur an.</p>
       <p>In Actions steht dann in ${c('%sharedChatSource%')} der Kanal des Mitstreamers, und ${c('isFromSharedChatGuest')} ist ${c('true')}. Mit den Triggern <i>Stream Together: Chat verbunden</i> und <i>Chat getrennt</i> reagierst du auf Anfang und Ende.</p>
@@ -746,7 +746,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       ${tipp('Die Zuschauzeit kommt aus der Zuschauerliste von Twitch. Ohne sie zählt, wer in den letzten 15 Minuten geschrieben hat.')}` },
 
     { id: 'zitate', gruppe: 'Community', titel: 'Zitate', text: `
-      <p>Lustige Sprüche aus dem Stream sammeln. Verwaltet im Tab <i>Community → Zitate</i>.</p>
+      <p>Lustige Sprüche aus dem Stream sammeln. Verwaltet im Tab <i>Befehle → Zitate</i>.</p>
       ${tabelle(['Im Chat', 'Was passiert'], [
         [c('!zitat'), 'zufälliges Zitat'], [c('!zitat 12'), 'Zitat Nummer 12'], [c('!zitat Pizza'), 'zufälliges Zitat mit „Pizza“'],
         [c('!zitat add Das war Absicht! - Anna'), 'speichert ein Zitat von Anna (ohne „- Name“: von dir)'], [c('!zitat del 12'), 'löscht Nummer 12'],
