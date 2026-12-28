@@ -82,7 +82,7 @@ const SEITEN = {
   multistream: ['Titel ändern und gleichzeitig auf mehreren Plattformen streamen.', 'multistream'],
   streamplan: ['Wann du streamst, so wie es auf deinem Twitch-Kanal steht.', 'streamplan'],
   actions: ['Was passieren soll, wenn etwas passiert.', 'actions'],
-  befehle: ['Worauf der Bot im Chat hört.', 'befehle'],
+  befehle: ['Worauf der Bot im Chat hört und was er antwortet.', 'befehle'],
   kanalpunkte: ['Belohnungen anlegen und festlegen, was sie auslösen.', 'kanalpunkte'],
   timer: ['Actions regelmäßig oder zu festen Zeiten starten.', 'timer'],
   globals: ['Werte, die sich deine Actions merken.', 'variablen'],
@@ -90,7 +90,7 @@ const SEITEN = {
   offline: ['Was der Bot im Chat macht, solange du nicht streamst.', 'offline'],
   aktivitaeten: ['Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat.', 'aktivitaeten'],
   auswertung: ['Wie dein Stream läuft und gelaufen ist.', 'auswertung'],
-  community: ['Punkte, Zitate, Discord und Nutzergruppen.', 'community'],
+  community: ['Punkte, Discord, Meldungen und Nutzergruppen.', 'community'],
   log: ['Was der Server gerade macht und wo es hakt.', 'warteschlangen'],
   tools: ['', ''],
   benutzer: ['Server aktualisieren und weitere Streamer anlegen.', 'benutzer'],
@@ -139,7 +139,11 @@ function zeigeTeil(tab, teil) {
 document.querySelectorAll('.unternav [data-teil]').forEach(b => b.onclick = () => zeigeTeil(b.closest('.tab').id, b.dataset.teil));
 
 // Links wie #dienste und die Zurück-Taste des Browsers (#hilfe/… macht hilfe.js)
+// Seiten, die umgezogen sind: alte Links und Lesezeichen führen zur neuen
+const UMGEZOGEN = { '#community/zitate': '#befehle/zitate' };
+const umziehen = () => { const neu = UMGEZOGEN[location.hash]; if (neu) history.replaceState(null, '', neu); };
 window.addEventListener('hashchange', () => {
+  umziehen();
   const [tab, teil] = adresse(), b = tab && tabKnopf(tab);
   if (!b || b.hidden || tab === 'hilfe' && teil) return;
   if (!$('#' + tab).classList.contains('aktiv')) b.click();
@@ -1853,7 +1857,7 @@ async function ladeDoppelt() {
     || leer('Keine Überschneidungen gefunden.');
 
   $('#doppelt-befehle').innerHTML = r.befehle.map(f => kasten(esc(f.wort),
-    `<div>Befehle: ${f.befehle.map(esc).join(', ')}${f.eingebaut ? ` und der eingebaute Befehl unter Community → ${f.eingebaut === 'Zitate' ? 'Zitate' : 'Punkte'}` : ''}</div><div class="knoepfe">${f.actions.map(knopf).join('')}</div>`)).join('')
+    `<div>Befehle: ${f.befehle.map(esc).join(', ')}${f.eingebaut ? ` und der eingebaute Befehl unter ${f.eingebaut === 'Zitate' ? 'Befehle → Zitate' : 'Community → Punkte'}` : ''}</div><div class="knoepfe">${f.actions.map(knopf).join('')}</div>`)).join('')
     || leer('Keine Überschneidungen gefunden.');
 
   $('#log-doppelt').querySelectorAll('[data-daction]').forEach(b => b.onclick = versuch(async () => {
@@ -4030,14 +4034,14 @@ const benutzerBearbeiten = versuch(async u => {
 });
 $('#benutzer-neu').onclick = () => benutzerBearbeiten(null);
 
-// ---------- Community: Punkte, Zitate, Discord, Nutzergruppen ----------
+// ---------- Community: Punkte, Zitate (Seite „Befehle“), Discord, Nutzergruppen ----------
 let community = null;
 const ROLLEN = [[1, 'Alle'], [2, 'VIPs'], [3, 'Moderatoren'], [4, 'Nur Kanal']];
 const datum = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('de-DE'); };
 const dauer = min => min >= 60 ? `${Math.floor(min / 60)} Std. ${min % 60} Min.` : `${min} Min.`;
 async function ladeCommunity() {
   community = await op('community.config');
-  ({ punkte: ladePunkte, zitate: ladeZitate, discord: ladeDiscord, meldungen: ladeMeldungen, gruppen: ladeGruppen })[teilVon('community')]();
+  ({ punkte: ladePunkte, discord: ladeDiscord, meldungen: ladeMeldungen, gruppen: ladeGruppen })[teilVon('community')]();
 }
 async function communitySpeichern(teil, werte) {
   community = await op('community.setConfig', { [teil]: werte });
@@ -4111,6 +4115,7 @@ $('#punkte-einst').onclick = versuch(async () => {
 
 // Zitate
 async function ladeZitate() {
+  if (!community) community = await op('community.config');
   const qc = community.quotes;
   $('#zitat-info').innerHTML = qc.enabled
     ? `Chat: <code>${esc(qc.command)}</code> (zufällig), <code>${esc(qc.command)} 5</code>, <code>${esc(qc.command)} Suchwort</code>, <code>${esc(qc.command)} add Text - Person</code>, <code>${esc(qc.command)} del 5</code> (hinzufügen/löschen ab: ${ROLLEN.find(x => x[0] === qc.editRole)?.[1] || '?'})`
@@ -4484,11 +4489,12 @@ $('#st-test').onsubmit = versuch(async e => {
   toast('Testnachricht ausgelöst');
 });
 
-const befehleTeil = () => ({ panel: ladeBefehlePanel, together: ladeTogether }[teilVon('befehle')] || ladeBefehle)();
+const befehleTeil = () => ({ zitate: ladeZitate, panel: ladeBefehlePanel, together: ladeTogether }[teilVon('befehle')] || ladeBefehle)();
 const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
 const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), streamplan: () => ladeStreamplan(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, checkliste: () => Startcheck.zeigen(), multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, schutz: () => ladeSchutz(), offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
+umziehen();
 const start = location.hash.slice(1).split('/')[0];
 versuch(async () => { await ladeIch(); await ladeStatus(); })().then(() => {
   const b = tabKnopf(start || 'uebersicht') || tabKnopf('uebersicht');

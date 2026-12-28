@@ -223,6 +223,7 @@
   <section id="befehle" class="tab">
     <div class="unternav">
       <button data-teil="eigene" class="aktiv">Eigene Befehle</button>
+      <button data-teil="zitate">Zitate</button>
       <button data-teil="panel">Für das Twitch-Panel</button>
       <button data-teil="together">Stream Together</button>
     </div>
@@ -232,6 +233,15 @@
     <p class="hinweis">Damit ein Befehl etwas tut, wähle in einer Action als Trigger „Chatbefehl“ und dort den Namen des Befehls.</p>
     </div>
 
+    <div class="teil" id="befehle-zitate">
+      <div class="knoepfe">
+        <button id="zitat-neu" class="primaer">+ Neues Zitat</button>
+        <button id="zitat-einst">Einstellungen</button>
+        <input id="zitat-suche" placeholder="Zitate durchsuchen …">
+      </div>
+      <p id="zitat-info" class="hinweis"></p>
+      <table class="tabelle"><thead><tr><th>#</th><th>Zitat</th><th>Von</th><th>Spiel</th><th>Datum</th><th></th></tr></thead><tbody id="zitat-liste"></tbody></table>
+    </div>
     <div class="teil" id="befehle-panel">
       <p class="hinweis">Alle Chatbefehle, die gerade eingeschaltet sind, auch die von Community, Soundboard und Overlays. Haken und Beschreibungen werden gleich gespeichert.</p>
       <div class="bp-spalten">
@@ -473,7 +483,6 @@
   <section id="community" class="tab">
     <div class="unternav">
       <button data-teil="punkte" class="aktiv">Punkte</button>
-      <button data-teil="zitate">Zitate</button>
       <button data-teil="discord">Discord</button>
       <button data-teil="meldungen">Meldungen</button>
       <button data-teil="gruppen">Nutzergruppen</button>
@@ -488,15 +497,6 @@
       </div>
       <p id="punkte-info" class="hinweis"></p>
       <table class="tabelle"><thead><tr><th>#</th><th>Zuschauer</th><th>Punkte</th><th>Zuschauzeit</th><th>Nachrichten</th><th>Zuletzt</th><th></th></tr></thead><tbody id="punkte-liste"></tbody></table>
-    </div>
-    <div class="teil" id="community-zitate">
-      <div class="knoepfe">
-        <button id="zitat-neu" class="primaer">+ Neues Zitat</button>
-        <button id="zitat-einst">Einstellungen</button>
-        <input id="zitat-suche" placeholder="Zitate durchsuchen …">
-      </div>
-      <p id="zitat-info" class="hinweis"></p>
-      <table class="tabelle"><thead><tr><th>#</th><th>Zitat</th><th>Von</th><th>Spiel</th><th>Datum</th><th></th></tr></thead><tbody id="zitat-liste"></tbody></table>
     </div>
     <div class="teil" id="community-discord">
       <div class="karte">
