@@ -152,7 +152,7 @@ jobs:
   freigeben:
     name: Freigeben
     needs: windows
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/project-thread-ufx4nf'
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
       id-token: write
