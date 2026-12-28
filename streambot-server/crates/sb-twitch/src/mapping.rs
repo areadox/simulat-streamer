@@ -210,6 +210,9 @@ pub fn map(sub_type: &str, e: &Value) -> Vec<Event> {
         "channel.chat.clear_user_messages" => {
             vec![twitch("ChatUserCleared", base_user(e, "target_"), e)]
         }
+        "channel.shared_chat.begin" => vec![gemeinsamer_chat("SharedChatSessionBegin", e)],
+        "channel.shared_chat.update" => vec![gemeinsamer_chat("SharedChatSessionUpdate", e)],
+        "channel.shared_chat.end" => vec![gemeinsamer_chat("SharedChatSessionEnd", e)],
         "channel.subscription.end" => {
             let mut a = base_user(e, "");
             a.insert("tier".into(), json!(tier_text(&s(&e["tier"]))));
@@ -221,6 +224,32 @@ pub fn map(sub_type: &str, e: &Value) -> Vec<Event> {
             vec![]
         }
     }
+}
+
+/// Stream Together beginnt, ändert sich oder endet
+fn gemeinsamer_chat(kind: &str, e: &Value) -> Event {
+    let mitstreamer = mitstreamer(e);
+    let a = sb_core::args! {
+        "sessionId" => e["session_id"],
+        "hostUser" => e["host_broadcaster_user_name"],
+        "hostUserName" => e["host_broadcaster_user_login"],
+        "hostUserId" => e["host_broadcaster_user_id"],
+        "participants" => mitstreamer.join(", "),
+        "participantCount" => mitstreamer.len(),
+    };
+    twitch(kind, a, e)
+}
+
+/// Namen der anderen Kanäle im gemeinsamen Chat
+pub(crate) fn mitstreamer(e: &Value) -> Vec<String> {
+    e["participants"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| p["broadcaster_user_id"] != e["broadcaster_user_id"])
+        .map(|p| s(&p["broadcaster_user_name"]))
+        .filter(|n| !n.is_empty())
+        .collect()
 }
 
 fn poll(t: &str, e: &Value) -> Event {
@@ -343,6 +372,12 @@ fn chat_message(e: &Value) -> Event {
     } else {
         1
     };
+    // Stream Together: Bei Nachrichten aus dem Chat eines Mitstreamers steht dabei, aus welchem.
+    // `is_source_only` ist nur gesetzt, solange der gemeinsame Chat läuft.
+    let fremd = e["source_broadcaster_user_id"]
+        .as_str()
+        .is_some_and(|id| !id.is_empty() && e["broadcaster_user_id"] != id);
+    let gemeinsam = fremd || e["is_source_only"].is_boolean();
     let text = s(&e["message"]["text"]);
     let bits = e["cheer"]["bits"].as_i64().unwrap_or(0);
 
@@ -361,6 +396,30 @@ fn chat_message(e: &Value) -> Event {
     a.insert("isSubscribed".into(), json!(is_sub));
     a.insert("bits".into(), json!(bits));
     a.insert("isReply".into(), json!(!e["reply"].is_null()));
+    if gemeinsam {
+        a.insert("isInSharedChat".into(), json!(true));
+    }
+    if fremd {
+        a.insert("isFromSharedChatGuest".into(), json!(true));
+        a.insert(
+            "sharedChatSource".into(),
+            e["source_broadcaster_user_name"].clone(),
+        );
+        a.insert(
+            "sharedChatSourceLogin".into(),
+            e["source_broadcaster_user_login"].clone(),
+        );
+        a.insert(
+            "sharedChatSourceId".into(),
+            e["source_broadcaster_user_id"].clone(),
+        );
+        // Moderiert den Chat, aus dem die Nachricht kommt (nicht den eigenen)
+        let mod_dort = e["source_badges"].as_array().is_some_and(|b| {
+            b.iter()
+                .any(|x| x["set_id"] == "moderator" || x["set_id"] == "broadcaster")
+        });
+        a.insert("sharedChatMod".into(), json!(mod_dort));
+    }
     if !e["channel_points_custom_reward_id"].is_null() {
         a.insert(
             "rewardId".into(),
@@ -372,16 +431,23 @@ fn chat_message(e: &Value) -> Event {
         "id": e["chatter_user_id"], "login": e["chatter_user_login"], "name": e["chatter_user_name"],
         "display_name": e["chatter_user_name"], "role": role, "subscribed": is_sub, "color": e["color"], "badges": e["badges"], "type": "twitch",
     });
-    let data = json!({
+    let mut data = json!({
         "message": {
             "msgId": e["message_id"], "userId": e["chatter_user_id"], "username": e["chatter_user_login"],
             "displayName": e["chatter_user_name"], "message": text, "role": role, "subscriber": is_sub,
             "color": e["color"], "badges": e["badges"], "bits": bits, "fragments": e["message"]["fragments"],
             "isReply": !e["reply"].is_null(),
+            "isInSharedChat": gemeinsam, "isFromSharedChatGuest": fremd,
         },
         "user": user,
         "text": text,
     });
+    if fremd {
+        data["message"]["sharedChatSource"] = json!({
+            "id": e["source_broadcaster_user_id"], "login": e["source_broadcaster_user_login"],
+            "name": e["source_broadcaster_user_name"], "type": "twitch",
+        });
+    }
     Event::new("Twitch", "ChatMessage", a).with_data(data)
 }
 
@@ -663,6 +729,52 @@ pub fn sample(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stream_together_erkennen() {
+        let mut e = json!({
+            "broadcaster_user_id": "1", "chatter_user_id": "9", "chatter_user_login": "gast", "chatter_user_name": "Gast",
+            "message_id": "a", "message": { "text": "!so", "fragments": [] },
+            "badges": [], "source_badges": null, "source_broadcaster_user_id": null, "is_source_only": null,
+        });
+        let ev = &map("channel.chat.message", &e)[0];
+        assert!(!ev.fremd());
+        assert!(!ev.args.contains_key("isInSharedChat"));
+
+        // eigene Nachricht, während der gemeinsame Chat läuft
+        e["is_source_only"] = json!(false);
+        let ev = &map("channel.chat.message", &e)[0];
+        assert!(!ev.fremd());
+        assert_eq!(ev.args["isInSharedChat"], json!(true));
+
+        // Kopie aus dem Chat eines Mitstreamers; Rechte dort gelten hier nicht
+        e["source_broadcaster_user_id"] = json!("2");
+        e["source_broadcaster_user_login"] = json!("anna");
+        e["source_broadcaster_user_name"] = json!("Anna");
+        e["source_badges"] = json!([{ "set_id": "moderator" }]);
+        let ev = &map("channel.chat.message", &e)[0];
+        assert!(ev.fremd());
+        assert_eq!(ev.args["sharedChatSource"], json!("Anna"));
+        assert_eq!(ev.args["sharedChatMod"], json!(true));
+        assert_eq!(ev.args["isModerator"], json!(false));
+        assert_eq!(
+            ev.data["message"]["sharedChatSource"]["login"],
+            json!("anna")
+        );
+
+        let ev = &map(
+            "channel.shared_chat.begin",
+            &json!({
+                "session_id": "s", "broadcaster_user_id": "1", "host_broadcaster_user_name": "Anna",
+                "participants": [
+                    { "broadcaster_user_id": "1", "broadcaster_user_name": "Ich" },
+                    { "broadcaster_user_id": "2", "broadcaster_user_name": "Anna" },
+                ],
+            }),
+        )[0];
+        assert_eq!(ev.name(), "Twitch.SharedChatSessionBegin");
+        assert_eq!(ev.args["participants"], json!("Anna"));
+    }
 
     #[test]
     fn maps_samples() {

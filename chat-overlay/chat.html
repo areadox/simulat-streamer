@@ -25,6 +25,7 @@
   .m img.emote { height: 1.5em; vertical-align: -.4em; margin: 0 .05em; }
   .m.geld { background: var(--farbe); color: #06121a; border-radius: .4em; padding: .3em .6em .36em; text-shadow: none; }
   .m.geld .name { color: inherit !important; }
+  .m .gast { opacity: .75; font-size: .8em; margin-left: .35em; }
   .m .betrag { font-weight: 800; margin-left: .35em; }
 </style>
 </head>
@@ -171,6 +172,14 @@ function zeigen(quelle, d) {
   name.textContent = m.displayName || m.username || "?";
   name.style.color = nameFarbe(m.color, name.textContent);
   el.appendChild(name);
+  // Stream Together: aus wessen Chat die Nachricht kommt
+  const gast = m.isFromSharedChatGuest && m.sharedChatSource && (m.sharedChatSource.name || m.sharedChatSource.login);
+  if (gast) {
+    const k = document.createElement("span");
+    k.className = "gast";
+    k.textContent = "· " + gast;
+    el.appendChild(k);
+  }
   if (d.formattedAmount) {
     const b = document.createElement("span");
     b.className = "betrag";
@@ -254,7 +263,9 @@ function verbinden() {
       Twitch: ["ChatMessage", "ChatMessageDeleted", "ChatUserCleared", "ChatCleared", "UserBanned", "UserTimedOut"],
       YouTube: ["Message", "SuperChat", "SuperSticker", "MessageDeleted", "UserBanned", "UserTimedOut"],
       Kick: ["ChatMessage", "UserBanned", "UserTimedOut"],
-      ...(window.STREAMBOT_SERVER ? { Dateien: ["Einstellungen"] } : {}) } }));
+      ...(window.STREAMBOT_SERVER ? { Dateien: ["Einstellungen"] } : {}) },
+      // Stream Together: auch Nachrichten aus den Chats der Mitstreamer, wenn der Server sie zeigen darf
+      ...(window.STREAMBOT_SERVER ? { gemeinsamerChat: true } : {}) }));
     ladeEinstellungen();
     ws.send(JSON.stringify({ request: "GetBroadcaster", id: "areadox-chat-kanal" }));
   };

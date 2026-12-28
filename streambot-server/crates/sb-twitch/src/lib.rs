@@ -33,6 +33,8 @@ pub struct Twitch {
     first_words: Mutex<HashSet<String>>,
     /// IDs der letzten EventSub-Nachrichten (gegen doppelte Zustellung)
     gesehen: Mutex<VecDeque<String>>,
+    /// Stream Together: Namen der Mitstreamer, solange der Chat gemeinsam ist
+    gemeinsam: Mutex<Option<Vec<String>>>,
 }
 
 impl Twitch {
@@ -57,6 +59,7 @@ impl Twitch {
                 "eventsub": *self.eventsub_connected.lock(),
                 "eventsubFailed": *self.eventsub_failed.lock(),
                 "missingScopes": missing,
+                "gemeinsam": *self.gemeinsam.lock(),
                 "pendingLogin": *self.pending.lock(),
             }),
         );
@@ -82,6 +85,7 @@ pub fn start(core: &CoreRef) -> Arc<Twitch> {
         hype_level: Mutex::new(0),
         first_words: Mutex::new(HashSet::new()),
         gesehen: Default::default(),
+        gemeinsam: Default::default(),
     });
     tw.publish_status();
     if tw.client_id.is_empty() {
@@ -311,7 +315,7 @@ fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
     let t = tw.clone();
     core.register_op(
         "twitch.testEvent",
-        "Test-Ereignis auslösen. {type: Follow|Sub|ReSub|GiftSub|GiftBomb|Cheer|Raid|Chat|Reward|PollCreated|Poll|Prediction|PredictionCompleted|HypeTrain|AdRun|Timeout|Ban|ShoutoutReceived, user?, amount?, recipient?, tier?}",
+        "Test-Ereignis auslösen. {type: Follow|Sub|ReSub|GiftSub|GiftBomb|Cheer|Raid|Chat|Reward|PollCreated|Poll|Prediction|PredictionCompleted|HypeTrain|AdRun|Timeout|Ban|ShoutoutReceived, user?, amount?, recipient?, tier?, chatVon? (nur Chat: Name eines Mitstreamers bei Stream Together)}",
         move |_, v| {
             let t = t.clone();
             async move {
@@ -320,6 +324,12 @@ fn register_ops(core: &CoreRef, tw: &Arc<Twitch>) {
                 let (typ, mut ev) = mapping::sample(&p(&v, "type"), &user, amount, &p(&v, "recipient"), &p(&v, "tier"))
                     .ok_or_else(|| anyhow::anyhow!("Unbekannter Test-Typ {}", p(&v, "type")))?;
                 ev["isTest"] = true.into();
+                let kanal = p(&v, "chatVon");
+                if typ == "channel.chat.message" && !kanal.is_empty() {
+                    ev["source_broadcaster_user_id"] = json!("2");
+                    ev["source_broadcaster_user_login"] = json!(kanal.to_lowercase().replace(' ', ""));
+                    ev["source_broadcaster_user_name"] = json!(kanal);
+                }
                 t.handle_notification(&typ, &ev);
                 Ok(Value::Null)
             }

@@ -24,6 +24,9 @@ const GOOGLE_TOKEN: &str = "https://oauth2.googleapis.com/token";
 const KICK_ID: &str = "https://id.kick.com";
 const KICK_API: &str = "https://api.kick.com/public";
 const KICK_SCOPES: &str = "user:read channel:read channel:write chat:write events:subscribe";
+/// Nur auf Wunsch (Chat-Schutz): Kick lehnt die Anmeldung ab, wenn die App ein Recht nicht hat
+pub(crate) const KICK_LOESCHEN: &str = "moderation:chat_message:manage";
+pub(crate) const KICK_TIMEOUT: &str = "moderation:ban";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -457,7 +460,7 @@ impl StreamInfo {
 
     // ---------- Kick ----------
 
-    fn kick_url(&self, redirect: &str) -> Result<String> {
+    fn kick_url(&self, redirect: &str, moderation: bool) -> Result<String> {
         let k = self.daten().kick;
         if k.client_id.is_empty() || k.client_secret.is_empty() {
             bail!("Bitte zuerst Client-ID und Client-Secret der Kick-App eintragen");
@@ -470,13 +473,18 @@ impl StreamInfo {
         let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .encode(Sha256::digest(verifier.as_bytes()));
         *self.kick_pkce.lock() = Some((state.clone(), verifier, redirect.to_string()));
+        let rechte = if moderation {
+            format!("{KICK_SCOPES} {KICK_LOESCHEN} {KICK_TIMEOUT}")
+        } else {
+            KICK_SCOPES.to_string()
+        };
         let url = reqwest::Url::parse_with_params(
             &format!("{}/oauth/authorize", self.kick_id),
             &[
                 ("response_type", "code"),
                 ("client_id", k.client_id.as_str()),
                 ("redirect_uri", redirect),
-                ("scope", KICK_SCOPES),
+                ("scope", rechte.as_str()),
                 ("code_challenge", challenge.as_str()),
                 ("code_challenge_method", "S256"),
                 ("state", state.as_str()),
@@ -1050,10 +1058,13 @@ pub fn start(core: &CoreRef) -> Arc<StreamInfo> {
     let me = s.clone();
     core.register_op(
         "streaminfo.kickAnmelden",
-        "Kick verbinden: liefert die Anmelde-Adresse. {redirect}",
+        "Kick verbinden: liefert die Anmelde-Adresse. {redirect, moderation? (Nachrichten löschen und Timeouts)}",
         move |_, v| {
             let me = me.clone();
-            async move { Ok(json!({ "url": me.kick_url(&p(&v, "redirect"))? })) }
+            async move {
+                let url = me.kick_url(&p(&v, "redirect"), v["moderation"] == true)?;
+                Ok(json!({ "url": url }))
+            }
         },
     );
     let me = s.clone();
@@ -1142,7 +1153,7 @@ mod tests {
                 let kopf = String::from_utf8_lossy(&b[..n]).to_string();
                 let zeile = kopf.split(['?', '\r']).next().unwrap_or("");
                 a.lock().push(zeile.replace(" HTTP/1.1", ""));
-                let r = r#"{"items":[],"data":[]}"#;
+                let r = r#"{"items":[],"data":[{"user_id":7}]}"#;
                 let _ = s
                     .write_all(
                         format!(
@@ -1213,6 +1224,54 @@ mod tests {
         ziele(false, false);
         s.setzen(&["youtube".into()]).await;
         assert!(holen().contains(&"GET /liveBroadcasts".to_string()));
+    }
+
+    #[tokio::test]
+    async fn chat_moderieren() {
+        use sb_core::{Config, Core, Store};
+        let core = Core::new(Config::from_env(), Store::in_memory().unwrap());
+        let (url, anfragen) = plattformen_nachbau().await;
+        let mut s = Arc::into_inner(leer(&core)).unwrap();
+        s.yt_api = url.clone();
+        s.kick_api = url;
+        let konto = |rechte: &str| Konto {
+            access_token: "a".into(),
+            refresh_token: "r".into(),
+            ablauf: jetzt() + 3600,
+            rechte: rechte.into(),
+            ..Default::default()
+        };
+        s.aendern(|d| {
+            d.youtube = konto("");
+            d.kick = konto(KICK_SCOPES);
+        })
+        .unwrap();
+        let s = Arc::new(s);
+        crate::chat::start(&core, s.clone());
+        let weg = json!({ "msgId": "a/b" });
+        let raus = json!({ "userId": "12", "duration": 90 });
+        let hat = |x: &str| anfragen.lock().iter().any(|a| a == x);
+
+        core.call_op("youtube.deleteMessage", weg.clone())
+            .await
+            .unwrap();
+        assert!(hat("DELETE /liveChat/messages"));
+        // ohne laufenden Stream gibt es keinen Chat, aus dem man jemanden ausschließen kann
+        assert!(core.call_op("youtube.timeout", raus.clone()).await.is_err());
+
+        // Kick erst mit den Rechten zur Moderation
+        assert!(
+            core.call_op("kick.deleteMessage", weg.clone())
+                .await
+                .is_err()
+        );
+        assert!(core.call_op("kick.timeout", raus.clone()).await.is_err());
+        s.aendern(|d| d.kick = konto(&format!("{KICK_LOESCHEN} {KICK_TIMEOUT}")))
+            .unwrap();
+        core.call_op("kick.deleteMessage", weg).await.unwrap();
+        core.call_op("kick.timeout", raus).await.unwrap();
+        assert!(hat("DELETE /v1/chat/a%2Fb"));
+        assert!(hat("POST /v1/moderation/bans"));
     }
 
     #[test]

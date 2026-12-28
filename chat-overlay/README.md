@@ -19,6 +19,8 @@ Gelöschte Nachrichten und Nachrichten gebannter Zuschauer verschwinden auch im 
 
 Emotes von Twitch und Kick kommen direkt von der Plattform. Mit *7TV, BetterTTV und FrankerFaceZ* fragt das Overlay bei diesen Diensten die Emotes deines Twitch-Kanals ab (übermittelt wird nur die Kanal-ID). YouTube gibt eigene Kanal-Emojis nur als Text heraus.
 
+Bei Stream Together zeigt das Overlay auch Nachrichten aus den Chats der Mitstreamer, mit dem Kanal hinter dem Namen. Abschalten lässt sich das im Simulat-Streamer unter **Befehle → Stream Together**.
+
 ## URL-Parameter
 
 `?position=oben-rechts` · `?test=1` zeigt Beispielnachrichten · `?debug=1` zeigt den Verbindungsstatus.

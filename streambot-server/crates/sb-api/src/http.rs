@@ -103,6 +103,7 @@ static AUSWERTUNG_JS: Seite = seite!("auswertung.js");
 static AKTIVITAETEN_JS: Seite = seite!("aktivitaeten.js");
 static DASHBOARD_JS: Seite = seite!("dashboard.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
+static SCHUTZ_JS: Seite = seite!("schutz.js");
 static OFFLINE_JS: Seite = seite!("offline.js");
 static STARTCHECK_JS: Seite = seite!("startcheck.js");
 static UEBER_JS: Seite = seite!("ueber.js");
@@ -269,6 +270,12 @@ pub fn router(host: Arc<Host>) -> Router {
             "/auswertung.js",
             get(|h: HeaderMap| async move {
                 AUSWERTUNG_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/schutz.js",
+            get(|h: HeaderMap| async move {
+                SCHUTZ_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
@@ -1461,6 +1468,7 @@ mod tests {
             ("aktivitaeten.js", &AKTIVITAETEN_JS),
             ("dashboard.js", &DASHBOARD_JS),
             ("assistent.js", &ASSISTENT_JS),
+            ("schutz.js", &SCHUTZ_JS),
             ("offline.js", &OFFLINE_JS),
             ("startcheck.js", &STARTCHECK_JS),
             ("ueber.js", &UEBER_JS),

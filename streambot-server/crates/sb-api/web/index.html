@@ -24,6 +24,7 @@
     <button data-tab="kanalpunkte">Kanalpunkte</button>
     <button data-tab="timer">Timer</button>
     <button data-tab="globals">Variablen</button>
+    <button data-tab="schutz">Chat-Schutz</button>
     <button data-tab="offline">Offline-Tools</button>
     <h2>Zuschauer</h2>
     <button data-tab="aktivitaeten">Aktivitäten</button>
@@ -214,6 +215,7 @@
     <div class="unternav">
       <button data-teil="eigene" class="aktiv">Eigene Befehle</button>
       <button data-teil="panel">Für das Twitch-Panel</button>
+      <button data-teil="together">Stream Together</button>
     </div>
     <div class="teil aktiv" id="befehle-eigene">
     <button id="befehl-neu" class="primaer">+ Neuer Befehl</button>
@@ -250,6 +252,22 @@
         </div>
         </div>
       </div>
+    </div>
+
+    <div class="teil" id="befehle-together">
+      <p class="hinweis">Bei Stream Together teilst du dir den Twitch-Chat mit anderen Streamern. Der Bot sieht dann auch, was in deren Chats geschrieben wird. Hier legst du fest, was er damit machen darf. Für deinen eigenen Chat ändert sich nichts.</p>
+      <p id="st-stand"></p>
+      <div class="karte st-karte">
+        <h3>Nachrichten aus den Chats der Mitstreamer</h3>
+        <div id="st-regeln"></div>
+      </div>
+      <p class="hinweis">Follows, Abos, Bits und Raids zählt der Server immer nur von deinem Kanal. Was der Bot selbst schreibt, zeigt Twitch in allen verbundenen Chats.</p>
+      <h3>Ausprobieren</h3>
+      <form id="st-test" class="knoepfe">
+        <input name="text" value="Hallo aus dem anderen Chat!" maxlength="200" aria-label="Testnachricht">
+        <button>Testnachricht aus fremdem Chat</button>
+      </form>
+      <p class="hinweis">Die Nachricht steht nicht wirklich im Chat. Dock, Chat-Overlay und Actions behandeln sie aber wie eine echte.</p>
     </div>
   </section>
 
@@ -366,6 +384,23 @@
     <button id="timer-neu" class="primaer">+ Neuer Timer</button>
     <table class="tabelle"><thead><tr><th>An</th><th>Name</th><th>Läuft</th><th></th></tr></thead><tbody id="timer-liste"></tbody></table>
     <p class="hinweis">Damit ein Timer etwas tut, wähle in einer Action als Trigger „Timer abgelaufen“ und dort seinen Namen.</p>
+  </section>
+
+  <!-- Chat-Schutz: Formular und Verlauf baut schutz.js -->
+  <section id="schutz" class="tab">
+    <div class="karte cs-haupt">
+      <label class="schalter"><input type="checkbox" id="cs-an" aria-label="Chat-Schutz an oder aus"><i></i></label>
+      <div><h2 id="cs-stand"></h2><p class="hinweis">Der Bot prüft jede Nachricht bei Twitch, YouTube und Kick. Was hängen bleibt, wird gelöscht und erscheint auch nicht im Chat-Overlay. Du und deine Moderatoren sind immer ausgenommen.</p></div>
+    </div>
+    <div id="cs-rechte"></div>
+    <form id="cs-form"></form>
+    <form id="cs-probe" class="karte">
+      <h2>Ausprobieren</h2>
+      <p class="hinweis">Zeigt, welcher Filter bei einer Nachricht anschlägt, mit den gespeicherten Einstellungen. Im Chat passiert dabei nichts.</p>
+      <div class="zeile"><input id="cs-text" aria-label="Nachricht im Chat" placeholder="z. B. SCHAUT ALLE AUF MEINE SEITE" autocomplete="off"><button class="primaer">Prüfen</button></div>
+      <p id="cs-antwort" role="status"></p>
+    </form>
+    <div class="karte" id="cs-verlauf"></div>
   </section>
 
   <!-- Offline-Tools: Karten baut offline.js -->
@@ -626,6 +661,7 @@
 <script src="ueber.js"></script>
 <script src="app.js"></script>
 <script src="editor.js"></script>
+<script src="schutz.js"></script>
 <script src="offline.js"></script>
 <script src="startcheck.js"></script>
 <script src="hilfe.js"></script>

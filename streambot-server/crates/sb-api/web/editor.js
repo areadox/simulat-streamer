@@ -181,7 +181,8 @@ const ActionEditor = (() => {
   const BEREICHE = [
     ['Befehle & Timer', { 'Command.Triggered': 'Chatbefehl (!befehl)', 'Timer.Elapsed': 'Timer abgelaufen' }],
     ['Twitch: Chat', { 'Twitch.ChatMessage': 'Chatnachricht', 'Twitch.FirstWord': 'Erste Nachricht im Stream', 'Twitch.Announcement': 'Ankündigung',
-      'Twitch.ChatMessageDeleted': 'Nachricht gelöscht', 'Twitch.ChatCleared': 'Chat geleert', 'Twitch.ChatUserCleared': 'Nachrichten eines Nutzers gelöscht' }],
+      'Twitch.ChatMessageDeleted': 'Nachricht gelöscht', 'Twitch.ChatCleared': 'Chat geleert', 'Twitch.ChatUserCleared': 'Nachrichten eines Nutzers gelöscht',
+      'Twitch.SharedChatSessionBegin': 'Stream Together: Chat verbunden', 'Twitch.SharedChatSessionUpdate': 'Stream Together: Teilnehmer geändert', 'Twitch.SharedChatSessionEnd': 'Stream Together: Chat getrennt' }],
     ['Twitch: Unterstützung', { 'Twitch.Follow': 'Follow', 'Twitch.Sub': 'Sub', 'Twitch.ReSub': 'Resub', 'Twitch.GiftSub': 'Gift-Sub', 'Twitch.GiftBomb': 'Gift-Bomb (mehrere Gift-Subs)',
       'Twitch.Cheer': 'Bits (Cheer)', 'Twitch.Raid': 'Raid', 'Twitch.RewardRedemption': 'Kanalpunkte-Belohnung', 'Twitch.PrimePaidUpgrade': 'Prime → bezahltes Abo',
       'Twitch.GiftPaidUpgrade': 'Geschenktes → bezahltes Abo', 'Twitch.PayItForward': 'Pay it forward', 'Twitch.SubscriptionEnded': 'Abo beendet' }],
@@ -199,6 +200,7 @@ const ActionEditor = (() => {
       'YouTube.NewSponsor': 'YouTube: neues Kanalmitglied', 'YouTube.MemberMileStone': 'YouTube: Mitglied seit … Monaten', 'YouTube.MembershipGift': 'YouTube: Mitgliedschaften verschenkt',
       'YouTube.GiftMembershipReceived': 'YouTube: Mitgliedschaft geschenkt bekommen', 'YouTube.JewelsGifted': 'YouTube: Geschenk (Jewels)', 'YouTube.BroadcastStarted': 'YouTube: Stream-Chat verbunden', 'YouTube.BroadcastEnded': 'YouTube: Stream beendet',
       'YouTube.MessageDeleted': 'YouTube: Nachricht gelöscht', 'YouTube.UserBanned': 'YouTube: Nutzer gesperrt', 'YouTube.UserTimedOut': 'YouTube: Nutzer im Timeout' }],
+    ['Chat-Schutz', { 'ChatSchutz.Blockiert': 'Chat-Schutz: Nachricht entfernt' }],
     ['Kick', { 'Kick.ChatMessage': 'Kick: Chatnachricht', 'Kick.Follow': 'Kick: Follow', 'Kick.Subscription': 'Kick: Sub', 'Kick.Resubscription': 'Kick: Resub',
       'Kick.GiftSubscription': 'Kick: Gift-Sub', 'Kick.MassGiftSubscription': 'Kick: mehrere Gift-Subs', 'Kick.KicksGifted': 'Kick: Kicks bekommen', 'Kick.RewardRedemption': 'Kick: Belohnung eingelöst',
       'Kick.StreamOnline': 'Kick: Stream startet', 'Kick.StreamOffline': 'Kick: Stream endet', 'Kick.ChannelUpdate': 'Kick: Titel/Kategorie geändert',
@@ -250,11 +252,13 @@ const ActionEditor = (() => {
   const NUTZER = [['user', 'Nutzer (Anzeigename)'], ['userName', 'Nutzer (Login)']];
   const CHAT = [['message', 'Nachricht'], ...NUTZER, ['role', 'Rolle', 'rolle'], ['isVip', 'ist VIP', 'janein'], ['isModerator', 'ist Moderator', 'janein'],
     ['isSubscribed', 'ist Abonnent', 'janein'], ['isBroadcaster', 'bist du selbst', 'janein']];
+  const GAST = [['isFromSharedChatGuest', 'aus dem Chat eines Mitstreamers', 'janein'], ['sharedChatSource', 'Kanal des Mitstreamers']];
   const ARGUMENTE = {
     'Command.Triggered': [['commandName', 'Befehl', 'befehle'], ['rawInput', 'Text nach dem Befehl'], ['commandSource', 'Plattform (Twitch, YouTube, Kick)'], ...NUTZER, ['role', 'Rolle', 'rolle']],
     'Timer.Elapsed': [['timerName', 'Timer', 'timer']],
-    'Twitch.ChatMessage': [...CHAT, ['bits', 'Bits in der Nachricht']],
-    'Twitch.FirstWord': CHAT,
+    'Twitch.ChatMessage': [...CHAT, ['bits', 'Bits in der Nachricht'], ...GAST],
+    'Twitch.FirstWord': [...CHAT, ...GAST],
+    'Twitch.SharedChatSessionBegin': [['participants', 'Mitstreamer (mit Komma getrennt)'], ['hostUser', 'Gastgeber']],
     'YouTube.Message': CHAT,
     'Kick.ChatMessage': CHAT,
     'YouTube.SuperChat': [['amount', 'Betrag'], ['message', 'Nachricht'], ...NUTZER],

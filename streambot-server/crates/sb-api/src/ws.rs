@@ -12,6 +12,7 @@ use axum::http::Uri;
 use axum::response::Response;
 use futures_util::{SinkExt, StreamExt};
 use parking_lot::Mutex;
+use sb_core::gemeinsam::Was;
 use sb_core::util::{random_b64, sha256_b64};
 use sb_core::{Args, CoreRef, Event};
 use sb_host::{Host, Instance};
@@ -73,7 +74,8 @@ pub fn known_events() -> Value {
                    "HypeTrainStart", "HypeTrainUpdate", "HypeTrainLevelUp", "HypeTrainEnd", "AdRun",
                    "GoalBegin", "GoalProgress", "GoalEnd", "UserBanned", "UserTimedOut", "UserUnbanned",
                    "ModeratorAdded", "ModeratorRemoved", "VipAdded", "VipRemoved", "ShoutoutCreated", "ShoutoutReceived",
-                   "ChatMessageDeleted", "ChatCleared", "ChatUserCleared", "SubscriptionEnded"],
+                   "ChatMessageDeleted", "ChatCleared", "ChatUserCleared", "SubscriptionEnded",
+                   "SharedChatSessionBegin", "SharedChatSessionUpdate", "SharedChatSessionEnd"],
         "YouTube": ["Message", "SuperChat", "SuperSticker", "NewSponsor", "MemberMileStone", "MembershipGift", "GiftMembershipReceived",
                     "JewelsGifted", "MessageDeleted", "UserBanned", "UserTimedOut", "BroadcastStarted", "BroadcastEnded"],
         "Kick": ["ChatMessage", "Follow", "Subscription", "Resubscription", "GiftSubscription", "MassGiftSubscription", "KicksGifted",
@@ -94,14 +96,24 @@ struct Client {
     authenticated: bool,
     /// Quelle -> Ereignistypen (`*` = alle)
     subs: BTreeMap<String, BTreeSet<String>>,
+    /// Zeigt den Chat nur an und will auch Nachrichten aus den Chats der Mitstreamer
+    /// (`"gemeinsamerChat": true` beim `Subscribe`, siehe `sb_core::gemeinsam`)
+    gemeinsamer_chat: bool,
 }
 
 impl Client {
     fn wants(&self, ev: &Event) -> bool {
-        self.subs.iter().any(|(src, kinds)| {
-            (src == "*" || src.eq_ignore_ascii_case(&ev.source))
-                && (kinds.contains("*") || kinds.iter().any(|k| k.eq_ignore_ascii_case(&ev.kind)))
-        })
+        let erlaubt = if self.gemeinsamer_chat && ev.is_chat() {
+            ev.darf(Was::Anzeigen)
+        } else {
+            ev.darf_wirken()
+        };
+        erlaubt
+            && self.subs.iter().any(|(src, kinds)| {
+                (src == "*" || src.eq_ignore_ascii_case(&ev.source))
+                    && (kinds.contains("*")
+                        || kinds.iter().any(|k| k.eq_ignore_ascii_case(&ev.kind)))
+            })
     }
 
     fn subs_json(&self) -> Value {
@@ -412,6 +424,9 @@ async fn handle_request(core: &CoreRef, client: &Arc<Mutex<Client>>, req: &Value
             for (src, kinds) in parse_subs(&req["events"]) {
                 c.subs.entry(src).or_default().extend(kinds);
             }
+            if let Some(an) = req["gemeinsamerChat"].as_bool() {
+                c.gemeinsamer_chat = an;
+            }
             ok(&id, json!({ "events": c.subs_json() }))
         }
         "UnSubscribe" => {
@@ -619,5 +634,29 @@ mod tests {
         a.voll.notified().await;
         assert_eq!(rx.recv().await.unwrap().len(), MAX_OFFEN + 1);
         assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn fremder_chat_nur_wenn_erlaubt() {
+        let mut r = sb_core::gemeinsam::Regeln::default();
+        let mut ev = Event::new(
+            "Twitch",
+            "ChatMessage",
+            sb_core::args! { "message" => "!sa start", "isFromSharedChatGuest" => true },
+        );
+        r.eintragen(&mut ev);
+        let mut c = Client::default();
+        c.subs
+            .insert("Twitch".into(), ["ChatMessage".to_string()].into());
+        // Overlays, die selbst auf Befehle hören, bekommen nichts, das Chat-Overlay schon
+        assert!(!c.wants(&ev));
+        c.gemeinsamer_chat = true;
+        assert!(c.wants(&ev));
+        r.anzeigen = false;
+        r.befehle = true;
+        r.eintragen(&mut ev);
+        assert!(!c.wants(&ev));
+        c.gemeinsamer_chat = false;
+        assert!(c.wants(&ev));
     }
 }
