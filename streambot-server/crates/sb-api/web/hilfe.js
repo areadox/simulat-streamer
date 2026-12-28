@@ -178,6 +178,8 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         [c('SendMessage'), 'Chatnachricht senden'],
         [c('ExecuteCodeTrigger'), 'Löst den Trigger <i>Custom.CodeTrigger</i> aus'],
       ])}
+      <h3>Eigene Programme anzeigen</h3>
+      <p>Meldet sich ein Programm nach der Anmeldung mit ${c('{"request": "ToolAnmelden", "tool": "giveaway_tool", "name": "Giveaway-Tool", "version": "1.0"}')}, steht es im Status als verbunden. ${c('stand')} und ${c('fehler')} zeigen dazu einen kurzen Text und lassen sich mit derselben Anfrage ändern. Die Karten dazu findest du im Tab <i>Dienste</i> unter <b>Meine Tools</b>.</p>
       <h3>Mehrere Benutzer</h3>
       <p>Damit ein Overlay zum richtigen Streamer gehört, verbindet es sich mit ${c('ws://<server>:8080/u/<name>')} oder meldet sich mit dem eigenen WebSocket-Passwort an. Die Adressen im Tab <i>Overlays</i> enthalten das schon (${c('endpoint=/u/<name>')}).</p>` },
 
@@ -357,6 +359,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         [c('!system Jita'), 'Sicherheit, Sprünge und Abschüsse der letzten Stunde'],
         [c('!eve'), 'ob der Spielserver läuft und wie viele Piloten online sind'],
       ])}
+      <p>Ist dein Giveaway-Tool mit dem Server verbunden, nimmt es die gemerkten Piloten von hier. Dann funktioniert ${c('!ichbin')} auch im Stream.</p>
       <p>Eine Anmeldung bei EVE Online ist dafür nicht nötig. Die Befehle kannst du umbenennen und mit dem Schalter davor einzeln an- und abwählen.</p>
       ${tipp('Mit <b>Ausprobieren</b> unten auf der Seite siehst du die Antwort, ohne dass etwas im Chat erscheint.')}` },
 

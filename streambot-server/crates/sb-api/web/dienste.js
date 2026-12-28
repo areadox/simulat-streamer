@@ -19,6 +19,15 @@ const DN_WEB = {
   streamelements: 'https://streamelements.com/dashboard', streamlabs: 'https://streamlabs.com/dashboard', kofi: 'https://ko-fi.com',
   freesound: 'https://freesound.org', klipy: 'https://klipy.com', eve: 'https://developers.eveonline.com', steam: 'https://steamcommunity.com',
 };
+// Eigene Programme, die sich mit `ToolAnmelden` am WebSocket melden (sb-api/src/ws.rs). Ein neues
+// Tool ist eine Zeile hier. Optional: `einst` (öffnet Einstellungen auf dem Server) und
+// `inhalt(tool, offline)` (HTML unter dem Stand; offline = Antwort von offline.liste).
+const DN_TOOLS = [
+  { id: 'giveaway_tool', name: 'Giveaway-Tool', repo: 'areadox/giveaway_tool', ab: '0.0.19',
+    text: 'Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server.', inhalt: dnGiveaway },
+  { id: 'jellyfin_overlay', name: 'Jellyfin Stream Music', repo: 'areadox/jellyfin_overlay', ab: '0.0.6', einst: dnMusik,
+    text: 'Spielt Musik von Jellyfin, Emby, Plex oder Navidrome im Stream. Songwünsche aus dem Chat und mit Kanalpunkten, dazu das laufende Lied für Befehle, Actions und Overlays.', inhalt: dnMusikInhalt },
+];
 const dnSeite = id => `dienste/${id}.html`;
 const dnIstDienst = pfad => pfad.startsWith('dienste/');
 
@@ -139,13 +148,51 @@ async function dnSteam() {
   dlg.showModal();
   await fertig;
 }
+// EVE-Namen: das Giveaway-Tool nimmt die gemerkten Piloten des EVE-Moduls der Offline-Tools
+function dnGiveaway(tool, offline) {
+  const eve = offline && offline.module.find(m => m.id === 'eve');
+  if (!eve) return '';
+  const knopf = '<p><a class="knopf klein" href="#offline">Zu den Offline-Tools</a></p>';
+  if (!eve.einst) return `<p class="hinweis">Installierst du bei den Offline-Tools das Modul EVE Online, nimmt das Giveaway-Tool die dort gemerkten Piloten.</p>${knopf}`;
+  if (!eve.einst.an) return `<p class="hinweis">Das EVE-Modul der Offline-Tools ist ausgeschaltet, das Giveaway-Tool nutzt seine eigene EVE-Einstellung.</p>${knopf}`;
+  const ich = eve.einst.aus.includes('ich') ? '' : eve.einst.befehle.ich;
+  return `<p class="hinweis">EVE-Piloten kommen vom Server. Gemerkt: ${Object.keys(eve.namen).filter(k => k.startsWith('twitch:')).length}</p>`
+    + (ich ? `<p class="hinweis">Zuschauer tragen sich mit <code>${esc(ich)} Pilotenname</code> ein${tool ? ', auch im Stream' : ''}.</p>`
+      : '<p class="dn-warn">Der Befehl zum Eintragen des Piloten ist bei den Offline-Tools abgewählt.</p>');
+}
+
+// Adresse und Passwort für ein eigenes Programm
+function dnToolVerbinden(t) {
+  return new Promise(fertig => {
+    const w = (status.modules && status.modules.websocket) || {};
+    const adresse = `ws://${location.hostname}:${w.port || 8080}/u/${ich.name}`;
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dn-dialog';
+    dlg.innerHTML = `<div class="dn-dialogkopf"><h2>${esc(t.name)} verbinden</h2><button data-zu>Schließen</button></div>
+      ${netz.standort === 'internet' ? '<p class="dn-warn">Der Server steht im Internet und nimmt nur verschlüsselte Verbindungen an. Programme, die das nicht können, lassen sich dann nicht verbinden.</p>' : ''}
+      <ol>
+        <li><a href="https://github.com/${esc(t.repo)}/releases" target="_blank" rel="noopener">Programm herunterladen</a>${t.ab ? ` (mindestens Version ${esc(t.ab)})` : ''} und starten.</li>
+        <li>In seinen Einstellungen die Verbindung zum Server einschalten und diese Adresse eintragen: <code>${esc(adresse)}</code> <button class="klein" data-kopie>kopieren</button></li>
+        <li>${ich.wsPassword ? 'Dazu dein WebSocket-Passwort: <button class="klein" data-passwort>Passwort kopieren</button>' : 'Ein WebSocket-Passwort hast du nicht festgelegt, das Feld bleibt leer.'}</li>
+      </ol>
+      <p class="hinweis">Sobald das Programm verbunden ist, wird die Karte grün.</p>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener('close', () => { dlg.remove(); fertig(); });
+    dlg.querySelector('[data-zu]').onclick = () => dlg.close();
+    dlg.querySelector('[data-kopie]').onclick = versuch(async () => { await kopieren(adresse); toast('Adresse kopiert'); });
+    const pw = dlg.querySelector('[data-passwort]');
+    if (pw) pw.onclick = versuch(async () => { await kopieren(ich.wsPassword); toast('Passwort kopiert'); });
+    dlg.showModal();
+  });
+}
+
 async function ladeDienste() {
   if (!ich) await ladeIch();
   await ladeStatus();
   const leise = (name, p) => op(name, p).catch(() => null);
-  const [si, bot, com, ms, msSt, eigene, ebenen] = await Promise.all([
+  const [si, bot, com, ms, msSt, eigene, ebenen, offline] = await Promise.all([
     leise('streaminfo.get'), leise('discordBot.status'), leise('community.config'),
-    leise('multistream.config'), leise('multistream.status'), dnListe(), leise('overlays.ebenen'), ladeNetz()]);
+    leise('multistream.config'), leise('multistream.status'), dnListe(), leise('overlays.ebenen'), leise('offline.liste'), ladeNetz()]);
   const m = status.modules, akt = {};
   const karte = (id, x, aktionen) => { akt[id] = aktionen || {}; return dnKarte(Object.assign({ id, zustand: 'aus', schalter: null }, x)); };
 
@@ -268,6 +315,19 @@ async function ladeDienste() {
     inhalt: `<p class="hinweis">Suche nach ${was} im Soundboard</p>`, knopf: z[id] ? 'Einstellen' : 'Einrichten',
   }, { einst: () => zugangEintragen(id, !!z[id]) }));
 
+  // Eigene Programme
+  const verbunden = m.tools || {};
+  const tools = DN_TOOLS.map(t => {
+    const x = verbunden[t.id];
+    return karte('tool-' + t.id, {
+      name: t.name, web: 'https://github.com/' + t.repo, zustand: !x ? 'aus' : x.fehler ? 'fehler' : 'an',
+      stand: !x ? 'nicht verbunden' : x.fehler || x.stand || 'verbunden',
+      inhalt: `<p class="hinweis">${esc(t.text)}</p>${x && x.version ? `<p class="hinweis">Version ${esc(x.version)}</p>` : ''}${t.inhalt ? t.inhalt(x, offline) : ''}`,
+      knopf: t.einst ? 'Einstellungen' : '',
+      extra: `<button data-dn-tool="${esc(t.id)}">${x ? 'Adresse' : 'Verbinden'}</button>`,
+    }, { einst: t.einst });
+  });
+
   // Fremde Dienste
   const fremd = await Promise.all(eigene.map(async x => {
     const id = 'fremd-' + x.id;
@@ -290,6 +350,7 @@ async function ladeDienste() {
   const gruppe = (titel, karten) => `<h2 class="dn-titel">${titel}</h2><div class="dn-raster">${karten.join('')}</div>`;
   const html = gruppe('Plattformen', plattformen) + gruppe('OBS und Internet', [...stream, ...zugang]) + gruppe('Discord und Spenden', [...community, ...spenden])
     + gruppe('Spiele, Sounds und GIFs', [...spiele, ...medien])
+    + gruppe('Meine Tools', tools)
     + `<div class="dn-fremdkopf"><h2 class="dn-titel">Weitere Dienste</h2><button class="primaer" id="dn-neu">+ Dienst hinzufügen</button></div>
       <p class="hinweis">Dienste mit eigenem Overlay, z. B. Tangia oder Sound Alerts. Hier blendest du sie ein und aus. Preise, Sounds und Ähnliches stellst du auf ihrer Webseite ein.</p>`
     + (fremd.length ? `<div class="dn-raster">${fremd.join('')}</div>` : '<p class="dn-leer">Noch kein weiterer Dienst eingetragen.</p>');
@@ -305,6 +366,7 @@ async function ladeDienste() {
     }
   });
   box.querySelectorAll('[data-dn-einst]').forEach(b => b.onclick = danach(() => dnAktionen[b.dataset.dnEinst].einst()));
+  box.querySelectorAll('[data-dn-tool]').forEach(b => b.onclick = danach(() => dnToolVerbinden(DN_TOOLS.find(t => t.id === b.dataset.dnTool))));
   box.querySelectorAll('[data-dn-an]').forEach(c => c.onchange = () => { c.disabled = true; danach(() => dnAktionen[c.dataset.dnAn].an(c.checked))(); });
   box.querySelectorAll('[data-dn-login]').forEach(b => b.onclick = danach(() => op('twitch.startLogin', { role: b.dataset.dnLogin })));
   box.querySelectorAll('[data-dn-logout]').forEach(b => b.onclick = danach(async () => {

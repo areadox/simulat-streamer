@@ -2,6 +2,12 @@
 // Overlay „Musik“. Wird vor app.js geladen: hier oben nichts ausführen, was app.js braucht.
 'use strict';
 
+// Zusatz auf der Karte unter „Meine Tools“
+function dnMusikInhalt(x) {
+  const s = (status.modules || {}).musik || {};
+  return x && s.song && s.spielt ? `<p class="hinweis">Läuft gerade: ${esc(s.song)}</p>` : '';
+}
+
 // Songwünsche über Chat und Kanalpunkte, Befehl für den laufenden Titel
 async function dnMusik() {
   const [e, s, belohnungen] = await Promise.all([op('musik.einstellungen'), op('musik.stand'), op('twitch.rewards').catch(() => null)]);
