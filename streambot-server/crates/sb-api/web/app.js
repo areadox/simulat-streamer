@@ -4354,7 +4354,38 @@ $('#gruppe-neu').onclick = versuch(async () => {
   aktuelleGruppe = r.name.trim(); ladeGruppen();
 });
 
-const befehleTeil = () => teilVon('befehle') === 'panel' ? ladeBefehlePanel() : ladeBefehle();
+// ---------- Stream Together ----------
+const ST_REGELN = [
+  ['anzeigen', 'Im Chat anzeigen', 'Im Chat-Overlay, im OBS-Dock und im Dashboard. Hinter dem Namen steht der Kanal.'],
+  ['befehle', 'Befehle benutzen', 'Eigene Befehle, Community, Soundboard, Alerts und Offline-Tools. Rechte wie VIP oder Moderator gelten nur, wenn jemand sie in deinem Kanal hat.'],
+  ['punkte', 'Punkte sammeln', 'Punkte und Nachrichten im Tab Community.'],
+  ['begruessen', 'Begrüßt werden', 'Alles mit dem Trigger „Erste Nachricht im Stream“, z. B. Shoutouts und VIP-Begrüßung.'],
+  ['ausloeser', 'Actions und Maskottchen auslösen', 'Gilt für normale Nachrichten, die kein Befehl sind.'],
+  ['zaehlen', 'In Zahlen und Abspann aufnehmen', 'Zähler, Auswertung und die Liste der Chatter im Abspann.'],
+  ['schutz', 'Vom Chat-Schutz prüfen lassen', 'Fremde Nachrichten werden nur gelöscht, und nur in deinem Chat. Hinweise und Timeouts gibt es dafür nicht.'],
+];
+async function ladeTogether() {
+  const [regeln, tw] = await Promise.all([op('chat.gemeinsam'), op('twitch.status')]);
+  $('#st-stand').textContent = !tw?.eventsub ? 'Twitch ist nicht verbunden.'
+    : !tw.gemeinsam ? 'Gerade ist dein Chat nicht mit anderen verbunden.'
+    : tw.gemeinsam.length ? `Gerade verbunden mit: ${tw.gemeinsam.join(', ')}` : 'Gerade ist dein Chat mit anderen verbunden.';
+  $('#st-regeln').innerHTML = ST_REGELN.map(([id, name, text]) => `<label class="st-regel">
+    <span class="schalter"><input type="checkbox" data-regel="${id}" ${regeln[id] ? 'checked' : ''}><i></i></span>
+    <span><b>${esc(name)}</b><small>${esc(text)}</small></span></label>`).join('');
+  $('#st-regeln').querySelectorAll('input').forEach(x => x.onchange = versuch(async () => {
+    try { await op('chat.gemeinsamEinstellen', { [x.dataset.regel]: x.checked }); } catch (e) { x.checked = !x.checked; throw e; }
+    toast('Gespeichert');
+  }));
+}
+$('#st-test').onsubmit = versuch(async e => {
+  e.preventDefault();
+  const text = e.target.elements.text.value.trim();
+  if (!text) return;
+  await op('twitch.testEvent', { type: 'chat', user: 'Testzuschauer', recipient: text, chatVon: 'Mitstreamer' });
+  toast('Testnachricht ausgelöst');
+});
+
+const befehleTeil = () => ({ panel: ladeBefehlePanel, together: ladeTogether }[teilVon('befehle')] || ladeBefehle)();
 const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
 const laden = { log: ladeLog, tools: () => ladeTools(false), overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, schutz: () => ladeSchutz(), offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 

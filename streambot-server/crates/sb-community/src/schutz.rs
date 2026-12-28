@@ -2,13 +2,15 @@
 //!
 //! Was hängen bleibt, wird auf der Plattform gelöscht. Wer es zu oft macht, bekommt einen Timeout.
 //! Kanal, Moderatoren und das Bot-Konto sind immer ausgenommen, der Rest ist einstellbar.
-//! Nachrichten aus den Chats der Mitstreamer bei Stream Together bleiben unberührt.
+//! Nachrichten aus den Chats der Mitstreamer (Stream Together) prüft er nur, wenn das eingestellt
+//! ist, und löscht sie dann bloß: Hinweis und Timeout sind Sache des anderen Kanals.
 
 use crate::{Community, fill};
 use anyhow::{Result, bail};
 use parking_lot::Mutex;
 use regex::Regex;
 use sb_core::community::norm_login;
+use sb_core::gemeinsam::Was;
 use sb_core::util::{p, value_to_text};
 use sb_core::{CoreRef, Event, args};
 use serde::{Deserialize, Serialize};
@@ -610,7 +612,8 @@ impl Schutz {
         let name = norm_login(&login);
         if (ja("isVip") && f.e.vips)
             || (ja("isSubscribed") && f.e.abos)
-            || ja("isFromSharedChatGuest")
+            || !ev.darf(Was::Schutz)
+            || ja("sharedChatMod")
             || f.ausnahmen.contains(&name)
             || wer
                 .split_once(':')
@@ -634,9 +637,14 @@ impl Schutz {
             return true;
         }
         let x = &f.e.filter[id];
-        let strafe = st.strafe(&f.e, x.sofort, &wer, jetzt);
+        let strafe = if ev.fremd() {
+            Strafe::Loeschen
+        } else {
+            st.strafe(&f.e, x.sofort, &wer, jetzt)
+        };
         let mut hinweis = String::new();
         if f.e.hinweise
+            && !ev.fremd()
             && strafe != Strafe::Nachzuegler
             && !x.hinweis.is_empty()
             && st
@@ -1039,6 +1047,27 @@ mod tests {
             assert_eq!(r.iter().filter(|x| x.contains("sendMessage")).count(), 1);
             r.clear();
         }
+        // Stream Together: nur auf Wunsch, dann ohne Hinweis und Timeout
+        let fremd = |dazu: Value| {
+            let mut e = ev("Twitch", "fremd", link, dazu);
+            e.args.insert("isFromSharedChatGuest".into(), json!(true));
+            sb_core::gemeinsam::Regeln {
+                schutz: true,
+                ..Default::default()
+            }
+            .eintragen(&mut e);
+            e
+        };
+        assert!(core.bus.publish(fremd(json!({ "sharedChatMod": true }))));
+        for _ in 0..4 {
+            assert!(!core.bus.publish(fremd(json!({}))));
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        {
+            let mut r = rufe.lock();
+            assert_eq!(*r, vec!["twitch.deleteMessage id-fremd"; 4]);
+            r.clear();
+        }
         // !permit gilt für den genannten Zuschauer auf derselben Plattform
         let permit = ev(
             "Twitch",
@@ -1065,6 +1094,6 @@ mod tests {
         let r = rufe.lock();
         assert!(r.iter().any(|x| x.starts_with("twitch.timeout")), "{r:?}");
         assert!(!r.contains(&"twitch.deleteMessage id-dora".to_string()));
-        assert_eq!(v["verlauf"].as_array().unwrap().len(), 3);
+        assert_eq!(v["verlauf"].as_array().unwrap().len(), 7);
     }
 }

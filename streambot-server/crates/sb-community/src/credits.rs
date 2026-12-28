@@ -3,6 +3,7 @@
 //! WebSocket liefert das im Streamer.bot-Format `{credits:{events:{…}, users:{…}}}`.
 
 use sb_core::Event;
+use sb_core::gemeinsam::Was;
 use sb_core::util::value_to_text;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -117,7 +118,7 @@ impl Credits {
                 }
                 geaendert
             }
-            _ if ev.is_echo() => false,
+            _ if ev.is_echo() || ev.is_chat() && !ev.darf(Was::Zaehlen) => false,
             _ if ev.is_chat() => {
                 let name = t("user");
                 let ja = |k: &str| a.get(k).and_then(|x| x.as_bool()).unwrap_or(false);
