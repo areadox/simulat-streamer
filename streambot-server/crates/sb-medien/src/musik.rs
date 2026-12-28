@@ -337,7 +337,7 @@ impl Musik {
         };
         self.offen.lock().remove(&id);
         match r {
-            Ok(Ok(v)) => (v["ok"] == true, p(&v, "text")),
+            Ok(Ok(v)) => (v["ok"] == true, chat_text(&v)),
             _ => (false, "Das Musikprogramm antwortet gerade nicht.".into()),
         }
     }
@@ -575,8 +575,32 @@ pub fn start(core: &CoreRef) {
     );
 }
 
+/// Antwort des Programms für den Chat. Technische Fehler nennen Adressen, die Zuschauer nichts angehen.
+fn chat_text(v: &Value) -> String {
+    let text = p(v, "text");
+    if v["ok"] != true && text.contains("://") {
+        tracing::warn!("Songwunsch: Das Musikprogramm meldet einen Fehler beim Musikserver");
+        return "Der Musikserver ist gerade nicht erreichbar.".into();
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fehler_ohne_adresse() {
+        let t = |ok: bool, text: &str| chat_text(&json!({ "ok": ok, "text": text }));
+        assert_eq!(
+            t(
+                false,
+                "Suche fehlgeschlagen (error for url (http://nas:1/x))."
+            ),
+            "Der Musikserver ist gerade nicht erreichbar."
+        );
+        assert_eq!(t(false, "Nichts gefunden."), "Nichts gefunden.");
+        assert_eq!(t(true, "„http://“ läuft jetzt"), "„http://“ läuft jetzt");
+    }
+
     use super::*;
     use sb_core::{Config, Core, Store};
 

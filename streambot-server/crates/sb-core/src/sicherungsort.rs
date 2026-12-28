@@ -3,7 +3,7 @@
 //! ein eigenes App-Passwort und legt den Ordner selbst an.
 
 use crate::Core;
-use crate::util::p;
+use crate::util::{begrenzt_laden, p};
 use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -99,6 +99,12 @@ fn dav_adresse(server: &str, wer: &str, ordner: &[String]) -> Result<String> {
         .extend(["remote.php", "dav", "files", wer])
         .extend(ordner);
     Ok(u.to_string())
+}
+
+/// Die Antworten der Nextcloud sind kurz, mehr wird nicht eingelesen.
+async fn json_laden(r: reqwest::Response) -> Result<Value> {
+    serde_json::from_slice(&begrenzt_laden(r, 1 << 20).await?)
+        .context("Die Antwort der Nextcloud ist nicht lesbar")
 }
 
 fn nicht_erreichbar(e: reqwest::Error) -> anyhow::Error {
@@ -238,7 +244,7 @@ impl Core {
             .map_err(nicht_erreichbar)?;
         // Leitet der Server um (http auf https, anderer Name), gilt ab hier das Ziel.
         let server = server_adresse(r.url().as_str())?;
-        let status: Value = r.json().await.map_err(|_| anyhow!(keine))?;
+        let status = json_laden(r).await.map_err(|_| anyhow!(keine))?;
         if status["installed"] != true {
             bail!(keine);
         }
@@ -259,7 +265,7 @@ impl Core {
                 r.status().as_u16()
             );
         }
-        let v: Value = r.json().await.map_err(|_| anyhow!(keine))?;
+        let v = json_laden(r).await.map_err(|_| anyhow!(keine))?;
         let (token, login) = (p(&v["poll"], "token"), p(&v, "login"));
         // Die Adresse öffnet der Browser, also nur echte Webseiten durchlassen.
         if token.is_empty()
@@ -298,7 +304,7 @@ impl Core {
         };
         // Den Zugang gibt es nur ein einziges Mal.
         *self.nextcloud.lock() = None;
-        let v: Value = r.json().await.map_err(nicht_erreichbar)?;
+        let v = json_laden(r).await?;
         let mut o = Ort {
             benutzer: p(&v, "loginName"),
             passwort: p(&v, "appPassword"),
@@ -322,17 +328,15 @@ impl Core {
     /// Kennung des Benutzers für die Ordneradresse. Sie kann vom Anmeldenamen abweichen,
     /// z. B. wenn man sich mit der E-Mail-Adresse anmeldet.
     async fn nextcloud_benutzer(&self, o: &Ort) -> Result<String> {
-        let v: Value = self
+        let r = self
             .http
             .get(format!("{}/ocs/v2.php/cloud/user?format=json", o.nextcloud))
             .header("OCS-APIRequest", "true")
             .basic_auth(&o.benutzer, Some(&o.passwort))
             .send()
             .await
-            .map_err(nicht_erreichbar)?
-            .json()
-            .await
-            .unwrap_or_default();
+            .map_err(nicht_erreichbar)?;
+        let v = json_laden(r).await.unwrap_or_default();
         let id = p(&v["ocs"]["data"], "id");
         if id.is_empty() {
             bail!("Die Nextcloud hat den Benutzer nicht genannt, bitte noch einmal verbinden");
