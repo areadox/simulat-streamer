@@ -363,6 +363,17 @@ async function ladeDienste() {
   if (box.dataset.stand === html) return;   // nichts Neues: Fokus und Mausziel behalten
   box.dataset.stand = html;
   box.innerHTML = html;
+  // Sprungleiste zu den Gruppen
+  const sprung = document.createElement('div');
+  sprung.className = 'dn-sprung';
+  box.querySelectorAll('.dn-titel').forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'klein';
+    b.textContent = t.textContent;
+    b.onclick = () => t.scrollIntoView({ behavior: 'smooth' });
+    sprung.append(b);
+  });
+  box.prepend(sprung);
   const danach = fn => versuch(async () => {
     try { await fn(); } finally {
       box.dataset.stand = '';               // Schalter immer auf den echten Stand zurücksetzen
