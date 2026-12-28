@@ -163,7 +163,7 @@ New functions sometimes need further Twitch permissions. The overview then shows
 
 OBS sends one stream with several audio tracks via SRT to the server (UDP port 9000, a separate port 9000–9009 per user). Without re-encoding, the server uses FFmpeg to pass it on to Twitch, YouTube, Kick or your own RTMP/SRT targets; you choose the audio track per target. For Twitch there is also a VOD track as in OBS (own RTMP sender in `sb-multistream/src/rtmp.rs`, sends the track as `additionalMedia`). The connection from the OBS plugin is encrypted (SRT with AES): the server creates the password as soon as it can reach the plugin and sends it over obs-websocket. Setup in the *Multistream* tab and in the wiki. Note: from home, every target needs its own upload bandwidth.
 
-On the home network it also works without the plugin, using a stream key: OBS sends via RTMP (TCP port 1935, `STREAMBOT_RTMP_PORT`) to `rtmp://<server-ip>/live`; the key is in the tab *Multistream → Set up OBS*. One port for all users, the key decides. Only one audio track arrives, and only H.264. On the internet this input is off because RTMP is not encrypted (`sb-multistream/src/eingang.rs`).
+It also works without the plugin: the tab *Multistream → Set up OBS* shows an SRT address with a password that OBS takes as the server under *Stream → Custom*. The stream is encrypted, only one audio track arrives, and only H.264. For programs without SRT there is an RTMP input with a stream key on the home network (TCP port 1935, `STREAMBOT_RTMP_PORT`, `sb-multistream/src/eingang.rs`). One port for all users, the key decides. RTMP is not encrypted, so on the internet this input is off.
 
 ## Switching from Streamer.bot
 

@@ -154,16 +154,23 @@ void einstellungen_speichern(void)
 	obs_data_release(d);
 }
 
-/* Vendor-Anfrage „einstellen“ vom Server: {url, spuren, abitrate, mitStream, video} */
-void einstellungen_vom_server(obs_data_t *req)
+/* Vendor-Anfrage „einstellen“ vom Server: {url oder geheim, spuren, abitrate, mitStream, video} */
+bool einstellungen_vom_server(obs_data_t *req)
 {
-	const char *url = obs_data_get_string(req, "url");
+	obs_data_t *geheim = obs_data_get_obj(req, "geheim");
+	char *entschluesselt = geheim ? schluessel_oeffnen(geheim) : NULL;
+	const bool falsch = geheim && !entschluesselt;
+	obs_data_release(geheim);
+	if (falsch)
+		return false;
+	const char *url = entschluesselt ? entschluesselt : obs_data_get_string(req, "url");
 	if (url && *url) {
 		pthread_mutex_lock(&sb_sperre);
 		bfree(cfg.url);
 		cfg.url = bstrdup(url);
 		pthread_mutex_unlock(&sb_sperre);
 	}
+	bfree(entschluesselt);
 	if (obs_data_has_user_value(req, "spuren"))
 		cfg.spuren = begrenzen(obs_data_get_int(req, "spuren"), 1, MAX_SPUREN);
 	if (obs_data_has_user_value(req, "abitrate"))
@@ -174,6 +181,7 @@ void einstellungen_vom_server(obs_data_t *req)
 	video_lesen(v);
 	obs_data_release(v);
 	einstellungen_speichern();
+	return true;
 }
 
 void einstellungen_freigeben(void)

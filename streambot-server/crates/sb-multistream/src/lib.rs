@@ -19,6 +19,7 @@ mod emotes;
 mod ende;
 mod ffmpeg;
 mod rtmp;
+mod schluessel;
 mod startcheck;
 mod steamkategorie;
 mod streaminfo;
@@ -80,6 +81,9 @@ pub struct Einstellungen {
     /// Fehlt das SRT-Passwort, erzeugt der Server eins, sobald das OBS-Plugin erreichbar ist
     #[serde(default = "ja")]
     pub verschluesseln: bool,
+    /// Das Passwort ging schon einmal unverschlüsselt an ein Plugin (vor 1.16.0)
+    #[serde(default = "ja")]
+    pub passphrase_offen: bool,
     /// SRT-Latenz in Millisekunden
     #[serde(default = "standard_latenz")]
     pub latenz: u32,
@@ -257,6 +261,7 @@ impl Default for Einstellungen {
             port: standard_port(),
             passphrase: String::new(),
             verschluesseln: true,
+            passphrase_offen: true,
             latenz: standard_latenz(),
             ziele: Vec::new(),
             obs_host: String::new(),
@@ -287,6 +292,8 @@ struct Zustand {
     quelle: String,
     /// Kommt der laufende Stream verschlüsselt an?
     verschluesselt: bool,
+    /// OBS sendet selbst („Stream starten“) statt das Plugin
+    ohne_plugin: bool,
     seit: Option<DateTime<Utc>>,
     tonspuren: u32,
     video: String,
@@ -357,6 +364,14 @@ fn ziel_url(z: &Ziel) -> String {
 
 fn srt_passwort() -> String {
     uuid::Uuid::new_v4().simple().to_string()
+}
+
+/// Hat der Server dieses Passwort erzeugt? Ein selbst gewähltes ersetzt er nicht.
+fn vom_server(passwort: &str) -> bool {
+    passwort.len() == 32
+        && passwort
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// Hat der Eingang gerade jemanden wegen des Passworts abgewiesen? (Zeile von libsrt)
@@ -476,6 +491,7 @@ impl Multistream {
                 };
                 s.quelle.clear();
                 s.verschluesselt = false;
+                s.ohne_plugin = false;
                 s.seit = None;
                 s.tonspuren = 0;
                 s.video.clear();
@@ -624,6 +640,7 @@ impl Multistream {
         let mut im_eingang = false;
         let mut letzter_fehler = String::new();
         let mut test = false;
+        let mut ohne_plugin = false;
         while let Some(zeile) = zeilen.next_line().await? {
             let z = zeile.trim();
             if z.starts_with("Input #0") {
@@ -659,13 +676,15 @@ impl Multistream {
                     s.fehler.clear();
                     s.tonspuren
                 };
+                let vom_plugin = if quelle == "srt" {
+                    self.plugin("status", json!({})).await.unwrap_or_default()
+                } else {
+                    Value::Null
+                };
+                ohne_plugin = vom_plugin["aktiv"].as_bool() != Some(true);
+                self.setze(|s| s.ohne_plugin = ohne_plugin);
                 // Testmodus des Plugins: nur bis zum Server, nichts an die Plattformen
-                test = quelle == "srt"
-                    && self
-                        .plugin("status", json!({}))
-                        .await
-                        .map(|v| v["test"].as_bool() == Some(true))
-                        .unwrap_or(false);
+                test = vom_plugin["test"].as_bool() == Some(true);
                 if test {
                     self.setze(|s| {
                         s.eingang = "test".into();
@@ -727,6 +746,7 @@ impl Multistream {
                 self.ereignis("Stopped", Args::new());
                 let absicht = match &abgemeldet {
                     Some(a) => a.load(std::sync::atomic::Ordering::Acquire),
+                    None if ohne_plugin => self.obs_absichtlich_gestoppt().await,
                     None => self.absichtlich_gestoppt().await,
                 };
                 if absicht {
@@ -760,6 +780,27 @@ impl Multistream {
                     return true;
                 }
                 // Das Plugin meldet sich erst kurz nach dem Trennen als gestoppt
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(3), fragen)
+            .await
+            .unwrap_or(false)
+    }
+
+    /// Dasselbe, wenn OBS ohne Plugin sendet. Ohne Verbindung zu OBS bleibt es offen, dann nein.
+    async fn obs_absichtlich_gestoppt(&self) -> bool {
+        let fragen = async {
+            loop {
+                let Ok(v) = self.obs("GetStreamStatus", json!({})).await else {
+                    return false;
+                };
+                if v["outputReconnecting"].as_bool() == Some(true) {
+                    return false;
+                }
+                if v["outputActive"].as_bool() == Some(false) {
+                    return true;
+                }
                 tokio::time::sleep(Duration::from_millis(200)).await;
             }
         };
@@ -898,13 +939,13 @@ impl Multistream {
         loop {
             self.setze_ziel(&ziel.id, "verbindet", "");
             let url = ziel_url(&ziel);
-            // Mit Streamschlüssel schickt OBS nur eine Tonspur. Ein Ziel soll nicht ausfallen, nur
+            // Ohne Plugin schickt OBS nur eine Tonspur. Ein Ziel soll nicht ausfallen, nur
             // weil die zusätzliche VOD-Spur fehlt.
-            let (per_rtmp, spuren) = {
+            let (ohne_plugin, spuren) = {
                 let s = self.zustand.lock();
-                (s.quelle == "rtmp", s.tonspuren)
+                (s.ohne_plugin, s.tonspuren)
             };
-            let vod = ziel.vodspur > 0 && !(per_rtmp && ziel.vodspur > spuren);
+            let vod = ziel.vodspur > 0 && !(ohne_plugin && ziel.vodspur > spuren);
             if vod && ziel.plattform == "twitch" && url.starts_with("rtmp") {
                 let text = match self.vod_durchgang(&ziel, port, &alle, &beendet).await {
                     Ok(()) => "Stream abgemeldet".to_string(),
@@ -954,9 +995,9 @@ impl Multistream {
                         // was FFmpeg danach noch meldet, sind nur Folgen davon
                     } else if z.contains("matches no streams") {
                         spur_fehlt = true;
-                        fehler = if per_rtmp {
+                        fehler = if ohne_plugin {
                             format!(
-                                "Mit Streamschlüssel schickt OBS nur Tonspur 1, eingestellt ist Spur {}",
+                                "Ohne Plugin schickt OBS nur Tonspur 1, eingestellt ist Spur {}",
                                 ziel.tonspur
                             )
                         } else {
@@ -1124,6 +1165,7 @@ fn ohne_keys(c: &Einstellungen) -> Value {
     v["verschluesseln"] = json!(c.verschluesseln || !c.passphrase.is_empty());
     if let Some(o) = v.as_object_mut() {
         o.remove("rtmpKey");
+        o.remove("passphraseOffen");
     }
     v["videoWirksam"] = json!(video_wirksam(c));
     v
@@ -1214,6 +1256,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
                 let alt = me.einstellungen();
                 let mut neu: Einstellungen = serde_json::from_value(v.clone())?;
                 neu.rtmp_key = alt.rtmp_key.clone();
+                neu.passphrase_offen = alt.passphrase_offen;
                 if v.get("verschluesseln").is_none() {
                     neu.verschluesseln = alt.verschluesseln;
                 }
@@ -1305,10 +1348,10 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     let me = m.clone();
     core.register_op(
         "multistream.srt",
-        "SRT-Passwort des Eingangs, um die Adresse ohne Plugin in OBS einzutragen (leer = unverschlüsselt).",
+        "SRT-Passwort des Eingangs, um die Adresse ohne Plugin in OBS einzutragen (leer = unverschlüsselt). Fehlt es noch, entsteht es dabei.",
         move |_, _| {
             let me = me.clone();
-            async move { Ok(json!({ "passphrase": me.einstellungen().passphrase })) }
+            async move { Ok(json!({ "passphrase": me.srt_passwort_holen().await? })) }
         },
     );
     let me = m.clone();
@@ -1454,6 +1497,34 @@ impl Multistream {
         }
     }
 
+    /// Läuft gerade ein Stream oder Test? Ein neues Passwort würde ihn abreißen lassen.
+    fn beschaeftigt(&self) -> bool {
+        matches!(self.zustand.lock().eingang.as_str(), "live" | "test")
+    }
+
+    /// Für den Weg ohne Plugin: das SRT-Passwort, notfalls ein neues.
+    async fn srt_passwort_holen(&self) -> Result<String> {
+        let mut e = {
+            let _nacheinander = self.einstellen.lock().await;
+            let mut e = self.einstellungen();
+            if !e.verschluesseln || !e.passphrase.is_empty() {
+                return Ok(e.passphrase);
+            }
+            if self.beschaeftigt() {
+                bail!("Das Passwort entsteht erst, wenn kein Stream läuft");
+            }
+            e.passphrase = srt_passwort();
+            self.core.store.set_setting(SETTINGS_KEY, &e)?;
+            self.neu.send_modify(|n| *n += 1);
+            e
+        };
+        // Ist doch ein Plugin da, braucht es das Passwort auch
+        if self.plugin_einstellen().await.is_ok() {
+            e = self.einstellungen();
+        }
+        Ok(e.passphrase)
+    }
+
     /// Schickt dem Plugin Adresse und Werte. Fehlt noch das SRT-Passwort, bekommt es dabei eins.
     /// Gespeichert wird es erst, wenn das Plugin es hat: sonst wiese der Eingang OBS ab.
     async fn plugin_einstellen(&self) -> Result<()> {
@@ -1462,36 +1533,55 @@ impl Multistream {
         if c.obs_host.is_empty() {
             bail!("Bitte den Tab Multistream einmal speichern");
         }
-        // Ein laufender Stream kennt nur die alte Adresse und käme nach einem Abriss nicht wieder
+        let status = self.plugin("status", json!({})).await?;
+        let schluessel = status["schluessel"].as_str();
+        let vorher = c.passphrase.clone();
+        // Ein laufender Stream kennt nur die alte Adresse und käme nach einem Abriss nicht wieder.
+        // Kann das Plugin das Passwort geheim empfangen, löst ein neues das ab, das offen unterwegs war.
         let neues_passwort = c.verschluesseln
-            && c.passphrase.is_empty()
-            && !matches!(self.zustand.lock().eingang.as_str(), "live" | "test")
-            && self.plugin("status", json!({})).await?["aktiv"].as_bool() == Some(false);
+            && !self.beschaeftigt()
+            && status["aktiv"].as_bool() == Some(false)
+            && (vorher.is_empty()
+                || schluessel.is_some() && c.passphrase_offen && vom_server(&vorher));
         if neues_passwort {
             c.passphrase = srt_passwort();
         }
-        self.plugin(
-            "einstellen",
-            json!({
-                "url": srt_adresse(&c, &c.obs_host),
-                "spuren": benoetigte_spuren(&c),
-                "mitStream": c.mit_stream,
-                "video": video_wirksam(&c),
-                "abitrate": video_wirksam(&c).abitrate,
-            }),
-        )
-        .await?;
-        if neues_passwort {
-            let mut e = self.einstellungen();
-            // Inzwischen im Tab geändert? Dann schickt das Speichern gleich die neuen Werte.
-            if e.verschluesseln && e.passphrase.is_empty() {
-                e.passphrase = c.passphrase;
-                self.core.store.set_setting(SETTINGS_KEY, &e)?;
-                self.neu.send_modify(|n| *n += 1);
-                tracing::info!("Multistream: Verbindung vom OBS-Plugin ist ab jetzt verschlüsselt");
-                // bis der Eingang mit dem Passwort wieder offen ist
-                tokio::time::sleep(Duration::from_millis(1500)).await;
+        let mut daten = json!({
+            "spuren": benoetigte_spuren(&c),
+            "mitStream": c.mit_stream,
+            "video": video_wirksam(&c),
+            "abitrate": video_wirksam(&c).abitrate,
+        });
+        let url = srt_adresse(&c, &c.obs_host);
+        match schluessel {
+            Some(k) if !c.passphrase.is_empty() => {
+                daten["geheim"] = schluessel::verschliessen(k, &url)?;
             }
+            _ => daten["url"] = json!(url),
+        }
+        let r = self.plugin("einstellen", daten).await?;
+        if r["ok"].as_bool() == Some(false) {
+            bail!(
+                "Das OBS-Plugin konnte die Adresse nicht entschlüsseln, bitte noch einmal speichern"
+            );
+        }
+        let offen = schluessel.is_none();
+        let mut e = self.einstellungen();
+        // Inzwischen im Tab geändert? Dann schickt das Speichern gleich die neuen Werte.
+        if c.passphrase.is_empty() || !e.verschluesseln || e.passphrase != vorher {
+            return Ok(());
+        }
+        if neues_passwort {
+            e.passphrase = c.passphrase;
+            e.passphrase_offen = offen;
+            self.core.store.set_setting(SETTINGS_KEY, &e)?;
+            self.neu.send_modify(|n| *n += 1);
+            tracing::info!("Multistream: Das OBS-Plugin hat ein neues SRT-Passwort");
+            // bis der Eingang mit dem Passwort wieder offen ist
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+        } else if offen && !e.passphrase_offen {
+            e.passphrase_offen = true;
+            self.core.store.set_setting(SETTINGS_KEY, &e)?;
         }
         Ok(())
     }
@@ -1602,6 +1692,10 @@ impl Multistream {
             }
             let c = me.einstellungen();
             let pl = me.plugin_status().await;
+            // inzwischen wieder gestoppt
+            if pl["aktiv"].as_bool() == Some(false) && pl["fehler"] == "" {
+                return;
+            }
             let mut text = format!(
                 "Das OBS-Plugin sendet an {}:{}, aber am Server kommt nichts an. {}",
                 c.obs_host,
@@ -1622,7 +1716,7 @@ impl Multistream {
     }
 
     async fn obs_stop(&self) -> Result<Value> {
-        if self.zustand.lock().quelle == "rtmp" {
+        if self.zustand.lock().ohne_plugin {
             self.obs("StopStream", json!({})).await?;
             return Ok(json!({ "ok": true }));
         }
@@ -1658,6 +1752,7 @@ mod tests {
         assert!(!srt_adresse(&c, "h").contains("passphrase"));
         c.passphrase = srt_passwort();
         assert!((10..=79).contains(&c.passphrase.len()));
+        assert!(vom_server(&c.passphrase) && !vom_server("mein eigenes Passwort"));
         assert!(srt_adresse(&c, "h").ends_with(&format!("&passphrase={}", c.passphrase)));
         let v = ohne_keys(&c);
         assert_eq!(v["passphrase"], "");

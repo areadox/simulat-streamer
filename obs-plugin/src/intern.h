@@ -34,7 +34,8 @@ extern pthread_mutex_t sb_sperre;
 
 void einstellungen_laden(void);
 void einstellungen_speichern(void);
-void einstellungen_vom_server(obs_data_t *req);
+/* false, wenn sich die Adresse nicht entschlüsseln ließ; dann bleibt alles, wie es war */
+bool einstellungen_vom_server(obs_data_t *req);
 void einstellungen_freigeben(void);
 void fehler_setzen(const char *deutsch, const char *englisch);
 
@@ -45,6 +46,11 @@ bool ausgabe_starten(bool test);
 void ausgabe_stoppen(void);
 void ausgabe_freigeben(void);
 void aufnahme_vergessen(void);
+
+/* schluessel.cpp – die Adresse mit dem SRT-Passwort geheim empfangen */
+void schluessel_nennen(obs_data_t *res);
+/* NULL, wenn sie nicht passt; Ergebnis mit bfree freigeben */
+char *schluessel_oeffnen(obs_data_t *geheim);
 
 /* websocket.c – Vendor „streambot“ für den Server */
 void websocket_anmelden(void);
