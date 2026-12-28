@@ -61,7 +61,7 @@ Each of these tools has its own repo with ready-made downloads:
 
 - [Subathon-Tool](https://github.com/areadox/Subathon-Tool): subathon timer for OBS and Streamer.bot
 - [CyberGiveaway](https://github.com/areadox/giveaway_tool): giveaway tool with OBS overlay
-- [ChatGameOverlay](https://github.com/areadox/ChatGameOverlay): Twitch chat always on top of your game
+- [ChatGameOverlay](https://github.com/areadox/ChatGameOverlay): Twitch chat always on top of your game, plus YouTube and Kick via the server
 - [Jellyfin Stream Music](https://github.com/areadox/jellyfin_overlay): music from your own Jellyfin server with now-playing overlay
 - [Kanalwache](https://github.com/areadox/Kanalwache): starts watching automatically as soon as your favourite channels go live
 - [areadox-blur](https://github.com/areadox/areadox-blur): blur plugin for OBS
