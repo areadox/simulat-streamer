@@ -21,7 +21,8 @@
     "beschreibung": "Zeigt den Twitch-Chat als durchsichtiges Fenster immer im Vordergrund über dem Spiel.",
     "server": "Verbindet sich ab Version 0.0.12 mit diesem Server und zeigt auch den Chat von YouTube und Kick." },
   { "name": "Kanalwache", "repo": "areadox/Kanalwache", "art": "Windows-Programm",
-    "beschreibung": "Eigener Twitch-Viewer: meldet sich, sobald dein Kanal oder deine Lieblingskanäle live gehen." },
+    "beschreibung": "Eigener Twitch-Viewer: meldet sich, sobald dein Kanal oder deine Lieblingskanäle live gehen.",
+    "server": "Meldet diesem Server, wenn ein ausgewählter Kanal live geht. Daran lassen sich Actions hängen." },
   { "name": "Areadox Blur", "repo": "areadox/areadox-blur", "art": "OBS-Plugin",
     "beschreibung": "Weichzeichner-Filter für OBS Studio 33+." }
 ]

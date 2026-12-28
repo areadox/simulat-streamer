@@ -946,3 +946,4 @@ Jellyfin Stream Music steuern. {aktion: umschalten|start|pause|weiter|zurueck|la
 Intern: Stand von Jellyfin Stream Music. => Internal: state of Jellyfin Stream Music.
 Intern: Antwort auf einen Songwunsch. => Internal: answer to a song request.
 Intern: Jellyfin Stream Music hat die Verbindung beendet. => Internal: Jellyfin Stream Music closed the connection.
+Kanalname fehlt oder ist ungültig => Channel name is missing or invalid
