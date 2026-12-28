@@ -1,0 +1,126 @@
+# Veröffentlicht eine fertig gebaute Ausgabe des Programms. Aufgerufen von windows-programm.yaml und
+# mac-linux-programm.yaml.
+#
+# Vorher stellt GitHub einen Echtheitsnachweis aus: Er belegt, dass die Dateien von diesem Workflow in
+# diesem Repo gebaut wurden. Installierte Programme prüfen ihn vor jedem Update
+# (streambot-server/crates/sb-echtheit) und kennen dafür den Namen dieser Datei. Also nicht umbenennen,
+# sonst nehmen sie keine Updates mehr an!
+#
+# Die Rechte sind auf drei Jobs verteilt, und keiner davon führt mit Rechten Code aus dem Repo oder
+# aus fremden Paketen aus.
+name: Programm freigeben
+
+on:
+  workflow_call:
+    inputs:
+      system:
+        description: Endung der Artefakte „freigabe-…“
+        type: string
+        required: true
+      runner:
+        description: Rechner, auf dem die Ausgabe läuft
+        type: string
+        required: true
+      datei:
+        type: string
+        required: true
+      stand:
+        type: string
+        required: true
+      nachweis:
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  nachweis:
+    name: Nachweis ausstellen
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: freigabe-${{ inputs.system }}
+          path: ausgabe
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: nachweis
+        with:
+          subject-path: |
+            ausgabe/${{ inputs.datei }}
+            ausgabe/${{ inputs.stand }}
+
+      - env:
+          BUENDEL: ${{ steps.nachweis.outputs.bundle-path }}
+          NACHWEIS: ${{ inputs.nachweis }}
+        run: cp "$BUENDEL" "$NACHWEIS"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nachweis-${{ inputs.system }}
+          path: ${{ inputs.nachweis }}
+
+  # genauso, wie es später die installierten Programme tun
+  pruefen:
+    name: Nachweis prüfen
+    needs: nachweis
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-${{ inputs.system }}'
+          path: alles
+          merge-multiple: true
+
+      - shell: bash
+        working-directory: alles
+        env:
+          DATEI: ${{ inputs.datei }}
+          STAND: ${{ inputs.stand }}
+          NACHWEIS: ${{ inputs.nachweis }}
+        run: |
+          chmod +x sb-echtheit*
+          ./sb-echtheit "$STAND" "$NACHWEIS" "$GITHUB_REF"
+          ./sb-echtheit "$DATEI" "$NACHWEIS" "$GITHUB_REF"
+          # Gegenprobe: verändert oder von einem anderen Branch
+          (cat "$STAND"; echo) > anders.json
+          if ./sb-echtheit anders.json "$NACHWEIS" "$GITHUB_REF"; then echo 'Veränderte Datei angenommen'; exit 1; fi
+          if ./sb-echtheit "$STAND" "$NACHWEIS" refs/heads/anders; then echo 'Fremder Branch angenommen'; exit 1; fi
+
+  veroeffentlichen:
+    name: Veröffentlichen
+    needs: pruefen
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-${{ inputs.system }}'
+          path: alles
+          merge-multiple: true
+
+      - name: Als Release bereitstellen
+        working-directory: alles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DATEI: ${{ inputs.datei }}
+          STAND: ${{ inputs.stand }}
+          NACHWEIS: ${{ inputs.nachweis }}
+        run: |
+          # Titel und Text der Release-Seite kommen nur vom Windows-Programm
+          if [ -f release.md ] && ! gh release view windows-programm > /dev/null 2>&1; then
+            gh release create windows-programm --target "$GITHUB_SHA" --title "$(cat titel.txt)" --notes-file release.md
+          fi
+          # Die Angaben zuletzt: Erst durch sie sehen installierte Programme die neue Ausgabe
+          for d in "$DATEI" "$NACHWEIS" "$STAND"; do
+            gh release upload windows-programm "$d" --clobber
+          done
+          if [ -f release.md ]; then
+            gh release edit windows-programm --title "$(cat titel.txt)" --notes-file release.md
+          fi

@@ -2,7 +2,7 @@
 # Baut das Programm für das System, auf dem es läuft, und packt es.
 #   bauen.sh <Ordner von ffmpeg.sh> <Zielordner> [<Nummer> <Commit>]
 # Ohne Nummer und Commit gilt der Stand aus Git. Im Zielordner liegen danach die Ausgabe und die
-# Angaben für das Update (stand-*.json).
+# Angaben für das Update (stand-*.json), dazu sb-echtheit für programm-freigeben.yaml.
 set -euo pipefail
 paket=$(cd "$(dirname "$0")" && pwd)
 ffmpeg=$(cd "$1" && pwd)
@@ -20,11 +20,14 @@ if [ "$(uname)" = Darwin ]; then
   export MACOSX_DEPLOYMENT_TARGET=12.0
   datei=simulat-streamer-mac.dmg stand=stand-mac.json
   cargo build --release --locked -p simulat-streamer --target aarch64-apple-darwin --target x86_64-apple-darwin
+  cargo build --release --locked -p sb-echtheit --target aarch64-apple-darwin
+  cp target/aarch64-apple-darwin/release/sb-echtheit "$ziel/"
   lipo -create target/{aarch64,x86_64}-apple-darwin/release/simulat-streamer -output target/simulat-streamer-universal
   "$paket/mac.sh" target/simulat-streamer-universal "$ffmpeg" "0.1.$SIMULAT_NUMMER" "$ziel/$datei"
 else
   datei=simulat-streamer-linux.AppImage stand=stand-linux.json
-  cargo build --release --locked -p simulat-streamer
+  cargo build --release --locked -p simulat-streamer -p sb-echtheit
+  cp target/release/sb-echtheit "$ziel/"
   "$paket/linux.sh" target/release/simulat-streamer "$ffmpeg" "$ziel/$datei"
 fi
 
