@@ -3496,6 +3496,7 @@ Hotkey, Stream Deck, Actions und „Stream starten“ in OBS starten ohne Nachfr
 Meine Tools => My tools
 Giveaway-Tool => Giveaway tool
 Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server. => Giveaways with an OBS overlay. Chat, triggers for actions and control run through this server.
+Chat als durchsichtiges Fenster über dem Spiel. Der Server liefert dazu den Chat von YouTube und Kick, den du oben unter „Plattformen“ einschaltest. => Chat as a transparent window on top of the game. The server adds the chat of YouTube and Kick, which you switch on above under “Platforms”.
 Zu den Offline-Tools => To the offline tools
 Installierst du bei den Offline-Tools das Modul EVE Online, nimmt das Giveaway-Tool die dort gemerkten Piloten. => If you install the EVE Online module in the offline tools, the giveaway tool uses the pilots remembered there.
 Das EVE-Modul der Offline-Tools ist ausgeschaltet, das Giveaway-Tool nutzt seine eigene EVE-Einstellung. => The EVE module of the offline tools is switched off, the giveaway tool uses its own EVE setting.
