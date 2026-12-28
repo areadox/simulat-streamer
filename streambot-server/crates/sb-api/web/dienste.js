@@ -21,12 +21,14 @@ const DN_WEB = {
 };
 // Eigene Programme, die sich mit `ToolAnmelden` am WebSocket melden (sb-api/src/ws.rs). Ein neues
 // Tool ist eine Zeile hier. `einstAb` = erste Version, die ihre Einstellungen
-// meldet (`ToolEinstellungen`). Optional: `einst` (öffnet Einstellungen auf dem Server), `steuern`
+// meldet (`ToolEinstellungen`). Optional: `obsQuellen` (Textfelder mit einer OBS-Quelle pro Zeile, die man hier
+// aus OBS auswählt oder neu anlegt), `einst` (öffnet Einstellungen auf dem Server), `steuern`
 // (Bedienung aus fernsteuerung.js, steht auch im eigenen Reiter) und `inhalt(tool, offline)` (HTML unter dem Stand; offline = Antwort von offline.liste).
 const DN_TOOLS = [
   { id: 'giveaway_tool', einstAb: '0.0.21', steuern: fsGiveaway, name: 'Giveaway-Tool', repo: 'areadox/giveaway_tool', ab: '0.0.19',
     text: 'Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server.', inhalt: dnGiveaway },
   { id: 'jellyfin_overlay', einstAb: '0.0.8', steuern: fsMusik, name: 'Jellyfin Stream Music', repo: 'areadox/jellyfin_overlay', ab: '0.0.6', einst: dnMusik,
+    obsQuellen: { 'obs.server_sources': { art: 'browser_source', name: 'Jellyfin Player', url: 'http://127.0.0.1:8787/player' }, 'obs.app_sources': { art: 'wasapi_process_output_capture', name: 'Musik-App' } },
     text: 'Spielt Musik von Jellyfin, Emby, Plex oder Navidrome im Stream. Songwünsche aus dem Chat und mit Kanalpunkten, dazu das laufende Lied für Befehle, Actions und Overlays.', inhalt: dnMusikInhalt },
   { id: 'kanalwache', einstAb: '0.0.49', name: 'Kanalwache', repo: 'areadox/Kanalwache', ab: '0.0.48',
     text: 'Meldet, wenn einer deiner Lieblingskanäle live geht. Dafür gibt es bei Actions den Trigger „Kanalwache: Lieblingskanal ist live“.' },

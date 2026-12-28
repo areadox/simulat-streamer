@@ -1059,6 +1059,19 @@ body.db-voll > main { max-width: none; padding: 12px; }
 .fs-einstzeile .schalter { width: 40px; }
 .fs-einstzeile > span { overflow-wrap: anywhere; }
 .fs-einheit input { width: 110px; }
+.fs-obs { margin-top: 6px; }
+.fs-obs ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.fs-obs li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.fs-obs li > div { min-width: 0; overflow-wrap: anywhere; }
+.fs-obs li small { display: inline; margin-left: 6px; }
+.fs-obs li label { display: flex; gap: 8px; align-items: center; margin-top: 6px; color: var(--muted); }
+.fs-obs li select { min-width: 0; max-width: 320px; }
+.fs-obswahl { display: flex; flex-wrap: wrap; gap: 8px; }
+.fs-obswahl select { flex: 1 1 220px; min-width: 0; }
+.fs-obsneu { display: grid; gap: 10px; max-width: 460px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.fs-obsneu label { display: grid; gap: 4px; }
+.fs-obsneu p { margin: 0; }
+:is(.fs-obsneu, .fs-obswahl)[hidden] { display: none; }
 .fs-matrix { overflow: auto; max-height: 420px; }
 .fs-matrix th { text-align: left; font-weight: normal; }
 .fs-matrix :is(td, thead th:not(:first-child)) { text-align: center; }
@@ -1066,5 +1079,7 @@ body.db-voll > main { max-width: none; padding: 12px; }
 .db-inhalt:has(> .fs-einst) { overflow: visible; }
 .fs-speichern { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 10px 0; background: var(--panel); border-top: 1px solid var(--border); }
 .fs-speichern[hidden] { display: none; }
+/* Meldungen sollen „Speichern“ nicht verdecken */
+body:has(.fs-speichern:not([hidden])) #toast { margin-bottom: 64px; }
 .fs-anzahl { margin-right: auto; color: var(--muted); }
 @media (max-width: 640px) { .fs-einstzeile { grid-template-columns: minmax(0, 1fr); } .fs-einstzeile:has(.schalter) { grid-template-columns: minmax(0, 1fr) auto; } }
