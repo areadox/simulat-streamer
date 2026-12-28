@@ -3635,7 +3635,7 @@ Ein Klick auf den Namen klappt eine Karte ein, dann stehen dort nur noch Name un
 # Eigene Programme steuern (fernsteuerung.js)
 Giveaway, Musik, Chat-Collection und Subathon => Giveaway, music, Chat-Collection and subathon
 Auch deine eigenen Programme bekommen hier Kacheln: <b>Giveaway</b> startet, lost aus und zeigt die Gewinner, <b>Musik</b> steuert Jellyfin Stream Music, <b>Chat-Collection</b> lässt Zuschauer ziehen, und <b>Subathon-Timer</b> gibt Zeit dazu oder startet die Happy Hour. Die Programme müssen dafür im Tab <i>Dienste</i> verbunden sein, der Subathon-Timer braucht sein Overlay in OBS. => Your own programs get tiles here too: <b>Giveaway</b> starts, draws and shows the winners, <b>Music</b> controls Jellyfin Stream Music, <b>Chat-Collection</b> lets viewers draw, and <b>Subathon timer</b> adds time or starts the happy hour. The programs have to be connected in the <i>Services</i> tab for this, the subathon timer needs its overlay in OBS.
-Auf den Karten im Tab <i>Dienste</i> öffnet <b>Steuern</b> dasselbe als Fenster. In Actions, bei Kanalpunkten und auf dem Stream Deck geht es mit dem Schritt <i>Overlay-Aktion</i>. => On the cards in the <i>Services</i> tab, <b>Control</b> opens the same as a window. In actions, with channel points and on the Stream Deck it works with the step <i>Overlay action</i>.
+Auf den Karten im Tab <i>Dienste</i> führt <b>Steuern</b> zum Reiter des Programms mit derselben Bedienung. In Actions, bei Kanalpunkten und auf dem Stream Deck geht es mit dem Schritt <i>Overlay-Aktion</i>. => On the cards in the <i>Services</i> tab, <b>Control</b> takes you to the program's tab with the same controls. In actions, with channel points and on the Stream Deck it works with the step <i>Overlay action</i>.
 {} ist nicht verbunden. => {} is not connected.
 Stichwort => Keyword
 wie im Programm => as in the program
@@ -3728,7 +3728,7 @@ Giveaway-Preise => Giveaway prizes
 Giveaway-Preise aus deinen Assets => Giveaway prizes from your assets
 Das Giveaway-Tool (mindestens Version 0.0.20) mit dem Server verbinden und dort die Steuerbefehle einschalten. => Connect the giveaway tool (version 0.0.20 or later) to the server and switch on the control commands there.
 Im Giveaway-Tool unter <i>Einstellungen → Preise</i> mit EVE verbinden. Diese Anmeldung bleibt im Tool, der Server braucht keine eigene. => In the giveaway tool, connect to EVE under <i>Settings → Prizes</i>. This sign-in stays in the tool, the server does not need its own.
-<i>Dienste → <a>EVE Online</a></i>: Assets laden, suchen und mit <b>+ Als Preis</b> übernehmen. Menge, Name und Reihenfolge änderst du direkt in der Liste. => <i>Services → <a>EVE Online</a></i>: load your assets, search them and add them with <b>+ As prize</b>. Change quantity, name and order directly in the list.
+<i>Dienste → <a>EVE Online</a></i>: Assets laden, suchen und mit <b>+ Als Preis</b> übernehmen. Menge, Name und Reihenfolge änderst du direkt in der Liste. Nutzt du EVE nicht, stehen die Preise im Reiter des Giveaway-Tools. => <i>Services → <a>EVE Online</a></i>: load your assets, search them and add them with <b>+ As prize</b>. Change quantity, name and order directly in the list. If you do not use EVE, the prizes are in the giveaway tool's tab.
 Der erste Preis geht an Gewinner 1, der zweite an Gewinner 2. Jede Änderung gilt sofort im Giveaway-Tool. Trennt es sich, vergisst der Server deine Assets wieder. Übergeben musst du die Preise im Spiel selbst. => The first prize goes to winner 1, the second to winner 2. Every change applies in the giveaway tool immediately. When it disconnects, the server forgets your assets again. You have to hand over the prizes in the game yourself.
 Giveaway-Preise aus deinen Assets und alles andere rund um EVE. => Giveaway prizes from your assets and everything else about EVE.
 ISK-Zähler => ISK counters
@@ -3761,3 +3761,4 @@ Menge => Quantity
 Nach oben => Up
 Nach unten => Down
 Verbindung => Connection
+Giveaway-Preise bearbeiten => Edit giveaway prizes

@@ -113,7 +113,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>Mit <b>+ Seite</b> legst du weitere Dashboards an, zum Beispiel eins für die Vorbereitung und eins für den Stream. <b>Eigenes Fenster</b> öffnet die Seite ohne Menü, praktisch für den zweiten Bildschirm.</p>
       <h3>Giveaway, Musik, Chat-Collection und Subathon</h3>
       <p>Auch deine eigenen Programme bekommen hier Kacheln: <b>Giveaway</b> startet, lost aus und zeigt die Gewinner, <b>Musik</b> steuert Jellyfin Stream Music, <b>Chat-Collection</b> lässt Zuschauer ziehen, und <b>Subathon-Timer</b> gibt Zeit dazu oder startet die Happy Hour. Die Programme müssen dafür im Tab <i>Dienste</i> verbunden sein, der Subathon-Timer braucht sein Overlay in OBS.</p>
-      <p>Auf den Karten im Tab <i>Dienste</i> öffnet <b>Steuern</b> dasselbe als Fenster. In Actions, bei Kanalpunkten und auf dem Stream Deck geht es mit dem Schritt <i>Overlay-Aktion</i>.</p>
+      <p>Auf den Karten im Tab <i>Dienste</i> führt <b>Steuern</b> zum Reiter des Programms mit derselben Bedienung. In Actions, bei Kanalpunkten und auf dem Stream Deck geht es mit dem Schritt <i>Overlay-Aktion</i>.</p>
       <h3>Das Creator Dashboard von Twitch</h3>
       <p>Twitch verbietet es, sein Creator Dashboard in andere Seiten einzubauen. Darum gibt es zwei Wege:</p>
       <ul>
@@ -575,7 +575,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <ol>
         <li>Das Giveaway-Tool (mindestens Version 0.0.20) mit dem Server verbinden und dort die Steuerbefehle einschalten.</li>
         <li>Im Giveaway-Tool unter <i>Einstellungen → Preise</i> mit EVE verbinden. Diese Anmeldung bleibt im Tool, der Server braucht keine eigene.</li>
-        <li><i>Dienste → <a href="#dienste/eve">EVE Online</a></i>: Assets laden, suchen und mit <b>+ Als Preis</b> übernehmen. Menge, Name und Reihenfolge änderst du direkt in der Liste.</li>
+        <li><i>Dienste → <a href="#dienste/eve">EVE Online</a></i>: Assets laden, suchen und mit <b>+ Als Preis</b> übernehmen. Menge, Name und Reihenfolge änderst du direkt in der Liste. Nutzt du EVE nicht, stehen die Preise im Reiter des Giveaway-Tools.</li>
       </ol>
       <p>Der erste Preis geht an Gewinner 1, der zweite an Gewinner 2. Jede Änderung gilt sofort im Giveaway-Tool. Trennt es sich, vergisst der Server deine Assets wieder. Übergeben musst du die Preise im Spiel selbst.</p>
       <h3>ISK seit Streamstart</h3>

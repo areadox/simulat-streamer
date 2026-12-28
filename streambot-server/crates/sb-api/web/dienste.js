@@ -226,7 +226,7 @@ function dnToolKarte(t, tools, offline, versionen) {
     stand: !x ? 'nicht verbunden' : x.fehler || x.stand || 'verbunden',
     inhalt: `<p class="hinweis">${esc(t.text)}</p>${x && x.version ? `<p class="hinweis">Version ${esc(x.version)}</p>` : ''}${neu ? `<p><b>Neue Version ${esc(neu.release.version)}</b> <a class="knopf klein" href="${esc(neu.release.seite)}" target="_blank" rel="noopener">Herunterladen ↗</a></p>` : ''}${t.inhalt ? t.inhalt(x, offline) : ''}`,
     knopf: t.einst ? 'Einstellungen' : '',
-    extra: `${x && t.steuern ? `<button class="primaer" data-dn-steuern="${esc(t.id)}">Steuern</button>` : ''}<button data-dn-tool="${esc(t.id)}">${x ? 'Adresse' : 'Verbinden'}</button>`,
+    extra: `${x && t.steuern ? `<a class="knopf primaer" href="#dienste/${esc(t.id)}">Steuern</a>` : ''}<button data-dn-tool="${esc(t.id)}">${x ? 'Adresse' : 'Verbinden'}</button>`,
   };
 }
 
@@ -270,7 +270,9 @@ async function dnReiter() {
 
   if (!dnOffen) {
     const teile = r.id === 'eve' ? [['Giveaway-Preise', fsPreise]] : r.tool.steuern ? [['Steuern', r.tool.steuern]] : [];
-    if (r.id === 'giveaway_tool') teile.push(['Preise', fsPreise]);
+    // Die Preise stehen nur an einer Stelle: bei EVE Online, wenn es den Reiter gibt
+    const preiseBeiEve = l.some(x => x.id === 'eve');
+    if (r.id === 'giveaway_tool' && !preiseBeiEve) teile.push(['Preise', fsPreise]);
     const html = teile.map(([titel, bau]) => `<div class="karte ${bau === fsPreise ? 'dn-breit' : ''}"><h2>${titel}</h2><div data-dn-teil></div></div>`);
     // bei Programmen steht die Verbindung neben der Bedienung, bei EVE kommen die Karten unter die Preise
     html.splice(1, 0, `<div class="dn-reiterkarten ${r.tool ? '' : 'dn-breit'}"></div>`);
@@ -280,6 +282,7 @@ async function dnReiter() {
   const versionen = r.tool ? await leise('tools.liste', { nurGemeldete: true }) : null;
   if (!dnOffen || dnOffen.id !== r.id) return { offen: true };
   const karten = r.tool ? dnKarte({ id: 'tool', schalter: null, ...dnToolKarte({ ...r.tool, steuern: null, text: '' }, tools, offline, versionen), name: 'Verbindung' })
+      + (r.id === 'giveaway_tool' && l.some(x => x.id === 'eve') ? '<p><a class="knopf" href="#dienste/eve">Giveaway-Preise bearbeiten</a></p>' : '')
     : dnKarte({ id: 'eve', schalter: null, ...dnEveKarte(m.eve), name: 'ISK-Zähler' })
       + dnKarte({ id: 'eve-offline', schalter: null, name: 'Chatbefehle und Piloten', zustand: eveModul && eveModul.einst.an ? 'an' : 'aus',
         stand: !eveModul ? 'nicht installiert' : eveModul.einst.an ? 'eingeschaltet' : 'ausgeschaltet',
@@ -490,7 +493,6 @@ async function ladeDienste() {
     }
   });
   box.querySelectorAll('[data-dn-einst]').forEach(b => b.onclick = danach(() => dnAktionen[b.dataset.dnEinst].einst()));
-  box.querySelectorAll('[data-dn-steuern]').forEach(b => b.onclick = danach(() => { const t = DN_TOOLS.find(t => t.id === b.dataset.dnSteuern); return fsDialog(t.name, t.steuern); }));
   box.querySelectorAll('[data-dn-tool]').forEach(b => b.onclick = danach(() => dnToolVerbinden(DN_TOOLS.find(t => t.id === b.dataset.dnTool))));
   box.querySelectorAll('[data-dn-an]').forEach(c => c.onchange = () => { c.disabled = true; danach(() => dnAktionen[c.dataset.dnAn].an(c.checked))(); });
   box.querySelectorAll('[data-dn-login]').forEach(b => b.onclick = danach(() => op('twitch.startLogin', { role: b.dataset.dnLogin })));

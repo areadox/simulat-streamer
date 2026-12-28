@@ -1,7 +1,7 @@
 // Eigene Programme und den Subathon-Timer bedienen: Giveaway-Tool, Jellyfin Stream Music, Chat-Collection.
 // Jede Funktion füllt eine Kachel im Dashboard und liefert, wann sie sich auffrischt (siehe dashboard.js):
 // `neu` lädt den Stand, `takt` in Sekunden, `ereignis` und `passt` wählen Ereignisse, `sekunde` läuft jede Sekunde.
-// Dieselben Teile zeigt der Tab „Dienste“ in seinen Reitern (fsBinden) und als Fenster (fsDialog).
+// Dieselben Teile zeigt der Tab „Dienste“ in seinen Reitern (fsBinden).
 // Wird vor app.js geladen: hier oben nichts ausführen, was app.js braucht.
 'use strict';
 
@@ -423,19 +423,4 @@ function fsBinden(box, bau) {
   document.addEventListener('ereignis', hoeren);
   laden();
   return () => { clearInterval(uhr); clearTimeout(warten); document.removeEventListener('ereignis', hoeren); };
-}
-
-// Dieselbe Steuerung als Fenster, z. B. von der Karte im Tab „Dienste“
-function fsDialog(name, bau) {
-  return new Promise(zu => {
-    const dlg = document.createElement('dialog');
-    dlg.className = 'dn-dialog fs-dialog';
-    dlg.innerHTML = `<div class="dn-dialogkopf"><h2>${esc(name)}</h2><button data-zu>Schließen</button></div><div class="fs-inhalt"></div>`;
-    document.body.appendChild(dlg);
-    dlg.showModal();
-    const ende = fsBinden(dlg.querySelector('.fs-inhalt'), bau);
-    dlg.addEventListener('close', () => { ende(); dlg.remove(); zu(); });
-    dlg.querySelector('[data-zu]').onclick = () => dlg.close();
-    dlg.addEventListener('click', e => { if (e.target.closest('a[href^="#"]')) dlg.close(); });
-  });
 }
