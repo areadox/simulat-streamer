@@ -3496,6 +3496,17 @@ Startest du den Multistream in der Weboberfläche oder im Dock in OBS, erscheint
 Im Tab <i>Checkliste</i> trägst du ein, was vor dem Stream zu tun ist, und hakst es ab. Startest du den Multistream in der Weboberfläche oder im Dock in OBS, erscheint sie, solange noch etwas offen ist. <b>Trotzdem starten</b> geht immer. => In the <i>Checklist</i> tab you enter what has to be done before the stream and tick it off. When you start the multistream in the web interface or in the dock in OBS, it appears as long as something is still open. <b>Start anyway</b> always works.
 OBS, Ziele, Titel, Twitch und Mikrofon prüft der Server selbst. Sobald der Stream läuft, sind alle Haken wieder weg, sonst nach 12 Stunden. => The server checks OBS, targets, title, Twitch and microphone itself. Once the stream is running, all ticks are cleared, otherwise after 12 hours.
 Hotkey, Stream Deck, Actions und „Stream starten“ in OBS starten ohne Nachfrage. => Hotkey, Stream Deck, actions and “Start Streaming” in OBS start without asking.
+Kanalwache => Kanalwache
+Kanalwache: Lieblingskanal ist live => Kanalwache: favourite channel is live
+Kanal (Anzeigename) => Channel (display name)
+Plattform (twitch, kick) => Platform (twitch, kick)
+Kanalwache merkt, wenn einer deiner Lieblingskanäle live geht, und meldet das diesem Server. Daran hängst du eine Action, die zum Beispiel in den Chat schreibt, eine Nachricht nach Discord schickt oder ein Overlay auslöst. => Kanalwache notices when one of your favourite channels goes live and reports it to this server. You attach an action to that, which for example writes in chat, sends a message to Discord or triggers an overlay.
+In Kanalwache unter <i>Einstellungen → Simulat-Streamer</i> die Adresse {} und das WebSocket-Passwort eintragen und einschalten. => In Kanalwache, under <i>Settings → Simulat-Streamer</i>, enter the address {} and the WebSocket password and switch it on.
+In der Kanalliste bei jedem Kanal, der gemeldet werden soll, das Funk-Symbol anklicken. => In the channel list, click the broadcast icon of every channel that should be reported.
+Hier eine Action mit dem Trigger <i>Kanalwache: Lieblingskanal ist live</i> anlegen, z. B. mit dem Schritt „Chatnachricht senden“ und dem Text {}. => Here, create an action with the trigger <i>Kanalwache: favourite channel is live</i>, e.g. with the step “Send chat message” and the text {}.
+%user% ist gerade live gegangen: %url% => %user% just went live: %url%
+Mit einer Bedingung auf <i>Kanal (Login)</i> gilt eine Action nur für einen bestimmten Kanal. Startet ein Stream innerhalb von 15 Minuten neu, wird er nicht noch einmal gemeldet. => With a condition on <i>Channel (login)</i>, an action applies only to a certain channel. If a stream restarts within 15 minutes, it is not reported again.
+Kanalwache muss dafür laufen, auch im Infobereich. Kanäle, die beim Start von Kanalwache schon live sind, werden nicht gemeldet. => Kanalwache has to be running for this, the notification area is enough. Channels that are already live when Kanalwache starts are not reported.
 # Meine Tools (Dienste)
 Meine Tools => My tools
 Giveaway-Tool => Giveaway tool
@@ -3524,3 +3535,4 @@ Sobald das Programm verbunden ist, wird die Karte grün. => As soon as the progr
 Eigene Programme anzeigen => Show your own programs
 Meldet sich ein Programm nach der Anmeldung mit {}, steht es im Status als verbunden. {} und {} zeigen dazu einen kurzen Text und lassen sich mit derselben Anfrage ändern. Die Karten dazu findest du im Tab <i>Dienste</i> unter <b>Meine Tools</b>. => If a program announces itself with {} after signing in, it is listed as connected in the status. {} and {} add a short text and can be changed with the same request. You find the cards in the <i>Services</i> tab under <b>My tools</b>.
 Ist dein Giveaway-Tool mit dem Server verbunden, nimmt es die gemerkten Piloten von hier. Dann funktioniert {} auch im Stream. => If your giveaway tool is connected to the server, it uses the pilots remembered here. {} then also works during the stream.
+Meldet, wenn einer deiner Lieblingskanäle live geht. Dafür gibt es bei Actions den Trigger „Kanalwache: Lieblingskanal ist live“. => Reports when one of your favourite channels goes live. For this, actions have the trigger “Kanalwache: favourite channel is live”.

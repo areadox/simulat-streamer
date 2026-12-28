@@ -11,6 +11,7 @@ pub mod engine;
 pub mod event;
 pub mod files;
 pub mod gemeinsam;
+mod kanalwache;
 pub mod model;
 pub mod module_ops;
 pub mod netz;
@@ -96,6 +97,8 @@ pub struct Core {
     history: Mutex<std::collections::VecDeque<engine::RunRecord>>,
     /// gesendete Chatnachrichten und Schutz vor doppelten Meldungen
     pub doppelt: doppelt::Doppelt,
+    /// von Kanalwache gemeldete Kanäle
+    kanalwache: kanalwache::Gemeldet,
     cooldowns: Mutex<HashMap<(uuid::Uuid, Option<String>), std::time::Instant>>,
     status: RwLock<BTreeMap<String, Value>>,
     /// begonnene Anmeldung an einer Nextcloud (zweiter Ort der Sicherungen)
@@ -124,6 +127,7 @@ impl Core {
             queues: Mutex::new(HashMap::new()),
             history: Mutex::new(std::collections::VecDeque::new()),
             doppelt: Default::default(),
+            kanalwache: Default::default(),
             cooldowns: Mutex::new(HashMap::new()),
             status: RwLock::new(BTreeMap::new()),
             nextcloud: Mutex::new(None),
