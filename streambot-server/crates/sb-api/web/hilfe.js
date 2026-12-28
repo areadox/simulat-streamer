@@ -312,6 +312,28 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>In der Action den Trigger <b>Timer abgelaufen</b> wählen und den Timer auswählen. Argumente: ${c('timerName')}, ${c('timerId')}, ${c('timerInterval')}.</p>
       ${tipp('Soll ein Timer nur während des Streams laufen? Am Anfang der Action eine Bedingung auf eine Variable prüfen, die eine zweite Action bei <i>Stream startet</i> / <i>Stream endet</i> setzt.')}` },
 
+    { id: 'chatschutz', gruppe: 'Actions bauen', titel: 'Chat-Schutz', text: `
+      <p>Auf der Seite <i>Chat-Schutz</i> prüft der Bot jede Nachricht bei Twitch, YouTube und Kick, bevor Befehle, Punkte, Actions und das Chat-Overlay sie bekommen. Schlägt ein Filter an, löscht er die Nachricht. Eingeschaltet wird das mit dem Schalter ganz oben.</p>
+      <h3>Die Filter</h3>
+      ${tabelle(['Filter', 'Schlägt an bei'], [
+        ['Werbe-Bots', 'typischen Nachrichten wie „Best viewers on …“'],
+        ['Gesperrte Wörter', 'Wörtern aus deiner Liste. Mit * am Ende auch bei allen Wörtern, die so anfangen'],
+        ['Links', 'Adressen aller Art, auch getarnt wie „seite (dot) com“. Erlaubte Seiten trägst du ein'],
+        ['Großbuchstaben', 'Nachrichten, die fast nur aus Großbuchstaben bestehen. Kurze Zurufe und Emotes zählen nicht'],
+        ['Zeichen-Spam', 'demselben Zeichen viele Male hintereinander, Zeichenbildern und aufgetürmten Zeichen'],
+        ['Zu viele Emotes', 'mehr Emotes und Emojis, als du erlaubst'],
+        ['Zu lange Nachrichten', 'mehr Zeichen, als du erlaubst. Dieser Filter ist zuerst aus'],
+        ['Wiederholungen', 'demselben Text mehrmals in kurzer Zeit. Befehle und kurze Zurufe wie „gg“ zählen nicht'],
+        ['Zu viele Nachrichten', 'vielen Nachrichten eines Zuschauers in wenigen Sekunden'],
+      ])}
+      <h3>Wer ausgenommen ist</h3>
+      <p>Du, deine Moderatoren und dein Bot-Konto immer. VIPs, Abonnenten und einzelne Namen stellst du ein. Andere Bots, die keine Moderatoren sind, trägst du am besten bei den Namen ein.</p>
+      <h3>Links kurz erlauben</h3>
+      <p>Schreibt ein Moderator ${c('!permit @name')} in den Chat, darf dieser Zuschauer eine Minute lang Links schreiben. Befehl und Dauer kannst du ändern.</p>
+      <h3>Eigene Action dazu</h3>
+      <p>Der Trigger <i>Chat-Schutz: Nachricht entfernt</i> startet eine Action. Argumente: ${c('user')}, ${c('userName')}, ${c('message')}, ${c('filter')}, ${c('timeout')}.</p>
+      ${tipp('Bei YouTube kostet jedes Löschen etwas vom Tageskontingent, das der Bot auch zum Lesen braucht. Bei Kick braucht der Bot zwei Rechte mehr, die Seite sagt dir, wie das geht.')}` },
+
     { id: 'offline', gruppe: 'Actions bauen', titel: 'Offline-Tools', text: `
       <p>Der Bot läuft auf dem Server und nicht in OBS. Er liest deinen Chat also auch mit, wenn du nicht streamst und dein PC aus ist. Im Tab <i>Offline-Tools</i> installierst du, was er dort tun soll. <b>Entfernen</b> löscht ein Tool samt Einstellungen wieder.</p>
       <p>Sobald du live gehst, schalten sich alle Offline-Tools von selbst ab, nach dem Stream wieder ein. Deine eigenen Befehle, Timer und Actions laufen im Stream wie gewohnt.</p>

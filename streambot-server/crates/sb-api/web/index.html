@@ -24,6 +24,7 @@
     <button data-tab="kanalpunkte">Kanalpunkte</button>
     <button data-tab="timer">Timer</button>
     <button data-tab="globals">Variablen</button>
+    <button data-tab="schutz">Chat-Schutz</button>
     <button data-tab="offline">Offline-Tools</button>
     <h2>Zuschauer</h2>
     <button data-tab="aktivitaeten">Aktivitäten</button>
@@ -366,6 +367,23 @@
     <p class="hinweis">Damit ein Timer etwas tut, wähle in einer Action als Trigger „Timer abgelaufen“ und dort seinen Namen.</p>
   </section>
 
+  <!-- Chat-Schutz: Formular und Verlauf baut schutz.js -->
+  <section id="schutz" class="tab">
+    <div class="karte cs-haupt">
+      <label class="schalter"><input type="checkbox" id="cs-an" aria-label="Chat-Schutz an oder aus"><i></i></label>
+      <div><h2 id="cs-stand"></h2><p class="hinweis">Der Bot prüft jede Nachricht bei Twitch, YouTube und Kick. Was hängen bleibt, wird gelöscht und erscheint auch nicht im Chat-Overlay. Du und deine Moderatoren sind immer ausgenommen.</p></div>
+    </div>
+    <div id="cs-rechte"></div>
+    <form id="cs-form"></form>
+    <form id="cs-probe" class="karte">
+      <h2>Ausprobieren</h2>
+      <p class="hinweis">Zeigt, welcher Filter bei einer Nachricht anschlägt, mit den gespeicherten Einstellungen. Im Chat passiert dabei nichts.</p>
+      <div class="zeile"><input id="cs-text" aria-label="Nachricht im Chat" placeholder="z. B. SCHAUT ALLE AUF MEINE SEITE" autocomplete="off"><button class="primaer">Prüfen</button></div>
+      <p id="cs-antwort" role="status"></p>
+    </form>
+    <div class="karte" id="cs-verlauf"></div>
+  </section>
+
   <!-- Offline-Tools: Karten baut offline.js -->
   <section id="offline" class="tab">
     <p class="hinweis"><span id="ot-stand"></span> Gehst du live, schalten sich alle Tools von selbst ab und nach dem Stream wieder ein. Der Bot läuft auf dem Server, OBS muss dafür nicht offen sein.</p>
@@ -624,6 +642,7 @@
 <script src="ueber.js"></script>
 <script src="app.js"></script>
 <script src="editor.js"></script>
+<script src="schutz.js"></script>
 <script src="offline.js"></script>
 <script src="hilfe.js"></script>
 <script src="obsadressen.js"></script>
