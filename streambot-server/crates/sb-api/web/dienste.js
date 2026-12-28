@@ -20,18 +20,19 @@ const DN_WEB = {
   freesound: 'https://freesound.org', klipy: 'https://klipy.com', eve: 'https://developers.eveonline.com', steam: 'https://steamcommunity.com',
 };
 // Eigene Programme, die sich mit `ToolAnmelden` am WebSocket melden (sb-api/src/ws.rs). Ein neues
-// Tool ist eine Zeile hier. Optional: `einst` (öffnet Einstellungen auf dem Server), `steuern`
+// Tool ist eine Zeile hier. `einstAb` = erste Version, die ihre Einstellungen
+// meldet (`ToolEinstellungen`). Optional: `einst` (öffnet Einstellungen auf dem Server), `steuern`
 // (Bedienung aus fernsteuerung.js, steht auch im eigenen Reiter) und `inhalt(tool, offline)` (HTML unter dem Stand; offline = Antwort von offline.liste).
 const DN_TOOLS = [
-  { id: 'giveaway_tool', steuern: fsGiveaway, name: 'Giveaway-Tool', repo: 'areadox/giveaway_tool', ab: '0.0.19',
+  { id: 'giveaway_tool', einstAb: '0.0.21', steuern: fsGiveaway, name: 'Giveaway-Tool', repo: 'areadox/giveaway_tool', ab: '0.0.19',
     text: 'Verlosungen mit OBS-Overlay. Chat, Auslöser für Actions und Steuerung laufen über diesen Server.', inhalt: dnGiveaway },
-  { id: 'jellyfin_overlay', steuern: fsMusik, name: 'Jellyfin Stream Music', repo: 'areadox/jellyfin_overlay', ab: '0.0.6', einst: dnMusik,
+  { id: 'jellyfin_overlay', einstAb: '0.0.8', steuern: fsMusik, name: 'Jellyfin Stream Music', repo: 'areadox/jellyfin_overlay', ab: '0.0.6', einst: dnMusik,
     text: 'Spielt Musik von Jellyfin, Emby, Plex oder Navidrome im Stream. Songwünsche aus dem Chat und mit Kanalpunkten, dazu das laufende Lied für Befehle, Actions und Overlays.', inhalt: dnMusikInhalt },
-  { id: 'kanalwache', name: 'Kanalwache', repo: 'areadox/Kanalwache', ab: '0.0.48',
+  { id: 'kanalwache', einstAb: '0.0.49', name: 'Kanalwache', repo: 'areadox/Kanalwache', ab: '0.0.48',
     text: 'Meldet, wenn einer deiner Lieblingskanäle live geht. Dafür gibt es bei Actions den Trigger „Kanalwache: Lieblingskanal ist live“.' },
-  { id: 'chatgameoverlay', name: 'ChatGameOverlay', repo: 'areadox/ChatGameOverlay', ab: '0.0.12',
+  { id: 'chatgameoverlay', einstAb: '0.0.13', name: 'ChatGameOverlay', repo: 'areadox/ChatGameOverlay', ab: '0.0.12',
     text: 'Chat als durchsichtiges Fenster über dem Spiel. Der Server liefert dazu den Chat von YouTube und Kick, den du oben unter „Plattformen“ einschaltest.' },
-  { id: 'chat_collection', steuern: fsSammlung, name: 'Chat-Collection', repo: 'areadox/streamer-hilfen', ab: '0.0.13',
+  { id: 'chat_collection', einstAb: '0.0.14', steuern: fsSammlung, name: 'Chat-Collection', repo: 'areadox/streamer-hilfen', ab: '0.0.13',
     text: 'Sammelspiel für den Chat. Mit Server antwortet es ohne eigenes Token, YouTube und Kick spielen mit, und Zuschauer ziehen per Kanalpunkte (Schritt „Overlay-Aktion“).' },
 ];
 const dnSeite = id => `dienste/${id}.html`;
@@ -225,7 +226,7 @@ function dnToolKarte(t, tools, offline, versionen) {
     name: t.name, web: 'https://github.com/' + t.repo, zustand: !x ? 'aus' : x.fehler ? 'fehler' : 'an',
     stand: !x ? 'nicht verbunden' : x.fehler || x.stand || 'verbunden',
     inhalt: `<p class="hinweis">${esc(t.text)}</p>${x && x.version ? `<p class="hinweis">Version ${esc(x.version)}</p>` : ''}${neu ? `<p><b>Neue Version ${esc(neu.release.version)}</b> <a class="knopf klein" href="${esc(neu.release.seite)}" target="_blank" rel="noopener">Herunterladen ↗</a></p>` : ''}${t.inhalt ? t.inhalt(x, offline) : ''}`,
-    knopf: t.einst ? 'Einstellungen' : '',
+    knopf: t.einst ? 'Songwünsche einstellen' : '',
     extra: `${x && t.steuern ? `<a class="knopf primaer" href="#dienste/${esc(t.id)}">Steuern</a>` : ''}<button data-dn-tool="${esc(t.id)}">${x ? 'Adresse' : 'Verbinden'}</button>`,
   };
 }
@@ -273,9 +274,11 @@ async function dnReiter() {
     // Die Preise stehen nur an einer Stelle: bei EVE Online, wenn es den Reiter gibt
     const preiseBeiEve = l.some(x => x.id === 'eve');
     if (r.id === 'giveaway_tool' && !preiseBeiEve) teile.push(['Preise', fsPreise]);
-    const html = teile.map(([titel, bau]) => `<div class="karte ${bau === fsPreise ? 'dn-breit' : ''}"><h2>${titel}</h2><div data-dn-teil></div></div>`);
+    if (r.tool) teile.push(['Einstellungen', fsEinstellungen(r.tool)]);
+    const breit = titel => titel !== 'Steuern';
+    const html = teile.map(([titel, bau]) => `<div class="karte ${breit(titel) ? 'dn-breit' : ''}"><h2>${titel}</h2><div data-dn-teil></div></div>`);
     // bei Programmen steht die Verbindung neben der Bedienung, bei EVE kommen die Karten unter die Preise
-    html.splice(1, 0, `<div class="dn-reiterkarten ${r.tool ? '' : 'dn-breit'}"></div>`);
+    html.splice(r.tool && !r.tool.steuern ? 0 : 1, 0, `<div class="dn-reiterkarten ${r.tool ? '' : 'dn-breit'}"></div>`);
     box.innerHTML = html.join('');
     dnOffen = { id: r.id, enden: [...box.querySelectorAll('[data-dn-teil]')].map((el, i) => fsBinden(el, teile[i][1])), kartenStand: '' };
   }

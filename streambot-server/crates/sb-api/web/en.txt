@@ -3761,3 +3761,14 @@ Nach oben => Up
 Nach unten => Down
 Verbindung => Connection
 Giveaway-Preise bearbeiten => Edit giveaway prizes
+# Einstellungen der Programme (Dienste)
+Die Einstellungen eines Programms stehen in seinem Reiter unter <b>Einstellungen</b>. Geänderte Werte schickst du mit <b>Speichern</b> an das Programm, es übernimmt sie sofort. Das geht, solange es läuft und verbunden ist. Passwörter, Tokens, Dateien und die Verbindung zum Server stellst du nur im Programm selbst ein. => A program's settings are in its tab under <b>Settings</b>. <b>Save</b> sends changed values to the program, which applies them at once. This works while it is running and connected. Passwords, tokens, files and the connection to the server are only set in the program itself.
+Um die Einstellungen hier zu bearbeiten, brauchst du mindestens Version {} des Programms und eine bestehende Verbindung. => To edit the settings here you need at least version {} of the program and an active connection.
+Im Programm sind Änderungen über den Server ausgeschaltet, darum kannst du hier nur nachsehen. => Changes through the server are switched off in the program, so you can only view the settings here.
+Verwerfen => Discard
+1 Änderung => 1 change
+{} Änderungen => {} changes
+eingetragen, ändern nur im Programm => entered, can only be changed in the program
+nicht eingetragen, geht nur im Programm => not entered, only possible in the program
+Noch keine Einträge. => No entries yet.
+Songwünsche einstellen => Set up song requests

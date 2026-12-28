@@ -25,6 +25,7 @@ mod sicherungsort;
 pub mod sound;
 pub mod store;
 pub mod timers;
+mod tooleinstellungen;
 pub mod tools;
 pub mod tresor;
 pub mod util;
@@ -104,6 +105,7 @@ pub struct Core {
     /// was Giveaway-Tool und Chat-Collection gemeldet haben
     fernsteuerung: fernsteuerung::Stand,
     giveaway_preise: giveawaypreise::Preise,
+    tool_einstellungen: tooleinstellungen::ToolEinstellungen,
     cooldowns: Mutex<HashMap<(uuid::Uuid, Option<String>), std::time::Instant>>,
     status: RwLock<BTreeMap<String, Value>>,
     /// begonnene Anmeldung an einer Nextcloud (zweiter Ort der Sicherungen)
@@ -135,6 +137,7 @@ impl Core {
             kanalwache: Default::default(),
             fernsteuerung: Default::default(),
             giveaway_preise: Default::default(),
+            tool_einstellungen: Default::default(),
             cooldowns: Mutex::new(HashMap::new()),
             status: RwLock::new(BTreeMap::new()),
             nextcloud: Mutex::new(None),

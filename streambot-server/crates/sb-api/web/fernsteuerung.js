@@ -402,6 +402,121 @@ function fsSubathon(box) {
 }
 
 // Eine der Funktionen oben in `box` zeigen und aktuell halten, solange sie zu sehen ist. Liefert eine Funktion zum Beenden.
+// ---------- Einstellungen eines Programms ----------
+// Welche es gibt, beschreibt das Programm selbst (sb-core/src/tooleinstellungen.rs). Geschickt wird
+// nur, was hier geändert wurde; alles andere folgt weiter dem Programm.
+const fsEinstellungen = t => box => {
+  box.innerHTML = `<div class="fs-weg" hidden>${fsNichtDa(t.name)}</div>
+    <div class="fs-alt" hidden><p class="dn-warn">Um die Einstellungen hier zu bearbeiten, brauchst du mindestens Version ${esc(t.einstAb)} des Programms und eine bestehende Verbindung.</p><p><a class="knopf klein" href="https://github.com/${esc(t.repo)}/releases" target="_blank" rel="noopener">Programm herunterladen</a></p></div>
+    <form class="fs-einst" hidden>
+      <p class="dn-warn fs-gesperrt" hidden>Im Programm sind Änderungen über den Server ausgeschaltet, darum kannst du hier nur nachsehen.</p>
+      <div class="fs-gruppen"></div>
+      <div class="fs-speichern" hidden><span class="fs-anzahl"></span><button type="button" data-verwerfen>Verwerfen</button><button class="primaer">Speichern</button></div>
+    </form>`;
+  const q = s => box.querySelector(s), form = q('form'), leiste = q('.fs-speichern');
+  const englisch = document.documentElement.lang === 'en';
+  const text = x => x == null ? '' : typeof x === 'string' ? x : englisch ? x.en : x.de;
+  let bauplan = '', felder = new Map(), speichert = false;
+  const neueWerte = new Map();   // hier geändert, noch nicht gespeichert
+  const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  function eingabe(f, id) {
+    const a = `id="${id}" data-feld="${esc(f.id)}" ${f.hilfe ? `aria-describedby="${id}-h"` : ''}`;
+    const grenze = ['min', 'max'].filter(k => f[k] != null).map(k => `${k}="${Number(f[k])}"`).join(' ');
+    switch (f.art) {
+      case 'schalter': return `<label class="schalter"><input type="checkbox" ${a}><i></i></label>`;
+      case 'zahl': return `<span class="fs-einheit"><input type="number" ${a} ${grenze} step="${f.schritt ? Number(f.schritt) : 'any'}" required>${f.einheit ? ` ${esc(text(f.einheit))}` : ''}</span>`;
+      case 'auswahl': return `<select ${a}>${f.optionen.map(o => `<option value="${esc(o.id)}">${esc(text(o.name))}</option>`).join('')}</select>`;
+      case 'mehrzeilig': return `<textarea ${a} rows="4"></textarea>`;
+      case 'farbe': return `<input type="color" ${a}>`;
+      case 'matrix': return !(f.zeilen || []).length ? '<p class="hinweis">Noch keine Einträge.</p>'
+        : `<div class="fs-matrix"><table class="tabelle"><thead><tr><th></th>${f.spalten.map(s => `<th>${esc(text(s.name))}</th>`).join('')}</tr></thead><tbody>${f.zeilen.map(z => `<tr><th>${esc(text(z.name))}</th>${f.spalten.map(s =>
+          `<td><input type="checkbox" data-feld="${esc(f.id)}" data-zeile="${esc(z.id)}" data-spalte="${esc(s.id)}" aria-label="${esc(text(z.name))}: ${esc(text(s.name))}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      case 'geheim': return `<span class="hinweis">${f.gesetzt ? 'eingetragen, ändern nur im Programm' : 'nicht eingetragen, geht nur im Programm'}</span>`;
+      default: return `<${f.art === 'info' ? 'span' : 'input type="text" autocomplete="off"'} ${a}>${f.art === 'info' ? '</span>' : ''}`;
+    }
+  }
+  function bauen(gruppen) {
+    const offen = new Set([...form.querySelectorAll('.fs-gruppen details[open]')].map(d => d.dataset.titel)), erste = !bauplan;
+    q('.fs-gruppen').innerHTML = gruppen.map((g, i) => `<details data-titel="${esc(text(g.titel))}" ${(erste ? i === 0 : offen.has(text(g.titel))) ? 'open' : ''}><summary>${esc(text(g.titel))}</summary>
+      ${g.hilfe ? `<p class="hinweis">${esc(text(g.hilfe))}</p>` : ''}
+      ${g.felder.map((f, j) => { const id = `fe-${t.id}-${i}-${j}`; return `<div class="fs-einstzeile ${['matrix', 'mehrzeilig'].includes(f.art) ? 'breit' : ''}"><div><label for="${id}">${esc(text(f.name))}</label>${f.hilfe ? `<small id="${id}-h">${esc(text(f.hilfe))}</small>` : ''}</div>${eingabe(f, id)}</div>`; }).join('')}</details>`).join('');
+  }
+  const wertVon = f => neueWerte.has(f.id) ? neueWerte.get(f.id) : f.wert;
+  function fuellen() {
+    form.querySelectorAll('[data-feld]').forEach(el => {
+      const f = felder.get(el.dataset.feld), w = wertVon(f);
+      if (f.art === 'matrix') {
+        const neu = ((neueWerte.get(f.id) || {})[el.dataset.zeile] || {})[el.dataset.spalte];
+        el.checked = neu ?? !!((f.wert || {})[el.dataset.zeile] || {})[el.dataset.spalte];
+      } else if (f.art === 'schalter') el.checked = !!w;
+      else if (f.art === 'info') el.textContent = w == null || w === '' ? '–' : String(w);
+      else if (document.activeElement !== el || !neueWerte.has(f.id)) {
+        // Farbwähler brauchen kleine Buchstaben, sonst wirkt das Feld geändert
+        const s = f.art === 'farbe' ? String(w || '#000000').toLowerCase() : w ?? '';
+        if (el.value !== String(s)) el.value = s;
+      }
+    });
+    const n = neueWerte.size;
+    leiste.hidden = !n;
+    q('.fs-anzahl').textContent = n === 1 ? '1 Änderung' : `${n} Änderungen`;
+  }
+  function uebernehmen(s) {
+    q('.fs-weg').hidden = s.verbunden;
+    q('.fs-alt').hidden = !s.verbunden || s.bekannt;
+    form.hidden = !s.bekannt;
+    if (!s.bekannt) return;
+    q('.fs-gesperrt').hidden = s.aenderbar;
+    felder = new Map(s.gruppen.flatMap(g => g.felder).map(f => [f.id, f]));
+    for (const [id, w] of neueWerte) {
+      const f = felder.get(id);
+      if (!f || f.art !== 'matrix' && gleich(f.wert, w)) neueWerte.delete(id);
+    }
+    // Nur neu zeichnen, wenn sich mehr als die Werte geändert hat, sonst verliert man beim Tippen den Fokus
+    const plan = JSON.stringify([s.aenderbar, s.gruppen], (k, v) => k === 'wert' ? undefined : v);
+    if (plan !== bauplan) { bauen(s.gruppen); bauplan = plan; }
+    form.querySelectorAll('.fs-gruppen :is(input, select, textarea)').forEach(el => { el.disabled = !s.aenderbar; });
+    fuellen();
+  }
+  async function neu() {
+    const s = await op('tools.einstellungen', { tool: t.id });
+    if (!speichert) uebernehmen(s);
+  }
+  form.addEventListener('input', e => {
+    const el = e.target, f = felder.get(el.dataset.feld);
+    if (!f) return;
+    if (f.art === 'matrix') {
+      const { zeile, spalte } = el.dataset, alt = !!((f.wert || {})[zeile] || {})[spalte];
+      const m = { ...neueWerte.get(f.id) }, z = { ...m[zeile], [spalte]: el.checked };
+      if (alt === el.checked) delete z[spalte];
+      if (Object.keys(z).length) m[zeile] = z; else delete m[zeile];
+      if (Object.keys(m).length) neueWerte.set(f.id, m); else neueWerte.delete(f.id);
+    } else {
+      const w = f.art === 'schalter' ? el.checked : f.art === 'zahl' ? (el.value === '' ? null : Number(el.value)) : el.value;
+      if (gleich(w, f.art === 'farbe' ? String(f.wert).toLowerCase() : f.wert)) neueWerte.delete(f.id); else neueWerte.set(f.id, w);
+    }
+    fuellen();
+  });
+  // ungültige Eingaben in einer zugeklappten Gruppe zeigen
+  form.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
+  q('[data-verwerfen]').onclick = () => { neueWerte.clear(); document.activeElement.blur(); fuellen(); };
+  form.onsubmit = versuch(async e => {
+    e.preventDefault();
+    if (speichert || !neueWerte.size) return;
+    const knopf = leiste.querySelector('.primaer'), werte = Object.fromEntries(neueWerte);
+    speichert = knopf.disabled = true;
+    try {
+      const r = await op('tools.einstellungenAendern', { tool: t.id, werte });
+      if (r.fehler) throw new Error(text(r.fehler));
+      // was währenddessen weitergetippt wurde, bleibt offen
+      for (const [id, w] of Object.entries(werte)) if (gleich(neueWerte.get(id), w)) neueWerte.delete(id);
+      uebernehmen(r);
+      toast('Gespeichert');
+    } finally { speichert = knopf.disabled = false; }
+  });
+  return { takt: 30, ereignis: /^Tools\.(Einstellungen|Stand)$/, passt: d => d.event !== 'Tools.Einstellungen' || !d.args || d.args.tool === t.id, neu };
+};
+
 function fsBinden(box, bau) {
   box.innerHTML = '<p class="db-fehler" role="status"></p><div class="db-inhalt"></div>';
   const l = bau(box.querySelector('.db-inhalt')), fehler = box.querySelector('.db-fehler');
