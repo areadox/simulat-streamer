@@ -43,7 +43,7 @@ As of 24 December 2026. The source code of the server, Docker setup and web inte
    - Actions, scripts, variables, points and quotes are not encrypted. So do not write tokens directly into scripts or variables. The values in `.env` are in plain text too.
    - Only an admin can download the key, after entering the password again, and the file is encrypted with its own password (Argon2id). On the home network, these passwords travel over http just like the login: anyone who can read the network traffic there could intercept them.
    - Copies and VM images from before the conversion still contain the credentials in plain text.
-4. **By default, backups are only on the same server.** A second location (WebDAV, e.g. NAS or Nextcloud) can be set under *Overview → Daily backups*. It receives the database of each user who switches this on. Overlays, sounds and the user list are not included, so copy `data/` and `overlay-server/overlays/` regularly. Copy `schluessel/` once to a third place.
+4. **By default, backups are only on the same server.** A second location (Nextcloud with its own app password, or WebDAV, e.g. a NAS) can be set under *Overview → Daily backups*. It receives the database of each user who switches this on. Overlays, sounds and the user list are not included, so copy `data/` and `overlay-server/overlays/` regularly. Copy `schluessel/` once to a third place.
 5. **Containers run as root**, though with heavily restricted rights.
 6. **Programs without `wss`** cannot connect in internet operation, e.g. the giveaway tool. OBS overlays, the Stream Deck plugin and the dock work via https.
 7. **The time library `chrono` is no longer maintained.** No vulnerability is known, but it should be replaced at some point.

@@ -94,6 +94,8 @@ pub struct Core {
     pub doppelt: doppelt::Doppelt,
     cooldowns: Mutex<HashMap<(uuid::Uuid, Option<String>), std::time::Instant>>,
     status: RwLock<BTreeMap<String, Value>>,
+    /// begonnene Anmeldung an einer Nextcloud (zweiter Ort der Sicherungen)
+    nextcloud: Mutex<Option<sicherungsort::Anmeldung>>,
     stop: tokio::sync::watch::Sender<bool>,
 }
 
@@ -120,6 +122,7 @@ impl Core {
             doppelt: Default::default(),
             cooldowns: Mutex::new(HashMap::new()),
             status: RwLock::new(BTreeMap::new()),
+            nextcloud: Mutex::new(None),
             stop: tokio::sync::watch::channel(false).0,
         });
         engine::register_core_ops(&core);
