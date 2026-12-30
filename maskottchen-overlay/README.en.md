@@ -15,7 +15,7 @@ Brummbyte, a hovering robot bear: flies across the screen on follows, subs, bits
 1. In the **Overlays** tab, click **Install** next to *Mascot*.
 2. Under **Settings**, choose size and stopping point, switch off reactions and write your own texts.
 
-He reacts to events from Twitch, YouTube and Kick and to donations via StreamElements, Streamlabs and Ko-fi. If several arrive in a row, he stays until all of them have had their turn. The bundled texts are German.
+He reacts to events from Twitch, YouTube and Kick and to donations via StreamElements, Streamlabs, Ko-fi and PayPal. If several arrive in a row, he stays until all of them have had their turn. The bundled texts are German.
 
 ## Chat commands
 

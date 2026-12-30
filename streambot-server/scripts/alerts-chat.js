@@ -4,7 +4,7 @@
 // Trigger: Twitch.Follow, Twitch.Sub, Twitch.ReSub, Twitch.GiftSub, Twitch.GiftBomb, Twitch.Cheer, Twitch.Raid,
 //          Kick.Follow/Subscription/Resubscription/GiftSubscription/MassGiftSubscription,
 //          YouTube.NewSponsor/MemberMileStone/MembershipGift/SuperChat/SuperSticker,
-//          StreamElements.Tip, Streamlabs.Donation, Kofi.Donation/Subscription/Resubscription/ShopOrder
+//          StreamElements.Tip, Streamlabs.Donation, Kofi.Donation/Subscription/Resubscription/ShopOrder, PayPal.Donation
 // Texte kommen von der Einstellseite (globale Variablen alertChat_<art>).
 // Platzhalter: {name} {anzahl} {empfaenger} {stufe}
 // Copyright (C) 2026 areadox – AGPL-3.0-or-later
@@ -21,7 +21,7 @@ function typ() {
     KickFollow: 'follow', KickSubscription: 'sub', KickResubscription: 'resub', KickGiftSubscription: 'giftsub', KickMassGiftSubscription: 'giftbomb',
     YouTubeNewSponsor: 'sub', YouTubeMemberMileStone: 'resub', YouTubeMembershipGift: 'giftbomb', YouTubeSuperChat: 'spende', YouTubeSuperSticker: 'spende' };
   if (map[quelle]) return map[quelle];
-  if (/^(StreamElements|Streamlabs|Kofi)/.test(quelle) || 'tipAmount' in args || 'donationAmount' in args) return 'spende';
+  if (/^(StreamElements|Streamlabs|Kofi|PayPal)/.test(quelle) || 'tipAmount' in args || 'donationAmount' in args) return 'spende';
   if ('viewers' in args) return 'raid';
   if ('bits' in args) return 'cheer';
   if ('gifts' in args) return 'giftbomb';

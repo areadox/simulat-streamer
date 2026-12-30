@@ -31,7 +31,7 @@ pub struct PointsConfig {
     pub bonus_gift_sub: i64,
     pub bonus_cheer_per_100: i64,
     pub bonus_raid: i64,
-    /// Punkte pro 1 €/$ bei Spenden (StreamElements, Streamlabs, Ko-fi), 0 = aus
+    /// Punkte pro 1 €/$ bei Spenden (StreamElements, Streamlabs, Ko-fi, PayPal), 0 = aus
     pub bonus_donation_per_unit: i64,
     pub command_points: String,
     pub command_top: String,

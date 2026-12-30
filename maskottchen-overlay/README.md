@@ -15,7 +15,7 @@ Brummbyte, ein schwebender Roboterbär: fliegt bei Follows, Abos, Bits, Spenden 
 1. Im Tab **Overlays** bei *Maskottchen* auf **Installieren** klicken.
 2. Unter **Einstellungen** Größe und Haltepunkt wählen, Reaktionen abschalten und eigene Texte schreiben.
 
-Er reagiert auf Ereignisse von Twitch, YouTube und Kick und auf Spenden über StreamElements, Streamlabs und Ko-fi. Kommen mehrere hintereinander, bleibt er da, bis alle dran waren.
+Er reagiert auf Ereignisse von Twitch, YouTube und Kick und auf Spenden über StreamElements, Streamlabs, Ko-fi und PayPal. Kommen mehrere hintereinander, bleibt er da, bis alle dran waren.
 
 ## Chatbefehle
 

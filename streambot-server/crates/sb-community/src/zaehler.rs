@@ -95,6 +95,7 @@ impl Sitzung {
             ("StreamElements", "Tip")
             | ("Streamlabs", "Donation")
             | ("Kofi", "Donation")
+            | ("PayPal", "Donation")
             | ("YouTube", "SuperChat" | "SuperSticker") => {
                 self.spenden += zahl("amount");
                 if let Some(w) = a.get("currency").and_then(|x| x.as_str()) {

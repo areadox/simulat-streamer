@@ -321,6 +321,7 @@ async function asWeiteres(box) {
     ['StreamElements', 'Spenden empfangen', spende('streamelements'), () => spendeEinrichten('streamelements', d)],
     ['Streamlabs', 'Spenden empfangen', spende('streamlabs'), () => spendeEinrichten('streamlabs', d)],
     ['Ko-fi', 'Spenden empfangen', spende('kofi'), () => spendeEinrichten('kofi', d)],
+    ['PayPal', 'Spenden direkt auf dein PayPal-Konto', spende('paypal'), () => spendeEinrichten('paypal', d)],
   ];
   box.innerHTML = `<p>Alles hier ist freiwillig. Richte nur ein, was du benutzt.</p>
     <div class="as-dienste">${zeilen.map(([name, kurz, an], i) => `<div><span class="punkt ${an ? 'an' : 'aus'}"></span><span><b>${esc(name)}</b><small>${esc(kurz)}</small></span><button data-dienst="${i}">${an ? 'Einstellen' : 'Einrichten'}</button></div>`).join('')}</div>

@@ -14,9 +14,10 @@ const DN_VORLAGEN = {
   streamlabs: { name: 'Streamlabs-Overlay', website: 'https://streamlabs.com/dashboard' },
   eigen: { name: '', website: '' },
 };
+const dnZeit = z => new Date(z).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const DN_WEB = {
   twitch: 'https://dashboard.twitch.tv', youtube: 'https://studio.youtube.com', kick: 'https://kick.com',
-  streamelements: 'https://streamelements.com/dashboard', streamlabs: 'https://streamlabs.com/dashboard', kofi: 'https://ko-fi.com',
+  streamelements: 'https://streamelements.com/dashboard', streamlabs: 'https://streamlabs.com/dashboard', kofi: 'https://ko-fi.com', paypal: 'https://www.paypal.com/activities/',
   freesound: 'https://freesound.org', klipy: 'https://klipy.com', eve: 'https://developers.eveonline.com', steam: 'https://steamcommunity.com',
 };
 // Eigene Programme, die sich mit `ToolAnmelden` am WebSocket melden (sb-api/src/ws.rs). Ein neues
@@ -405,16 +406,20 @@ async function ladeDienste() {
 
   // Spenden
   const d = m.donations || {};
-  const spenden = [['streamelements', 'StreamElements'], ['streamlabs', 'Streamlabs'], ['kofi', 'Ko-fi']].map(([id, name]) => {
+  const spenden = [['streamelements', 'StreamElements'], ['streamlabs', 'Streamlabs'], ['kofi', 'Ko-fi'], ['paypal', 'PayPal']].map(([id, name]) => {
     const x = d[id] || {}, ok = id === 'kofi' ? x.hasToken : x.connected;
     const einst = () => spendeEinrichten(id, d);
     // Ko-fi meldet sich von selbst: zeigen, ob und was zuletzt ankam
     const kz = id === 'kofi' && x.enabled && x.hasToken ? x.zuletzt : null;
-    const kofiStand = kz ? `${new Date(kz.zeit).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr ${kz.ok ? 'angekommen' : 'abgelehnt'}: ${kz.info}` : 'bereit, seit dem Serverstart kam noch nichts an';
+    const kofiStand = kz ? `${dnZeit(kz.zeit)} Uhr ${kz.ok ? 'angekommen' : 'abgelehnt'}: ${kz.info}` : 'bereit, seit dem Serverstart kam noch nichts an';
+    const seite = id === 'paypal' && x.enabled && x.hasToken && x.seite;
     return karte(id, {
+      inhalt: id !== 'paypal' || !x.enabled || !x.hasToken ? '' : `${x.sandbox ? '<p class="hinweis"><b>Testmodus</b>, es wird kein echtes Geld bezahlt.</p>' : ''}
+        ${x.zuletzt ? `<p class="hinweis">Zuletzt am ${dnZeit(x.zuletzt.zeit)} Uhr: <span>${esc(x.zuletzt.info)}</span></p>` : ''}
+        ${seite ? netz.adresse ? `<p><button class="klein" data-dn-kopie="${esc(netz.adresse + x.pfad)}">Adresse der Spendenseite kopieren</button></p>` : '<p class="hinweis">Die Spendenseite ist noch nicht erreichbar, der Server hat keine Adresse im Internet.</p>' : ''}`,
       name, web: DN_WEB[id], schalter: !!x.enabled, knopf: x.hasToken ? 'Einstellen' : 'Einrichten',
       zustand: !x.enabled ? 'aus' : ok && !(kz && !kz.ok) ? 'an' : 'fehler',
-      stand: !x.enabled ? 'ausgeschaltet' : !x.hasToken ? 'Token fehlt' : id === 'kofi' ? kofiStand : x.connected ? 'verbunden' : x.info || 'getrennt',
+      stand: !x.enabled ? 'ausgeschaltet' : !x.hasToken ? (id === 'paypal' ? 'Zugangsdaten fehlen' : 'Token fehlt') : id === 'kofi' ? kofiStand : x.connected ? 'verbunden' : x.info || 'getrennt',
     }, { einst, an: an => an && !x.hasToken ? einst() : op('donations.configure', { [id]: { enabled: an } }) });
   });
 
@@ -521,7 +526,7 @@ function dnTailscale(t) {
   const daheim = netz.standort !== 'internet';
   const link = (u, text) => `<p><a class="knopf primaer" href="${esc(u)}" target="_blank" rel="noopener">${text} ↗</a></p>`;
   const hilfe = '<p class="hinweis"><a href="#hilfe/internet">So geht’s</a></p>';
-  const wozu = daheim ? 'Gibt dem Server eine kostenlose https-Adresse. Von außen erreichbar sind nur die Webhooks von Kick und Ko-fi, die Weboberfläche bleibt im Heimnetz.'
+  const wozu = daheim ? 'Gibt dem Server eine kostenlose https-Adresse. Von außen erreichbar sind nur die Webhooks von Kick und Ko-fi und die Seiten, die du einschaltest (Chatbefehle, Spenden), die Weboberfläche bleibt im Heimnetz.'
     : 'Damit der Server dein OBS zu Hause steuern kann, ohne Portfreigabe am Router.';
   switch (t.zustand) {
     case 'aus': return { zustand: 'aus', stand: 'ausgeschaltet', inhalt: `<p class="hinweis">${wozu}</p>${hilfe}` };

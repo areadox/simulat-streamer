@@ -80,7 +80,18 @@ fn tailscale(dir: &Path) -> Value {
     })
 }
 
-/// Öffentliche Adresse für Kick und Ko-fi, falls es eine gibt.
+/// Hält [`sb_core::netz::oeffentliche_adresse`] aktuell, auch wenn die Weboberfläche zu ist.
+pub(crate) fn adresse_verfolgen(host: Arc<Host>) {
+    tokio::spawn(async move {
+        loop {
+            let a = adresse(&host, &tailscale(&ordner(&host)));
+            sb_core::netz::oeffentliche_adresse_setzen(a);
+            tokio::time::sleep(Duration::from_secs(30)).await;
+        }
+    });
+}
+
+/// Öffentliche Adresse für Kick, Ko-fi und die Spendenseite, falls es eine gibt.
 fn adresse(host: &Host, ts: &Value) -> Option<String> {
     if host.config.internet {
         return Some(format!("https://{}", host.config.domain));

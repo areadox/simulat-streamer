@@ -44,7 +44,7 @@ impl Eintrag {
     /// Offline-Tools bekommt seinen eigenen.
     fn bereich(&self) -> (u8, &str) {
         match self.quelle.as_str() {
-            "Eigene Befehle" | "Werbung" | "Chat-Schutz" | "Musik" => (0, "Allgemein"),
+            "Eigene Befehle" | "Werbung" | "Chat-Schutz" | "Musik" | "Spenden" => (0, "Allgemein"),
             "Punkte" | "Zitate" => (1, "Punkte und Zitate"),
             "Soundboard" | "Alerts" => (2, "Sounds und Alerts"),
             "Maskottchen" => (3, "Brummbyte"),
@@ -264,6 +264,18 @@ pub async fn sammeln(core: &CoreRef) -> anyhow::Result<Vec<Eintrag>> {
                 "Musik",
             );
         }
+    }
+
+    let paypal = &core.call_op("donations.status", Value::Null).await?["paypal"];
+    if paypal["enabled"] == true && paypal["hasToken"] == true && paypal["chat"] == true {
+        dazu(
+            "spende".into(),
+            einzeln(&wort(&paypal["befehl"])),
+            "Link zum Spenden über PayPal, mit Betrag und Nachricht dahinter",
+            true,
+            Everyone,
+            "Spenden",
+        );
     }
 
     let offline = core.call_op("offline.liste", Value::Null).await?;
@@ -533,7 +545,7 @@ fn antwort(html: String) -> Response {
         .into_response()
 }
 
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")

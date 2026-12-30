@@ -737,7 +737,7 @@
     if (WIE_TWITCH[type]) handleTwitch(WIE_TWITCH[type], Object.assign({}, d, { user: { name: d.user } }));
   }
 
-  // Spenden: StreamElements.Tip, Streamlabs.Donation, Kofi.Donation/Subscription/Resubscription/ShopOrder
+  // Spenden: StreamElements.Tip, Streamlabs.Donation, Kofi.Donation/Subscription/Resubscription/ShopOrder, PayPal.Donation
   function betrag(n, w) {
     const x = Number(String(n).replace(',', '.'));
     if (isNaN(x)) return String(n);
@@ -833,6 +833,7 @@
           StreamElements: ['Tip'],
           Streamlabs: ['Donation'],
           Kofi: ['Donation', 'Subscription', 'Resubscription', 'ShopOrder'],
+          PayPal: ['Donation'],
           General: ['Custom']
         }
       }));
@@ -878,7 +879,7 @@
         handlePlattform(ev.type, payload.data || {});
         return;
       }
-      if (ev && ['StreamElements', 'Streamlabs', 'Kofi'].includes(ev.source)) {
+      if (ev && ['StreamElements', 'Streamlabs', 'Kofi', 'PayPal'].includes(ev.source)) {
         handleSpende(payload.data || {});
         return;
       }

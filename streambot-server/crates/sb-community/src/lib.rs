@@ -269,7 +269,10 @@ impl Community {
                     );
                 }
             }
-            ("StreamElements", "Tip") | ("Streamlabs", "Donation") | ("Kofi", _) => {
+            ("StreamElements", "Tip")
+            | ("Streamlabs", "Donation")
+            | ("Kofi", _)
+            | ("PayPal", "Donation") => {
                 // Spenden: Punkte pro ganzem Betrag (der Name muss zum Twitch-Namen passen)
                 let pc = &cfg.points;
                 let betrag = a.get("amount").and_then(|x| x.as_f64()).unwrap_or(0.0);

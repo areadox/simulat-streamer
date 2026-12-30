@@ -11,6 +11,18 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// Adresse des Webhook-Ports im Internet (Tailscale oder eigene Domain), gilt für den ganzen Server
+static ADRESSE: parking_lot::RwLock<Option<String>> = parking_lot::RwLock::new(None);
+
+/// `https://…` ohne Schrägstrich am Ende, falls der Server von außen erreichbar ist
+pub fn oeffentliche_adresse() -> Option<String> {
+    ADRESSE.read().clone()
+}
+
+pub fn oeffentliche_adresse_setzen(a: Option<String>) {
+    *ADRESSE.write() = a;
+}
+
 const GESPERRT: &str = "Interne Adressen sind gesperrt, weil der Server im Internet steht";
 const NICHT_ERLAUBT: &str =
     "Geräte im Heimnetz sind für dich gesperrt. Der Admin kann sie unter „Benutzer“ freigeben";

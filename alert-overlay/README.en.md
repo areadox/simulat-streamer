@@ -2,7 +2,7 @@
 
 [🇩🇪 Deutsch](README.md) · 🇬🇧 English
 
-Shows alerts in OBS for **follows, subs, resubs, gift subs, gift bombs, bits, raids and donations** (StreamElements, Streamlabs, Ko-fi) – in cyberpunk style with a "decrypted" name, glitch effects and sound. The events come via [Simulat-Streamer](../streambot-server/README.en.md). You set texts, colours, duration and sounds conveniently on a settings page with live preview.
+Shows alerts in OBS for **follows, subs, resubs, gift subs, gift bombs, bits, raids and donations** (StreamElements, Streamlabs, Ko-fi, PayPal) – in cyberpunk style with a "decrypted" name, glitch effects and sound. The events come via [Simulat-Streamer](../streambot-server/README.en.md). You set texts, colours, duration and sounds conveniently on a settings page with live preview.
 
 ![Preview](vorschau.png)
 

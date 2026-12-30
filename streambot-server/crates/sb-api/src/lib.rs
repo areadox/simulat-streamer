@@ -7,6 +7,7 @@ pub mod http;
 mod internet;
 mod overlay_weg;
 mod overlays;
+mod spendenseite;
 pub mod webhook;
 pub mod ws;
 mod zweitfaktor;

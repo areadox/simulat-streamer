@@ -14,7 +14,7 @@ const ladeAktivitaeten = (() => {
   ];
   const QUELLEN = [
     { id: 'Twitch', name: 'Twitch' }, { id: 'YouTube', name: 'YouTube' }, { id: 'Kick', name: 'Kick' },
-    { id: 'Kofi', name: 'Ko-fi' }, { id: 'StreamElements', name: 'StreamElements' }, { id: 'Streamlabs', name: 'Streamlabs' },
+    { id: 'Kofi', name: 'Ko-fi' }, { id: 'PayPal', name: 'PayPal' }, { id: 'StreamElements', name: 'StreamElements' }, { id: 'Streamlabs', name: 'Streamlabs' },
   ];
   const SEITE = 100;
 
@@ -160,7 +160,7 @@ const ladeAktivitaeten = (() => {
   const nachladen = () => { if (sichtbar()) hole(false).catch(() => {}); };
   let warten;
   document.addEventListener('ereignis', ev => {
-    if (warten || !/^(Twitch|YouTube|Kick|Kofi|StreamElements|Streamlabs)\./.test(ev.detail.event) || /Message$/.test(ev.detail.event)) return;
+    if (warten || !/^(Twitch|YouTube|Kick|Kofi|PayPal|StreamElements|Streamlabs)\./.test(ev.detail.event) || /Message$/.test(ev.detail.event)) return;
     warten = setTimeout(() => { warten = null; nachladen(); }, 400);
   });
   document.addEventListener('visibilitychange', nachladen);
