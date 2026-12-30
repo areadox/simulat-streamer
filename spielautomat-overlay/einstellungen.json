@@ -1,0 +1,57 @@
+{
+  "titel": "BRUMM-SLOT",
+  "min": 10,
+  "max": 500,
+  "zwei": 1,
+  "warteschlange": 10,
+  "groesse": 75,
+  "halt": 100,
+  "hoehe": 100,
+  "seite": "unten",
+  "bleiben": false,
+  "hebel": true,
+  "lampen": true,
+  "muenzen": true,
+  "drehdauer": 2.7,
+  "spannung": 1.9,
+  "anzeigedauer": 4,
+  "lautstaerke": 0.5,
+  "farben": {
+    "gehaeuse": "#7a28c4",
+    "schild": "#ff2a6d",
+    "rahmen": "#f9f002",
+    "anzeige": "#05d9e8",
+    "walzen": "#ffffff"
+  },
+  "texte": {
+    "aufruf": "Schreib in den Chat",
+    "setzt": "{name} setzt",
+    "spannung": "NOCH EINS …",
+    "gewinn": "{name} gewinnt",
+    "zurueck": "EINSATZ ZURÜCK",
+    "niete": "LEIDER NICHTS",
+    "jackpot": "JACKPOT"
+  },
+  "chat": {
+    "gewinn": "🎰 {name} gewinnt {gewinn} {punkte}! Kontostand: {stand}",
+    "zurueck": "",
+    "niete": "",
+    "hilfe": "@{name} Schreib {befehl} und deinen Einsatz dazu, {min} bis {max} {punkte}. Du hast {stand}.",
+    "zuwenig": "@{name} Dafür reicht es nicht, du hast {stand} {punkte}.",
+    "voll": "@{name} Gerade spielen schon viele, versuch es gleich nochmal."
+  },
+  "toene": {
+    "dreh": "",
+    "gewinn": "",
+    "jackpot": "",
+    "niete": ""
+  },
+  "symbole": [
+    { "bild": "symbole/hype.svg", "gewicht": 1, "mal": 100, "jackpot": true, "action": "" },
+    { "bild": "symbole/gg.svg", "gewicht": 2, "mal": 40, "jackpot": false, "action": "" },
+    { "bild": "symbole/liebe.svg", "gewicht": 3, "mal": 20, "jackpot": false, "action": "" },
+    { "bild": "symbole/tanz.svg", "gewicht": 4, "mal": 12, "jackpot": false, "action": "" },
+    { "bild": "symbole/lol.svg", "gewicht": 5, "mal": 6, "jackpot": false, "action": "" },
+    { "bild": "symbole/hallo.svg", "gewicht": 5, "mal": 4, "jackpot": false, "action": "" }
+  ]
+}

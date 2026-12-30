@@ -40,6 +40,7 @@ Die ausführliche Anleitung steht bei [`streambot-server`](streambot-server). F�
 | [`werbe-overlay`](werbe-overlay) | Werbe-Einblendungen für GitHub, Discord, Website & Co. – automatisch im Wechsel oder per Chatbefehl, mit Einstellseite und Live-Vorschau |
 | [`sound-overlay`](sound-overlay) | Spielt Sounds aus Actions des Simulat-Streamers als Browserquelle in OBS ab |
 | [`roulette-overlay`](roulette-overlay) | Roulette-Rad mit eigenen Feldern: dreht sich nach einem Countdown und zeigt das gezogene Feld groß an |
+| [`spielautomat-overlay`](spielautomat-overlay) | Spielautomat für den Chat: Zuschauer setzen ihre Punkte, der Automat fährt ins Bild und dreht |
 | [`zaehler-overlay`](zaehler-overlay) | Zähler für Zuschauer, Follower, Subs, Bits, Spenden und mehr, zusammengezählt über Twitch, YouTube und Kick |
 | [`chat-overlay`](chat-overlay) | Chat von Twitch, YouTube und Kick in einem gemeinsamen Fenster, mit Emotes und Super Chats |
 | [`maskottchen-overlay`](maskottchen-overlay) | Brummbyte, ein schwebender Roboterbär: fliegt bei Follows, Abos, Bits, Spenden und Raids durchs Bild und reagiert auf Chatbefehle |

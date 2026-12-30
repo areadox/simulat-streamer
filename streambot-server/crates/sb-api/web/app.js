@@ -2179,6 +2179,7 @@ const EINSTELLUNGEN = {
   'subathon-overlay': () => window.open(overlayUrl('subathon-overlay/subathon-dock.html'), '_blank'),
   'soundboard-overlay': () => zumTab('soundboard'),
   'roulette-overlay': rouletteEinstellungen,
+  'spielautomat-overlay': spielautomatEinstellungen,
   'zaehler-overlay': zaehlerEinstellungen,
   'chat-overlay': chatEinstellungen,
   'maskottchen-overlay': maskottchenEinstellungen,
@@ -3147,6 +3148,7 @@ const OV_TEST = {
   'vip-overlay': async () => ({ areadox: 'vip', login: 'glitch_queen', name: 'Glitch_Queen', avatar: '', nachricht: 'Test vom Simulat-Streamer', test: true }),
   'abspann-overlay': async () => ({ areadox: 'abspann', aktion: 'start', test: true }),
   'roulette-overlay': async () => ({ areadox: 'roulette', test: true }),
+  'spielautomat-overlay': async () => ({ areadox: 'spielautomat', test: true }),
   'maskottchen-overlay': async () => ({ areadox: 'maskottchen', aktion: 'follow', name: (ich && ich.name) || 'Testzuschauer' }),
   'steam-overlay': async () => ({ areadox: 'steam', test: true }),
   'musik-overlay': async () => ({ areadox: 'musik', test: true }),
@@ -3237,6 +3239,7 @@ const OV_INFO = {
   'soundboard-overlay': { symbol: '🎛️', name: 'Soundboard', kurz: 'Sounds mit Bild, GIF oder Video auf Knopfdruck' },
   'sound-overlay': { symbol: '🔊', name: 'Sounds', kurz: 'Spielt Sounds aus deinen Actions ab, ohne Bild' },
   'roulette-overlay': { symbol: '🎡', name: 'Roulette', kurz: 'Glücksrad mit eigenen Feldern' },
+  'spielautomat-overlay': { symbol: '🎰', name: 'Spielautomat', kurz: 'Zuschauer setzen ihre Punkte, die Walzen drehen' },
   'zaehler-overlay': { symbol: '📊', name: 'Zähler', kurz: 'Zuschauer, Follower, Subs und mehr als Zahlen' },
   'subathon-overlay': { symbol: '⏱️', name: 'Subathon', kurz: 'Timer mit Feuerwerk, Legende und Steuer-Dock' },
   'werbe-overlay': { symbol: '📢', name: 'Werbung', kurz: 'Blendet deine Kanäle und Projekte ein' },
@@ -4083,6 +4086,7 @@ async function ladePunkte() {
   $('#punkte-info').innerHTML = pc.enabled
     ? `Zuschauer sammeln <b>${esc(pc.name)}</b>${pc.onlyLive ? ' während des Streams' : ''}: ${pc.perMessage} pro Nachricht, ${pc.perInterval} alle ${pc.intervalMinutes} Min. Dabeisein. Chat: <code>${esc(pc.commandPoints)}</code>, <code>${esc(pc.commandTop)}</code>`
     : 'Punkte sind ausgeschaltet. Unter „Einstellungen“ einschalten.';
+  if (pc.enabled && community.geldBoniAus) $('#punkte-info').innerHTML += '<br>Für Abos, Bits und Spenden gibt es keine Punkte, solange der Spielautomat eingeschaltet ist.';
   const liste = await op('points.top', { count: 200, sort: $('#punkte-sort').value, search: $('#punkte-suche').value });
   $('#punkte-liste').innerHTML = liste.length ? liste.map((v, i) => `<tr>
       <td>${i + 1}</td><td>${esc(v.display || v.login)}${v.display && v.display.toLowerCase() !== v.login ? ` <small class="hinweis">${esc(v.login)}</small>` : ''}</td>
@@ -4116,7 +4120,8 @@ $('#punkte-geben').onclick = versuch(async () => {
   toast(`${v.display || v.login} hat jetzt ${v.points}`); ladePunkte();
 });
 $('#punkte-einst').onclick = versuch(async () => {
-  const pc = community.points;
+  community = await op('community.config');
+  const pc = community.points, GELD = ['bonusSub', 'bonusGiftSub', 'bonusCheerPer100', 'bonusDonationPerUnit'];
   const r = await formDialog('Punkte: Einstellungen', [
     { name: 'enabled', type: 'checkbox', label: 'Punkte sammeln' },
     { name: 'name', label: 'Name der Punkte (z. B. Punkte, Kekse, Taler)' },
@@ -4137,7 +4142,7 @@ $('#punkte-einst').onclick = versuch(async () => {
     { name: 'commandTop', label: 'Chatbefehl für die Bestenliste (leer = aus)' },
     { name: 'topCount', type: 'number', label: 'Plätze in der Bestenliste' },
     { name: 'replyTop', label: 'Antwort ({anzahl} {liste} {name})' },
-  ], pc);
+  ].filter(x => !community.geldBoniAus || !GELD.includes(x.name)), pc);
   if (!r) return;
   await communitySpeichern('points', r); ladePunkte();
 });

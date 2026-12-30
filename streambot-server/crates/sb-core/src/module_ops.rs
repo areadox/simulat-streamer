@@ -186,6 +186,12 @@ const MODULE: &[Modul] = &[
             .liste()],
     },
     Modul {
+        id: "spielautomat",
+        name: "Spielautomat",
+        seite: "spielautomat-overlay/spielautomat.html",
+        aktionen: &[ak("probe", "Proberunde (ohne Punkte)", "").nutzer(USER)],
+    },
+    Modul {
         id: "werbung",
         name: "Werbung",
         seite: "werbe-overlay/werbung.html",
@@ -524,6 +530,14 @@ impl Core {
             ("giveaway", _) => self.giveaway_steuern(aktion, &json!({ "login": nutzer }))?,
             ("roulette", "drehen") => {
                 return self.roulette_drehen(wert, nutzer).await;
+            }
+            ("spielautomat", "probe") => {
+                let mut args = crate::event::Args::new();
+                args.insert("probe".into(), json!(true));
+                if !nutzer.is_empty() {
+                    args.insert("user".into(), json!(nutzer));
+                }
+                self.run_action("Spielautomat", args, false).await?;
             }
             ("vip", "test") if !nutzer.is_empty() => {
                 // Die Action holt Name und Profilbild

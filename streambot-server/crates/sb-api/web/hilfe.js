@@ -645,6 +645,21 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>In der Action des Feldes stehen ${c('%rad%')}, ${c('%feld%')}, ${c('%feldNummer%')} und bei Befehl oder Belohnung ${c('%user%')} bereit.</p>
       ${tipp('Mehrere Starts laufen nacheinander. <b>▶ In OBS testen</b> dreht nur das Rad, ohne Chatnachricht und ohne Action.')}` },
 
+    { id: 'spielautomat', gruppe: 'Overlays & Sounds', titel: 'Spielautomat', text: `
+      <p>Ein animierter Spielautomat für den Chat. Zuschauer setzen ihre Punkte, der Automat fährt ins Bild, dreht und verschwindet wieder.</p>
+      <ol>
+        <li>Tab <i>Overlays</i> → bei <i>Spielautomat</i> auf <b>Installieren</b>. Wer „Alle Overlays zusammen“ nutzt, hat ihn damit schon in OBS.</li>
+        <li>Unter <b>Einstellungen</b> stellst du alles ein: Einsätze, Bilder, Gewinne, Farben, Texte, Töne, Tempo, Größe und Platz.</li>
+        <li><b>Speichern und Proberunde in OBS</b> zeigt eine Runde ohne Punkte und ohne Chatnachricht.</li>
+      </ol>
+      ${tabelle(['Im Chat', 'Was passiert'], [[c('!slot 50'), 'setzt 50 Punkte'], [c('!slot alles'), 'setzt alle Punkte, höchstens den größten Einsatz'], [c('!slot'), 'erklärt, wie es geht']])}
+      <p>Drei gleiche Bilder bringen das eingestellte Vielfache des Einsatzes, bei zwei gleichen kommt der Einsatz zurück. Der Server lost aus und bucht sofort, das Bild zeigt das Ergebnis nur an. Mehrere Spieler kommen nacheinander dran.</p>
+      <h3>Keine Punkte für Geld</h3>
+      <p>Solange der Automat eingeschaltet ist, gibt es für Abos, Bits und Spenden keine Punkte, und die Felder dafür fehlen in den Einstellungen der Punkte. Einsätze sollen sich nicht mit Geld kaufen lassen. Schaltest du die Action <i>Spielautomat</i> aus oder entfernst das Overlay, gelten deine alten Werte wieder.</p>
+      <h3>In Actions</h3>
+      <p>Jedes Bild kann bei drei gleichen eine Action starten. Darin stehen ${c('%user%')}, ${c('%slotEinsatz%')}, ${c('%slotGewinn%')}, ${c('%slotMal%')} und ${c('%slotStand%')} bereit.</p>
+      ${tipp('Unter den Symbolen steht, wie viel Prozent der Einsätze auf lange Sicht zurückkommen. Bei mehr als 100 % werden die Punkte immer mehr.')}` },
+
     { id: 'subathon', gruppe: 'Overlays & Sounds', titel: 'Subathon', text: `
       <p>Der Subathon-Timer aus dem Subathon-Tool läuft direkt im Server, ganz ohne das Windows-Programm.</p>
       <ol>
@@ -754,7 +769,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>Zuschauer sammeln Punkte fürs Chatten und Zuschauen. Alles im Tab <i>Community → Punkte</i>.</p>
       <ul>
         <li><b>Standard:</b> 1 Punkt pro Nachricht (höchstens einmal pro Minute), 5 Punkte alle 5 Minuten fürs Dabeisein, nur während des Streams.</li>
-        <li><b>Boni</b> für Follow, Abo, verschenkte Abos, Bits (pro 100) und Raids.</li>
+        <li><b>Boni</b> für Follow, Abo, verschenkte Abos, Bits (pro 100) und Raids. Ist der Spielautomat eingeschaltet, nur für Follow und Raids.</li>
         <li>Unter <i>Einstellungen</i> kannst du alles ändern, auch den Namen (z. B. „Kekse“).</li>
       </ul>
       <h3>Im Chat</h3>
@@ -1152,7 +1167,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
     ]],
     ['Punkte, Zitate, Gruppen, Discord', [
       ['GetPoints(nutzer)', 'Punkte abfragen'], ['AddPoints(nutzer, menge)', 'Punkte geben, liefert neuen Stand'], ['RemovePoints(nutzer, menge)', 'Punkte abziehen'],
-      ['SetPoints(nutzer, menge)', 'Punkte festsetzen'], ['GetTopPoints(anzahl)', 'Bestenliste'],
+      ['SetPoints(nutzer, menge)', 'Punkte festsetzen'], ['SpendPoints(nutzer, menge)', 'nur abziehen, wenn genug da ist; liefert ok und points'], ['GetTopPoints(anzahl)', 'Bestenliste'],
       ['AddQuote(text, autor)', 'Zitat speichern'], ['GetQuote(nr)', 'Zitat holen'], ['GetRandomQuote()', 'zufälliges Zitat'], ['DeleteQuote(nr)', 'Zitat löschen'],
       ['AddUserToGroup(nutzer, gruppe)', 'in Gruppe aufnehmen'], ['RemoveUserFromGroup(nutzer, gruppe)', 'aus Gruppe entfernen'], ['UserInGroup(nutzer, gruppe)', 'true/false'],
       ['UsersInGroup(gruppe)', 'Mitglieder'], ['GetGroups()', 'alle Gruppen'], ['ClearUsersFromGroup(gruppe)', 'Gruppe leeren'],

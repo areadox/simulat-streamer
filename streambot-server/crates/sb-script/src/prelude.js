@@ -176,6 +176,8 @@
     GetPoints: user => (call('points.get', { user }) || {}).points || 0,
     AddPoints: (user, amount) => call('points.add', { user, amount }).points,
     RemovePoints: (user, amount) => call('points.add', { user, amount: -Math.abs(amount) }).points,
+    // Abziehen nur, wenn genug da ist: { ok, points, name (der Punkte), enabled }
+    SpendPoints: (user, amount) => call('points.spend', { user, amount }),
     SetPoints: (user, amount) => call('points.set', { user, amount }).points,
     GetTopPoints: (count = 10) => call('points.top', { count }),
 

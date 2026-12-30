@@ -81,6 +81,16 @@ const data = {
       ],
       subActions: script('000000000009', 'roulette.js'),
     },
+    {
+      // ohne Warteschlange: Einsatz prüfen und buchen geht sofort, nur das Zeigen läuft nacheinander
+      id: '11111111-0000-4000-8000-000000000010', name: 'Spielautomat', group: 'areadox', enabled: true,
+      triggers: [{ id: '22222222-0000-4000-8000-000000000095', type: 'Command.Triggered', filter: { commandName: 'Spielautomat' } }],
+      subActions: script('000000000010', 'spielautomat.js'),
+    },
+    {
+      id: '11111111-0000-4000-8000-000000000011', name: 'Spielautomat Runde', group: 'areadox', enabled: true, queue: 'Spielautomat',
+      triggers: [], subActions: script('000000000011', 'spielautomat-runde.js'),
+    },
   ],
   commands: [
     {
@@ -90,6 +100,10 @@ const data = {
     {
       id: '33333333-0000-4000-8000-000000000002', name: 'Roulette', enabled: true, commands: ['!roulette'],
       mode: 'startsWith', permission: 'moderator', globalCooldown: 30, userCooldown: 0,
+    },
+    {
+      id: '33333333-0000-4000-8000-000000000003', name: 'Spielautomat', enabled: true, commands: ['!slot'],
+      mode: 'startsWith', permission: 'everyone', globalCooldown: 0, userCooldown: 30,
     },
   ],
   timers: [],

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Spielautomat (Simulat-Streamer)</title>
+<script src="sprache.js" data-stream></script>
+<!--
+  Spielautomat für OBS (Browserquelle 1920 × 1080): fährt ins Bild, wenn ein Zuschauer Punkte setzt, dreht und verschwindet wieder.
+  Das Ergebnis lost die Action „Spielautomat“ auf dem Server aus, das Overlay zeigt es nur an.
+  Copyright (C) 2026 areadox – AGPL-3.0-or-later, siehe LICENSE
+  Anleitung und URL-Parameter: README.md
+-->
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@600;700&display=swap');
+  :root { --gehaeuse: #7a28c4; --schild: #ff2a6d; --rahmen: #f9f002; --anzeige: #05d9e8; --walzen: #fff; --dunkel: #160a24; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: Rajdhani, "Segoe UI", Arial, sans-serif; color: #fff; }
+  #platz { position: absolute; left: 0; top: 0; width: 1000px; height: 1000px; transform-origin: 0 0; }
+  #automat { position: absolute; inset: 0; transition: transform .8s cubic-bezier(.25,1.25,.45,1); }
+  #automat.fort { transition: transform .6s cubic-bezier(.6,0,.8,.4), visibility 0s .6s; visibility: hidden; }
+  #schild { position: absolute; left: 90px; top: 10px; width: 720px; height: 140px; box-sizing: border-box; padding: 0 24px; display: flex; align-items: center; justify-content: center;
+    background: var(--dunkel); border: 6px solid var(--schild); border-radius: 36px 36px 0 0; box-shadow: 0 0 40px color-mix(in srgb, var(--schild) 60%, transparent), inset 0 0 40px color-mix(in srgb, var(--schild) 33%, transparent);
+    font: 900 70px Orbitron, "Segoe UI", sans-serif; letter-spacing: 4px; white-space: nowrap; overflow: hidden; text-shadow: -4px 0 var(--anzeige), 4px 0 var(--schild), 0 0 30px var(--schild); }
+  #korpus { position: absolute; left: 30px; top: 138px; width: 840px; height: 840px; box-sizing: border-box; border: 6px solid var(--dunkel); border-radius: 56px 56px 40px 40px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--gehaeuse) 60%, #000), color-mix(in srgb, var(--gehaeuse) 88%, #fff) 18%, color-mix(in srgb, var(--gehaeuse) 75%, #000) 50%, var(--gehaeuse) 82%, color-mix(in srgb, var(--gehaeuse) 45%, #000));
+    box-shadow: inset 0 0 0 5px color-mix(in srgb, var(--gehaeuse) 50%, #fff8), 0 10px 26px #0008; }
+  #fenster { position: absolute; left: 80px; top: 220px; width: 740px; height: 500px; box-sizing: border-box; padding: 22px; border-radius: 28px; background: var(--dunkel);
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; box-shadow: 0 0 0 6px var(--rahmen), 0 0 44px color-mix(in srgb, var(--rahmen) 40%, transparent); }
+  .walze { position: relative; overflow: hidden; border-radius: 14px; background: linear-gradient(color-mix(in srgb, var(--walzen) 65%, #000), var(--walzen) 32%, var(--walzen) 68%, color-mix(in srgb, var(--walzen) 65%, #000)); }
+  .walze::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#160a24d9, #160a2400 30%, #160a2400 70%, #160a24d9); }
+  .band { position: absolute; left: 0; top: 0; width: 100%; will-change: transform; }
+  .band img { display: block; box-sizing: border-box; width: 100%; height: 152px; padding: 6px; object-fit: contain; }
+  .walze.schnell .band { filter: blur(3px); }
+  .walze.spannung { box-shadow: 0 0 0 6px var(--schild), 0 0 50px var(--schild); animation: zittern .12s infinite; }
+  @keyframes zittern { 50% { transform: translateX(3px); } }
+  .treffer { animation: huepf .45s infinite alternate; }
+  @keyframes huepf { to { transform: scale(1.13) rotate(5deg); } }
+  #linie { position: absolute; left: 56px; top: 388px; width: 788px; height: 164px; box-sizing: border-box; border: 7px solid var(--schild); border-radius: 20px; opacity: .75; }
+  #linie.an { border-color: var(--rahmen); opacity: 1; box-shadow: 0 0 50px var(--rahmen), inset 0 0 40px color-mix(in srgb, var(--rahmen) 50%, transparent); animation: puls .35s infinite alternate; }
+  @keyframes puls { to { transform: scale(1.025); } }
+  .birne { position: absolute; width: 16px; height: 16px; margin: -10px; border: 2px solid var(--dunkel); border-radius: 50%; background: color-mix(in srgb, var(--rahmen) 40%, #000); }
+  .birne.an { background: color-mix(in srgb, var(--rahmen) 35%, #fff); box-shadow: 0 0 22px 5px var(--rahmen); }
+  #anzeige { position: absolute; left: 80px; top: 756px; width: 740px; height: 150px; box-sizing: border-box; padding: 0 20px; border: 5px solid var(--anzeige); border-radius: 20px; background: #0a0214;
+    box-shadow: 0 0 30px color-mix(in srgb, var(--anzeige) 40%, transparent); display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  #anzeige div { white-space: nowrap; overflow: hidden; }
+  #a1 { font: 700 32px/1.25 Rajdhani, "Segoe UI", sans-serif; color: color-mix(in srgb, var(--anzeige) 45%, #fff); }
+  #a1:empty { display: none; }
+  #a2 { font: 900 56px/1.2 Orbitron, "Segoe UI", sans-serif; color: var(--anzeige); font-variant-numeric: tabular-nums; }
+  #anzeige.gut #a2 { color: var(--rahmen); text-shadow: 0 0 24px var(--rahmen); }
+  #schacht { position: absolute; left: 230px; top: 926px; width: 440px; height: 34px; border-radius: 17px; background: #0a0214; box-shadow: inset 0 6px 12px #000; }
+  #hebel { position: absolute; left: 862px; top: 330px; width: 120px; height: 380px; }
+  #hebel i { position: absolute; left: 0; top: 190px; width: 46px; height: 98px; background: #b9bddb; border: 6px solid var(--dunkel); border-radius: 0 26px 26px 0; }
+  #arm { position: absolute; left: 34px; top: 0; width: 26px; height: 250px; transform-origin: 50% 245px; transition: transform .55s cubic-bezier(.3,1.7,.5,1); }
+  #arm::before { content: ""; position: absolute; inset: 40px 0 0; background: linear-gradient(90deg, #fff, #a4a8c8); border: 5px solid var(--dunkel); border-radius: 10px; }
+  #arm::after { content: ""; position: absolute; left: -26px; top: -18px; width: 66px; height: 66px; border: 6px solid var(--dunkel); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffb, var(--schild) 45%, color-mix(in srgb, var(--schild) 65%, #000)); }
+  #hebel.zug #arm { transform: rotateX(150deg); transition: transform .22s ease-in; }
+  #jackpot { position: absolute; left: 0; top: 150px; width: 900px; height: 230px; display: none; align-items: center; justify-content: center; }
+  #jackpot.an { display: flex; animation: knall .5s cubic-bezier(.2,1.8,.4,1); }
+  @keyframes knall { from { transform: scale(.1) rotate(-20deg); } }
+  #jackpot div { max-width: 900px; padding: 10px 34px; box-sizing: border-box; background: var(--dunkel); border: 8px solid var(--rahmen); border-radius: 30px; transform: rotate(-4deg); white-space: nowrap; overflow: hidden;
+    font: 900 120px/1.15 Orbitron, "Segoe UI", sans-serif; color: var(--rahmen); text-shadow: -6px 0 var(--anzeige), 6px 0 var(--schild); box-shadow: 0 0 80px var(--rahmen); }
+  #muenzen { position: absolute; left: 0; top: 0; display: none; }
+  .aus { display: none !important; }
+</style>
+</head>
+<body>
+<div id="platz"><div id="automat" class="fort">
+  <div id="hebel"><i></i><div id="arm"></div></div>
+  <div id="korpus"></div><div id="schild"></div>
+  <div id="fenster"><div class="walze"><div class="band"></div></div><div class="walze"><div class="band"></div></div><div class="walze"><div class="band"></div></div></div>
+  <div id="linie"></div>
+  <div id="anzeige"><div id="a1"></div><div id="a2"></div></div>
+  <div id="schacht"></div>
+  <div id="jackpot"><div></div></div>
+</div></div>
+<canvas id="muenzen"></canvas>
+
+<script>
+"use strict";
+const p = new URLSearchParams(location.search);
+const ADRESSE = p.get("sb") || "ws://" + (p.get("host") || "127.0.0.1") + ":" + (p.get("port") || "8080") + (p.get("endpoint") || "/");
+const PASSWORT = p.get("passwort") || p.get("password") || "";
+const debug = p.get("debug");
+const $ = id => document.getElementById(id);
+const warte = ms => new Promise(r => setTimeout(r, ms));
+const zahl = (x, std, min, max) => { const n = x === "" || x == null ? NaN : Number(x); return Math.min(max, Math.max(min, isNaN(n) ? std : n)); };
+const schreibe = n => Number(n || 0).toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "de-DE");
+const fuelle = (text, werte) => String(text ?? "").replace(/\{(\w+)\}/g, (alt, k) => k in werte ? werte[k] : alt);
+
+/* ====================== Einstellungen (einstellungen.json) ====================== */
+// Bilder liegen neben dieser Datei
+const bildPfad = b => /^(symbole|bilder)\/[\w.-]+$/.test(b || "") ? b : "";
+const TEXTE = { aufruf: "Schreib in den Chat", setzt: "{name} setzt", spannung: "NOCH EINS …", gewinn: "{name} gewinnt", zurueck: "EINSATZ ZURÜCK", niete: "LEIDER NICHTS", jackpot: "JACKPOT" };
+const FARBEN = { gehaeuse: "#7a28c4", schild: "#ff2a6d", rahmen: "#f9f002", anzeige: "#05d9e8", walzen: "#ffffff" };
+let E = {}, letzte = null, texte = TEXTE, laeuft = false, da = false;
+function uebernehmen(neu) {
+  E = neu && typeof neu === "object" ? neu : {};
+  for (const k of ["groesse", "halt", "hoehe", "bleiben"]) if (p.has(k)) E[k] = k === "bleiben" ? p.get(k) === "1" : p.get(k);
+  texte = Object.assign({}, TEXTE, E.texte);
+  const f = E.farben || {};
+  for (const k in FARBEN) document.documentElement.style.setProperty("--" + k, /^#[0-9a-f]{6}$/i.test(f[k] || "") ? f[k] : FARBEN[k]);
+  $("schild").textContent = E.titel ?? "BRUMM-SLOT";
+  $("schild").classList.toggle("aus", !$("schild").textContent);
+  passend($("schild"), 70);
+  $("hebel").classList.toggle("aus", E.hebel === false);
+  document.querySelectorAll(".birne").forEach(b => b.classList.toggle("aus", E.lampen === false));
+  einpassen();
+  if (!laeuft) { ruhebild(); zeigen(E.bleiben === true || nochDa); }
+}
+async function lade() {
+  if (!location.protocol.startsWith("http")) return;
+  try {
+    const r = await fetch("einstellungen.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const text = await r.text();
+    if (text === letzte) return;
+    uebernehmen(JSON.parse(text));
+    letzte = text;
+  } catch { /* ohne Server: Standardwerte */ }
+}
+
+/* ====================== Platz, Hereinfahren, Hinausfahren ====================== */
+let nochDa = false;   // nach einer Runde noch kurz stehen lassen
+let lage = { x: 0, y: 0, k: 1 };
+function einpassen() {
+  const B = innerWidth, H = innerHeight, k = H * zahl(E.groesse, 75, 20, 100) / 100 / 1000;
+  lage = { k, x: (B - 1000 * k) * zahl(E.halt, 100, 0, 100) / 100, y: (H - 1000 * k) * zahl(E.hoehe, 100, 0, 100) / 100 };
+  $("platz").style.transform = `translate(${lage.x}px, ${lage.y}px) scale(${k})`;
+  if (!da) $("automat").style.transform = draussen();
+  const c = $("muenzen");
+  if (c.width !== B || c.height !== H) { c.width = B; c.height = H; }
+}
+function draussen() {
+  const { x, y, k } = lage, rand = 80;
+  if (E.seite === "links") return `translateX(${-(x / k + 1000 + rand)}px)`;
+  if (E.seite === "rechts") return `translateX(${(innerWidth - x) / k + rand}px)`;
+  if (E.seite === "oben") return `translateY(${-(y / k + 1000 + rand)}px)`;
+  return `translateY(${(innerHeight - y) / k + rand}px)`;
+}
+function zeigen(an) {
+  if (an === da) return;
+  da = an;
+  $("automat").classList.toggle("fort", !an);
+  $("automat").style.transform = an ? "none" : draussen();
+}
+addEventListener("resize", einpassen);
+
+// Schrift so weit verkleinern, dass der Text hineinpasst
+function passend(el, groesse) {
+  el.style.fontSize = groesse + "px";
+  while (groesse > 16 && el.scrollWidth > el.clientWidth) el.style.fontSize = (groesse -= 2) + "px";
+}
+function anzeige(a, b, gut) {
+  $("a1").textContent = a; $("a2").textContent = b;
+  passend($("a1"), 32); passend($("a2"), 56);
+  $("anzeige").classList.toggle("gut", !!gut);
+}
+document.fonts && document.fonts.ready.then(() => { passend($("schild"), 70); passend($("a2"), 56); });
+
+/* ====================== Lampen ====================== */
+const lampen = [];
+for (const x of [54, 846]) for (let i = 0; i < 11; i++) {
+  const d = document.createElement("div");
+  d.className = "birne";
+  d.style.cssText = `left:${x}px;top:${200 + (x === 54 ? 10 - i : i) * 72}px`;
+  $("automat").insertBefore(d, $("jackpot"));
+  lampen.push(d);
+}
+let licht = "ruhe", takt = 0;
+setInterval(() => {
+  if (!da) return;
+  takt++;
+  lampen.forEach((l, i) => l.classList.toggle("an", licht === "gewinn" ? takt % 2 === 0 : licht === "dreh" ? (i + takt) % 3 === 0 : (i + (takt >> 2)) % 2 === 0));
+}, 130);
+
+/* ====================== Ton: eigene Dateien, sonst im Browser erzeugt ====================== */
+let ton = null, laut = 0.5;
+function pieps(freq, dauer, staerke, art = "triangle", spaeter = 0) {
+  if (p.get("sound") === "0" || !laut) return;
+  try {
+    ton = ton || new AudioContext();
+    if (ton.state === "suspended") { ton.resume(); return; }
+    const t = ton.currentTime + spaeter, o = ton.createOscillator(), g = ton.createGain();
+    o.type = art; o.frequency.value = freq;
+    g.gain.setValueAtTime(staerke * laut, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    o.connect(g).connect(ton.destination);
+    o.start(t); o.stop(t + dauer);
+  } catch { /* ohne Ton weiter */ }
+}
+const melodie = (noten, abstand) => noten.forEach((f, i) => pieps(f, i === noten.length - 1 ? 0.8 : 0.22, 0.4, "triangle", i * abstand));
+// eigener Ton, falls eingestellt; sonst der erzeugte
+function klang(name, sonst) {
+  const datei = (E.toene || {})[name];
+  if (!/^toene\/[\w.-]+$/.test(datei || "")) return sonst(), null;
+  if (p.get("sound") === "0" || !laut) return null;
+  const a = new Audio(datei);
+  a.volume = laut;
+  a.play().catch(() => {});
+  return a;
+}
+
+/* ====================== Münzen ====================== */
+const mc = $("muenzen").getContext("2d");
+let teile = [], malt = false;
+function muenzen(n, regen) {
+  if (E.muenzen === false) return;
+  const { x, y, k } = lage, B = innerWidth;
+  for (let i = 0; i < n; i++) teile.push(regen
+    ? { x: Math.random() * B, y: -50 - Math.random() * 1400, vx: 0, vy: 7 + Math.random() * 6, a: Math.random() * 6, g: 0.05 }
+    : { x: x + (450 + (Math.random() - 0.5) * 380) * k, y: y + 930 * k, vx: (Math.random() - 0.5) * 20 * k, vy: (-14 - Math.random() * 22) * k, a: Math.random() * 6, g: 0.7 * k });
+  if (!malt) { malt = true; $("muenzen").style.display = "block"; requestAnimationFrame(malen); }
+}
+let vorher = 0;
+function malen(jetzt) {
+  const s = Math.min(3, Math.max(0.2, (jetzt - (vorher || jetzt - 16)) / 16.7)), H = innerHeight, r = 26 * Math.max(0.6, lage.k);
+  vorher = jetzt;
+  mc.clearRect(0, 0, innerWidth, H);
+  teile = teile.filter(t => t.y < H + 60);
+  for (const t of teile) {
+    t.x += t.vx * s; t.y += t.vy * s; t.vy += t.g * s; t.a += 0.16 * s;
+    mc.save(); mc.translate(t.x, t.y); mc.scale(Math.max(0.12, Math.abs(Math.cos(t.a))), 1);
+    mc.beginPath(); mc.arc(0, 0, r, 0, 7); mc.fillStyle = "#ffb800"; mc.fill(); mc.lineWidth = r / 5; mc.strokeStyle = "#160a24"; mc.stroke();
+    mc.beginPath(); mc.arc(0, 0, r * 0.6, 0, 7); mc.fillStyle = "#ffe95c"; mc.fill();
+    mc.restore();
+  }
+  if (teile.length) return requestAnimationFrame(malen);
+  malt = false; vorher = 0; $("muenzen").style.display = "none";
+}
+
+/* ====================== Walzen ====================== */
+const H = 152, walzen = [...document.querySelectorAll(".walze")];
+let symbole = [], stand = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+const irgendeins = () => Math.floor(Math.random() * symbole.length);
+function fuelleBand(band, liste) {
+  band.replaceChildren(...liste.map(i => { const b = new Image(); b.alt = ""; if (symbole[i]) b.src = symbole[i]; return b; }));
+}
+function ruhebild() {
+  symbole = (Array.isArray(E.symbole) ? E.symbole : []).map(s => bildPfad(s && s.bild)).filter(Boolean);
+  if (!symbole.length) symbole = ["hype", "gg", "liebe", "tanz", "lol", "hallo"].map(n => `symbole/${n}.svg`);
+  stand = walzen.map((_, n) => [1, 0, 2].map(i => (i ? i + n : 0) % symbole.length));
+  walzen.forEach((w, i) => fuelleBand(w.firstElementChild, stand[i]));
+  anzeige(texte.aufruf, E.befehl || "!slot");
+}
+// Das Ergebnis steht oben im Streifen, gedreht wird von unten dorthin
+function drehe(nr, ziel, dauer) {
+  const w = walzen[nr], band = w.firstElementChild, n = Math.max(6, Math.round(dauer / 62));
+  const neu = [irgendeins(), ziel, irgendeins()];
+  fuelleBand(band, [irgendeins(), ...neu, ...Array.from({ length: n }, irgendeins), ...stand[nr]]);
+  stand[nr] = neu;
+  const start = H * (n + 4), weg = H * (n + 3), eigenerTon = !!(E.toene || {}).dreh, t0 = performance.now();
+  band.style.transform = `translateY(${-start}px)`;
+  let feld = 0;
+  return new Promise(fertig => {
+    const bild = jetzt => {
+      const x = Math.min(1, Math.max(0, (jetzt - t0) / dauer));
+      // anlaufen, gleichmäßig weiter, am Ende kurz nachfedern
+      const f = x < 0.9 ? Math.pow(x / 0.9, 1.15) : 1, feder = x < 0.9 ? 0 : Math.sin((x - 0.9) * 10 * Math.PI) * 34 * (1 - x) * 10;
+      band.style.transform = `translateY(${-start + weg * f + feder}px)`;
+      w.classList.toggle("schnell", x > 0.06 && x < 0.84);
+      const jetztFeld = Math.floor(f * n / 2);
+      if (jetztFeld !== feld) { feld = jetztFeld; if (!eigenerTon && (nr === 2 || x < 0.5)) pieps(240 + nr * 60, 0.03, 0.1, "square"); }
+      if (x < 1) return requestAnimationFrame(bild);
+      fuelleBand(band, neu); band.style.transform = "";
+      pieps(130, 0.16, 0.5, "square");
+      fertig();
+    };
+    requestAnimationFrame(bild);
+  });
+}
+
+/* ====================== Ablauf einer Runde ====================== */
+const warteschlange = [];
+function einreihen(d) {
+  if (!Array.isArray(d.symbole) || !Array.isArray(d.ergebnis) || d.ergebnis.length !== 3 || d.ergebnis.some(i => !d.symbole[i])) return;
+  warteschlange.push(d);
+  if (!laeuft) naechste();
+}
+async function naechste() {
+  const d = warteschlange.shift();
+  if (!d) {
+    laeuft = false; nochDa = true;
+    await warte(1500);   // folgt gleich die nächste Runde, bleibt der Automat stehen
+    if (laeuft) return;
+    nochDa = false;
+    zeigen(E.bleiben === true);
+    if (da) ruhebild();
+    return;
+  }
+  laeuft = true;
+  await lade();
+  await runde(d);
+  naechste();
+}
+async function runde(d) {
+  const e = d.ergebnis, name = String(d.name || ""), werte = { name, einsatz: schreibe(d.einsatz), gewinn: schreibe(d.gewinn), mal: schreibe(d.mal) };
+  const dauer = zahl(d.drehdauer, 2.7, 1, 10) * 1000, extra = zahl(d.spannung, 1.9, 0, 6) * 1000, vorlauf = zahl(d.vorlauf, 1.5, 1, 5) * 1000;
+  const t0 = performance.now();
+  laut = zahl(E.lautstaerke, 0.5, 0, 1);
+  symbole = d.symbole.map(bildPfad);
+  symbole.forEach(s => { if (s) new Image().src = s; });
+  walzen.forEach((w, i) => { stand[i] = stand[i].map(s => s % symbole.length); fuelleBand(w.firstElementChild, stand[i]); });
+  $("linie").classList.remove("an");
+  anzeige(fuelle(texte.setzt, werte), werte.einsatz);
+  zeigen(true);
+  await warte(vorlauf - 230);
+  $("hebel").classList.add("zug"); pieps(90, 0.3, 0.5, "sawtooth");
+  await warte(230);
+  $("hebel").classList.remove("zug");
+  licht = "dreh";
+  const drehton = klang("dreh", () => {});
+
+  const nah = e[0] === e[1] && extra > 0;
+  const dritte = drehe(2, e[2], dauer + (nah ? extra : 0)), zweite = drehe(1, e[1], dauer * 0.78);
+  await drehe(0, e[0], dauer * 0.55);
+  await zweite;
+  if (nah) {
+    walzen[2].classList.add("spannung");
+    if (texte.spannung) anzeige(name, fuelle(texte.spannung, werte));
+    for (let t = 0, i = 0; t < extra / 1000; t += Math.max(0.16, 0.5 - i * 0.07), i++) if (!drehton) pieps(440 + i * 60, 0.12, 0.3, "triangle", t);
+  }
+  await dritte;
+  walzen[2].classList.remove("spannung");
+  if (drehton) drehton.pause();
+
+  const gewonnen = d.gewinn > 0, echt = d.gewinn > d.einsatz || d.art === "gewinn";
+  if (gewonnen) {
+    licht = "gewinn"; $("linie").classList.add("an");
+    walzen.forEach((w, i) => { if (e.filter(x => x === e[i]).length > 1) w.querySelectorAll("img")[1].classList.add("treffer"); });
+  } else licht = "ruhe";
+  const ende = t0 + vorlauf + dauer + (nah ? extra : 0) + zahl(d.anzeigedauer, 4, 1, 15) * 1000 + (d.jackpot ? 3000 : 0);
+  if (echt) {
+    if (d.jackpot) {
+      const j = $("jackpot").firstElementChild;
+      j.textContent = fuelle(texte.jackpot, werte);
+      if (j.textContent) { $("jackpot").classList.add("an"); passend(j, 120); }
+      muenzen(200, true);
+      klang("jackpot", () => melodie([523, 659, 784, 1047, 784, 1047, 1319, 1568], 0.15));
+    } else klang("gewinn", () => melodie([523, 659, 784, 1047], 0.11));
+    muenzen(Math.min(90, 20 + Math.round(d.mal) * 3));
+    for (let i = 1; i <= 20; i++) { anzeige(fuelle(texte.gewinn, werte), schreibe(Math.round(d.gewinn * i / 20)), true); await warte(40); }
+  } else if (gewonnen) { anzeige(name, fuelle(texte.zurueck, werte)); pieps(660, 0.3, 0.4); }
+  else { anzeige(name, fuelle(texte.niete, werte)); klang("niete", () => pieps(196, 0.5, 0.4)); }
+  if (d.bleibt) await new Promise(() => {});   // Vorschau: Ergebnis stehen lassen
+  await warte(Math.max(500, ende - performance.now()));
+  licht = "ruhe"; $("jackpot").classList.remove("an"); $("linie").classList.remove("an");
+  document.querySelectorAll(".treffer").forEach(x => x.classList.remove("treffer"));
+}
+
+// Testrunde mit den eigenen Einstellungen, ohne Punkte und ohne Chatnachricht
+async function testlauf(bleibt) {
+  await lade();
+  const liste = (Array.isArray(E.symbole) ? E.symbole : []).filter(s => s && bildPfad(s.bild));
+  const s = liste.length >= 2 ? liste : ["hype", "gg", "liebe"].map((n, i) => ({ bild: `symbole/${n}.svg`, mal: 100 / (i + 1), jackpot: !i }));
+  const i = Math.floor(Math.random() * s.length), einsatz = 50, mal = Number(s[i].mal) || 0;
+  einreihen({ symbole: s.map(x => x.bild), ergebnis: [i, i, i], einsatz, mal, gewinn: Math.floor(einsatz * mal), art: "gewinn", jackpot: s[i].jackpot === true, name: "Testzuschauer",
+    vorlauf: 1.5, drehdauer: E.drehdauer, spannung: E.spannung, anzeigedauer: E.anzeigedauer, bleibt });
+}
+
+/* ===================== Verbindung zum Simulat-Streamer ===================== */
+const statusEl = document.createElement("div");
+statusEl.style.cssText = "position:absolute;top:10px;left:10px;padding:6px 12px;background:#000c;color:#fff;font:16px monospace;border-radius:6px;white-space:pre";
+if (debug) document.body.appendChild(statusEl);
+function status(text) { statusEl.textContent = text; if (debug) console.log("[Spielautomat]", text); }
+
+function findeRunde(d) {
+  if (!d || typeof d !== "object") return null;
+  if (d.areadox === "spielautomat") return d;
+  let inhalt = d.data;
+  if (typeof inhalt === "string") { try { inhalt = JSON.parse(inhalt); } catch { return null; } }
+  return inhalt && inhalt.areadox === "spielautomat" ? inhalt : null;
+}
+
+// SHA-256 für die Passwort-Anmeldung (crypto.subtle fehlt in OBS über http://)
+// >>> vorlage sha256.js: nicht hier ändern, sondern in vorlagen/
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l = bytes.length, n = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(n); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(n - 8, Math.floor(l / 0x20000000)); dv.setUint32(n - 4, (l << 3) >>> 0);
+  const w = new Uint32Array(64), r = (x, s) => (x >>> s) | (x << (32 - s));
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => H[i] = (H[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32);
+  H.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v));
+  return out;
+}
+// <<< vorlage sha256.js
+const utf8 = s => new TextEncoder().encode(s);
+const b64 = u => btoa(String.fromCharCode(...u));
+
+function verbinden() {
+  status("Verbinde mit " + ADRESSE + " …");
+  const ws = new WebSocket(ADRESSE);
+  let abonniert = false;
+  const abonnieren = () => {
+    if (abonniert || ws.readyState !== WebSocket.OPEN) return;
+    abonniert = true;
+    ws.send(JSON.stringify({ request: "Subscribe", id: "areadox-spielautomat-sub", events: { General: ["Custom"] } }));
+    status("Verbunden ✔ – warte auf die nächste Runde");
+  };
+  ws.onopen = () => setTimeout(abonnieren, 1500);
+  ws.onmessage = ev => {
+    let d;
+    try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.request === "Hello") {
+      if (d.authentication) {
+        abonniert = true;
+        const secret = b64(sha256(utf8(PASSWORT + d.authentication.salt)));
+        ws.send(JSON.stringify({ request: "Authenticate", id: "areadox-spielautomat-auth", authentication: b64(sha256(utf8(secret + d.authentication.challenge))) }));
+      } else abonnieren();
+      return;
+    }
+    if (d.id === "areadox-spielautomat-auth") {
+      if (d.status === "ok") { abonniert = false; abonnieren(); }
+      else status("Passwort falsch – ?passwort=… angeben");
+      return;
+    }
+    const v = findeRunde(d);
+    if (v) v.test ? testlauf(false) : einreihen(v);
+  };
+  ws.onclose = () => { status("Keine Verbindung ✘ – neuer Versuch in 3 s"); setTimeout(verbinden, 3000); };
+  ws.onerror = () => ws.close();
+}
+
+uebernehmen({});
+lade();
+setInterval(() => { if (!laeuft) lade(); }, 5000);
+verbinden();
+// Testmodus: spielautomat.html?test=1
+if (p.get("test")) testlauf(true);
+</script>
+</body>
+</html>

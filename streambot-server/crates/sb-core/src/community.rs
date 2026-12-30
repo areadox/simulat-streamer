@@ -343,6 +343,22 @@ impl Store {
         )?)
     }
 
+    /// Zieht Punkte nur ab, wenn genug da sind. `None` = zu wenig.
+    pub fn viewer_spend(&self, login: &str, points: i64) -> Result<Option<i64>> {
+        if points < 0 {
+            anyhow::bail!("Der Betrag darf nicht negativ sein");
+        }
+        Ok(self
+            .db
+            .lock()
+            .query_row(
+                "UPDATE viewers SET points = points - ?2 WHERE login = ?1 AND points >= ?2 RETURNING points",
+                params![norm_login(login), points],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
     pub fn viewer_rank(&self, login: &str) -> Result<i64> {
         let login = norm_login(login);
         Ok(self.db.lock().query_row(
@@ -641,6 +657,21 @@ fn merge_json(dst: &mut serde_json::Value, src: &serde_json::Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ausgeben_nur_mit_genug_punkten() {
+        let s = Store::in_memory().unwrap();
+        let d = ViewerDelta {
+            points: 100,
+            ..Default::default()
+        };
+        s.viewer_change("Anna", d).unwrap();
+        assert_eq!(s.viewer_spend("@anna", 60).unwrap(), Some(40));
+        assert_eq!(s.viewer_spend("anna", 41).unwrap(), None);
+        assert_eq!(s.viewer_spend("anna", 40).unwrap(), Some(0));
+        assert_eq!(s.viewer_spend("niemand", 1).unwrap(), None);
+        assert!(s.viewer_spend("anna", -5).is_err());
+    }
 
     #[test]
     fn viewers_quotes_groups() {
