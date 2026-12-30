@@ -290,7 +290,7 @@ async function ladeStatus() {
 
   // Dienste: Kurzfassung, verwaltet wird im Tab Dienste
   const d = m.donations || {};
-  kachel('#k-dienste', 'Dienste', null, [['streamelements', 'StreamElements'], ['streamlabs', 'Streamlabs'], ['kofi', 'Ko-fi']].map(([key, name]) => {
+  kachel('#k-dienste', 'Dienste', null, [['streamelements', 'StreamElements'], ['streamlabs', 'Streamlabs'], ['kofi', 'Ko-fi'], ['paypal', 'PayPal']].map(([key, name]) => {
     const x = d[key] || {}, ok = key === 'kofi' ? x.hasToken : x.connected;
     return `<p title="${esc(x.info || '')}">${x.enabled ? punkt(ok) : '<span class="punkt aus"></span>'}${name} <span class="hinweis">${!x.enabled ? 'aus' : ok ? 'verbunden' : 'nicht verbunden'}</span></p>`;
   }).join(''), '<button id="ue-dienste">Alle Dienste verwalten</button>');
@@ -434,6 +434,7 @@ async function spendeEinrichten(key, d) {
     setTimeout(ladeStatus, 2500);
     return;
   }
+  if (key === 'paypal') return paypalEinrichten(x);
   // Ko-fi
   const { adresse } = await ladeNetz();
   const r = await formDialog('Ko-fi verbinden', [
@@ -449,6 +450,28 @@ async function spendeEinrichten(key, d) {
   await op('donations.configure', { kofi: body });
   toast('Ko-fi gespeichert');
   ladeStatus();
+}
+
+async function paypalEinrichten(x) {
+  const { adresse } = await ladeNetz();
+  const r = await formDialog('PayPal verbinden', [
+    { name: 'enabled', type: 'checkbox', label: 'Spenden über PayPal annehmen (braucht ein PayPal-Geschäftskonto)' },
+    { name: 'clientId', label: 'Client-ID: developer.paypal.com → Apps & Credentials → „Live“ → Create App' },
+    { name: 'secret', type: 'password', label: 'Secret: steht in derselben App unter der Client-ID', placeholder: x.hasToken ? 'gesetzt – leer lassen für unverändert' : 'Secret einfügen' },
+    { name: 'waehrung', type: 'select', label: 'Währung', options: ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'AUD', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK'].map(w => [w, w]) },
+    { name: 'minimum', label: 'Kleinster Betrag' },
+    { name: 'chat', type: 'checkbox', label: 'Spendenlink im Chat: Zuschauer schreiben den Befehl mit Betrag und Nachricht' },
+    { name: 'befehl', label: 'Chatbefehl' },
+    { name: 'seite', type: 'checkbox', label: 'Spendenseite einschalten, z. B. für das Twitch-Panel' },
+    { name: 'pfad', label: adresse ? 'Adresse der Spendenseite' : 'Adresse der Spendenseite: Dafür braucht der Server eine Adresse aus dem Internet. Schalte unter Dienste „Adresse für Kick und Ko-fi“ ein. Der Chatbefehl geht auch ohne' },
+    { name: 'sandbox', type: 'checkbox', label: 'Testmodus: PayPal-Sandbox mit eigenen Zugangsdaten, ohne echtes Geld' },
+  ], { ...x, enabled: x.enabled || !x.hasToken, minimum: String(x.minimum ?? 1).replace('.', ','), pfad: x.pfad ? (adresse || '') + x.pfad : 'erscheint nach dem Speichern' });
+  if (!r) return;
+  const { pfad, ...body } = r;
+  body.minimum = Number(r.minimum.trim().replace(',', '.')) || 1;
+  await op('donations.configure', { paypal: body });
+  toast('Gespeichert, verbinde …');
+  setTimeout(ladeStatus, 2500);
 }
 
 // ---------- Actions ----------
@@ -4108,7 +4131,7 @@ $('#punkte-einst').onclick = versuch(async () => {
     { name: 'bonusGiftSub', type: 'number', label: 'Bonus pro verschenktem Abo' },
     { name: 'bonusCheerPer100', type: 'number', label: 'Bonus pro 100 Bits' },
     { name: 'bonusRaid', type: 'number', label: 'Bonus für Raid (an den Raider)' },
-    { name: 'bonusDonationPerUnit', type: 'number', label: 'Bonus pro 1 € Spende (StreamElements, Streamlabs, Ko-fi; Spendername muss zum Twitch-Namen passen; 0 = aus)' },
+    { name: 'bonusDonationPerUnit', type: 'number', label: 'Bonus pro 1 € Spende (StreamElements, Streamlabs, Ko-fi, PayPal; Spendername muss zum Twitch-Namen passen; 0 = aus)' },
     { name: 'commandPoints', label: 'Chatbefehl für eigene Punkte (leer = aus)' },
     { name: 'replyPoints', label: 'Antwort ({user} {punkte} {name} {platz} {stunden})' },
     { name: 'commandTop', label: 'Chatbefehl für die Bestenliste (leer = aus)' },

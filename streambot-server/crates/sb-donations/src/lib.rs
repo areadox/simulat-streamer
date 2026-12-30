@@ -1,12 +1,14 @@
-//! Spenden: StreamElements (Tips), Streamlabs (Donations) und Ko-fi (Webhook).
+//! Spenden: StreamElements (Tips), Streamlabs (Donations), Ko-fi (Webhook) und PayPal ([`paypal`]).
 //!
 //! StreamElements und Streamlabs verbinden sich von hier aus nach draußen (WebSocket), das geht
 //! also auch im Heimnetz. Ko-fi schickt Webhooks; die kommen über den eigenen Webhook-Port
 //! (`STREAMBOT_WEBHOOK_PORT`) an und werden mit `donations.kofiWebhook` verarbeitet.
 //!
 //! Ereignisse und Argumente heißen wie bei Streamer.bot (`StreamElements.Tip` mit `tipUsername`,
-//! `Streamlabs.Donation` mit `donationFrom`, `Kofi.Donation` mit `from` …). Zusätzlich haben alle
+//! `Streamlabs.Donation` mit `donationFrom`, `Kofi.Donation` mit `from`, `PayPal.Donation` …). Zusätzlich haben alle
 //! dieselben Argumente `user`, `amount`, `currency`, `formattedAmount`, `message` und `provider`.
+
+mod paypal;
 
 use anyhow::{Result, anyhow, bail};
 use futures_util::{SinkExt, StreamExt};
@@ -72,6 +74,7 @@ pub struct Donations {
     seen: Mutex<VecDeque<String>>,
     /// Letzter Aufruf der Ko-fi-Adresse seit dem Serverstart: {zeit, ok, info}
     kofi_zuletzt: Mutex<Option<Value>>,
+    paypal: Arc<paypal::Paypal>,
 }
 
 fn amount_of(v: &Value) -> f64 {
@@ -114,6 +117,16 @@ fn common(args: &mut Args, provider: &str, user: &str, amount: f64, currency: &s
     }
 }
 
+fn ausloesen(core: &CoreRef, source: &str, kind: &str, args: Args) {
+    let text = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
+    tracing::info!(
+        "Spende {source}.{kind}: {} {}",
+        text("user"),
+        text("formattedAmount")
+    );
+    core.bus.publish(Event::new(source, kind, args));
+}
+
 impl Donations {
     pub fn config(&self) -> DonationsConfig {
         let mut c: DonationsConfig = self.core.store.setting(SETTINGS_KEY).unwrap_or_default();
@@ -133,6 +146,7 @@ impl Donations {
                 "streamelements": { "enabled": c.streamelements.enabled, "hasToken": !c.streamelements.token.is_empty(), "connected": se.connected, "info": se.info },
                 "streamlabs": { "enabled": c.streamlabs.enabled, "hasToken": !c.streamlabs.token.is_empty(), "connected": sl.connected, "info": sl.info },
                 "kofi": { "enabled": c.kofi.enabled, "hasToken": !c.kofi.verification_token.is_empty(), "hookPath": format!("/kofi/{}", c.kofi.hook_key), "webhookPort": self.core.config.webhook_port, "zuletzt": *self.kofi_zuletzt.lock() },
+                "paypal": self.paypal.status(),
             }),
         );
     }
@@ -172,14 +186,7 @@ impl Donations {
         if test {
             args.insert("isTest".into(), json!(true));
         }
-        tracing::info!(
-            "Spende {source}.{kind}: {} {}",
-            args.get("user").and_then(|v| v.as_str()).unwrap_or(""),
-            args.get("formattedAmount")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-        );
-        self.core.bus.publish(Event::new(source, kind, args));
+        ausloesen(&self.core, source, kind, args);
     }
 
     // ---------- StreamElements ----------
@@ -417,6 +424,8 @@ impl Donations {
         a.insert("isPublic".into(), json!(public));
         a.insert("message".into(), json!(message));
         a.insert("amount".into(), json!(amount));
+        // unter diesem Namen steht der Betrag in den Trigger-Bedingungen
+        a.insert("donationAmount".into(), json!(amount));
         a.insert("currency".into(), json!(currency));
         a.insert("url".into(), json!(p(data, "url")));
         a.insert(
@@ -491,7 +500,7 @@ fn new_key() -> String {
 }
 
 pub fn start(core: &CoreRef) -> Arc<Donations> {
-    let d = Arc::new(Donations {
+    let d = Arc::new_cyclic(|ich: &std::sync::Weak<Donations>| Donations {
         core: core.clone(),
         se: Mutex::new(Conn::default()),
         sl: Mutex::new(Conn::default()),
@@ -499,11 +508,24 @@ pub fn start(core: &CoreRef) -> Arc<Donations> {
         sl_restart: Notify::new(),
         seen: Mutex::new(VecDeque::new()),
         kofi_zuletzt: Mutex::new(None),
+        paypal: {
+            let ich = ich.clone();
+            paypal::Paypal::neu(
+                core,
+                std::env::var("STREAMBOT_PAYPAL_URL").ok(),
+                move || {
+                    if let Some(d) = ich.upgrade() {
+                        d.publish_status();
+                    }
+                },
+            )
+        },
     });
     d.publish_status();
     register_ops(core, &d);
     d.spawn("se");
     d.spawn("sl");
+    d.paypal.starten();
     d
 }
 
@@ -526,7 +548,7 @@ fn register_ops(core: &CoreRef, d: &Arc<Donations>) {
         core,
         d,
         "donations.configure",
-        "Spenden-Dienste einstellen. {streamelements?: {enabled, token?}, streamlabs?: {enabled, token?}, kofi?: {enabled, verificationToken?, newKey?}}",
+        "Spenden-Dienste einstellen. {streamelements?: {enabled, token?}, streamlabs?: {enabled, token?}, kofi?: {enabled, verificationToken?, newKey?}, paypal?: {enabled?, clientId?, secret?, sandbox?, waehrung?, minimum?, chat?, befehl?, seite?, newKey?}}",
         |m, v| {
             let mut c = m.config();
             let (mut se, mut sl) = (false, false);
@@ -559,6 +581,9 @@ fn register_ops(core: &CoreRef, d: &Arc<Donations>) {
                     c.kofi.hook_key = new_key();
                 }
             }
+            if let Some(x) = v.get("paypal") {
+                m.paypal.einstellen(x)?;
+            }
             m.core.store.set_setting(SETTINGS_KEY, &c)?;
             if se {
                 m.se_restart.notify_one();
@@ -578,7 +603,7 @@ fn register_ops(core: &CoreRef, d: &Arc<Donations>) {
         core,
         d,
         "donations.testEvent",
-        "Test-Spende auslösen. {type: StreamElements|Streamlabs|Kofi|KofiSubscription|KofiShopOrder, user?, amount?, currency?, message?}",
+        "Test-Spende auslösen. {type: StreamElements|Streamlabs|Kofi|KofiSubscription|KofiShopOrder|PayPal, user?, amount?, currency?, message?}",
         |m, v| {
             let user = Some(p(&v, "user"))
                 .filter(|u| !u.is_empty())
@@ -603,6 +628,7 @@ fn register_ops(core: &CoreRef, d: &Arc<Donations>) {
                         "shop_items": if typ == "Shop Order" { json!([{ "direct_link_code": "test", "variation_name": "T-Shirt", "quantity": 1 }]) } else { Value::Null } });
                     m.kofi(&data, false)?;
                 }
+                "paypal" => m.paypal.test(&user, amount, &currency, &message),
                 other => bail!("Unbekannter Test-Typ „{other}“"),
             }
             Ok(Value::Null)
@@ -614,6 +640,21 @@ fn register_ops(core: &CoreRef, d: &Arc<Donations>) {
         "donations.kofiWebhook",
         "Intern: Ko-fi-Webhook verarbeiten. {data}",
         |m, v| m.kofi_webhook(&v["data"])
+    );
+    // Die folgenden ruft nur die öffentliche Spendenseite auf
+    op!(
+        core,
+        d,
+        "donations.paypalSeite",
+        "Intern: PayPal-Spende von der Spendenseite. {name, betrag, text}",
+        |m, v| m.paypal.von_seite(&v).await
+    );
+    op!(
+        core,
+        d,
+        "donations.paypalZurueck",
+        "Intern: Zuschauer kommt von PayPal zurück. {id}",
+        |m, v| Ok(json!({ "bezahlt": m.paypal.nachsehen(&p(&v, "id")).await? }))
     );
 }
 

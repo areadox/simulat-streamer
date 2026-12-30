@@ -46,6 +46,7 @@ fn eintrag(ev: &Event) -> Option<Aktivitaet> {
         }
         ("StreamElements", "Tip")
         | ("Streamlabs", "Donation")
+        | ("PayPal", "Donation")
         | ("YouTube", "SuperChat" | "SuperSticker") => ("spende", zahl("amount"), String::new()),
         ("Kofi", "Donation" | "ShopOrder" | "Commission") => {
             ("spende", zahl("amount"), String::new())

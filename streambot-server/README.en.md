@@ -28,7 +28,7 @@ Not affiliated with the official Streamer.bot project.
 | Activity | **Activity** tab: who followed, subscribed, donated, raided or redeemed channel points, across all platforms, with filters by type, platform, period and search |
 | Analysis | **Analysis** tab: viewers over time across Twitch, YouTube and Kick, chat per minute, new followers, subs, bits and donations. Every change of title or category is analysed separately, and the last 100 streams are kept for comparison |
 | YouTube and Kick | reading and writing chat, commands, points, Super Chats, memberships, follows, subs, gift subs, Kicks and rewards as triggers. The server queries YouTube itself; Kick sends webhooks and needs a public https address for this (switch in the *Services* tab). Shared [chat overlay](../chat-overlay/README.en.md) |
-| Donations | StreamElements (tips), Streamlabs (donations) and Ko-fi (donations, memberships, shop) as triggers with Streamer.bot arguments, alert "Donation" in the alert overlay |
+| Donations | StreamElements (tips), Streamlabs (donations), Ko-fi (donations, memberships, shop) and PayPal (straight to your own account) as triggers with Streamer.bot arguments, alert "Donation" in the alert overlay |
 | Sounds | via the [sound overlay](../sound-overlay/README.en.md) as a browser source in OBS, also "wait until finished" |
 | OBS | OBS WebSocket 5: scene, sources, filters, sound, stream/recording and any other request; events such as scene changes |
 | WebSocket server | Streamer.bot-compatible with password: `Authenticate`, `Subscribe`, `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`, `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`, `ExecuteCodeTrigger` |
@@ -135,7 +135,7 @@ Everything in the **Community** tab:
 
 Watch time uses Twitch's list of chatters. The channel needs the permission `moderator:read:chatters` for this (it is included); without it, everyone who has written in the last 15 minutes counts.
 
-### 8. Donations (StreamElements, Streamlabs, Ko-fi)
+### 8. Donations (StreamElements, Streamlabs, Ko-fi, PayPal)
 
 All services with status, switch and settings are in the **Services** tab. You enter third-party services without an interface (Tangia, Sound Alerts …) there with their overlay link.
 
@@ -144,12 +144,13 @@ Under *Services → Donations → Set up*:
 - **StreamElements:** paste the JWT token from the dashboard (profile picture → Channel → *Show secrets*).
 - **Streamlabs:** paste the *Socket API Token* from *Settings → API Settings → API Tokens*.
 - **Ko-fi:** paste the *Verification Token* from Ko-fi (*Settings → More → API*). Ko-fi sends webhooks, so the server needs an address reachable from the internet, see the next section. The dialog then shows the complete address for Ko-fi.
+- **PayPal:** paste the *Client ID* and *Secret* of a live app from [developer.paypal.com](https://developer.paypal.com/dashboard/applications/live) (needs a business account). With `!spende 5 Keep it up!` in chat, viewers get a payment link from PayPal. The server does not need an address reachable from the internet for this. The donation page `/spende/…` for your Twitch panel does need one and stays off until you switch it on.
 
 The server connects to StreamElements and Streamlabs itself, so nothing has to be opened for that. Donations appear in the alert overlay as the alert "Donation". Details are in the help wiki under *Donations*.
 
 ### Address for Kick and Ko-fi (Tailscale Funnel)
 
-On the home network, the admin switches on the card **Address for Kick and Ko-fi** under *Services*, signs in to Tailscale via the link shown (free account) and allows Funnel. Nothing else is necessary, not even port forwarding. Only the webhook port `8092` becomes public (Kick, Ko-fi and, if switched on, the page with the chat commands); the web interface stays on the home network.
+On the home network, the admin switches on the card **Address for Kick and Ko-fi** under *Services*, signs in to Tailscale via the link shown (free account) and allows Funnel. Nothing else is necessary, not even port forwarding. Only the webhook port `8092` becomes public (Kick, Ko-fi and, if switched on, the page with the chat commands and the donation page); the web interface stays on the home network.
 
 Tailscale runs in a separate container (`tailscale/dienst.sh`), which just waits when switched off. Server and container exchange information via files in `data/tailscale/`; the server gets no access to Docker. A Cloudflare tunnel or port forwarding to `8092` still works.
 

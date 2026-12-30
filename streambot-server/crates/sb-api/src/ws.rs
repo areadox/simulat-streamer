@@ -89,6 +89,7 @@ pub fn known_events() -> Value {
         "StreamElements": ["Tip"],
         "Streamlabs": ["Donation"],
         "Kofi": ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"],
+        "PayPal": ["Donation"],
         "Kanalwache": ["KanalLive"],
         "Steam": ["GameStarted", "GameStopped", "Achievement"],
         "Musik": ["TitelGestartet"],

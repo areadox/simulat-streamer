@@ -28,7 +28,7 @@ Nicht verbunden mit dem offiziellen Streamer.bot-Projekt.
 | Aktivitäten | Tab **Aktivitäten**: wer gefolgt ist, abonniert, gespendet, geraidet oder Kanalpunkte eingelöst hat, über alle Plattformen, mit Filtern nach Art, Plattform, Zeitraum und Suche |
 | Auswertung | Tab **Auswertung**: Zuschauerverlauf über Twitch, YouTube und Kick, Chat pro Minute, neue Follower, Subs, Bits und Spenden. Jeder Wechsel von Titel und Kategorie wird einzeln ausgewertet, die letzten 100 Streams bleiben zum Vergleichen gespeichert |
 | YouTube und Kick | Chat lesen und schreiben, Befehle, Punkte, Super Chats, Mitgliedschaften, Follows, Subs, Gift-Subs, Kicks und Belohnungen als Trigger. YouTube fragt der Server selbst ab, Kick schickt Webhooks und braucht dafür eine öffentliche https-Adresse (Schalter im Tab *Dienste*). Gemeinsames [Chat-Overlay](../chat-overlay) |
-| Spenden | StreamElements (Tips), Streamlabs (Spenden) und Ko-fi (Spenden, Mitgliedschaften, Shop) als Trigger mit Streamer.bot-Argumenten, Alert „Spende“ im Alert-Overlay |
+| Spenden | StreamElements (Tips), Streamlabs (Spenden), Ko-fi (Spenden, Mitgliedschaften, Shop) und PayPal (direkt aufs eigene Konto) als Trigger mit Streamer.bot-Argumenten, Alert „Spende“ im Alert-Overlay |
 | Sounds | Über das [Sound-Overlay](../sound-overlay) als Browserquelle in OBS, auch „warten bis fertig“ |
 | OBS | OBS WebSocket 5: Szene, Quellen, Filter, Ton, Stream/Aufnahme und jede andere Anfrage; Ereignisse wie Szenenwechsel |
 | WebSocket-Server | Streamer.bot-kompatibel mit Passwort: `Authenticate`, `Subscribe`, `UnSubscribe`, `GetEvents`, `GetActions`, `DoAction`, `GetInfo`, `GetBroadcaster`, `GetCommands`, `GetGlobals`, `GetGlobal`, `SendMessage`, `ExecuteCodeTrigger` |
@@ -135,7 +135,7 @@ Alles im Tab **Community**:
 
 Die Zuschauzeit nutzt die Chatterliste von Twitch. Dafür braucht der Kanal die Berechtigung `moderator:read:chatters` (ist dabei); ohne sie zählt, wer in den letzten 15 Minuten geschrieben hat.
 
-### 8. Spenden (StreamElements, Streamlabs, Ko-fi)
+### 8. Spenden (StreamElements, Streamlabs, Ko-fi, PayPal)
 
 Alle Dienste mit Status, Schalter und Einstellungen stehen im Tab **Dienste**. Fremde Dienste ohne Schnittstelle (Tangia, Sound Alerts …) trägst du dort mit ihrem Overlay-Link ein.
 
@@ -144,12 +144,13 @@ Unter *Dienste → Spenden → Einrichten*:
 - **StreamElements:** JWT-Token aus dem Dashboard (Profilbild → Channel → *Show secrets*) einfügen.
 - **Streamlabs:** *Socket API Token* aus *Einstellungen → API-Einstellungen → API Tokens* einfügen.
 - **Ko-fi:** *Verification Token* aus Ko-fi (*Settings → More → API*) einfügen. Ko-fi schickt Webhooks, dafür braucht der Server eine Adresse aus dem Internet, siehe nächster Abschnitt. Die vollständige Adresse für Ko-fi zeigt danach der Dialog.
+- **PayPal:** *Client ID* und *Secret* einer Live-App von [developer.paypal.com](https://developer.paypal.com/dashboard/applications/live) einfügen (Geschäftskonto nötig). Zuschauer bekommen mit `!spende 5 Weiter so!` im Chat einen Bezahl-Link von PayPal. Dafür braucht der Server keine Adresse aus dem Internet. Die Spendenseite `/spende/…` fürs Twitch-Panel braucht eine und ist ausgeschaltet, bis du sie einschaltest.
 
-StreamElements und Streamlabs verbindet der Server selbst nach draußen, dafür muss nichts freigegeben werden. Spenden erscheinen im Alert-Overlay als Alert „Spende“ (nach *Overlays → Alerts → ⋯ → Aktualisieren*). Details stehen im Hilfe-Wiki unter *Spenden*.
+StreamElements, Streamlabs und PayPal verbindet der Server selbst nach draußen, dafür muss nichts freigegeben werden. Spenden erscheinen im Alert-Overlay als Alert „Spende“ (nach *Overlays → Alerts → ⋯ → Aktualisieren*). Details stehen im Hilfe-Wiki unter *Spenden*.
 
 ### Adresse für Kick und Ko-fi (Tailscale Funnel)
 
-Im Heimnetz schaltet der Admin unter *Dienste* die Karte **Adresse für Kick und Ko-fi** ein, meldet sich über den angezeigten Link bei Tailscale an (kostenloses Konto) und erlaubt Funnel. Mehr ist nicht nötig, auch keine Portfreigabe. Öffentlich wird nur der Webhook-Port `8092` (Kick, Ko-fi und, wenn eingeschaltet, die Seite mit den Chatbefehlen), die Weboberfläche bleibt im Heimnetz.
+Im Heimnetz schaltet der Admin unter *Dienste* die Karte **Adresse für Kick und Ko-fi** ein, meldet sich über den angezeigten Link bei Tailscale an (kostenloses Konto) und erlaubt Funnel. Mehr ist nicht nötig, auch keine Portfreigabe. Öffentlich wird nur der Webhook-Port `8092` (Kick, Ko-fi und, wenn eingeschaltet, die Seite mit den Chatbefehlen und die Spendenseite), die Weboberfläche bleibt im Heimnetz.
 
 Tailscale läuft in einem eigenen Container (`tailscale/dienst.sh`), der ausgeschaltet nur wartet. Server und Container tauschen sich über Dateien in `data/tailscale/` aus, der Server bekommt keinen Zugriff auf Docker. Ein Cloudflare-Tunnel oder eine Portfreigabe auf `8092` geht weiterhin.
 

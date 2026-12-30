@@ -59,7 +59,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
            ['actions', 'Actions', 'Trigger, Schritte und Platzhalter verstehen'],
            ['overlays', 'Overlays', 'Alerts, Shoutouts und Werbung in OBS'],
            ['community', 'Community', 'Punkte, Discord, Meldungen, Gruppen'],
-           ['spenden', 'Spenden', 'StreamElements, Streamlabs, Ko-fi'],
+           ['spenden', 'Spenden', 'StreamElements, Streamlabs, Ko-fi, PayPal'],
            ['skripte', 'Skripte', 'JavaScript mit dem CPH-Objekt'],
            ['probleme', 'Häufige Probleme', 'Wenn etwas nicht klappt']]
           .map(([id, t, d]) => `<a class="wiki-karte" href="#hilfe/${id}"><b>${t}</b><span>${d}</span></a>`).join('')}
@@ -203,7 +203,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
     { id: 'internet', gruppe: 'Verbindungen', titel: 'Aus dem Internet erreichbar', text: `
       <p>Es gibt zwei Wege. Welcher passt, hängt davon ab, wo der Server steht.</p>
       <h3>Server im Heimnetz: nur Kick und Ko-fi</h3>
-      <p>Kick und Ko-fi schicken Ereignisse an eine öffentliche https-Adresse. Die bekommst du kostenlos mit Tailscale Funnel. Von außen erreichbar ist dann nur der Webhook-Port 8092 mit diesen Adressen und, wenn du sie einschaltest, der öffentlichen Befehlsseite. Weboberfläche und Overlays bleiben im Heimnetz, am Router musst du nichts öffnen.</p>
+      <p>Kick und Ko-fi schicken Ereignisse an eine öffentliche https-Adresse. Die bekommst du kostenlos mit Tailscale Funnel. Von außen erreichbar ist dann nur der Webhook-Port 8092 mit diesen Adressen und, wenn du sie einschaltest, der öffentlichen Befehlsseite und der Spendenseite. Weboberfläche und Overlays bleiben im Heimnetz, am Router musst du nichts öffnen.</p>
       <ol class="wiki-schritte">
         <li>Als Admin im Tab <i>Dienste</i> die Karte <b>Adresse für Kick und Ko-fi</b> einschalten.</li>
         <li>Nach ein paar Sekunden erscheint <i>Bei Tailscale anmelden</i>. Dort einloggen oder ein kostenloses Konto anlegen und auf <i>Connect</i> klicken.</li>
@@ -809,7 +809,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>Nutzer aufnehmen geht auch per Action, z. B. als Kanalpunkte-Belohnung: ${c('CPH.AddUserToGroup(args.userName, "Mitspieler")')}.</p>` },
 
     { id: 'spenden', gruppe: 'Community', titel: 'Spenden', text: `
-      <p>Spenden über <b>StreamElements</b>, <b>Streamlabs</b> und <b>Ko-fi</b> lösen eigene Trigger aus und erscheinen im Alert-Overlay als Alert „Spende“. Eingerichtet wird alles unter <i>Dienste → Spenden → Einrichten</i>.</p>
+      <p>Spenden über <b>StreamElements</b>, <b>Streamlabs</b>, <b>Ko-fi</b> und <b>PayPal</b> lösen eigene Trigger aus und erscheinen im Alert-Overlay als Alert „Spende“. Eingerichtet wird alles unter <i>Dienste → Spenden → Einrichten</i>.</p>
       <h3>StreamElements</h3>
       <ol class="wiki-schritte">
         <li>Auf <a href="https://streamelements.com/dashboard" target="_blank" rel="noopener">streamelements.com</a> anmelden → oben rechts Profilbild → <i>Channel</i> (Kanal) → <i>Show secrets</i> → <b>JWT Token</b> kopieren.</li>
@@ -822,7 +822,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       </ol>
       ${tipp('StreamElements und Streamlabs verbindet der Server von sich aus. Dafür muss nichts im Router freigegeben werden.')}
       <h3>Ko-fi</h3>
-      <p>Ko-fi meldet Spenden per <b>Webhook</b>: Ko-fi ruft eine Adresse bei dir auf. Dafür muss der Server aus dem Internet erreichbar sein, aber <b>nur</b> der Webhook-Port <b>8092</b>. Dort gibt es nur die Adressen für Ko-fi und Kick und, wenn eingeschaltet, die öffentliche Befehlsseite; Weboberfläche und Overlays bleiben im Heimnetz.</p>
+      <p>Ko-fi meldet Spenden per <b>Webhook</b>: Ko-fi ruft eine Adresse bei dir auf. Dafür muss der Server aus dem Internet erreichbar sein, aber <b>nur</b> der Webhook-Port <b>8092</b>. Dort gibt es nur die Adressen für Ko-fi und Kick und, wenn eingeschaltet, die öffentliche Befehlsseite und die Spendenseite; Weboberfläche und Overlays bleiben im Heimnetz.</p>
       <ol class="wiki-schritte">
         <li>Auf Ko-fi: <i>Settings → More → API</i> → <i>Advanced</i> öffnen und den <b>Verification Token</b> kopieren.</li>
         <li>Bei Ko-fi auf <i>Einrichten</i>, Token einfügen, speichern. Dort steht auch der geheime Pfad, z. B. ${c('/kofi/abc123…')}.</li>
@@ -831,14 +831,25 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         <li>Kommt nichts an? Öffne die ganze Adresse im Browser am Handy ohne WLAN: Dort steht, ob sie stimmt. Auf der Karte <b>Ko-fi</b> im Tab <i>Dienste</i> steht, was zuletzt ankam und warum etwas abgelehnt wurde.</li>
       </ol>
       ${tipp('Wird der Pfad bekannt, erzeugst du unter „Einrichten“ einfach einen neuen. Ohne den richtigen Verification Token nimmt der Server ohnehin nichts an.')}
+      <h3>PayPal</h3>
+      <p>Das Geld geht direkt auf dein PayPal-Konto, ohne Dienst dazwischen. Du brauchst ein <b>Geschäftskonto</b> bei PayPal, die Gebühren von PayPal gelten wie sonst auch. Einen vorhandenen PayPal.Me-Link oder Spenden-Button kann der Server nicht überwachen, denn PayPal zeigt solche Zahlungen Programmen erst bis zu drei Stunden später. Deshalb erzeugt der Server für jede Spende einen eigenen Link.</p>
+      <ol class="wiki-schritte">
+        <li>Auf <a href="https://developer.paypal.com/dashboard/applications/live" target="_blank" rel="noopener">developer.paypal.com</a> mit dem Geschäftskonto anmelden, <i>Apps &amp; Credentials</i> öffnen, oben auf <b>Live</b> stellen und <i>Create App</i> klicken.</li>
+        <li><b>Client ID</b> und <b>Secret</b> kopieren und bei PayPal unter <i>Dienste → Einrichten</i> einfügen. Nach ein paar Sekunden steht dort „verbunden“.</li>
+        <li>Zuschauer schreiben im Chat zum Beispiel ${c('!spende 5 Weiter so!')} und bekommen einen Link zu PayPal. Das geht ohne Adresse aus dem Internet.</li>
+        <li>Für das Twitch-Panel gibt es zusätzlich eine <b>Spendenseite</b> mit Name, Betrag und Nachricht. Sie braucht eine Adresse aus dem Internet, siehe ${link('internet', 'Aus dem Internet erreichbar')}.</li>
+      </ol>
+      <p>Sobald die Spende bei PayPal bestätigt ist, zieht der Server sie ein und löst den Trigger aus. Läuft er gerade nicht, wird nichts abgebucht. Startet er innerhalb von etwa drei Stunden wieder, holt er die Spende nach.</p>
+      ${tipp('Zum Ausprobieren ohne echtes Geld: oben auf „Sandbox“ statt „Live“ stellen, die Zugangsdaten von dort nehmen und den Testmodus einschalten.')}
       <h3>Trigger und Argumente</h3>
       ${tabelle(['Trigger', 'Eigene Argumente'], [
+        ['PayPal: Spende ' + c('PayPal.Donation'), [c('from'), c('donationAmount'), c('donationId'), c('transactionId'), c('platform')].join(' ')],
         ['StreamElements: Tip ' + c('StreamElements.Tip'), [c('tipUsername'), c('tipAmount'), c('tipCurrency'), c('tipMessage'), c('tipId')].join(' ')],
         ['Streamlabs: Spende ' + c('Streamlabs.Donation'), [c('donationFrom'), c('donationAmount'), c('donationCurrency'), c('donationFormattedAmount'), c('donationMessage')].join(' ')],
         ['Ko-fi ' + c('Kofi.Donation') + ' ' + c('Kofi.Subscription') + ' ' + c('Kofi.Resubscription') + ' ' + c('Kofi.ShopOrder') + ' ' + c('Kofi.Commission'), [c('from'), c('amount'), c('currency'), c('message'), c('isPublic'), c('tier'), c('itemCount'), c('messageId')].join(' ')],
       ])}
       <p>Zusätzlich haben <b>alle</b> Spenden dieselben Argumente: ${c('%user%')}, ${c('%amount%')}, ${c('%currency%')}, ${c('%formattedAmount%')} (z. B. „5,00 €“), ${c('%message%')} und ${c('%provider%')}. So reicht eine Action für alle Dienste:</p>
-      ${block('Trigger: StreamElements: Tip, Streamlabs: Spende, Ko-fi: Spende\nChatnachricht: Vielen Dank für %formattedAmount%, %user%! 💛')}
+      ${block('Trigger: StreamElements: Tip, Streamlabs: Spende, Ko-fi: Spende, PayPal: Spende\nChatnachricht: Vielen Dank für %formattedAmount%, %user%! 💛')}
       <p>Private Ko-fi-Nachrichten (nicht öffentlich) werden nicht weitergegeben. Zum Testen: <i>Übersicht → Test-Ereignis</i>, unten bei „Spenden“.</p>
       <p>Punkte für Spenden stellst du unter ${link('community', 'Punkte')} → Einstellungen ein („Bonus pro 1 € Spende“).</p>` },
 
@@ -1013,6 +1024,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
     'StreamElements.Tip': { tipUsername: 'Anna', tipAmount: 5, tipCurrency: 'EUR', tipMessage: 'Weiter so!', user: 'Anna', amount: 5, formattedAmount: '5,00 €', message: 'Weiter so!', provider: 'StreamElements' },
     'Streamlabs.Donation': { donationFrom: 'Anna', donationAmount: 5, donationCurrency: 'EUR', donationFormattedAmount: '€5.00', donationMessage: 'Weiter so!', user: 'Anna', formattedAmount: '€5.00', provider: 'Streamlabs' },
     'Kofi.Donation': { from: 'Anna', amount: 3, currency: 'EUR', message: 'Für einen Kaffee', isPublic: true, user: 'Anna', formattedAmount: '3,00 €', provider: 'Ko-fi' },
+    'PayPal.Donation': { from: 'Anna', donationAmount: 5, currency: 'EUR', message: 'Weiter so!', platform: 'twitch', user: 'Anna', amount: 5, formattedAmount: '5,00 €', provider: 'PayPal' },
     'Kofi.Subscription': { from: 'Anna', amount: 5, currency: 'EUR', tier: 'Unterstützer', user: 'Anna', formattedAmount: '5,00 €' },
     'Kofi.Resubscription': { from: 'Anna', amount: 5, currency: 'EUR', tier: 'Unterstützer', user: 'Anna', formattedAmount: '5,00 €' },
     'Kofi.ShopOrder': { from: 'Anna', amount: 20, currency: 'EUR', itemCount: 1, user: 'Anna', formattedAmount: '20,00 €' },

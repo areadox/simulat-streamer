@@ -140,6 +140,7 @@ impl Credits {
             ("StreamElements", "Tip")
             | ("Streamlabs", "Donation")
             | ("Kofi", "Donation")
+            | ("PayPal", "Donation")
             | ("YouTube", "SuperChat" | "SuperSticker") => {
                 let betrag = a.get("amount").and_then(|x| x.as_f64()).unwrap_or(0.0);
                 self.event("donation", &t("user"), Some(betrag.round() as i64))

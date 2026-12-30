@@ -144,7 +144,7 @@ const ladeDashboard = (() => {
     box.innerHTML = '<ul class="akt-liste db-akt"></ul>';
     let oben = Infinity;
     return {
-      takt: 60, ereignis: /^(Twitch|YouTube|Kick|Kofi|StreamElements|Streamlabs)\.(?!.*Message$)/,
+      takt: 60, ereignis: /^(Twitch|YouTube|Kick|Kofi|PayPal|StreamElements|Streamlabs)\.(?!.*Message$)/,
       async neu() {
         const arten = ladeAktivitaeten.ARTEN.filter(a => (k.opt.arten || []).includes(a.id)).flatMap(a => a.arten);
         const { liste } = await op('aktivitaeten.liste', { anzahl: 50, ...(arten.length ? { arten } : {}) });

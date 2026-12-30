@@ -1,9 +1,9 @@
 //! Eigener Port für alles, was aus dem Internet erreichbar sein darf: eingehende Webhooks (Ko-fi und
-//! Kick) und die öffentliche Seite mit den Chatbefehlen.
+//! Kick), die öffentliche Seite mit den Chatbefehlen und die Spendenseite für PayPal.
 //!
 //! Dieser Port darf ins Internet freigegeben werden (z. B. über eine Portweiterleitung oder einen
 //! Cloudflare-Tunnel): Er kennt nur `/kofi/<schlüssel>`,
-//! `POST /kick/<schlüssel>` und `/befehle/<schlüssel>` (erst nach dem Einschalten), die Weboberfläche ist hier nicht
+//! `POST /kick/<schlüssel>` `/befehle/<schlüssel>` und `/spende/<schlüssel>` (beide erst nach dem Einschalten), die Weboberfläche ist hier nicht
 //! erreichbar. Der Schlüssel ist pro Benutzer zufällig; zusätzlich wird bei
 //! Ko-fi der „Verification Token“ und bei Kick die Signatur geprüft.
 
@@ -119,6 +119,11 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/kofi/{key}", post(kofi).get(kofi_pruefen))
         .route("/kick/{key}", post(kick))
         .route("/befehle/{key}", get(crate::befehlsliste::oeffentlich))
+        .route(
+            "/spende/{key}",
+            get(crate::spendenseite::zeigen).post(crate::spendenseite::spenden),
+        )
+        .route("/spende/{key}/danke", get(crate::spendenseite::danke))
         .with_state(host)
 }
 
@@ -127,9 +132,10 @@ pub async fn start(host: Arc<Host>) -> anyhow::Result<()> {
     if port == 0 {
         return Ok(());
     }
+    crate::internet::adresse_verfolgen(host.clone());
     let addr = host.lausch_adresse(port);
     let listener = crate::lauschen(addr).await?;
-    tracing::info!("Webhooks (Ko-fi, Kick) auf http://{addr}/");
+    tracing::info!("Webhooks (Ko-fi, Kick) und Spendenseite auf http://{addr}/");
     let app = router(host);
     tokio::spawn(async move {
         if let Err(e) = axum::serve(listener, app).await {

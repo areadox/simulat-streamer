@@ -390,7 +390,7 @@ const GLEICH = { Subscription: "Sub", Resubscription: "ReSub", GiftSubscription:
 // Ereignisse lassen sich in den Einstellungen abschalten
 const melde = (art, werte) => { if (!einst.aus.includes(art)) reagiere(art, werte); };
 function ereignis(quelle, typ, d) {
-  if (["StreamElements", "Streamlabs", "Kofi"].includes(quelle)) {
+  if (["StreamElements", "Streamlabs", "Kofi", "PayPal"].includes(quelle)) {
     const s = d.donation || {};
     return melde("spende", { name: (typeof d.user === "string" && d.user) || d.tipUsername || d.donationFrom || d.from || d.from_name || (s.user && s.user.username) || d.name || "jemand" });
   }
@@ -468,7 +468,7 @@ function verbinden() {
       Twitch: ["ChatMessage", "Follow", "Sub", "ReSub", "GiftSub", "GiftBomb", "Cheer", "Raid"],
       Kick: ["ChatMessage", "Follow", "Subscription", "Resubscription", "GiftSubscription", "MassGiftSubscription"],
       YouTube: ["Message", "NewSponsor", "MemberMileStone", "MembershipGift", "SuperChat", "SuperSticker"],
-      StreamElements: ["Tip"], Streamlabs: ["Donation"], Kofi: ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"], General: ["Custom"],
+      StreamElements: ["Tip"], Streamlabs: ["Donation"], Kofi: ["Donation", "Subscription", "Resubscription", "ShopOrder", "Commission"], PayPal: ["Donation"], General: ["Custom"],
       ...(window.STREAMBOT_SERVER ? { Dateien: ["Einstellungen"] } : {}) } }));
     ladeEinstellungen();
   };
