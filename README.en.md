@@ -40,6 +40,7 @@ The detailed guide is in [`streambot-server`](streambot-server/README.en.md). Fo
 | [`werbe-overlay`](werbe-overlay/README.en.md) | Promotional inserts for GitHub, Discord, website & co. – rotating automatically or by chat command, with settings page and live preview |
 | [`sound-overlay`](sound-overlay/README.en.md) | Plays sounds from Simulat-Streamer actions as a browser source in OBS |
 | [`roulette-overlay`](roulette-overlay/README.en.md) | Roulette wheel with your own fields: spins after a countdown and shows the drawn field in large type |
+| [`spielautomat-overlay`](spielautomat-overlay/README.en.md) | Slot machine for chat: viewers bet their points, the machine slides into view and spins |
 | [`zaehler-overlay`](zaehler-overlay/README.en.md) | Counters for viewers, followers, subs, bits, donations and more, added up across Twitch, YouTube and Kick |
 | [`chat-overlay`](chat-overlay/README.en.md) | Chat from Twitch, YouTube and Kick in one shared window, with emotes and Super Chats |
 | [`maskottchen-overlay`](maskottchen-overlay/README.en.md) | Brummbyte, a hovering robot bear: flies across the screen on follows, subs, bits, donations and raids and reacts to chat commands |

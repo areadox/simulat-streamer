@@ -25,6 +25,9 @@ use std::time::{Duration, Instant};
 
 pub(crate) const SETTINGS_KEY: &str = "community";
 
+/// mitgelieferte Action „Spielautomat“ (scripts/import-bauen.mjs)
+const SPIELAUTOMAT: &str = "11111111-0000-4000-8000-000000000010";
+
 pub struct Community {
     core: CoreRef,
     state: Mutex<State>,
@@ -106,6 +109,22 @@ impl Community {
         {
             tracing::warn!("Antwort im Chat nicht möglich ({msg}): {e:#}");
         }
+    }
+
+    /// Solange der Spielautomat eingeschaltet ist, gibt es keine Punkte für Abos, Bits und Spenden:
+    /// Was man dort setzt, darf man nicht mit Geld kaufen können.
+    fn geld_boni_aus(&self) -> bool {
+        self.core
+            .store
+            .find_action(SPIELAUTOMAT)
+            .is_some_and(|a| a.enabled)
+    }
+
+    /// Einstellungen für die Weboberfläche; `geldBoniAus` blendet dort die Boni aus.
+    fn config_json(&self) -> Value {
+        let mut v = json!(self.config());
+        v["geldBoniAus"] = json!(self.geld_boni_aus());
+        v
     }
 
     fn points_allowed(&self, cfg: &PointsConfig) -> bool {
@@ -254,6 +273,9 @@ impl Community {
                     "Raid" => pc.bonus_raid,
                     _ => 0,
                 };
+                if !matches!(kind, "Follow" | "Raid") && self.geld_boni_aus() {
+                    return;
+                }
                 if bonus != 0
                     && !a
                         .get("anonymous")
@@ -277,7 +299,7 @@ impl Community {
                 let pc = &cfg.points;
                 let betrag = a.get("amount").and_then(|x| x.as_f64()).unwrap_or(0.0);
                 let bonus = (pc.bonus_donation_per_unit as f64 * betrag).floor() as i64;
-                if bonus > 0 && pc.enabled {
+                if bonus > 0 && pc.enabled && !self.geld_boni_aus() {
                     self.add_points(&norm_login(&arg("user")), "", &arg("user"), bonus, 0);
                 }
             }
@@ -940,7 +962,7 @@ fn register_ops(core: &CoreRef, c: &Arc<Community>) {
     op!(
         "community.config",
         "Einstellungen für Punkte, Zitate und Discord.",
-        |m, _v| Ok(json!(m.config()))
+        |m, _v| Ok(m.config_json())
     );
     op!(
         "community.setConfig",
@@ -958,7 +980,7 @@ fn register_ops(core: &CoreRef, c: &Arc<Community>) {
             }
             let cfg: CommunityConfig = serde_json::from_value(cur)?;
             m.set_config(&cfg)?;
-            Ok(json!(cfg))
+            Ok(m.config_json())
         }
     );
     // Punkte
@@ -989,6 +1011,25 @@ fn register_ops(core: &CoreRef, c: &Arc<Community>) {
                 },
             )?;
             Ok(json!(x))
+        }
+    );
+    op!(
+        "points.spend",
+        "Punkte abziehen, nur wenn genug da sind. {user, amount}. Ergebnis: {ok, points, name, enabled}",
+        |m, v| {
+            let user = p(&v, "user");
+            let rest = m
+                .core
+                .store
+                .viewer_spend(&user, num(&v, "amount").unwrap_or(0))?;
+            let points = match rest {
+                Some(n) => n,
+                None => m.core.store.viewer(&user)?.map_or(0, |x| x.points),
+            };
+            let cfg = m.config().points;
+            Ok(
+                json!({ "ok": rest.is_some(), "points": points, "name": cfg.name, "enabled": cfg.enabled }),
+            )
         }
     );
     op!("points.set", "Punkte festsetzen. {user, amount}", |m, v| {
@@ -1148,5 +1189,57 @@ impl IntoValue for Value {
             }
         }
         x
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sb_core::{args, config::Config, store::Store};
+
+    /// Solange der Spielautomat eingeschaltet ist, darf Geld keine Punkte bringen.
+    #[tokio::test]
+    async fn spielautomat_schaltet_geld_boni_aus() {
+        let core = sb_core::Core::new(Config::from_env(), Store::in_memory().unwrap());
+        let c = Arc::new(Community {
+            core: core.clone(),
+            state: Mutex::default(),
+        });
+        let mut cfg = CommunityConfig::default();
+        cfg.points.only_live = false;
+        cfg.points.bonus_donation_per_unit = 10;
+        c.set_config(&cfg).unwrap();
+        let punkte = |n: &str| core.store.viewer(n).unwrap().map_or(0, |v| v.points);
+        let alles = async |c: &Arc<Community>| {
+            for (quelle, art) in [
+                ("Twitch", "Sub"),
+                ("Twitch", "GiftSub"),
+                ("Twitch", "Cheer"),
+                ("YouTube", "NewSponsor"),
+                ("Kofi", "Donation"),
+            ] {
+                let a = args! { "userName" => "anna", "user" => "Anna", "bits" => 100, "amount" => 5.0 };
+                c.on_event(&Event::new(quelle, art, a)).await;
+            }
+        };
+        alles(&c).await;
+        assert_eq!(punkte("anna"), 200 + 100 + 10 + 200 + 50);
+        assert_eq!(c.config_json()["geldBoniAus"], json!(false));
+
+        let mut a: sb_core::model::Action =
+            serde_json::from_value(json!({ "id": SPIELAUTOMAT, "name": "Umbenannt" })).unwrap();
+        core.store.put_action(&a).unwrap();
+        alles(&c).await;
+        assert_eq!(punkte("anna"), 560);
+        assert_eq!(c.config_json()["geldBoniAus"], json!(true));
+        let folge = args! { "userName" => "anna", "user" => "Anna" };
+        c.on_event(&Event::new("Twitch", "Follow", folge)).await;
+        assert_eq!(punkte("anna"), 610);
+
+        // ausgeschaltet gelten die alten Werte wieder
+        a.enabled = false;
+        core.store.put_action(&a).unwrap();
+        alles(&c).await;
+        assert_eq!(punkte("anna"), 1170);
     }
 }

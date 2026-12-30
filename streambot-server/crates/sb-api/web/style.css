@@ -224,6 +224,7 @@ dialog.so-einst { width: min(900px, 96vw); }
 .so-form small { font-size: 12px; }
 .so-form-knoepfe { grid-column: 1 / -1; display: flex; gap: 8px; }
 .so-tabelle { max-height: 45vh; overflow: auto; }
+.rl-einst .so-form-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
 .so-tabelle tr.aktiv td { background: rgba(0, 229, 255, .08); }
 .so-aktionen { white-space: nowrap; text-align: right; }
 .so-standard { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }

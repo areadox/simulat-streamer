@@ -1043,6 +1043,7 @@ pub(crate) fn actions_for(overlay: &str) -> &'static [&'static str] {
         "werbe-overlay" => &["Werbung speichern"],
         "vip-overlay" => &["VIP Begrüßung"],
         "roulette-overlay" => &["Roulette"],
+        "spielautomat-overlay" => &["Spielautomat", "Spielautomat Runde"],
         "subathon-overlay" => &["Subathon Bus"],
         "soundboard-overlay" => &["Soundboard"],
         _ => &[],

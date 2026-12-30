@@ -1016,3 +1016,7 @@ Name, Betrag und Nachricht können im Stream erscheinen. Bezahlt wird bei PayPal
 Weiter zu PayPal => Continue to PayPal
 Zugangsdaten fehlen => Credentials are missing
 Spenden => Donations
+Der Betrag darf nicht negativ sein => The amount must not be negative
+Punkte abziehen, nur wenn genug da sind. {user, amount}. Ergebnis: {ok, points, name, enabled} => Deduct points, only if there are enough. {user, amount}. Result: {ok, points, name, enabled}
+Spielautomat => Slot machine
+Proberunde (ohne Punkte) => Trial round (without points)
