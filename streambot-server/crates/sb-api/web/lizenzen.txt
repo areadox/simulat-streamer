@@ -333,9 +333,9 @@ writeable 0.6.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x
 x509-cert 0.2.5 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats/tree/master/x509-cert
 yoke 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x
 yoke-derive 0.8.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x
-zbus 6.9.0 | MIT | https://github.com/z-galaxy/zbus/
-zbus_macros 6.9.0 | MIT | https://github.com/z-galaxy/zbus/
-zbus_utils 6.2.0 | MIT | https://github.com/z-galaxy/zbus/
+zbus 6.10.0 | MIT | https://github.com/z-galaxy/zbus/
+zbus_macros 6.11.1 | MIT | https://github.com/z-galaxy/zbus/
+zbus_utils 6.2.2 | MIT | https://github.com/z-galaxy/zbus/
 zcheapstr 1.4.0 | MIT | https://github.com/z-galaxy/zcheapstr/
 zerocopy 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | https://github.com/google/zerocopy
 zerofrom 0.1.8 | Unicode-3.0 | https://github.com/unicode-org/icu4x
@@ -348,7 +348,7 @@ zerovec-derive 0.11.7 | Unicode-3.0 | https://github.com/unicode-org/icu4x
 zlib-rs 0.6.10 | Zlib | https://github.com/trifectatechfoundation/zlib-rs
 zmij 1.0.23 | MIT | https://github.com/dtolnay/zmij
 zocket 0.2.2 | MIT | https://github.com/z-galaxy/zocket
-zruntime 0.2.5 | MIT | https://github.com/z-galaxy/zruntime
+zruntime 0.3.1 | MIT | https://github.com/z-galaxy/zruntime
 zune-core 0.5.6 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image
 zune-jpeg 0.5.19 | MIT OR Apache-2.0 OR Zlib | https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg
 
@@ -6794,7 +6794,7 @@ MIT License
     SOFTWARE
 
 
---- zbus 6.9.0, zbus_macros 6.9.0, zbus_utils 6.2.0
+--- zbus 6.10.0, zbus_macros 6.11.1, zbus_utils 6.2.2
 
 Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
 
@@ -6962,7 +6962,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 
---- zruntime 0.2.5
+--- zruntime 0.3.1
 
 Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors
 
@@ -6990,9 +6990,10 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-The broadcast channel (`src/broadcast.rs`), its tests (`src/tests/broadcast.rs`) and its
-benchmark (`benches/broadcast.rs`) come from the async-broadcast crate
-(https://github.com/smol-rs/async-broadcast), under the license above and this notice:
+The broadcast channel (`src/broadcast/` and `src/sync/broadcast.rs`), its tests
+(`src/tests/broadcast.rs`) and its benchmark (`benches/broadcast.rs`) come from the
+async-broadcast crate (https://github.com/smol-rs/async-broadcast), under the license above and
+this notice:
 
 Copyright (c) 2020 Yoshua Wuyts, Stjepan Glavina & Zeeshan Ali Khan
 
