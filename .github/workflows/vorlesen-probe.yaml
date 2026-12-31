@@ -1,0 +1,51 @@
+# Vorübergehend: lädt drei Stimmen für das Vorlesen, zeigt ihre Prüfsummen und lässt sie sprechen.
+name: Vorlesen ausprobieren
+on:
+  push:
+    branches: ['claude/project-thread-ik5u06']
+    paths: ['.github/workflows/vorlesen-probe.yaml']
+permissions:
+  contents: read
+jobs:
+  stimmen:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Sprachprogramm
+        run: |
+          python3 -m pip download --no-deps sherpa-onnx-bin==2.0.4 sherpa-onnx-core==2.0.4 -d w -q || python -m pip download --no-deps sherpa-onnx-bin==2.0.4 sherpa-onnx-core==2.0.4 -d w -q
+          ls -l w; mkdir e; for w in w/*.whl; do unzip -qjo "$w" -d e; done
+          chmod +x e/sherpa-onnx-offline-tts* || true
+      - name: Manifest fuer UTF-8
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings><activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage></windowsSettings></application></assembly>' | Set-Content -Encoding ascii m.xml
+          Copy-Item e/sherpa-onnx-offline-tts.exe e/utf8.exe
+          $mt = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\mt.exe' | Select-Object -Last 1
+          & $mt.FullName -nologo -manifest m.xml '-outputresource:e\utf8.exe;#1'
+      - name: Stimmen
+        run: |
+          for v in de_DE-thorsten-medium de_DE-kerstin-low en_US-ljspeech-medium; do
+            echo "=== $v"
+            curl -sSfLO "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-$v.tar.bz2" || { echo "FEHLT $v"; continue; }
+            openssl dgst -sha256 "vits-piper-$v.tar.bz2"; wc -c "vits-piper-$v.tar.bz2"
+            tar tjf "vits-piper-$v.tar.bz2" | grep -v espeak-ng-data/ || true
+            tar xjf "vits-piper-$v.tar.bz2"; cat "vits-piper-$v/MODEL_CARD" || true
+            for p in sherpa-onnx-offline-tts utf8.exe; do
+              [ -e "e/$p" ] || [ -e "e/$p.exe" ] || continue
+              ( cd "vits-piper-$v"; time ../e/$p --vits-model=$v.onnx --vits-tokens=tokens.txt --vits-data-dir=espeak-ng-data --num-threads=2 --speed=1.00 --output-filename="../$v-$p.wav" 'Schöne Grüße an alle Zuschauer, heute spielen wir etwas Neues.' 2>&1 | tail -8 ) || true
+            done
+          done
+          ls -l ./*.wav
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ton-${{ matrix.runner }}
+          path: '*.wav'
