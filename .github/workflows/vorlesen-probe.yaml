@@ -20,9 +20,12 @@ jobs:
     steps:
       - name: Sprachprogramm
         run: |
-          python3 -m pip download --no-deps sherpa-onnx-bin==2.0.4 sherpa-onnx-core==2.0.4 -d w -q || python -m pip download --no-deps sherpa-onnx-bin==2.0.4 sherpa-onnx-core==2.0.4 -d w -q
-          ls -l w; mkdir e; for w in w/*.whl; do unzip -qjo "$w" -d e; done
-          chmod +x e/sherpa-onnx-offline-tts* || true
+          case $RUNNER_OS in Linux) s=manylinux2014_x86_64;; macOS) s=macosx_10_15_universal2;; *) s=win_amd64;; esac
+          for u in https://files.pythonhosted.org/packages/bd/4b/21755f37fbdc8b5eb8a482f549f1d8f22e8b15d5c35f09848fa9ad3d0507/sherpa_onnx_bin-1.13.8-py3-none-manylinux2014_x86_64.whl https://files.pythonhosted.org/packages/b6/ca/e27c1fb5c54b181d4a5450f3d5c789d9da02eb42dc9b20cfdab5dda4c864/sherpa_onnx_core-1.13.8-py3-none-manylinux2014_x86_64.whl https://files.pythonhosted.org/packages/1c/f0/f809f27e3583b8b2dc7b4d2c8ba2c79247aae4f91ad704f4ada0476f8353/sherpa_onnx_bin-1.13.8-py3-none-macosx_10_15_universal2.whl https://files.pythonhosted.org/packages/86/9d/3df22f9c151f4158c99cb38c2bf75cb864c9306316f16870b58ab0252dc7/sherpa_onnx_core-1.13.8-py3-none-macosx_10_15_universal2.whl https://files.pythonhosted.org/packages/38/b9/ad8cd468f0adb37f2701c5067d5b19b141bf815c6434a8749b02d688f3b9/sherpa_onnx_bin-1.13.8-py3-none-win_amd64.whl https://files.pythonhosted.org/packages/94/38/64356ad97f68fffcf01fe7545407ad18a2ea86c1ffae5b0950f7fac73638/sherpa_onnx_core-1.13.8-py3-none-win_amd64.whl; do case $u in *$s.whl) curl -sSfLO "$u";; esac; done
+          ls -l ./*.whl
+          PY=$(command -v python3 || command -v python); mkdir e
+          "$PY" -c "import zipfile,glob,os; [open('e/'+os.path.basename(n),'wb').write(z.read(n)) for z in map(zipfile.ZipFile,glob.glob('*.whl')) for n in z.namelist() if os.path.basename(n) in ('sherpa-onnx-offline-tts','sherpa-onnx-offline-tts.exe','libonnxruntime.so','libonnxruntime.dylib','onnxruntime.dll')]"
+          chmod +x e/*; ls -l e
       - name: Manifest fuer UTF-8
         if: runner.os == 'Windows'
         shell: pwsh
