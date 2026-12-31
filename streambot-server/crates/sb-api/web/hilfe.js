@@ -95,7 +95,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Kanalpunkte', 'Kanalpunkte-Belohnungen anlegen und mit einer Action verknüpfen. ' + link('kanalpunkte', 'Mehr')],
         ['Chat-Schutz', 'Spam, Links und Geschrei aus dem Chat halten. ' + link('chatschutz', 'Mehr')],
         ['Offline-Tools', 'Info-Bot und Spiele-Bots für den Chat, solange kein Stream läuft. ' + link('offline', 'Mehr')],
-        ['Aktivitäten & Auswertung', 'Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat, mit Filtern. ' + link('aktivitaeten', 'Mehr') + '<br>Wie läuft der Stream? Zuschauer, Chat, Titel und Kategorie im Verlauf. ' + link('auswertung', 'Mehr')],
+        ['Aktivitäten & Auswertung', 'Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat, mit Filtern. ' + link('aktivitaeten', 'Mehr') + '<br>Wie läuft der Stream? Zuschauer, Chat, Titel und Kategorie im Verlauf. ' + link('auswertung', 'Mehr') + '<br>Chat oder Ereignisse vorlesen lassen, nur für dich hörbar. ' + link('vorlesen', 'Mehr')],
         ['Community', 'Punkte, Discord, Meldungen, Nutzergruppen. ' + link('community', 'Mehr')],
         ['Live-Log', 'Alles, was gerade passiert: Ereignisse, ausgeführte Actions, Fehler'],
         ['Benutzer & Update', 'Nur für Admins: Server aktualisieren, weitere Streamer anlegen. ' + link('benutzer', 'Mehr')],
@@ -751,6 +751,22 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>Die Auswahl merkt sich dein Browser. Gespeichert werden die letzten 20.000 Einträge, und zwar ab dem Update, das diese Liste mitgebracht hat. Was in der Zeit passiert, in der der Server aus ist, fehlt.</p>
       <p>Von Twitch kommen nur Belohnungen, die du selbst angelegt hast. Die eingebauten wie „Nachricht hervorheben“ stehen nicht in der Liste.</p>
       ${tipp('Test-Ereignisse aus der Übersicht sind mit „Test“ markiert. Du kannst sie ausblenden oder löschen.')}` },
+
+    { id: 'vorlesen', gruppe: 'Community', titel: 'Vorlesen', text: `
+      <p>Der Server liest dir vor, was im Chat oder bei Follows, Abos, Spenden, Bits und Kanalpunkten passiert. Hören kannst das nur du, nicht deine Zuschauer. Die Seite <i>Vorlesen</i> findest du oben neben <i>Aktivitäten</i>.</p>
+      <h3>Einrichten</h3>
+      <ol class="wiki-schritte">
+        <li>Unter <i>Stimme</i> eine Stimme wählen und auf <b>Stimme installieren</b> klicken. Mit <b>Hier anhören</b> hörst du sie sofort.</li>
+        <li>Unter <i>Wo du es hörst</i> auf <b>In OBS einrichten</b>. Der Server legt in jeder Szene eine unsichtbare Quelle an und stellt sie auf „Nur Monitor“: OBS spielt sie dir vor, schickt sie aber nicht in den Stream.</li>
+        <li>Mit <b>Testen</b> prüfen und oben <b>Ganzer Chat</b> oder <b>Nur Ereignisse</b> wählen.</li>
+      </ol>
+      <h3>Damit es wirklich nur du hörst</h3>
+      <p>Nimmt OBS auch den Ton deines Rechners auf (Desktop-Audio), kann das Vorlesen darüber doch in den Stream geraten. Stell dann in OBS unter Einstellungen → Audio → Erweitert als Monitoring-Gerät ein anderes Gerät ein, zum Beispiel deine Kopfhörer. Ganz sicher ist die Vorlese-Seite auf dem Handy oder Tablet.</p>
+      <h3>Was nicht vorgelesen wird</h3>
+      <p>Befehle mit !, Emotes und Emojis, Nachrichten von Bots auf deiner Liste und alles, was der Chat-Schutz entfernt. Statt einer Adresse sagt die Stimme „Link“. Ist im Chat sehr viel los, fallen Nachrichten weg, die älter als 45 Sekunden sind. Ereignisse kommen immer dran.</p>
+      <h3>Schnell umschalten</h3>
+      <p>Im Schritt <i>Overlay-Aktion</i> und auf dem Stream Deck gibt es das Modul <i>Vorlesen</i>: zwischen Chat und Ereignissen wechseln, ausschalten, die laufende Ansage abbrechen oder einen eigenen Text vorlesen.</p>
+      ${tipp('Neue Szene in OBS angelegt? Dann öffne die Seite <i>Vorlesen</i> noch einmal. Sie zeigt, wo die Quelle fehlt, und legt sie auf Knopfdruck an.')}` },
 
     { id: 'auswertung', gruppe: 'Community', titel: 'Auswertung', text: `
       <p>Der Tab <i>Auswertung</i> zeigt, wie dein Stream gerade läuft, zusammengezählt über Twitch, YouTube und Kick. Er startet und endet von selbst mit dem Stream und aktualisiert sich laufend.</p>

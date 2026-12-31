@@ -853,6 +853,8 @@ mod tests {
             "twitch.getVips",
             "twitch.liveStreams",
             "twitch.shoutout",
+            "vorlesen.einstellen",
+            "vorlesen.stand",
         ];
         let host = Host::open(cfg()).unwrap();
         let ops = host.instances()[0].core.list_ops();

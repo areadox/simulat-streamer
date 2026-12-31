@@ -91,6 +91,7 @@ const SEITEN = {
   offline: ['Was der Bot im Chat macht, solange du nicht streamst.', 'offline'],
   aktivitaeten: ['Wer gefolgt ist, abonniert, gespendet oder Kanalpunkte eingelöst hat.', 'aktivitaeten'],
   auswertung: ['Wie dein Stream läuft und gelaufen ist.', 'auswertung'],
+  vorlesen: ['Chat oder Ereignisse als Sprache, die nur du hörst.', 'vorlesen'],
   community: ['Punkte, Discord, Meldungen und Nutzergruppen.', 'community'],
   log: ['Was der Server gerade macht und wo es hakt.', 'warteschlangen'],
   tools: ['', ''],
@@ -4525,7 +4526,7 @@ $('#st-test').onsubmit = versuch(async e => {
 
 const befehleTeil = () => ({ zitate: ladeZitate, panel: ladeBefehlePanel, together: ladeTogether }[teilVon('befehle')] || ladeBefehle)();
 const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
-const laden = { log: ladeLog, tools: () => { dnReiter().catch(() => {}); return ladeTools(false); }, overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), streamplan: () => ladeStreamplan(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, checkliste: () => Startcheck.zeigen(), multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, schutz: () => ladeSchutz(), offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
+const laden = { log: ladeLog, tools: () => { dnReiter().catch(() => {}); return ladeTools(false); }, overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), vorlesen: () => ladeVorlesen(), streamplan: () => ladeStreamplan(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, checkliste: () => Startcheck.zeigen(), multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, schutz: () => ladeSchutz(), offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
 umziehen();

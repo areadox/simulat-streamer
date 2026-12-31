@@ -8,6 +8,8 @@ pub mod follower;
 pub mod meldungen;
 mod offline;
 mod schutz;
+mod stimme;
+mod vorlesen;
 pub mod zaehler;
 
 use anyhow::{Result, anyhow, bail};
@@ -927,6 +929,7 @@ pub fn start(core: &CoreRef) -> Arc<Community> {
     aktivitaeten::start(core);
     offline::start(core, &c);
     schutz::start(core, &c);
+    vorlesen::start(core);
     c
 }
 

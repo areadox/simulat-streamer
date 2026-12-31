@@ -16,6 +16,8 @@ const ladeUeber = (() => {
     ['SQLite, rusqlite', 'https://www.sqlite.org', 'Datenbank', 'Public Domain / MIT'],
     ['QuickJS, rquickjs', 'https://github.com/DelSkayn/rquickjs', 'Skripte in Actions', 'MIT'],
     ['streamerz', 'https://github.com/PedroZamecki/streamerz', 'Codes für den Import aus Streamer.bot', 'MIT'],
+    ['sherpa-onnx, espeak-ng, ONNX Runtime', 'https://github.com/k2-fsa/sherpa-onnx', 'Sprachprogramm für das Vorlesen, wird erst mit einer Stimme geladen', 'Apache-2.0 / GPL-3.0 / MIT'],
+    ['Piper-Stimmen Thorsten, Kerstin, LJ Speech', 'https://huggingface.co/rhasspy/piper-voices', 'Stimmen für das Vorlesen, werden auf Wunsch geladen', 'CC0 / Public Domain'],
     ['OBS Studio, obs-websocket', 'https://github.com/obsproject', 'Grundlage des OBS-Plugins', 'GPL-2.0-or-later'],
     ['Monocypher', 'https://monocypher.org', 'Verschlüsselung im OBS-Plugin', 'BSD-2-Clause / CC0-1.0'],
     ['ws', 'https://github.com/websockets/ws', 'Verbindung im Stream-Deck-Plugin', 'MIT'],

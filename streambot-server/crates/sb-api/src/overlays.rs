@@ -124,6 +124,9 @@ async fn ausliefern(
         )
             .into_response();
     }
+    if anzeige.is_none() && [VORLESEN_NEU, VORLESEN_TON].contains(&path.as_str()) {
+        return vorlesen(&inst.core, &path, query.as_deref().unwrap_or("")).await;
+    }
     let file = match inst.core.file_path(&path) {
         Ok(f) => f,
         Err(_) => return (StatusCode::BAD_REQUEST, "Pfad nicht erlaubt").into_response(),
@@ -207,6 +210,37 @@ async fn ausliefern(
     }
 }
 
+/// Abfragen der Vorlese-Seite: welche Ansagen neu sind und der Ton dazu
+async fn vorlesen(core: &CoreRef, path: &str, query: &str) -> Response {
+    // nur Zahlen und Kennungen, darum ohne Entschlüsseln von %XX
+    let v: serde_json::Map<String, Value> = query
+        .split('&')
+        .filter_map(|kv| kv.split_once('='))
+        .map(|(k, w)| (k.to_string(), json!(w)))
+        .collect();
+    let fehler = |e: anyhow::Error| (StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}"));
+    let ohne_speicher = (header::CACHE_CONTROL, "no-store");
+    if path == VORLESEN_NEU {
+        return match core.call_op("vorlesen.naechste", v.into()).await {
+            Ok(r) => ([ohne_speicher], Json(r)).into_response(),
+            Err(e) => fehler(e).into_response(),
+        };
+    }
+    use base64::Engine;
+    match core.call_op("vorlesen.ton", v.into()).await {
+        Ok(Value::String(t)) => {
+            let wav = base64::engine::general_purpose::STANDARD.decode(t);
+            (
+                [(header::CONTENT_TYPE, "audio/wav"), ohne_speicher],
+                wav.unwrap_or_default(),
+            )
+                .into_response()
+        }
+        Ok(_) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => fehler(e).into_response(),
+    }
+}
+
 /// Zwischenseite zum neuen Port. OBS merkt sich Daten der Overlays je Adresse, beim ersten Aufruf nimmt
 /// sie deshalb mit, was dort noch fehlt, z. B. einen laufenden Subathon-Timer (Gegenstück in INJECT).
 const UMZUG: &str = r##"<!DOCTYPE html><meta charset="utf-8"><title>Overlay</title><script>
@@ -272,6 +306,7 @@ async fn seite_lesen(file: &FsPath, path: &str) -> std::io::Result<Vec<u8>> {
         // die gemeinsame OBS-Seite liefert der Server selbst, solange es keine eigene gibt
         Err(_) if path == ALLE_SEITE => Ok(ALLE_HTML.as_bytes().to_vec()),
         Err(_) if path == MULTISTREAM_DOCK => Ok(MULTISTREAM_DOCK_HTML.as_bytes().to_vec()),
+        Err(_) if path == VORLESEN_SEITE => Ok(VORLESEN_HTML.as_bytes().to_vec()),
         x => x,
     }
 }
@@ -299,6 +334,12 @@ const ALLE_HTML: &str = include_str!("alle-overlays.html");
 /// OBS-Dock für den Multistream (Zustand + Start/Stopp): `/o/<schlüssel>/multistream-dock.html`
 pub const MULTISTREAM_DOCK: &str = "multistream-dock.html";
 const MULTISTREAM_DOCK_HTML: &str = include_str!("multistream-dock.html");
+/// Spielt ab, was das Vorlesen sagt: `/o/<schlüssel>/vorlesen.html`. Gehört nicht zu den Overlays,
+/// damit es nicht über „Alle Overlays zusammen“ in den Stream gerät.
+const VORLESEN_SEITE: &str = "vorlesen.html";
+const VORLESEN_HTML: &str = include_str!("vorlesen.html");
+const VORLESEN_NEU: &str = "vorlesen-neu.json";
+const VORLESEN_TON: &str = "vorlesen-ton.wav";
 
 const INJECT: &str = r#"<script>
 window.STREAMBOT_SERVER = true;

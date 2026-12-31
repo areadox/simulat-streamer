@@ -232,6 +232,19 @@ const MODULE: &[Modul] = &[
         ],
     },
     Modul {
+        id: "vorlesen",
+        name: "Vorlesen",
+        seite: "",
+        aktionen: &[
+            ak("wechseln", "Zwischen Chat und Ereignissen wechseln", ""),
+            ak("chat", "Ganzen Chat vorlesen", ""),
+            ak("ereignisse", "Nur Ereignisse vorlesen", ""),
+            ak("aus", "Vorlesen aus", ""),
+            ak("stopp", "Ansage abbrechen", ""),
+            ak("sagen", "Text vorlesen", "Text, z. B. Bitte trinken").vorgabe("%rawInput%"),
+        ],
+    },
+    Modul {
         id: "giveaway",
         name: "Giveaway-Tool",
         seite: "",
@@ -491,6 +504,9 @@ impl Core {
                 let v = json!({ "text": wert, "user": nutzer, "antworten": true });
                 return self.call_op("musik.wunsch", v).await;
             }
+            ("vorlesen", "sagen") => return self.call_op("vorlesen.sagen", json!({ "text": wert })).await,
+            ("vorlesen", "stopp") => return self.call_op("vorlesen.stopp", json!({})).await,
+            ("vorlesen", _) => return self.call_op("vorlesen.schalten", json!({ "modus": aktion })).await,
             ("musik", _) => return self.call_op("musik.steuern", json!({ "aktion": aktion })).await,
             ("maskottchen", "sagen") => {
                 if wert.is_empty() {
