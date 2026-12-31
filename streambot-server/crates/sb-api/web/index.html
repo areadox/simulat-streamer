@@ -51,7 +51,7 @@
   <div class="unternav verbund"><button data-tab="dienste">Dienste</button><button data-tab="tools">Tools herunterladen</button></div>
   <div class="unternav verbund"><button data-tab="streamplan">Streamplan</button><button data-tab="checkliste">Checkliste</button></div>
   <div class="unternav verbund"><button data-tab="actions">Actions</button><button data-tab="timer">Timer</button><button data-tab="globals">Variablen</button></div>
-  <div class="unternav verbund"><button data-tab="aktivitaeten">Aktivitäten</button><button data-tab="auswertung">Auswertung</button></div>
+  <div class="unternav verbund"><button data-tab="aktivitaeten">Aktivitäten</button><button data-tab="auswertung">Auswertung</button><button data-tab="vorlesen">Vorlesen</button></div>
   <div class="unternav verbund"><button data-tab="hilfe">Hilfe</button><button data-tab="ueber">Über &amp; Fehler melden</button></div>
 
   <!-- Übersicht -->
@@ -482,6 +482,40 @@
     <div id="aw-inhalt"><p class="hinweis">Wird geladen …</p></div>
   </section>
 
+  <!-- Vorlesen: Verhalten in vorlesen.js -->
+  <section id="vorlesen" class="tab">
+    <div class="karte">
+      <div class="umschalter" id="vl-modus" role="group" aria-label="Was vorgelesen wird"></div>
+      <p id="vl-modus-text"></p>
+      <div class="knoepfe"><button type="button" id="vl-stopp">Ansage abbrechen</button></div>
+    </div>
+    <div class="karte">
+      <h2>Wo du es hörst</h2>
+      <div id="vl-obs"><p class="hinweis">Wird geladen …</p></div>
+      <p class="hinweis">Ohne OBS geht es auch: Öffne die <a id="vl-seite" target="_blank" rel="noopener">Vorlese-Seite</a> in einem Browser, am besten auf dem Handy oder Tablet. Nimm nur einen der beiden Wege, sonst hörst du alles doppelt.</p>
+      <div class="knoepfe"><button type="button" id="vl-test">Testen</button><button type="button" id="vl-kopieren">Adresse für das Handy kopieren</button></div>
+    </div>
+    <form id="vl-form" class="vl-spalten">
+      <div class="karte formular">
+        <h2>Stimme</h2>
+        <label>Stimme <select name="stimme" id="vl-stimme"></select></label>
+        <p class="hinweis" id="vl-stimm-text"></p>
+        <div class="knoepfe"><button type="button" id="vl-laden" class="primaer" hidden></button><button type="button" id="vl-probe" hidden>Hier anhören</button></div>
+        <label>Tempo <input type="range" name="tempo" min="0.5" max="2" step="0.05"></label>
+        <label>Lautstärke <input type="range" name="lautstaerke" min="0" max="100"></label>
+      </div>
+      <div class="karte formular">
+        <h2>Ereignisse</h2>
+        <div id="vl-arten" class="vl-arten"></div>
+        <h2>Chat</h2>
+        <label><input type="checkbox" name="namen"> Vor jeder Nachricht sagen, von wem sie ist</label>
+        <label>Höchstens so viele Zeichen je Nachricht <input type="number" name="hoechstens" min="20" max="500" required></label>
+        <label>Diese Zuschauer und Bots nicht vorlesen, ein Name je Zeile <textarea name="auslassen" rows="5"></textarea></label>
+      </div>
+      <div class="knoepfe vl-voll"><button class="primaer">Speichern</button></div>
+    </form>
+  </section>
+
   <!-- Community: Punkte, Zitate, Discord, Nutzergruppen -->
   <section id="community" class="tab">
     <div class="unternav">
@@ -700,6 +734,7 @@
 <script src="editor.js"></script>
 <script src="schutz.js"></script>
 <script src="offline.js"></script>
+<script src="vorlesen.js"></script>
 <script src="startcheck.js"></script>
 <script src="hilfe.js"></script>
 <script src="obsadressen.js"></script>

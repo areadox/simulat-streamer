@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 const MAX_SEITE: usize = 500;
 
 /// Übersetzt ein Ereignis in einen Eintrag; `None` = gehört nicht in die Liste.
-fn eintrag(ev: &Event) -> Option<Aktivitaet> {
+pub(crate) fn eintrag(ev: &Event) -> Option<Aktivitaet> {
     let a = &ev.args;
     let text = |k: &str| a.get(k).map(value_to_text).unwrap_or_default();
     let zahl = |k: &str| text(k).trim().parse::<f64>().unwrap_or(0.0);

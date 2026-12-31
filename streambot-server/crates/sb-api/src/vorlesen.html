@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vorlesen</title>
+<!-- Spielt die Ansagen des Servers nacheinander ab. In OBS ist die Seite leer und durchsichtig, im
+     Browser zeigt sie einen Startknopf, weil Browser Ton erst nach einem Klick erlauben. -->
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; }
+  main { max-width: 480px; margin: 12vh auto; padding: 24px; text-align: center; color: #e8e8f0; }
+  h1 { font-size: 22px; }
+  p { color: #a9a9bd; line-height: 1.5; }
+  button { font: inherit; font-weight: 600; padding: 12px 22px; border: 0; border-radius: 8px; background: #9146ff; color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<main hidden>
+  <h1>Vorlesen</h1>
+  <p id="stand"></p>
+  <button id="start"></button>
+</main>
+<script>
+const EN = new URLSearchParams(location.search).get('sprache') === 'en';
+const T = (de, en) => EN ? en : de;
+const obs = !!window.obsstudio;
+const kennung = Math.random().toString(36).slice(2);
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const ton = new Audio();
+let warten = [], laut = 0.8, stopp = 0, jetzt = 0, weiter = null, wecken = null;
+
+function sagen(text) { document.getElementById('stand').textContent = text; }
+
+// Neue Ansagen abfragen; der Server antwortet erst, wenn es etwas gibt oder nach 20 Sekunden
+async function abfragen() {
+  let nach = null;
+  for (;;) {
+    try {
+      const r = await fetch(`vorlesen-neu.json?hoerer=${kennung}&obs=${obs ? 1 : 0}${nach === null ? '' : `&nach=${nach}&stopp=${stopp}`}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      if (typeof d.lautstaerke === 'number') { laut = d.lautstaerke / 100; ton.volume = laut; }
+      if (d.stopp > stopp) {
+        stopp = d.stopp;
+        warten = warten.filter(a => a.nr > stopp);
+        if (jetzt && jetzt <= stopp && weiter) weiter();
+      }
+      // gleich laden: Während die eine Ansage läuft, rechnet der Server schon die nächste aus
+      warten.push(...d.liste.map(nr => ({ nr })));
+      nach = d.nach;
+      if (wecken) wecken();
+      sagen(T('Läuft. Lass diese Seite offen.', 'Running. Keep this page open.'));
+    } catch {
+      sagen(T('Der Server ist gerade nicht erreichbar, ich versuche es weiter.', 'The server cannot be reached right now, still trying.'));
+      await pause(3000);
+    }
+  }
+}
+
+const laden = a => a && (a.ton = a.ton || fetch('vorlesen-ton.wav?nr=' + a.nr, { cache: 'no-store' })
+  .then(r => r.status === 200 ? r.blob() : null).catch(() => null));
+
+async function abspielen() {
+  for (;;) {
+    if (!warten.length) { await new Promise(r => { wecken = r; }); wecken = null; continue; }
+    const a = warten.shift();
+    jetzt = a.nr;
+    const blob = await laden(a);
+    if (blob && a.nr > stopp) {
+      laden(warten[0]);
+      const url = URL.createObjectURL(blob);
+      await new Promise(fertig => {
+        weiter = fertig;
+        ton.onended = ton.onerror = fertig;
+        ton.src = url;
+        ton.volume = laut;
+        ton.play().catch(fertig);
+      });
+      weiter = null;
+      ton.pause();
+      URL.revokeObjectURL(url);
+      await pause(250);
+    }
+    jetzt = 0;
+  }
+}
+
+function los() { abfragen(); abspielen(); }
+if (obs) los();
+else {
+  document.documentElement.lang = EN ? 'en' : 'de';
+  document.title = T('Vorlesen', 'Read aloud');
+  document.body.style.background = '#14141c';
+  document.querySelector('main').hidden = false;
+  document.querySelector('h1').textContent = document.title;
+  const b = document.getElementById('start');
+  b.textContent = T('Vorlesen starten', 'Start reading aloud');
+  sagen(T('Der Ton kommt aus diesem Gerät. Nimmt OBS auf diesem Rechner den Desktop-Ton auf, hören ihn auch deine Zuschauer. Auf dem Handy oder Tablet passiert das nicht.',
+    'The sound comes from this device. If OBS captures the desktop audio on this computer, your viewers will hear it too. That does not happen on a phone or tablet.'));
+  b.onclick = () => {
+    b.remove();
+    // im Klick einmal abspielen, dann darf die Seite später von selbst Ton machen
+    ton.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+    ton.play().catch(() => {});
+    los();
+  };
+}
+</script>
+</body>
+</html>
