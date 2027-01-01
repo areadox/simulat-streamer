@@ -118,9 +118,11 @@ jobs:
           gh release view vorabversion > /dev/null 2>&1 \
             || gh release create vorabversion --prerelease --target "$GITHUB_SHA" --title "Simulat-Streamer Vorabversion" --notes "Wird gerade hochgeladen." \
             || gh release view vorabversion > /dev/null
+          # GitHub antwortet beim Hochladen ab und zu mit einem Fehler, deshalb bis zu drei Versuche
+          hoch() { for n in 1 2 3; do gh release upload "$@" --clobber && return; sleep $((n * 10)); done; return 1; }
           # Die Angaben zuletzt: Erst durch sie sehen installierte Programme die neue Ausgabe
           for d in "$DATEI" "$NACHWEIS" "$STAND"; do
-            gh release upload vorabversion "$d" --clobber
+            hoch vorabversion "$d"
           done
           # Titel und Text der Release-Seite kommen nur vom Windows-Programm
           if [ -f release.md ]; then

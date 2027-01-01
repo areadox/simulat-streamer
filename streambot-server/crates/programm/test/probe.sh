@@ -191,6 +191,9 @@ warte 'beendet sich auf Wunsch' 5 tot "$nummer"
 warte 'FFmpeg auch' 5 weg "$FF"
 
 # ---------- Port belegt ----------
+# am Mac bleibt der Port manchmal noch kurz besetzt, obwohl das Programm schon beendet ist
+frei() { python3 -c 'import socket; socket.create_server(("127.0.0.1",8080))'; }
+warte 'Port 8080 ist frei' 30 frei
 python3 -c 'import socket,time; s=socket.create_server(("127.0.0.1",8080)); time.sleep(25)' &
 sleep 1
 start --leise
@@ -207,7 +210,7 @@ printf 'STREAMBOT_UPDATE_URL=http://127.0.0.1:8099\nSTREAMBOT_GITHUB_API=http://
 python3 -m http.server 8099 --bind 127.0.0.1 --directory "$neu" 2>/dev/null &
 web=$!
 warte 'Update liegt bereit' 60 curl -sf -m 2 -o /dev/null "http://127.0.0.1:8099/$stand"
-warte 'Port 8080 wieder frei' 30 python3 -c 'import socket; socket.create_server(("127.0.0.1",8080))'
+warte 'Port 8080 wieder frei' 30 frei
 start --leise
 warte 'Update wird angeboten' 60 hat update '.stand.neu | length == 1'
 api update '{"aktion":"starten"}' >/dev/null
