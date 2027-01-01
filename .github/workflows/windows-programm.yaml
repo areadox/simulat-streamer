@@ -135,7 +135,7 @@ jobs:
         working-directory: streambot-server
         run: |
           $titel = ./crates/programm/release-notizen.ps1 -Stand fertig/stand.json -Ziel probe/release.md -Vorab
-          Set-Content probe/titel.txt $titel -Encoding utf8NoBOM
+          Set-Content probe/titel.txt $titel -Encoding utf8NoBOM -NoNewline
           $titel
           Get-Content probe/release.md
 
