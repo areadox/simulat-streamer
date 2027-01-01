@@ -1,6 +1,6 @@
 {
   "Name": "Simulat-Streamer",
-  "Description": "Steuert den Simulat-Streamer: Actions, Multistream, Titel/Spiel/Tags, Soundboard, Overlays, Subathon und Roulette – mit Tasten und Drehreglern.",
+  "Description": "Steuert den Simulat-Streamer: Actions, Multistream, Titel/Spiel/Tags, Soundboard, Overlays, Subathon, Roulette, Musik, Giveaway und Vorlesen – mit Tasten und Drehreglern.",
   "de.areadox.streambot.action": {
     "Name": "Action ausführen",
     "Tooltip": "Führt eine Action im Simulat-Streamer aus"
@@ -80,5 +80,32 @@
         "Touch": "Ein / Aus"
       }
     }
+  },
+  "de.areadox.streambot.musikdial": {
+    "Name": "Musik (Drehregler)",
+    "Tooltip": "Stream Deck +: Drehen = Lautstärke, Drücken = Play/Pause, Antippen = nächster Titel",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Lautstärke",
+        "Push": "Play / Pause",
+        "Touch": "Nächster Titel"
+      }
+    }
+  },
+  "de.areadox.streambot.giveaway": {
+    "Name": "Giveaway",
+    "Tooltip": "Startet das Giveaway und lost aus; zeigt Teilnehmer, Restzeit und Gewinner"
+  },
+  "de.areadox.streambot.vorlesen": {
+    "Name": "Vorlesen",
+    "Tooltip": "Wechselt zwischen Chat, Ereignissen und Aus und zeigt, was an ist"
+  },
+  "de.areadox.streambot.zuschauer": {
+    "Name": "Zuschauer",
+    "Tooltip": "Zuschauer von Twitch, YouTube und Kick zusammen; ein Druck zeigt sie einzeln"
+  },
+  "de.areadox.streambot.chat": {
+    "Name": "Nachricht in alle Chats",
+    "Tooltip": "Schickt einen festen Text an alle verbundenen Chats"
   }
 }

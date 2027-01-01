@@ -32,6 +32,11 @@ const A = {
   subathondial: 'de.areadox.streambot.subathondial',
   soundboarddial: 'de.areadox.streambot.soundboarddial',
   overlaydial: 'de.areadox.streambot.overlaydial',
+  musikdial: 'de.areadox.streambot.musikdial',
+  giveaway: 'de.areadox.streambot.giveaway',
+  vorlesen: 'de.areadox.streambot.vorlesen',
+  zuschauer: 'de.areadox.streambot.zuschauer',
+  chat: 'de.areadox.streambot.chat',
 };
 
 let sd = null;
@@ -41,9 +46,11 @@ const englisch = () => istEnglisch(INFO, global.sprache);
 const T = text => (englisch() && Object.hasOwn(EN, text) ? EN[text] : text);
 /** sichtbare Tasten: context → { action, settings } */
 const tasten = new Map();
-/** Multistream-Stopp braucht einen zweiten Druck: context → Zeitpunkt des ersten */
+/** Was sich nicht zurücknehmen lässt, braucht einen zweiten Druck: context → Zeitpunkt des ersten */
 const stoppBestaetigen = new Map();
 let letzterStatus = null;
+/** Offene Punkte der Checkliste vor dem Livegehen, null = Checkliste aus oder unbekannt */
+let checkOffen = null;
 /** Overlay-Ebenen (pfad → an), alle 2 Sekunden neu, solange eine Overlay-Taste sichtbar ist */
 let ebenen = null;
 
@@ -123,6 +130,22 @@ function kurz(text, n) {
   return text.length > n ? text.slice(0, n - 1) + '…' : text;
 }
 
+/** true beim zweiten Druck innerhalb von 3 Sekunden; der erste zeigt „nochmal drücken“ */
+function bestaetigt(context) {
+  if (stoppBestaetigen.has(context)) {
+    stoppBestaetigen.delete(context);
+    return true;
+  }
+  const wann = Date.now();
+  stoppBestaetigen.set(context, wann);
+  tasteZeigen(context);
+  setTimeout(() => {
+    if (stoppBestaetigen.get(context) === wann) stoppBestaetigen.delete(context);
+    tasteZeigen(context);
+  }, 3000);
+  return false;
+}
+
 function tasteZeigen(context) {
   const t = tasten.get(context);
   if (!t) return;
@@ -135,7 +158,7 @@ function tasteZeigen(context) {
     if (st.fehlerText) { zustand(context, 0); return titel(context, T('kein Server')); }
     const live = st.eingang === 'live';
     zustand(context, live ? 1 : 0);
-    titel(context, live ? 'LIVE\n' + dauer(st.seit) : st.eingang === 'test' ? T('Test läuft') : 'Start');
+    titel(context, live ? 'LIVE\n' + dauer(st.seit) : st.eingang === 'test' ? T('Test läuft') : checkOffen ? `Start\n${checkOffen} ${T('offen')}` : 'Start');
   } else if (t.action === A.test) {
     const an = st && st.eingang === 'test';
     zustand(context, an ? 1 : 0);
@@ -152,6 +175,16 @@ function tasteZeigen(context) {
     listeZeigen(context, t);
   } else if (t.action === A.subathondial) {
     subathonDialZeigen(context, t);
+  } else if (t.action === A.musikdial) {
+    musikZeigen(context);
+  } else if (t.action === A.giveaway) {
+    giveawayZeigen(context, t);
+  } else if (t.action === A.vorlesen) {
+    vorlesenZeigen(context, t);
+  } else if (t.action === A.zuschauer) {
+    zuschauerZeigen(context, t);
+  } else if (t.action === A.chat) {
+    titel(context, t.settings.titel || kurz(t.settings.text, 18) || 'Chat');
   } else if (t.action === A.modul) {
     if (stoppBestaetigen.has(context)) return titel(context, T('nochmal\ndrücken'));
     const name = t.settings.titel || kurz(T(t.settings.aktionName), 18) || T('Modul');
@@ -203,6 +236,20 @@ async function ebenenHolen() {
   for (const [c, t] of tasten) if (t.action === A.overlay) tasteZeigen(c);
 }
 setInterval(ebenenHolen, 2000);
+
+/** Checkliste nur prüfen lassen, solange die Multistream-Taste „Start“ zeigt */
+async function checkHolen() {
+  if (![...tasten.values()].some(t => t.action === A.multistream) || !letzterStatus || letzterStatus.fehlerText) return;
+  if (letzterStatus.eingang === 'live' || letzterStatus.eingang === 'test') checkOffen = null;
+  else {
+    try {
+      const c = await op('startcheck.get');
+      checkOffen = c && c.an ? c.offen : null;
+    } catch { checkOffen = null; }
+  }
+  for (const [c, t] of tasten) if (t.action === A.multistream) tasteZeigen(c);
+}
+setInterval(checkHolen, 10000);
 
 // ---------- Drehregler mit Auswahlliste (Stream Deck +) ----------
 // Drehen wählt einen Eintrag (gespeichert in den Einstellungen), Drücken löst ihn aus,
@@ -366,6 +413,145 @@ async function subathonUmschalten(context) {
   } catch (e) { log('Subathon: ' + e.message); alarm(context); }
 }
 
+// ---------- Tasten und Regler, die einen Stand vom Server zeigen ----------
+/** action → { op, alle (ms) } */
+const ABFRAGEN = {
+  [A.musikdial]: { op: 'musik.stand', alle: 3000 },
+  [A.giveaway]: { op: 'giveaway.stand', alle: 2000 },
+  [A.vorlesen]: { op: 'vorlesen.stand', alle: 3000 },
+  [A.zuschauer]: { op: 'zaehler.get', alle: 15000 },
+};
+/** action → letzte Antwort mit `geholt`, bei einem Fehler { fehlerText } */
+const staende = {};
+const standZeigen = action => { for (const [c, t] of tasten) if (t.action === action) tasteZeigen(c); };
+async function standHolen(action) {
+  if (![...tasten.values()].some(t => t.action === action)) return;
+  try { staende[action] = Object.assign({}, await op(ABFRAGEN[action].op), { geholt: Date.now() }); } catch (e) { staende[action] = { fehlerText: e.message }; }
+  standZeigen(action);
+}
+for (const [action, a] of Object.entries(ABFRAGEN)) setInterval(() => standHolen(action), a.alle);
+// Spielzeit und Restzeit laufen zwischen den Abfragen weiter
+setInterval(() => { standZeigen(A.musikdial); standZeigen(A.giveaway); }, 1000);
+/** Programme melden eine Änderung erst kurz nach dem Befehl */
+const gleichHolen = action => setTimeout(() => standHolen(action), 600);
+
+// Musik (Jellyfin Stream Music)
+const MUSIK_SCHRITT = 5; // Prozent je Rastung, so viel ändert das Programm bei „lauter“ und „leiser“
+/** context → noch nicht gesendete Rastungen */
+const musikOffen = new Map();
+const lautText = ticks => (ticks > 0 ? '+' : '−') + Math.abs(ticks) * MUSIK_SCHRITT + ' %';
+function musikZeigen(context) {
+  const s = staende[A.musikdial], m = meldung.get(context), o = musikOffen.get(context);
+  const t = s && s.titel;
+  let position = 0;
+  if (t) {
+    position = t.position + (s.spielt ? (Date.now() - s.geholt) / 1000 : 0);
+    if (t.dauer > 0) position = Math.min(position, t.dauer);
+  }
+  let wert;
+  if (o && o.ticks) wert = lautText(o.ticks);
+  else if (m && m.bis > Date.now()) wert = m.text;
+  else if (!s) wert = '…';
+  else if (!t) wert = '–';
+  else wert = (s.spielt ? '▶ ' : '❚❚ ') + zeitText(position * 1000);
+  anzeige(context, {
+    title: t ? kurz(t.titel, 40) : s && s.fehlerText ? T('kein Server') : T('Musik') + (s && !s.verbunden ? ' ' + T('nicht da') : ''),
+    value: wert,
+    indicator: { value: t && t.dauer > 0 ? Math.round(position / t.dauer * 100) : 0 },
+  });
+}
+// Drehen sammelt Rastungen und schickt sie nach einer kurzen Pause
+function musikDrehen(context, ticks) {
+  const o = musikOffen.get(context) || { ticks: 0 };
+  o.ticks = Math.max(-20, Math.min(20, o.ticks + ticks));
+  clearTimeout(o.timer);
+  o.timer = setTimeout(async () => {
+    musikOffen.delete(context);
+    try {
+      for (let i = 0; i < Math.abs(o.ticks); i++) await op('musik.steuern', { aktion: o.ticks > 0 ? 'lauter' : 'leiser' });
+      if (o.ticks) meldung.set(context, { bis: Date.now() + 1500, text: lautText(o.ticks) });
+    } catch (e) { log('Musik: ' + e.message); alarm(context); }
+    tasteZeigen(context);
+  }, 250);
+  musikOffen.set(context, o);
+  tasteZeigen(context);
+}
+async function musikSteuern(context, aktion) {
+  try {
+    await op('musik.steuern', { aktion });
+    gleichHolen(A.musikdial);
+  } catch (e) { log('Musik: ' + e.message); alarm(context); }
+}
+
+// Giveaway-Tool
+const claimOffen = s => (s.gewinner || []).some(g => g.claim === 'offen');
+function giveawayZeigen(context, t) {
+  const s = staende[A.giveaway], name = t.settings.titel || 'Giveaway';
+  zustand(context, s && s.phase === 'offen' ? 1 : 0);
+  if (stoppBestaetigen.has(context)) return titel(context, T('nochmal\ndrücken'));
+  if (!s) return titel(context, name);
+  if (s.fehlerText) return titel(context, T('kein Server'));
+  if (!s.verbunden) return titel(context, name + '\n' + T('nicht da'));
+  // die Uhr des Servers zählt, nicht die des PCs
+  const rest = bis => zeitText(bis - (s.jetzt + Date.now() - s.geholt));
+  if (s.phase === 'offen') return titel(context, `${s.teilnehmer} ${T('dabei')}\n${s.ende ? rest(s.ende) : T('offen')}`);
+  if (s.phase === 'auslosung') return titel(context, `${s.teilnehmer} ${T('dabei')}\n${T('zieht …')}`);
+  if (s.phase === 'gezogen') {
+    const g = s.gewinner || [];
+    if (!g.length) return titel(context, T('niemand'));
+    const wer = kurz(g[0].name || g[0].login, 12);
+    if (g.length > 1) return titel(context, `${wer}\n+${g.length - 1}`);
+    return titel(context, wer + '\n' + (g[0].claim === 'offen' ? (g[0].bis ? rest(g[0].bis) : T('wartet')) : T('gewinnt')));
+  }
+  titel(context, name + '\nStart');
+}
+async function giveawayDruecken(context, settings) {
+  const s = await op('giveaway.stand');
+  if (!s.verbunden) throw new Error(T('Das Giveaway-Tool ist nicht verbunden'));
+  if (s.phase === 'auslosung') throw new Error(T('Die Auslosung läuft schon'));
+  // Auslosen lässt sich nicht zurücknehmen. „unbekannt“: Die Teilnahme kann im Programm schon offen sein.
+  if ((s.phase === 'offen' || s.phase === 'unbekannt' || claimOffen(s)) && !bestaetigt(context)) return;
+  await op('giveaway.steuern', {
+    aktion: 'umschalten',
+    keyword: (settings.keyword || '').trim(),
+    dauer: (settings.dauer || '').trim(),
+    gewinner: Math.floor(Number(settings.gewinner)) || 0,
+  });
+  ok(context);
+  gleichHolen(A.giveaway);
+}
+
+// Vorlesen
+const VORLESEN = { chat: 'Chat', ereignisse: 'Ereignisse', aus: 'AUS' };
+function vorlesenZeigen(context, t) {
+  const s = staende[A.vorlesen], name = t.settings.titel || T('Vorlesen');
+  const modus = s && s.einst && s.einst.modus;
+  zustand(context, modus && modus !== 'aus' ? 1 : 0);
+  titel(context, s && s.fehlerText ? T('kein Server') : modus ? name + '\n' + T(VORLESEN[modus] || modus) : name);
+}
+async function vorlesenDruecken(context, settings) {
+  const jetzt = (await op('vorlesen.stand')).einst.modus;
+  const nur = settings.druck; // leer = alle drei durchschalten
+  const modus = nur ? (jetzt === nur ? 'aus' : nur) : { chat: 'ereignisse', ereignisse: 'aus' }[jetzt] || 'chat';
+  await op('vorlesen.schalten', { modus });
+  ok(context);
+  await standHolen(A.vorlesen);
+}
+
+// Zuschauer aller Plattformen; ein Druck zeigt sie kurz einzeln
+function zuschauerZeigen(context, t) {
+  const s = staende[A.zuschauer], m = meldung.get(context);
+  if (!s) return titel(context, '…');
+  if (s.fehlerText) return titel(context, T('kein Server'));
+  const w = s.werte || {};
+  if (m && m.bis > Date.now()) {
+    const zeilen = [['Twitch', w.zuschauerTwitch], ['YouTube', w.zuschauerYoutube], ['Kick', w.zuschauerKick]].filter(z => typeof z[1] === 'number');
+    if (zeilen.length) return titel(context, zeilen.map(z => z.join(' ')).join('\n'));
+  }
+  const name = t.settings.titel || T('Zuschauer');
+  titel(context, (s.live && typeof w.zuschauer === 'number' ? w.zuschauer : 'offline') + '\n' + name);
+}
+
 async function gedrueckt(context, action, settings) {
   try {
     if (action === A.action) {
@@ -375,14 +561,7 @@ async function gedrueckt(context, action, settings) {
     } else if (action === A.multistream) {
       const st = await op('multistream.status');
       if (st.eingang === 'live') {
-        // Stoppen nur mit zweitem Druck innerhalb von 3 Sekunden
-        if (!stoppBestaetigen.has(context)) {
-          stoppBestaetigen.set(context, Date.now());
-          tasteZeigen(context);
-          setTimeout(() => { stoppBestaetigen.delete(context); tasteZeigen(context); }, 3000);
-          return;
-        }
-        stoppBestaetigen.delete(context);
+        if (!bestaetigt(context)) return;
         await op('multistream.stop');
       } else {
         await op('multistream.start');
@@ -416,17 +595,23 @@ async function gedrueckt(context, action, settings) {
       ok(context);
     } else if (action === A.modul) {
       if (!settings.modul || !settings.aktion) throw new Error(T('Kein Modul oder keine Aktion gewählt'));
-      // Zurücksetzen braucht einen zweiten Druck innerhalb von 3 Sekunden
-      if (settings.aktion === 'reset' && !stoppBestaetigen.has(context)) {
-        stoppBestaetigen.set(context, Date.now());
-        tasteZeigen(context);
-        setTimeout(() => { stoppBestaetigen.delete(context); tasteZeigen(context); }, 3000);
-        return;
-      }
-      stoppBestaetigen.delete(context);
+      if (settings.aktion === 'reset' && !bestaetigt(context)) return;
       await op('module.aktion', { modul: settings.modul, aktion: settings.aktion, wert: settings.wert || '' });
       ok(context);
       if (settings.modul === 'subathon') setTimeout(subathonHolen, 600);
+    } else if (action === A.giveaway) {
+      await giveawayDruecken(context, settings);
+    } else if (action === A.vorlesen) {
+      await vorlesenDruecken(context, settings);
+    } else if (action === A.zuschauer) {
+      meldung.set(context, { bis: Date.now() + 4000 });
+      tasteZeigen(context);
+      setTimeout(() => tasteZeigen(context), 4100);
+    } else if (action === A.chat) {
+      const text = (settings.text || '').trim();
+      if (!text) throw new Error(T('Keine Nachricht eingetragen'));
+      await op('chat.sendMessage', { message: text, __von: { action: 'Stream Deck' } });
+      ok(context);
     } else if (action === A.roulette) {
       await op('roulette.drehen', { rad: settings.rad || '' });
       ok(context);
@@ -515,15 +700,18 @@ function verbinden() {
         global = Object.assign({ server: '', benutzer: '', passwort: '', sprache: '' }, payload && payload.settings);
         versionMelden();
         statusHolen();
+        for (const a of Object.keys(ABFRAGEN)) standHolen(a);
         allesZeigen();
         break;
       case 'willAppear':
         vergessen(context);
         tasten.set(context, { action, settings });
         tasteZeigen(context);
-        statusHolen();
+        if (action === A.multistream) statusHolen().then(checkHolen);
+        else statusHolen();
         if (action === A.overlay) ebenenHolen();
         if (DIALS[action]) listeHolen(action);
+        if (ABFRAGEN[action]) standHolen(action);
         if (subathonSichtbar()) subathonHolen();
         break;
       case 'willDisappear':
@@ -541,11 +729,13 @@ function verbinden() {
         break;
       case 'dialRotate':
         if (action === A.subathondial) subathonDrehen(context, (payload && payload.ticks) || 0);
+        else if (action === A.musikdial) musikDrehen(context, (payload && payload.ticks) || 0);
         else if (DIALS[action]) listeWaehlen(context, (payload && payload.ticks) || 0);
         break;
       case 'dialDown':
       case 'touchTap':
         if (action === A.subathondial) subathonUmschalten(context);
+        else if (action === A.musikdial) musikSteuern(context, event === 'touchTap' ? 'weiter' : 'umschalten');
         else if (DIALS[action]) listeAusloesen(context, event === 'touchTap');
         break;
       case 'keyUp':
