@@ -19,7 +19,7 @@ The names of the keys follow the language of the Stream Deck app: German in Germ
 | Key | What it does |
 |---|---|
 | Run action | runs an action (the list comes from the server, grouped) |
-| Start/stop multistream | shows LIVE and the running time; start with one press, stop with two presses within 3 seconds |
+| Start/stop multistream | shows LIVE and the running time, before the start the open checklist items; start with one press, stop with two presses within 3 seconds |
 | Multistream test | send video and audio only as far as the server; pressing again ends the test |
 | Title, game and tags | sets the entered values on Twitch and – if connected in the server and switched on as a target – YouTube and Kick (empty fields stay as they are) |
 | Soundboard | plays an entry from the Soundboard tab (selection list from the server) or a random one |
@@ -31,6 +31,11 @@ The names of the keys follow the language of the Stream Deck app: German in Germ
 | Subathon (dial) | turning = add or remove time (adjustable step, e.g. 1m), pressing/tapping = start/pause; the display shows the remaining time |
 | Soundboard (dial) | turning = choose an entry, pressing = play, tapping = stop everything |
 | Overlays (dial) | turning = choose an overlay from "All overlays together", pressing = on/off |
+| Music (dial) | turning = volume (5% per notch), pressing = play/pause, tapping = next track; the display shows title, playing time and progress. Needs Jellyfin Stream Music |
+| Giveaway | starts the giveaway and draws (drawing takes two presses within 3 seconds); shows participants, remaining time and winner. Keyword, duration and number of winners are adjustable. Needs the giveaway tool |
+| Read aloud | switches between chat, events and off (or just one of them on/off) and shows what is on |
+| Viewers | all viewers of Twitch, YouTube and Kick together; a press briefly shows them separately |
+| Message to all chats | sends a fixed text to all connected chats |
 
 ## Technical details
 
