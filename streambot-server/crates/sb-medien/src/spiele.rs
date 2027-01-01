@@ -67,6 +67,8 @@ pub struct Spiele {
     /// Für dieses Spiel sind die Quellen schon umgeschaltet. Ab da gehören sie dem Streamer.
     erledigt: Mutex<String>,
     letzte: Mutex<Option<Value>>,
+    /// So oft hintereinander war kein eingetragenes Spiel offen
+    weg: Mutex<u32>,
     /// nur ein Durchlauf gleichzeitig
     laeuft: tokio::sync::Mutex<()>,
 }
@@ -84,6 +86,11 @@ fn fenster_lesen(wert: &str) -> Option<Fenster> {
         titel: titel.clone(),
         exe: exe.clone(),
     })
+}
+
+/// Derselbe Name, egal wie er geschrieben ist
+pub(crate) fn gleich(a: &str, b: &str) -> bool {
+    woerter(a) == woerter(b)
 }
 
 fn woerter(s: &str) -> Vec<String> {
@@ -181,27 +188,31 @@ impl Spiele {
 
     /// Ist eines der selbst eingetragenen Spiele offen?
     async fn eigene_spiele(&self, e: &Einstellung) {
-        let steam_spielt = self.steam.laufend().is_some_and(|(_, eigen)| !eigen);
-        let mut offen = None;
-        if !e.spiele.is_empty() && !steam_spielt {
-            let fenster = match self.quellen().await {
-                Ok(q) => self.alle_fenster(&q).await.unwrap_or_default(),
-                Err(_) => vec![],
-            };
-            let laeuft = self.steam.laufend().map(|(n, _)| n);
-            let mut da = e
-                .spiele
-                .iter()
-                .filter(|s| fenster.iter().any(|f| s.trifft(f)))
-                .map(|s| s.spiel.clone());
-            // Sind zwei offen, bleibt es beim laufenden
-            let erstes = da.next();
-            offen = match laeuft {
-                Some(l) if erstes.as_ref() != Some(&l) && da.any(|n| n == l) => Some(l),
-                _ => erstes,
-            };
+        if e.spiele.iter().all(|s| s.exe.is_empty()) {
+            return self.steam.eigenes_setzen(None);
         }
-        self.steam.eigenes_setzen(offen);
+        let fenster = async { self.alle_fenster(&self.quellen().await?).await }.await;
+        let mut offen = e
+            .spiele
+            .iter()
+            .filter(|s| fenster.iter().flatten().any(|f| s.trifft(f)))
+            .map(|s| s.spiel.clone());
+        // Sind zwei offen, bleibt es beim laufenden
+        let laeuft = self.steam.laufend();
+        let erstes = offen.next();
+        let offen = match laeuft {
+            Some(l) if erstes.as_ref() != Some(&l) && offen.any(|n| n == l) => Some(l),
+            _ => erstes,
+        };
+        // Ein kurzer Aussetzer soll nicht zu Steam und zurück schalten
+        let weg = {
+            let mut n = self.weg.lock();
+            *n = if offen.is_some() { 0 } else { *n + 1 };
+            *n
+        };
+        if offen.is_some() || weg >= if fenster.is_ok() { 2 } else { 6 } {
+            self.steam.eigenes_setzen(offen);
+        }
     }
 
     /// Alle Quellen in allen Szenen, auch die in Gruppen: (Szene, Stelle)
@@ -241,7 +252,7 @@ impl Spiele {
     }
 
     async fn quelle_umschalten(&self, e: &Einstellung) {
-        let spiel = self.steam.laufend().map(|(n, _)| n).unwrap_or_default();
+        let spiel = self.steam.laufend().unwrap_or_default();
         {
             let mut erledigt = self.erledigt.lock();
             if spiel.is_empty() {
@@ -306,7 +317,7 @@ impl Spiele {
         json!({
             "an": e.an,
             "spiele": e.spiele,
-            "laeuft": self.steam.laufend().map(|(n, _)| n),
+            "laeuft": self.steam.laufend(),
             "letzte": self.letzte.lock().clone(),
         })
     }
@@ -341,6 +352,7 @@ fn neu(core: &CoreRef, steam: Arc<Steam>) -> Arc<Spiele> {
         steam,
         erledigt: Mutex::default(),
         letzte: Mutex::default(),
+        weg: Mutex::default(),
         laeuft: tokio::sync::Mutex::new(()),
     })
 }
@@ -620,8 +632,13 @@ mod tests {
             ["GameStopped Minecraft", "GameStarted Fortnite"]
         );
 
-        // zu: erst beim zweiten Mal beendet
+        // OBS kurz weg, danach zu: erst nach mehreren Malen beendet
+        obs.lock().weg = true;
+        runde().await;
+        obs.lock().weg = false;
+        runde().await;
         obs.lock().fenster.clear();
+        runde().await;
         runde().await;
         assert!(ereignisse().is_empty());
         runde().await;

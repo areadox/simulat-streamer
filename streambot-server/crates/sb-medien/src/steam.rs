@@ -8,6 +8,7 @@
 //! weder in die Oberfläche noch ins Log.
 
 use crate::p;
+use crate::spiele::gleich;
 use anyhow::{Result, anyhow, bail};
 use parking_lot::Mutex;
 use sb_core::{Args, CoreRef, Event, args};
@@ -136,6 +137,15 @@ fn kommazahl(v: &Value) -> Option<f64> {
     v.as_f64().or_else(|| v.as_str()?.parse().ok())
 }
 
+/// Das laufende Spiel und ob es am offenen Fenster erkannt wurde. Das Fenster hat Vorrang vor Steam.
+/// Meinen beide dasselbe Spiel, zählt Steam, denn von dort kommen Spielzeit und Erfolge.
+fn waehlen(steam: String, eigenes: Option<String>) -> (String, bool) {
+    match eigenes {
+        Some(e) if !gleich(&e, &steam) => (e, true),
+        _ => (steam, false),
+    }
+}
+
 impl Steam {
     fn zugang(&self) -> Zugang {
         self.core.store.setting(SETTINGS_KEY).unwrap_or_default()
@@ -238,15 +248,13 @@ impl Steam {
         })
     }
 
-    /// Name des laufenden Spiels und ob es ein selbst eingetragenes ist
-    pub(crate) fn laufend(&self) -> Option<(String, bool)> {
-        let s = self.stand.lock();
-        s.spiel.as_ref().map(|g| (g.name.clone(), g.eigen))
+    /// Name des laufenden Spiels
+    pub(crate) fn laufend(&self) -> Option<String> {
+        self.stand.lock().spiel.as_ref().map(|g| g.name.clone())
     }
 
     pub(crate) fn eigenes_setzen(&self, name: Option<String>) {
-        let neu = name.is_some();
-        if std::mem::replace(&mut *self.eigenes.lock(), name.clone()) != name && neu {
+        if std::mem::replace(&mut *self.eigenes.lock(), name.clone()) != name {
             self.wecken.notify_one();
         }
     }
@@ -366,17 +374,13 @@ impl Steam {
         });
         if let Some(f) = fehler {
             // Ohne Antwort bleibt ein Steam-Spiel, wie es ist
-            let eigen = self.stand.lock().spiel.as_ref().map(|s| s.eigen);
-            if !eigen.unwrap_or(eigenes.is_some()) {
+            let eigen = self.stand.lock().spiel.as_ref().is_some_and(|s| s.eigen);
+            if eigenes.is_none() && !eigen {
                 return Err(f);
             }
         }
         let v = r.unwrap_or_default();
-        let mut name = p(&v, "gameextrainfo");
-        let eigen = name.is_empty() && eigenes.is_some();
-        if eigen {
-            name = eigenes.unwrap_or_default();
-        }
+        let (name, eigen) = waehlen(p(&v, "gameextrainfo"), eigenes);
         let (alt, bekannt) = {
             let mut s = self.stand.lock();
             (s.spiel.clone(), std::mem::replace(&mut s.bekannt, true))
@@ -402,12 +406,19 @@ impl Steam {
         }
         self.stand.lock().pause = false;
         // Spiele, die nicht von Steam kommen, haben eine viel größere Nummer
-        let appid = p(&v, "gameid").parse::<u32>().ok().filter(|i| *i > 0);
+        let appid = p(&v, "gameid")
+            .parse::<u32>()
+            .ok()
+            .filter(|i| *i > 0 && !eigen);
         let spiel = match alt {
             Some(s) if s.appid == appid && s.name == name && s.eigen == eigen => s,
+            // Steam meldet es nicht mehr, das Fenster ist aber noch offen
+            Some(s) if eigen && gleich(&s.name, &name) => s,
             alt => {
                 // Steam meldet dasselbe Spiel nur später als das offene Fenster
-                let dasselbe = alt.as_ref().is_some_and(|s| s.eigen && s.name == name);
+                let dasselbe = alt
+                    .as_ref()
+                    .is_some_and(|s| s.eigen && gleich(&s.name, &name));
                 let neu = Spiel {
                     appid,
                     name,
@@ -664,6 +675,20 @@ mod tests {
                 raus.map(|(a, b)| (a, b.to_string())),
                 "{rein}"
             );
+        }
+    }
+
+    #[test]
+    fn fenster_vor_steam() {
+        let e = |s: &str| Some(s.to_string());
+        for (steam, eigenes, name, eigen) in [
+            ("Portal 2", None, "Portal 2", false),
+            ("Portal 2", e("Fortnite"), "Fortnite", true),
+            ("", e("Fortnite"), "Fortnite", true),
+            ("Portal 2™", e("portal 2"), "Portal 2™", false),
+            ("", None, "", false),
+        ] {
+            assert_eq!(waehlen(steam.into(), eigenes), (name.into(), eigen));
         }
     }
 
