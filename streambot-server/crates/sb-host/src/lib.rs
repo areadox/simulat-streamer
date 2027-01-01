@@ -847,6 +847,7 @@ mod tests {
             "offline.vergessen",
             "schutz.liste",
             "schutz.speichern",
+            "spiele.einstellung",
             "tools.einstellungen",
             "tools.einstellungenAendern",
             "twitch.getUserInfoByLogin",

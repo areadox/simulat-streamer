@@ -1566,6 +1566,7 @@ function siSteamStand() {
   $('#si-steam-fehlt').hidden = !!((status.modules || {}).steam || {}).verbunden;
   $('#si-steam-letzte').innerHTML = l ? `<p class="hinweis">Zuletzt um ${esc(new Date(l.zeit * 1000).toLocaleTimeString('de-DE'))}: <b>${esc(l.spiel)}</b></p>${siErgebnis(l.ergebnis)}` : '';
 }
+$('#si-spiele').onclick = versuch(() => spieleDialog());
 $('#si-steam-speichern').onclick = versuch(async () => {
   siDaten.steam = await op('streaminfo.steam', { an: $('#si-steam-an').checked, szenenKategorie: $('#si-steam-szkat').value.trim(), szenen: [...document.querySelectorAll('#si-steam-szenen :checked')].map(x => x.value), danach: $('#si-steam-danach').value.trim(), zuordnung: $('#si-steam-zuordnung').value });
   siDaten.spiel = (await op('streaminfo.get')).spiel;
@@ -2855,7 +2856,7 @@ async function steamEinstellungen() {
       <label>Sprache im Overlay<select name="sprache"><option value="de">Deutsch</option><option value="en">English</option></select></label>
       <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button><button type="button" id="st-vorschau">Speichern und Vorschau</button></div>
     </form>
-    <div class="knoepfe"><button type="button" id="st-zu">Schließen</button></div>`;
+    <div class="knoepfe"><button type="button" id="st-spiele">Aufnahme in OBS und eigene Spiele …</button><button type="button" id="st-zu">Schließen</button></div>`;
   document.body.appendChild(dlg);
   dlg.addEventListener('close', () => dlg.remove());
   const q = sel => dlg.querySelector(sel), f = q('#st-form').elements;
@@ -2878,6 +2879,7 @@ async function steamEinstellungen() {
   };
   q('#st-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); });
   q('#st-vorschau').onclick = versuch(async () => { await speichern(); overlayVorschau(ORDNER + 'steam.html', 'Steam'); });
+  q('#st-spiele').onclick = versuch(spieleDialog);
   q('#st-zu').onclick = () => dlg.close();
   dlg.showModal();
 }

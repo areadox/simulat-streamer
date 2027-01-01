@@ -604,6 +604,10 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       </ol>
       <p>In „Alle Overlays zusammen“ hat Steam zwei Ebenen, die du getrennt verschiebst: <i>Steam: Spiel</i> und <i>Steam: Neuer Erfolg</i>.</p>
       <p>Der Server fragt alle 20 Sekunden bei Steam nach, ein Erfolg erscheint also etwas später als im Spiel. Bei Spielen, die nicht von Steam kommen, gibt es nur den Namen.</p>
+      <h3>Aufnahme in OBS umschalten</h3>
+      <p>Startest du ein Spiel, stellt der Server deine Spielaufnahme in OBS auf dessen Fenster um. Einschalten: in den Einstellungen des Steam-Overlays auf <b>Aufnahme in OBS und eigene Spiele</b> klicken, die Quelle anhaken und speichern. Es geht mit Spielaufnahmen, Fensteraufnahmen und Anwendungsaudioaufnahmen, aber nur in OBS unter Windows. Pro Spiel schaltet der Server einmal um, danach kannst du die Quelle in OBS von Hand ändern.</p>
+      <h3>Spiele ohne Steam</h3>
+      <p>Im selben Fenster trägst du Spiele ein, die es bei Steam nicht gibt: Spiel starten, sein Fenster aus der Liste wählen, Namen eintragen. Sobald das Fenster offen ist, gilt das Spiel als gestartet, für Overlay, Aufnahme, Kategorie und Actions. Spielzeit und Erfolge gibt es dafür nicht. OBS muss dafür laufen und eine Spielaufnahme haben. Findet der Server bei einem Steam-Spiel das falsche Fenster, trägst du es dort genauso ein, mit dem Namen wie bei Steam.</p>
       <h3>Kategorie automatisch setzen</h3>
       <p>Im Tab <i>Multistream</i> unter „Kategorie automatisch setzen“ einschalten. Startest du ein Spiel, stellt der Server die Kategorie bei Twitch und Kick um. YouTube kennt über die Schnittstelle nur „Gaming“, nicht das einzelne Spiel. Heißt ein Spiel auf der Plattform anders als bei Steam, trägst du es dort unter „Ausnahmen“ ein. Eine von Hand gesetzte Kategorie bleibt, bis du ein anderes Spiel startest. Hakst du dort OBS-Szenen an, gilt in ihnen „Just Chatting“ (oder was du einträgst), und beim Verlassen kommt das Spiel zurück.</p>
       <h3>Eigene Actions</h3>
