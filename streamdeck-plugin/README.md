@@ -19,7 +19,7 @@ Die Namen der Tasten richten sich nach der Sprache der Stream-Deck-App: Deutsch 
 | Taste | Was sie macht |
 |---|---|
 | Action ausführen | führt eine Action aus (Liste kommt vom Server, gruppiert) |
-| Multistream starten/stoppen | zeigt LIVE und die Laufzeit; Start mit einem Druck, Stopp mit zwei Drücken innerhalb von 3 Sekunden |
+| Multistream starten/stoppen | zeigt LIVE und die Laufzeit, vor dem Start die offenen Punkte der Checkliste; Start mit einem Druck, Stopp mit zwei Drücken innerhalb von 3 Sekunden |
 | Multistream-Test | Bild und Ton nur bis zum Server schicken, nochmal drücken beendet den Test |
 | Titel, Spiel und Tags | setzt die eingetragenen Werte auf Twitch und – wenn im Server verbunden und als Ziel eingeschaltet – YouTube und Kick (leere Felder bleiben, wie sie sind) |
 | Soundboard | spielt einen Eintrag aus dem Tab Soundboard ab (Auswahlliste vom Server) oder einen zufälligen |
@@ -31,6 +31,11 @@ Die Namen der Tasten richten sich nach der Sprache der Stream-Deck-App: Deutsch 
 | Subathon (Drehregler) | Drehen = Zeit dazu oder weg (Schritt einstellbar, z. B. 1m), Drücken/Antippen = Start/Pause; das Display zeigt die Restzeit |
 | Soundboard (Drehregler) | Drehen = Eintrag wählen, Drücken = abspielen, Antippen = alles stoppen |
 | Overlays (Drehregler) | Drehen = Overlay aus „Alle Overlays zusammen“ wählen, Drücken = ein/aus |
+| Musik (Drehregler) | Drehen = Lautstärke (5 % je Rastung), Drücken = Play/Pause, Antippen = nächster Titel; das Display zeigt Titel, Spielzeit und Fortschritt. Braucht Jellyfin Stream Music |
+| Giveaway | startet das Giveaway und lost aus (Auslosen mit zwei Drücken innerhalb von 3 Sekunden); zeigt Teilnehmer, Restzeit und Gewinner. Stichwort, Dauer und Zahl der Gewinner einstellbar. Braucht das Giveaway-Tool |
+| Vorlesen | wechselt zwischen Chat, Ereignissen und Aus (oder nur eins davon ein/aus) und zeigt, was an ist |
+| Zuschauer | alle Zuschauer von Twitch, YouTube und Kick zusammen; ein Druck zeigt sie kurz einzeln |
+| Nachricht in alle Chats | schickt einen festen Text an alle verbundenen Chats |
 
 ## Technik
 
