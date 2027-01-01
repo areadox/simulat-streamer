@@ -34,6 +34,9 @@ pub mod tresor;
 pub mod util;
 pub mod vars;
 
+/// Versionsnummer wie auf der Release-Seite, aus `streambot-server/VERSION`.
+pub const VERSION: &str = include_str!("../../../VERSION").trim_ascii();
+
 pub use config::Config;
 pub use event::{Args, Bus, Event};
 pub use store::Store;
@@ -126,7 +129,7 @@ impl Core {
         let netz = netz::Sperre::neu(config.internet);
         let http = netz::schuetzen(
             reqwest::Client::builder()
-                .user_agent(concat!("streambot-server/", env!("CARGO_PKG_VERSION")))
+                .user_agent(format!("streambot-server/{VERSION}"))
                 .timeout(std::time::Duration::from_secs(30)),
             netz.clone(),
         )

@@ -161,7 +161,7 @@ RAM="$(awk '/^MemTotal|^SwapTotal/ { s += $2 } END { print int(s / 1024) }' /pro
 [ "$RAM" -ge 3000 ] || fehler "Hinweis: Der Server hat wenig Arbeitsspeicher ($RAM MB mit Swap). Bricht das Bauen ab, hilft eine Swap-Datei." "Note: The server has little memory ($RAM MB including swap). If the build aborts, a swap file helps."
 if [ "$(id -u)" = 0 ] && [ ! -e /usr/local/bin/update ]; then ln -s "$PWD/update.sh" /usr/local/bin/update; fi
 sag "Der erste Start dauert einige Minuten." "The first start takes a few minutes."
-./update.sh --immer || ende "Das hat nicht geklappt. Meldung oben beheben und ./install.sh noch einmal starten." "That did not work. Fix the problem above and start ./install.sh again."
+./update.sh "$([ -n "$NEU" ] && echo --neu || echo --immer)" || ende "Das hat nicht geklappt. Meldung oben beheben und ./install.sh noch einmal starten." "That did not work. Fix the problem above and start ./install.sh again."
 
 titel "Fertig" "Done"
 if [ "$ORT" = internet ]; then

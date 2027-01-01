@@ -23,7 +23,7 @@ if [ "$(uname)" = Darwin ]; then
   cargo build --release --locked -p sb-echtheit --target aarch64-apple-darwin
   cp target/aarch64-apple-darwin/release/sb-echtheit "$ziel/"
   lipo -create target/{aarch64,x86_64}-apple-darwin/release/simulat-streamer -output target/simulat-streamer-universal
-  "$paket/mac.sh" target/simulat-streamer-universal "$ffmpeg" "0.1.$SIMULAT_NUMMER" "$ziel/$datei"
+  "$paket/mac.sh" target/simulat-streamer-universal "$ffmpeg" "$(cat VERSION)" "$ziel/$datei"
 else
   datei=simulat-streamer-linux.AppImage stand=stand-linux.json
   cargo build --release --locked -p simulat-streamer -p sb-echtheit

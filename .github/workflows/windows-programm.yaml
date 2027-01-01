@@ -1,5 +1,6 @@
 # Baut den Simulat-Streamer als Windows-Programm, probiert Installation, Update und Multistream auf
-# einem echten Windows aus und stellt den Installer als Release „windows-programm“ bereit (programm-freigeben.yaml).
+# einem echten Windows aus und stellt den Installer als Vorabversion bereit (programm-freigeben.yaml).
+# Ins Release „windows-programm“ kommt er mit der nächsten stabilen Version (stabil.yaml).
 # Installierte Programme lesen dort stand.json und bieten das Update in der Weboberfläche an.
 name: Windows-Programm bauen
 
@@ -67,7 +68,7 @@ jobs:
             cargo build --release --locked -p simulat-streamer -p sb-echtheit
             if ($LASTEXITCODE) { throw 'Bauen fehlgeschlagen' }
             Copy-Item target/release/simulat-streamer.exe paket/
-            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DVersion=0.1.$nummer" "/DQuelle=$PWD\paket" "/O$ordner" crates\programm\installer\simulat-streamer.iss
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DVersion=$((Get-Content VERSION).Trim())" "/DQuelle=$PWD\paket" "/O$ordner" crates\programm\installer\simulat-streamer.iss
             if ($LASTEXITCODE) { throw 'Inno Setup fehlgeschlagen' }
           }
 
@@ -124,7 +125,7 @@ jobs:
       - name: Text der Release-Seite
         working-directory: streambot-server
         run: |
-          $titel = ./crates/programm/release-notizen.ps1 -Stand fertig/stand.json -Ziel probe/release.md
+          $titel = ./crates/programm/release-notizen.ps1 -Stand fertig/stand.json -Ziel probe/release.md -Vorab
           Set-Content probe/titel.txt $titel -Encoding utf8NoBOM
           $titel
           Get-Content probe/release.md

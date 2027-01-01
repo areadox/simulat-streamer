@@ -12,7 +12,12 @@
 #   update            Update holen und neu bauen (falls es etwas Neues gibt)
 #   update --immer    auch ohne Neuerungen neu bauen
 #   update --pruefen  nur nachsehen, ob es Neues gibt (schreibt stand/stand.json)
+#   update --neu      wie --immer, dabei eine frische Installation auf die stabile Version stellen
 #   update --dienst   wird vom Systemdienst aufgerufen
+#
+# Welche Versionen in Frage kommen, steht in der Weboberfläche unter „Benutzer & Update“: nur stabile
+# (der Commit in der Datei STABIL auf GitHub) oder alle (der neueste Stand von main). Auch dafür zählt
+# nur, ob die leere Datei data/update/vorabversionen da ist.
 #
 # Im Terminal erscheinen die Texte in der Sprache aus der .env (STREAMBOT_SPRACHE=de oder en). Die
 # „==>“-Überschriften ohne Terminal bleiben deutsch: Daran erkennt die Weboberfläche die Schritte.
@@ -93,19 +98,35 @@ schritt() {
   return "$code"
 }
 
+# Commit, auf den ein Update gehen soll; leer, wenn es noch keine stabile Version gibt
+ziel() {
+  if [ -e "$AUFTRAG/vorabversionen" ]; then git rev-parse '@{u}'; return; fi
+  stabil
+}
+# Der Commit muss zum Verlauf von main gehören
+stabil() {
+  local s
+  s="$(git show '@{u}:STABIL' 2>/dev/null | head -n 1 | tr -d ' \r')" || true
+  if [[ "$s" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$s" '@{u}' 2>/dev/null; then echo "$s"; fi
+}
+
 # stand/stand.json schreiben: aktueller Stand, neue Commits, letztes Update
 stand_schreiben() {
   local zustand="$1" meldung="$2" vorher="${3:-}" nachher="${4:-}"
   mkdir -p "$UPD"
-  local neu="" zeile hash text
+  local neu="" zeile hash text ziel stabil voraus=false
+  ziel="$(ziel)"; ziel="${ziel:-HEAD}"
+  stabil="$(stabil)"
+  # installiert ist eine Vorabversion, die neuer ist als die stabile
+  if [ -n "$stabil" ] && [ "$stabil" != "$(git rev-parse HEAD)" ] && git merge-base --is-ancestor "$stabil" HEAD; then voraus=true; fi
   while IFS= read -r zeile; do
     [ -z "$zeile" ] && continue
     hash="${zeile%% *}"; text="${zeile#* }"
     neu="$neu${neu:+,}{\"hash\":\"$(j "$hash")\",\"text\":\"$(j "$text")\"}"
-  done < <(git log --format='%h %s' 'HEAD..@{u}' 2>/dev/null | head -50)
+  done < <(git log --format='%h %s' "HEAD..$ziel" 2>/dev/null | head -50)
   # Overlays, deren Programmdateien sich dabei ändern (roter Punkt im Tab Overlays)
   local overlays
-  overlays="$(git diff --name-only 'HEAD...@{u}' 2>/dev/null \
+  overlays="$(git diff --name-only "HEAD...$ziel" 2>/dev/null \
     | sed -nE 's#^([a-z0-9-]+-overlay)/.*\.(html|js|css)$#"\1"#p' | sort -u | paste -sd, - || true)"
   # letztes Update aus der Weboberfläche steht in einer eigenen Datei
   if [ "$zustand" != "-" ]; then
@@ -115,9 +136,9 @@ stand_schreiben() {
   local update="null"
   [ -s "$UPD/letztes.json" ] && update="$(cat "$UPD/letztes.json")"
   local tmp="$UPD/stand.json.tmp"
-  printf '{"dienst":%s,"aktuell":"%s","aktuellText":"%s","aktuellZeit":"%s","geprueft":"%s","neu":[%s],"overlays":[%s],"update":%s}\n' \
+  printf '{"dienst":%s,"aktuell":"%s","aktuellText":"%s","aktuellZeit":"%s","geprueft":"%s","neu":[%s],"overlays":[%s],"voraus":%s,"update":%s}\n' \
     "$DIENST_VERSION" "$(git rev-parse --short HEAD)" "$(j "$(git log -1 --format=%s)")" "$(git log -1 --format=%cI)" \
-    "$(jetzt)" "$neu" "$overlays" "$update" > "$tmp"
+    "$(jetzt)" "$neu" "$overlays" "$voraus" "$update" > "$tmp"
   mv "$tmp" "$UPD/stand.json"
 }
 
@@ -171,17 +192,35 @@ holen() {
     echo
     return 1
   fi
-  git merge -q --ff-only '@{u}'
+  local z; z="$(ziel)"
+  if [ -z "$z" ]; then
+    t "Es gibt noch keine stabile Version, es bleibt beim installierten Stand." "There is no stable version yet, the installed one stays."; echo
+    return 0
+  fi
+  # Ist schon eine neuere Vorabversion installiert, bleibt sie, bis die stabile sie einholt.
+  if git merge-base --is-ancestor "$z" HEAD; then return 0; fi
+  git merge -q --ff-only "$z"
 }
 
-# eigentliches Update; $1 = --immer
+# Frisch geklont ist der neueste Stand von main. Zurück auf die stabile Version, solange es hier noch
+# keine eigenen Commits gibt; eigene Änderungen an Dateien bleiben dabei stehen (--keep).
+auf_stabil() {
+  git fetch -q || return 0
+  local z; z="$(ziel)"
+  if [ -n "$z" ] && git merge-base --is-ancestor HEAD '@{u}' && git merge-base --is-ancestor "$z" HEAD; then
+    git reset -q --keep "$z" || true
+  fi
+}
+
+# eigentliches Update; $1 = --immer oder --neu
 aktualisieren() {
   [ -z "$SCHOEN" ] || printf '\n%s%s%s\n\n' "$F_FETT" "$(t "Simulat-Streamer aktualisieren" "Update Simulat-Streamer")" "$F_AUS"
+  if [ "${1:-}" = "--neu" ]; then auf_stabil; fi
   VORHER="$(git rev-parse --short HEAD)"
   schritt "Neuen Stand holen" holen || return 1
   NACHHER="$(git rev-parse --short HEAD)"
 
-  if [ "$VORHER" = "$NACHHER" ] && [ "${1:-}" != "--immer" ]; then
+  if [ "$VORHER" = "$NACHHER" ] && [ "${1:-}" != "--immer" ] && [ "${1:-}" != "--neu" ]; then
     if [ -n "$SCHOEN" ]; then
       printf '\n%s✓ %s%s %s(%s)%s\n  %s update --immer\n\n' "$F_OK" "$(t "Schon aktuell" "Already up to date")" "$F_AUS" "$F_GRAU" "$NACHHER" "$F_AUS" "$(t "Trotzdem neu bauen:" "Rebuild anyway:")"
     else

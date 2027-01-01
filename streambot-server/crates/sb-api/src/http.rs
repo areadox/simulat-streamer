@@ -443,6 +443,7 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/api/programm", post(programm_einstellen))
         .route("/api/update", get(update_status).post(update_anfordern))
         .route("/api/update/automatik", axum::routing::put(update_automatik))
+        .route("/api/update/versionen", axum::routing::put(update_versionen))
         .route(
             "/api/users/{name}",
             axum::routing::put(update_user).delete(delete_user),
@@ -676,7 +677,8 @@ fn zu_viele_versuche(rest: std::time::Duration) -> Response {
 
 async fn status(Extension(core): Extension<CoreRef>) -> Json<Value> {
     Json(json!({
-        "version": env!("CARGO_PKG_VERSION"),
+        "version": sb_core::VERSION,
+        "vorab": sb_core::tools::vorab(),
         "name": core.config.instance_name,
         "modules": core.status(),
         "ops": core.list_ops(),
@@ -1283,6 +1285,7 @@ async fn update_status(
     Ok(Json(json!({
         "eingerichtet": stand.get("dienst").is_some(),
         "automatik": Automatik::lesen(&host),
+        "vorab": sb_core::tools::vorab(),
         "stand": stand,
         "wartet": {
             "starten": dir.join("starten").exists(),
@@ -1333,6 +1336,22 @@ async fn update_automatik(
     a.pruefen()
         .map_err(|e| ApiError(StatusCode::BAD_REQUEST, e.to_string()))?;
     a.speichern(&host)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct UpdateVersionen {
+    vorab: bool,
+}
+
+/// Nur stabile Versionen oder auch Vorabversionen.
+async fn update_versionen(
+    Extension(inst): Extension<Arc<Instance>>,
+    State(host): State<Arc<Host>>,
+    Json(b): Json<UpdateVersionen>,
+) -> ApiResult<StatusCode> {
+    require_admin(&inst)?;
+    crate::autoupdate::setze_vorab(&host, b.vorab)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

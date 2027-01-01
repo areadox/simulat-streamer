@@ -1,4 +1,5 @@
-# Veröffentlicht eine fertig gebaute Ausgabe des Programms. Aufgerufen von windows-programm.yaml und
+# Veröffentlicht eine fertig gebaute Ausgabe des Programms als Vorabversion (Release „vorabversion“).
+# Stabil wird sie erst durch stabil.yaml, mit denselben Dateien und Nachweisen. Aufgerufen von windows-programm.yaml und
 # mac-linux-programm.yaml.
 #
 # Vorher stellt GitHub einen Echtheitsnachweis aus: Er belegt, dass die Dateien von diesem Workflow in
@@ -113,14 +114,15 @@ jobs:
           STAND: ${{ inputs.stand }}
           NACHWEIS: ${{ inputs.nachweis }}
         run: |
-          # Titel und Text der Release-Seite kommen nur vom Windows-Programm
-          if [ -f release.md ] && ! gh release view windows-programm > /dev/null 2>&1; then
-            gh release create windows-programm --target "$GITHUB_SHA" --title "$(cat titel.txt)" --notes-file release.md
-          fi
+          # Windows, Mac und Linux laufen gleichzeitig: Wer zuerst fertig ist, legt das Release an
+          gh release view vorabversion > /dev/null 2>&1 \
+            || gh release create vorabversion --prerelease --target "$GITHUB_SHA" --title "Simulat-Streamer Vorabversion" --notes "Wird gerade hochgeladen." \
+            || gh release view vorabversion > /dev/null
           # Die Angaben zuletzt: Erst durch sie sehen installierte Programme die neue Ausgabe
           for d in "$DATEI" "$NACHWEIS" "$STAND"; do
-            gh release upload windows-programm "$d" --clobber
+            gh release upload vorabversion "$d" --clobber
           done
+          # Titel und Text der Release-Seite kommen nur vom Windows-Programm
           if [ -f release.md ]; then
-            gh release edit windows-programm --title "$(cat titel.txt)" --notes-file release.md
+            gh release edit vorabversion --prerelease --title "$(cat titel.txt)" --notes-file release.md
           fi

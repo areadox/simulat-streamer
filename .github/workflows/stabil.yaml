@@ -1,0 +1,139 @@
+# Macht eine Vorabversion zur stabilen Version. Auslöser ist die Datei STABIL: Darin steht der Commit,
+# der stabil sein soll. Server holen sich diesen Commit selbst (streambot-server/update.sh), für das
+# Programm und die Plugins kopiert dieser Ablauf die Dateien der Vorabversion in die stabilen Releases.
+# Neu gebaut wird nichts: Es sind genau die ausprobierten Dateien, und ihre Echtheitsnachweise gelten weiter.
+#
+# So geht es: warten, bis die Vorabversion für den Commit fertig gebaut ist, dann STABIL per Pull Request
+# ändern und dabei streambot-server/VERSION auf die nächste Nummer setzen. Auf dem Branch wird nur geprüft.
+name: Stabile Version
+
+on:
+  push:
+    paths:
+      - 'STABIL'
+      - '.github/workflows/stabil.yaml'
+  workflow_dispatch:
+
+permissions: {}
+
+# mit pipefail
+defaults:
+  run:
+    shell: bash
+
+concurrency: stabil-${{ github.ref }}
+
+jobs:
+  pruefen:
+    name: Vorabversion prüfen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      bereit: ${{ steps.pruefen.outputs.bereit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Laden und prüfen
+        id: pruefen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          nein() { echo "::error::$1"; exit 1; }
+          if [ ! -f STABIL ]; then echo 'Noch keine stabile Version festgelegt.'; exit 0; fi
+          commit=$(head -n 1 STABIL | tr -d ' \r')
+          [[ $commit =~ ^[0-9a-f]{40}$ ]] || nein 'In STABIL muss ein vollständiger Commit stehen.'
+          git merge-base --is-ancestor "$commit" origin/main || nein "$commit ist nicht auf main."
+          version=$(git show "$commit:streambot-server/VERSION" | tr -d ' \r\n')
+
+          # Gebaut aus einem Stand vor $commit, und seitdem hat sich in diesen Pfaden nichts geändert?
+          passt() { # Name Commit Pfade…
+            git merge-base --is-ancestor "$2" "$commit" \
+              || nein "$1: Die Vorabversion ($2) ist schon neuer als $commit. Einen neueren Commit in STABIL eintragen."
+            git diff --quiet "$2" "$commit" -- "${@:3}" \
+              || nein "$1: Die Vorabversion ($2) ist noch älter als $commit. Warten, bis sie fertig gebaut ist."
+          }
+
+          mkdir -p stabil/programm stabil/obs-plugin stabil/streamdeck-plugin
+
+          gh release download vorabversion --dir stabil/programm
+          cd stabil/programm
+          for x in 'stand simulat-streamer-setup.exe' 'stand-mac simulat-streamer-mac.dmg' 'stand-linux simulat-streamer-linux.AppImage'; do
+            read -r stand datei <<< "$x"
+            passt "$datei" "$(git rev-parse "$(jq -r .commit "$stand.json")^{commit}")" \
+              ':(top)streambot-server' ':(top,glob)*-overlay/**' ':(top,exclude,glob)**/*.md'
+            echo "$(jq -r .sha256 "$stand.json")  $datei" | sha256sum -c
+            for d in "$datei" "$stand.json"; do
+              gh attestation verify "$d" --bundle "$stand.sigstore.json" --repo "$GH_REPO" \
+                --signer-workflow "$GH_REPO/.github/workflows/programm-freigeben.yaml" --source-ref refs/heads/main
+            done
+          done
+          cd ../..
+
+          # Dieselbe Nummer nicht zweimal für verschiedene Stände vergeben
+          if gh release download windows-programm --pattern stand.json --dir bisher \
+            && [ "$(jq -r .commit bisher/stand.json)" != "$(jq -r .commit stabil/programm/stand.json)" ] \
+            && gh release view windows-programm --json name -q .name | grep -qF "Simulat-Streamer $version ("; then
+            nein "Version $version gibt es schon. Erst streambot-server/VERSION erhöhen und die neue Vorabversion abwarten."
+          fi
+
+          for p in obs-plugin streamdeck-plugin; do
+            gh release view "$p-vorab" --json name,body > "stabil/$p.json"
+            stand=$(jq -r .body "stabil/$p.json" | tr -d '\r' | sed -n 's/^Commit: \([0-9a-f]\{40\}\)$/\1/p')
+            [ -n "$stand" ] || nein "$p: Die Vorabversion wird gerade hochgeladen."
+            passt "$p" "$stand" ":(top)$p" ':(top,exclude,glob)**/*.md'
+            gh release download "$p-vorab" --dir "stabil/$p"
+            # hat sich währenddessen etwas geändert, wären die Dateien gemischt
+            gh release view "$p-vorab" --json name,body | cmp - "stabil/$p.json"
+            jq -r .name "stabil/$p.json" | sed 's/ (Vorabversion)//' > "stabil/$p.titel"
+            jq -r .body "stabil/$p.json" | tr -d '\r' | sed '/^Das ist eine Vorabversion/,$d' > "stabil/$p.text"
+            echo "Commit: $stand" >> "stabil/$p.text"
+          done
+
+          pwsh streambot-server/crates/programm/release-notizen.ps1 -Stand stabil/programm/stand.json -Ziel stabil/programm.text > stabil/programm.titel
+          cat stabil/*.titel
+          echo bereit=ja >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.pruefen.outputs.bereit == 'ja'
+        with:
+          name: stabil
+          path: stabil
+          retention-days: 5
+
+  # mit Schreibrechten, deshalb ohne Code aus dem Repo
+  veroeffentlichen:
+    name: Veröffentlichen
+    needs: pruefen
+    if: github.ref == 'refs/heads/main' && needs.pruefen.outputs.bereit == 'ja'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: stabil
+          path: stabil
+
+      - name: In die stabilen Releases legen
+        working-directory: stabil
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for p in obs-plugin streamdeck-plugin; do
+            gh release upload "$p" "$p"/* --clobber
+            gh release edit "$p" --title "$(cat "$p.titel")" --notes-file "$p.text" --prerelease=false --latest=false
+          done
+          # Je System zuletzt die Angaben: Erst durch sie sehen installierte Programme die neue Ausgabe
+          for x in 'stand simulat-streamer-setup.exe' 'stand-mac simulat-streamer-mac.dmg' 'stand-linux simulat-streamer-linux.AppImage'; do
+            read -r stand datei <<< "$x"
+            for d in "$datei" "$stand.sigstore.json" "$stand.json"; do
+              gh release upload windows-programm "programm/$d" --clobber
+            done
+          done
+          gh release edit windows-programm --title "$(cat programm.titel)" --notes-file programm.text --prerelease=false --latest

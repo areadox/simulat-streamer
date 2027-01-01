@@ -1,12 +1,12 @@
 ﻿; Windows-Installer für den Simulat-Streamer (Inno Setup 6).
 ; Wird von .github/workflows/windows-programm.yaml gebaut:
-;   ISCC /DVersion=0.1.123 /DQuelle=<Ordner mit simulat-streamer.exe, ffmpeg.exe und overlays> simulat-streamer.iss
+;   ISCC /DVersion=1.0.0 /DQuelle=<Ordner mit simulat-streamer.exe, ffmpeg.exe und overlays> simulat-streamer.iss
 ;
 ; Installiert ohne Adminrechte nur für den angemeldeten Benutzer, damit auch Updates ohne Nachfrage
 ; durchlaufen. Die Daten liegen getrennt davon in %LOCALAPPDATA%\Simulat-Streamer.
 
 #ifndef Version
-  #define Version "0.1.0"
+  #define Version "1.0.0"
 #endif
 #ifndef Quelle
   #define Quelle "paket"
