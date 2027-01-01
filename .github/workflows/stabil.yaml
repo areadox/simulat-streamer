@@ -128,15 +128,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # GitHub antwortet beim Hochladen ab und zu mit einem Fehler, deshalb bis zu drei Versuche
+          hoch() { for n in 1 2 3; do gh release upload "$@" --clobber && return; sleep $((n * 10)); done; return 1; }
           for p in obs-plugin streamdeck-plugin; do
-            gh release upload "$p" "$p"/* --clobber
+            hoch "$p" "$p"/*
             gh release edit "$p" --title "$(cat "$p.titel")" --notes-file "$p.text" --prerelease=false --latest=false
           done
           # Je System zuletzt die Angaben: Erst durch sie sehen installierte Programme die neue Ausgabe
           for x in 'stand simulat-streamer-setup.exe' 'stand-mac simulat-streamer-mac.dmg' 'stand-linux simulat-streamer-linux.AppImage'; do
             read -r stand datei <<< "$x"
             for d in "$datei" "$stand.sigstore.json" "$stand.json"; do
-              gh release upload windows-programm "programm/$d" --clobber
+              hoch windows-programm "programm/$d"
             done
           done
           gh release edit windows-programm --title "$(cat programm.titel)" --notes-file programm.text --prerelease=false --latest
