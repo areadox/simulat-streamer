@@ -156,7 +156,7 @@ async function dnSteam() {
       <label>Sprache der Erfolge <select name="sprache"><option value="de">Deutsch</option><option value="en" ${s.englisch ? 'selected' : ''}>English</option></select></label>
       <div class="knoepfe"><button class="primaer">Verbinden</button><button type="button" data-zu>Schließen</button></div>
     </form>
-    <p><button type="button" data-spiele>Aufnahme in OBS und eigene Spiele …</button></p>
+    <p><button type="button" data-spiele>Spiele und Quellen in OBS …</button></p>
     <p class="hinweis">Inoffizielles Angebot, nicht von Valve. Steam ist eine Marke der Valve Corporation.</p>`;
   document.body.appendChild(dlg);
   const fertig = new Promise(ok => dlg.addEventListener('close', () => { dlg.remove(); ok(); }));

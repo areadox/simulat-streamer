@@ -448,6 +448,33 @@ impl Steam {
         r
     }
 
+    /// Namen der Spiele, die der Streamer bei Steam hat. Leer ohne Zugang oder wenn er sie verbirgt.
+    pub(crate) async fn bibliothek(&self) -> Vec<String> {
+        let z = self.zugang();
+        if z.id.is_empty() {
+            return vec![];
+        }
+        let r = self
+            .api(
+                "IPlayerService/GetOwnedGames/v1/",
+                &[
+                    ("key", &z.schluessel),
+                    ("steamid", &z.id),
+                    ("include_appinfo", "1"),
+                    ("include_played_free_games", "1"),
+                ],
+            )
+            .await;
+        let mut l: Vec<String> = r.unwrap_or_default()["response"]["games"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|g| g["name"].as_str().map(String::from))
+            .collect();
+        l.sort_by_key(|n| n.to_lowercase());
+        l
+    }
+
     async fn spielzeit(&self, z: &Zugang, appid: u32) {
         let id = appid.to_string();
         let r = self

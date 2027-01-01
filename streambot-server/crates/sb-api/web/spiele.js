@@ -1,80 +1,89 @@
-// Spiele-Quelle in OBS umschalten und Spiele ohne Steam eintragen (sb-medien/src/spiele.rs)
-const SPIELE_ARTEN = { game_capture: 'Spielaufnahme', window_capture: 'Fensteraufnahme', wasapi_process_output_capture: 'Anwendungsaudioaufnahme' };
+// Quellen in OBS je nach Spiel ein- und ausblenden, Spiele ohne Steam eintragen (sb-medien/src/spiele.rs)
 // Diese Programme starten ganz Verschiedenes, da entscheidet erst der Fenstertitel
 const SPIELE_SAMMEL = /^(javaw?|applicationframehost|retroarch|dolphin|pcsx2.*|rpcs3|ryujinx|cemu|scummvm|dosbox.*)\.exe$/i;
 
 async function spieleDialog() {
-  let d = await op('spiele.einstellung'), obs = null, obsFehler = '';
-  const spiele = d.spiele.map(s => ({ ...s })), gewaehlt = new Set(d.quellen);
+  let d = await op('spiele.einstellung'), w = null;
   const dlg = document.createElement('dialog');
   dlg.className = 'dialog so-einst';
-  dlg.innerHTML = `<h2>Aufnahme in OBS und eigene Spiele</h2>
-    <h3>Aufnahme umschalten</h3>
-    <p class="hinweis">Startest du ein Spiel, stellt der Server die angehakten Quellen in OBS auf dessen Fenster um.</p>
-    <label class="check"><input type="checkbox" data-an ${d.an ? 'checked' : ''}> Automatisch umschalten</label>
-    <div data-quellen></div>
+  dlg.innerHTML = `<h2>Spiele und Quellen in OBS</h2>
+    <p class="hinweis">Startest du ein Spiel, blendet der Server seine Quelle in OBS ein und die Quellen der anderen Spiele aus. Sonst ändert er in OBS nichts.</p>
+    <label class="check"><input type="checkbox" data-an ${d.an ? 'checked' : ''}> Quellen automatisch ein- und ausblenden</label>
+    <div data-fehler></div>
     <div data-letzte></div>
-    <h3>Spiele ohne Steam</h3>
-    <p class="hinweis">Ist das Fenster eines dieser Spiele offen, gilt es als gestartet: für das Overlay, die Aufnahme, die Kategorie und deine Actions. OBS muss dafür laufen.</p>
     <div data-liste></div>
     <form class="vip-form" data-neu>
-      <label class="vip-voll">Offenes Fenster <select name="fenster"></select></label>
-      <label>Name des Spiels <input name="spiel" autocomplete="off" placeholder="z. B. Fortnite"></label>
-      <label>Programm <input name="exe" autocomplete="off" spellcheck="false" placeholder="spiel.exe"></label>
-      <label class="vip-voll">Nur wenn das im Fenstertitel steht (leer = egal) <input name="titel" autocomplete="off"></label>
-      <div class="so-form-knoepfe vip-voll"><button>Spiel hinzufügen</button><button type="button" data-laden>Fenster neu laden</button></div>
+      <h3 class="vip-voll">Spiel hinzufügen</h3>
+      <label>Name des Spiels <input name="spiel" list="spiele-steam" autocomplete="off" placeholder="wie bei Steam, z. B. Portal 2"></label>
+      <label>Quelle in OBS <select name="quelle"></select></label>
+      <label class="check vip-voll"><input type="checkbox" name="ohne"> Dieses Spiel gibt es nicht bei Steam</label>
+      <p class="hinweis vip-voll" data-ohne data-keine hidden>OBS gibt die offenen Fenster nur unter Windows heraus und nur, wenn es eine Spielaufnahme oder Fensteraufnahme gibt. Ohne sie erkennt der Server das Spiel nicht.</p>
+      <label class="vip-voll" data-ohne hidden>Offenes Fenster <select name="fenster"></select></label>
+      <label data-ohne hidden>Programm <input name="exe" autocomplete="off" spellcheck="false" placeholder="spiel.exe"></label>
+      <label data-ohne hidden>Nur wenn das im Fenstertitel steht (leer = egal) <input name="titel" autocomplete="off"></label>
+      <div class="so-form-knoepfe vip-voll"><button class="primaer">Hinzufügen und speichern</button></div>
+      <datalist id="spiele-steam"></datalist>
     </form>
-    <div class="knoepfe"><button type="button" class="primaer" data-speichern>Speichern</button><button type="button" data-zu>Schließen</button></div>`;
+    <div class="knoepfe"><button type="button" data-zu>Schließen</button></div>`;
   document.body.appendChild(dlg);
   const q = s => dlg.querySelector(s), f = q('[data-neu]').elements;
 
-  function quellenZeigen() {
-    const da = obs ? obs.quellen : [];
-    const alle = [...da, ...[...gewaehlt].filter(n => !da.some(x => x.name === n)).map(name => ({ name }))];
-    q('[data-quellen]').innerHTML = (obsFehler ? `<p class="dn-warn">${esc(obsFehler)}</p>` : '')
-      + (alle.length ? `<div class="ms-info-ziele">${alle.map(x => `<label><input type="checkbox" value="${esc(x.name)}" ${gewaehlt.has(x.name) ? 'checked' : ''}> ${esc(x.name)}${x.art ? ` <small>${SPIELE_ARTEN[x.art]}</small>` : obs ? ' <small>⚠ gibt es in OBS nicht</small>' : ''}</label>`).join('')}</div>`
-        : obs ? '<p class="dn-warn">In OBS gibt es noch keine Spielaufnahme und keine Fensteraufnahme. Leg dort eine an und öffne dieses Fenster neu. Unter Mac und Linux geht das Umschalten nicht.</p>' : '');
-    q('[data-quellen]').querySelectorAll('input').forEach(i => { i.onchange = () => { gewaehlt[i.checked ? 'add' : 'delete'](i.value); }; });
-  }
+  // Eine Quelle, die es gerade nicht gibt, bleibt trotzdem wählbar
+  const quellenOptionen = gewaehlt => {
+    const l = w ? w.quellen : [], da = l.some(x => x.name === gewaehlt);
+    return '<option value="">– keine –</option>' + (gewaehlt && !da ? `<option value="${esc(gewaehlt)}" selected>${esc(gewaehlt)}${w && !w.fehler ? ' ⚠' : ''}</option>` : '')
+      + l.map(x => `<option value="${esc(x.name)}" ${x.name === gewaehlt ? 'selected' : ''}>${esc(x.name)} (${esc(x.szenen.join(', '))})</option>`).join('');
+  };
   function letzteZeigen() {
     const l = d.letzte;
-    q('[data-letzte]').innerHTML = (d.laeuft ? `<p class="hinweis">Gerade läuft: <b>${esc(d.laeuft)}</b></p>` : '<p class="hinweis">Gerade läuft kein Spiel.</p>')
-      + (l && l.spiel === d.laeuft ? `<ul>${l.quellen.map(x => `<li><b>${esc(x.quelle)}</b>: ${x.stand === 'ok' ? '✓ umgeschaltet' : esc(x.stand) || (l.sucht ? 'sucht noch nach dem Fenster' : '⚠ kein passendes Fenster gefunden. Trag das Spiel unten mit seinem Fenster ein.')}</li>`).join('')}</ul>` : '');
+    q('[data-letzte]').innerHTML = !d.laeuft ? '<p class="hinweis">Gerade läuft kein Spiel.</p>'
+      : `<p class="hinweis">Gerade läuft: <b>${esc(d.laeuft)}</b></p>` + (l && l.spiel === d.laeuft ? `<ul>${l.quellen.map(x => `<li><b>${esc(x.quelle)}</b>: ${x.stand === 'ok' ? '✓ eingeblendet' : esc(x.stand)}</li>`).join('')}</ul>` : '');
   }
   function listeZeigen() {
-    q('[data-liste]').innerHTML = spiele.length ? `<table class="tabelle"><thead><tr><th>Spiel</th><th>Programm</th><th>Im Fenstertitel</th><th></th></tr></thead><tbody>${spiele.map((s, i) => `<tr><td>${esc(s.spiel)}</td><td class="wert">${esc(s.exe)}</td><td>${esc(s.titel) || '–'}</td><td class="aktionen"><button type="button" class="klein" data-weg="${i}">Entfernen</button></td></tr>`).join('')}</tbody></table>`
-      : '<p class="hinweis">Noch keine Spiele eingetragen.</p>';
-    q('[data-liste]').querySelectorAll('[data-weg]').forEach(b => { b.onclick = () => { spiele.splice(Number(b.dataset.weg), 1); listeZeigen(); }; });
+    q('[data-liste]').innerHTML = !d.spiele.length ? '<p class="hinweis">Noch keine Spiele eingetragen.</p>'
+      : `<table class="tabelle"><thead><tr><th>Spiel</th><th>Quelle in OBS</th><th>Erkannt an</th><th></th></tr></thead><tbody>${d.spiele.map((s, i) => `<tr><td>${esc(s.spiel)}</td><td><select data-quelle="${i}" aria-label="Quelle in OBS">${quellenOptionen(s.quelle)}</select></td><td>${s.exe ? esc(s.exe) + (s.titel ? ` <small>mit „${esc(s.titel)}“ im Titel</small>` : '') : 'Steam'}</td><td class="aktionen"><button type="button" class="klein" data-weg="${i}">Entfernen</button></td></tr>`).join('')}</tbody></table>`;
+    q('[data-liste]').querySelectorAll('[data-quelle]').forEach(x => { x.onchange = versuch(async () => {
+      try { await speichern({ spiele: d.spiele.map((s, i) => i === Number(x.dataset.quelle) ? { ...s, quelle: x.value } : s) }); } catch (e) { listeZeigen(); throw e; }
+    }); });
+    q('[data-liste]').querySelectorAll('[data-weg]').forEach(x => { x.onclick = versuch(async () => {
+      const n = Number(x.dataset.weg);
+      if (confirm(`Spiel „${d.spiele[n].spiel}“ aus der Liste nehmen?`)) await speichern({ spiele: d.spiele.filter((_, i) => i !== n) });
+    }); });
   }
-  async function laden() {
-    try { obs = await op('spiele.fenster'); obsFehler = ''; } catch (e) { obs = null; obsFehler = e.message; }
-    if (!obs) f.fenster.innerHTML = '<option value="">OBS ist nicht verbunden, bitte von Hand eintragen</option>';
-    else f.fenster.innerHTML = `<option value="">Fenster auswählen …</option>${obs.fenster.map((w, i) => `<option value="${i}">${esc(w.titel || w.exe)} (${esc(w.exe)})</option>`).join('')}`;
-    quellenZeigen();
-  }
-  f.fenster.onchange = () => {
-    const w = obs && obs.fenster[f.fenster.value];
-    if (!w || f.fenster.value === '') return;
-    f.spiel.value = w.titel.trim();
-    f.exe.value = w.exe;
-    f.titel.value = SPIELE_SAMMEL.test(w.exe) ? w.titel.trim() : '';
-  };
-  const hinzu = () => {
-    const s = { spiel: f.spiel.value.trim(), exe: f.exe.value.trim(), titel: f.titel.value.trim() };
-    if (!s.spiel || !s.exe) throw new Error('Jedes Spiel braucht einen Namen und ein Programm');
-    spiele.push(s);
-    q('[data-neu]').reset();
-    listeZeigen();
-  };
-  q('[data-neu]').onsubmit = versuch(async e => { e.preventDefault(); hinzu(); toast('Hinzugefügt. Jetzt noch speichern.'); });
-  q('[data-laden]').onclick = versuch(laden);
-  q('[data-speichern]').onclick = versuch(async () => {
-    // ausgefüllt, aber nicht auf „Hinzufügen“ geklickt
-    if (f.spiel.value.trim() || f.exe.value.trim()) hinzu();
-    if (q('[data-an]').checked && !gewaehlt.size) throw new Error('Hake mindestens eine Quelle an, die umgeschaltet werden soll.');
-    d = await op('spiele.einstellung', { an: q('[data-an]').checked, quellen: [...gewaehlt], spiele });
-    letzteZeigen();
+  async function speichern(neu) {
+    d = await op('spiele.einstellung', neu);
+    letzteZeigen(); listeZeigen();
     toast('Gespeichert');
+  }
+  const ohneZeigen = () => {
+    dlg.querySelectorAll('[data-ohne]').forEach(x => { x.hidden = !f.ohne.checked; });
+    if (w && w.fenster) q('[data-keine]').hidden = true;
+  };
+  async function laden() {
+    w = await op('spiele.auswahl');
+    q('[data-fehler]').innerHTML = w.fehler ? `<p class="dn-warn">${esc(w.fehler)}</p>` : '';
+    q('#spiele-steam').innerHTML = w.steam.map(n => `<option value="${esc(n)}"></option>`).join('');
+    f.quelle.innerHTML = quellenOptionen(f.quelle.value);
+    f.fenster.innerHTML = `<option value="">Fenster auswählen …</option>${(w.fenster || []).map((x, i) => `<option value="${i}">${esc(x.titel || x.exe)} (${esc(x.exe)})</option>`).join('')}`;
+    ohneZeigen(); listeZeigen();
+  }
+  q('[data-an]').onchange = versuch(() => speichern({ an: q('[data-an]').checked }));
+  // Das Spiel wurde vielleicht gerade erst gestartet
+  f.ohne.onchange = versuch(async () => { ohneZeigen(); if (f.ohne.checked) await laden(); });
+  f.fenster.onchange = () => {
+    const x = f.fenster.value !== '' && w.fenster[f.fenster.value];
+    if (!x) return;
+    f.spiel.value = f.spiel.value.trim() || x.titel.trim();
+    f.exe.value = x.exe;
+    f.titel.value = SPIELE_SAMMEL.test(x.exe) ? x.titel.trim() : '';
+  };
+  q('[data-neu]').onsubmit = versuch(async e => {
+    e.preventDefault();
+    const ohne = f.ohne.checked;
+    if (ohne && !f.exe.value.trim()) throw new Error('Bitte das Programm angeben, daran erkennt der Server das Spiel.');
+    await speichern({ spiele: [...d.spiele, { spiel: f.spiel.value, quelle: f.quelle.value, exe: ohne ? f.exe.value : '', titel: ohne ? f.titel.value : '' }] });
+    q('[data-neu]').reset();
+    ohneZeigen();
   });
   q('[data-zu]').onclick = () => dlg.close();
   const uhr = setInterval(async () => { try { d = await op('spiele.einstellung'); letzteZeigen(); } catch {} }, 5000);

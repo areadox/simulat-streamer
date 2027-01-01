@@ -1,11 +1,11 @@
-//! Das laufende Spiel und sein Fenster in OBS.
+//! Das laufende Spiel und seine Quelle in OBS.
 //!
-//! Läuft ein Spiel, stellt der Server die ausgewählten Aufnahmequellen in OBS auf dessen Fenster
-//! um. Steam nennt nur den Namen; das Fenster dazu sucht der Server in der Liste, die OBS selbst
-//! zur Auswahl anbietet. Spiele, die es bei Steam nicht gibt, trägt der Streamer mit ihrem Programm
-//! ein. Ist so ein Fenster offen, gilt das Spiel als gestartet, mit denselben Ereignissen.
+//! Der Streamer ordnet jedem Spiel eine oder mehrere Quellen zu. Startet das Spiel, blendet der
+//! Server sie ein und die Quellen der anderen zugeordneten Spiele aus. Mehr ändert er an OBS nicht.
 //!
-//! Die Fensterliste (`window`) gibt es nur in OBS unter Windows.
+//! Spiele, die es bei Steam nicht gibt, trägt der Streamer mit ihrem Programm ein. Ist so ein
+//! Fenster offen, gilt das Spiel als gestartet, mit denselben Ereignissen. Die offenen Fenster
+//! kommen aus der Liste, die OBS bei Aufnahmequellen anbietet (`window`, nur unter Windows).
 
 use crate::p;
 use crate::steam::Steam;
@@ -14,46 +14,26 @@ use parking_lot::Mutex;
 use sb_core::CoreRef;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 const KEY: &str = "spieleFenster";
 const TAKT: Duration = Duration::from_secs(5);
-/// So oft wird nach dem Fenster gesucht (5 Minuten), manche Spiele starten langsam
-const VERSUCHE: u32 = 60;
 /// Quellen mit Fensterliste. Die ersten beiden kennen auch minimierte Fenster.
 const ARTEN: &[&str] = &[
     "game_capture",
     "wasapi_process_output_capture",
     "window_capture",
 ];
-/// In deren Fenstertitel steht oft der Name eines Spiels, das Spiel sind sie nie
-const NIE: &[&str] = &[
-    "steam",
-    "steamwebhelper",
-    "explorer",
-    "chrome",
-    "firefox",
-    "msedge",
-    "opera",
-    "brave",
-    "vivaldi",
-    "discord",
-    "obs64",
-    "obs32",
-    "spotify",
-    "vlc",
-    "notepad",
-    "code",
-    "epicgameslauncher",
-];
-
-/// Ein Spiel, dessen Programm der Streamer selbst angegeben hat
+/// Ein Spiel und was dazugehört. Dasselbe Spiel darf mehrmals vorkommen, etwa mit Bild und Ton.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 struct Eintrag {
     spiel: String,
+    /// Quelle in OBS; leer = keine
+    quelle: String,
+    /// nur für Spiele ohne Steam: daran wird es erkannt
     exe: String,
     /// muss im Fenstertitel stehen; leer = egal
     titel: String,
@@ -63,31 +43,29 @@ struct Eintrag {
 #[serde(default)]
 struct Einstellung {
     an: bool,
-    quellen: Vec<String>,
     spiele: Vec<Eintrag>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 struct Fenster {
-    /// so, wie OBS es in den Einstellungen der Quelle speichert
-    wert: String,
     titel: String,
     exe: String,
 }
 
-#[derive(Default)]
-struct Suche {
-    spiel: String,
-    versuche: u32,
-    /// Diese Quellen sind umgestellt. Ab da gehören sie wieder dem Streamer.
-    fertig: HashSet<String>,
-    zu_ende: bool,
+/// Eine Quelle an einer Stelle in OBS
+struct Stelle {
+    /// Szene oder Gruppe, in der sie liegt
+    ort: String,
+    id: Value,
+    quelle: String,
+    sichtbar: bool,
 }
 
 pub struct Spiele {
     core: CoreRef,
     steam: Arc<Steam>,
-    suche: Mutex<Suche>,
+    /// Für dieses Spiel sind die Quellen schon umgeschaltet. Ab da gehören sie dem Streamer.
+    erledigt: Mutex<String>,
     letzte: Mutex<Option<Value>>,
     /// nur ein Durchlauf gleichzeitig
     laeuft: tokio::sync::Mutex<()>,
@@ -103,7 +81,6 @@ fn fenster_lesen(wert: &str) -> Option<Fenster> {
         return None;
     };
     (!exe.is_empty()).then(|| Fenster {
-        wert: wert.into(),
         titel: titel.clone(),
         exe: exe.clone(),
     })
@@ -118,84 +95,29 @@ fn woerter(s: &str) -> Vec<String> {
         .collect()
 }
 
-/// `lang` fängt mit `kurz` an und ist kein anderer Teil der Reihe („Portal“ und „Portal 2“)
-fn faengt_an(lang: &[String], kurz: &[String]) -> bool {
-    !kurz.is_empty()
-        && lang.starts_with(kurz)
-        && lang.get(kurz.len()).is_none_or(|w| {
-            !w.chars().all(|c| c.is_ascii_digit())
-                && !["ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"].contains(&w.as_str())
-        })
-}
-
-/// Programmname ohne die Anhängsel der Spiele-Engines („Hades-Win64-Shipping.exe“)
-fn programm(exe: &str) -> String {
-    let exe = exe.to_lowercase();
-    let mut w = woerter(exe.strip_suffix(".exe").unwrap_or(&exe));
-    while w.len() > 1
-        && w.last().is_some_and(|l| {
-            [
-                "win64", "win32", "wingdk", "shipping", "x64", "x86", "dx11", "dx12", "vulkan",
-            ]
-            .contains(&l.as_str())
-        })
-    {
-        w.pop();
-    }
-    w.concat()
-}
-
-/// Wie gut das Fenster zum Spiel passt, 0 = gar nicht
-fn passt(spiel: &str, f: &Fenster) -> u8 {
-    let exe = programm(&f.exe);
-    if NIE.contains(&exe.as_str()) || exe.contains("launcher") {
-        return 0;
-    }
-    let s = woerter(spiel);
-    let mut t = woerter(&f.titel);
-    if s != t {
-        // „(165 FPS)“ und Ähnliches
-        t = woerter(f.titel.split(['(', '[']).next().unwrap_or(""));
-    }
-    if s.is_empty() {
-        0
-    } else if s == t {
-        4
-    } else if exe == s.concat() {
-        3
-    } else if faengt_an(&t, &s) {
-        2
-    } else if t.len() > 1 && faengt_an(&s, &t) {
-        1
-    } else {
-        0
-    }
-}
-
 impl Eintrag {
     fn trifft(&self, f: &Fenster) -> bool {
-        self.exe.eq_ignore_ascii_case(&f.exe)
+        !self.exe.is_empty()
+            && self.exe.eq_ignore_ascii_case(&f.exe)
             && f.titel.to_lowercase().contains(&self.titel.to_lowercase())
     }
 }
 
-/// Fenster des Spiels. Hat der Streamer das Programm selbst angegeben, zählt nur das.
-fn finden<'a>(e: &Einstellung, spiel: &str, fenster: &'a [Fenster]) -> Option<&'a Fenster> {
+/// Quellen, die zum Spiel gehören, und die der anderen Spiele
+fn aufteilen<'a>(e: &'a Einstellung, spiel: &str) -> (Vec<&'a str>, Vec<&'a str>) {
     let name = woerter(spiel);
-    let eigene: Vec<&Eintrag> = e
-        .spiele
-        .iter()
-        .filter(|x| woerter(&x.spiel) == name)
-        .collect();
-    if !eigene.is_empty() {
-        return fenster.iter().find(|f| eigene.iter().any(|x| x.trifft(f)));
+    let mut zeigen = vec![];
+    let mut andere = vec![];
+    for x in e.spiele.iter().filter(|x| !x.quelle.is_empty()) {
+        let l = if woerter(&x.spiel) == name {
+            &mut zeigen
+        } else {
+            &mut andere
+        };
+        l.push(x.quelle.as_str());
     }
-    // bei Gleichstand das erste, OBS listet das vorderste Fenster zuerst
-    fenster
-        .iter()
-        .rev()
-        .max_by_key(|f| passt(spiel, f))
-        .filter(|f| passt(spiel, f) > 0)
+    andere.retain(|q| !zeigen.contains(q));
+    (zeigen, andere)
 }
 
 impl Spiele {
@@ -282,88 +204,94 @@ impl Spiele {
         self.steam.eigenes_setzen(offen);
     }
 
-    async fn umstellen(&self, quelle: &str, art: &str, f: &Fenster) -> Result<()> {
-        let v = self
-            .obs("GetInputSettings", json!({ "inputName": quelle }))
-            .await?;
-        let jetzt = &v["inputSettings"];
-        let spielaufnahme = art == "game_capture";
-        if jetzt["window"] == json!(f.wert)
-            && (!spielaufnahme || jetzt["capture_mode"] == json!("window"))
-        {
-            return Ok(()); // sonst setzt OBS die Aufnahme kurz aus
+    /// Alle Quellen in allen Szenen, auch die in Gruppen: (Szene, Stelle)
+    async fn stellen(&self) -> Result<Vec<(String, Stelle)>> {
+        let szenen = self.obs("GetSceneList", json!({})).await?;
+        let mut offen: Vec<(String, String, bool)> = szenen["scenes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|s| (p(s, "sceneName"), p(s, "sceneName"), false))
+            .collect();
+        let mut out = vec![];
+        while let Some((szene, ort, gruppe)) = offen.pop() {
+            let typ = if gruppe {
+                "GetGroupSceneItemList"
+            } else {
+                "GetSceneItemList"
+            };
+            let v = self.obs(typ, json!({ "sceneName": ort })).await?;
+            for i in v["sceneItems"].as_array().into_iter().flatten() {
+                let quelle = p(i, "sourceName");
+                if i["isGroup"] == json!(true) {
+                    offen.push((szene.clone(), quelle.clone(), true));
+                }
+                out.push((
+                    szene.clone(),
+                    Stelle {
+                        ort: ort.clone(),
+                        id: i["sceneItemId"].clone(),
+                        quelle,
+                        sichtbar: i["sceneItemEnabled"] == json!(true),
+                    },
+                ));
+            }
         }
-        let mut neu = json!({ "window": f.wert });
-        if spielaufnahme {
-            neu["capture_mode"] = json!("window");
-        }
-        self.obs(
-            "SetInputSettings",
-            json!({ "inputName": quelle, "inputSettings": neu }),
-        )
-        .await?;
-        tracing::info!("OBS-Quelle „{quelle}“ zeigt jetzt {}", f.exe);
-        Ok(())
+        Ok(out)
     }
 
     async fn quelle_umschalten(&self, e: &Einstellung) {
         let spiel = self.steam.laufend().map(|(n, _)| n).unwrap_or_default();
         {
-            let mut s = self.suche.lock();
-            if s.spiel != spiel {
-                *s = Suche {
-                    spiel: spiel.clone(),
-                    ..Default::default()
-                };
+            let mut erledigt = self.erledigt.lock();
+            if spiel.is_empty() {
+                erledigt.clear();
             }
-            if spiel.is_empty() || s.zu_ende || !e.an || e.quellen.is_empty() {
+            if spiel.is_empty() || *erledigt == spiel || !e.an {
                 return;
             }
         }
-        // Ohne OBS zählt es nicht als Versuch, es geht weiter, sobald OBS da ist
-        let Ok(vorhanden) = self.quellen().await else {
+        let (zeigen, andere) = aufteilen(e, &spiel);
+        if zeigen.is_empty() {
+            // Ohne eigene Quelle bleibt OBS, wie es ist
+            *self.erledigt.lock() = spiel;
+            return;
+        }
+        // Ist OBS nicht da, geht es weiter, sobald es verbunden ist
+        let Ok(stellen) = self.stellen().await else {
             return;
         };
-        let mut offen = false;
-        let mut stand = vec![];
-        for name in &e.quellen {
-            let fertig = self.suche.lock().fertig.contains(name);
-            let zustand = if fertig {
-                "ok".to_string()
-            } else if let Some((_, art)) = vorhanden.iter().find(|(n, _)| n == name) {
-                let r = match self.fenster(name).await {
-                    Ok(l) => match finden(e, &spiel, &l) {
-                        Some(f) => self.umstellen(name, art, f).await.map(|_| true),
-                        None => Ok(false),
-                    },
-                    Err(x) => Err(x),
-                };
-                match r {
-                    Ok(true) => {
-                        self.suche.lock().fertig.insert(name.clone());
-                        "ok".into()
-                    }
-                    Ok(false) => {
-                        offen = true;
-                        String::new()
-                    }
-                    Err(x) => {
-                        offen = true;
-                        x.to_string()
-                    }
+        let mut stand: BTreeMap<&str, String> = zeigen
+            .iter()
+            .map(|q| (*q, "gibt es in OBS nicht".to_string()))
+            .collect();
+        // erst einblenden, dann ausblenden, sonst ist kurz nichts zu sehen
+        for (liste, an) in [(&zeigen, true), (&andere, false)] {
+            for (_, s) in &stellen {
+                if !liste.contains(&s.quelle.as_str()) {
+                    continue;
                 }
-            } else {
-                "gibt es in OBS nicht".into()
-            };
-            stand.push(json!({ "quelle": name, "stand": zustand }));
+                let r = if s.sichtbar == an {
+                    Ok(Value::Null)
+                } else {
+                    self.obs(
+                        "SetSceneItemEnabled",
+                        json!({ "sceneName": s.ort, "sceneItemId": s.id, "sceneItemEnabled": an }),
+                    )
+                    .await
+                };
+                if let Some(x) = stand.get_mut(s.quelle.as_str()) {
+                    *x = r.map_or_else(|f| f.to_string(), |_| "ok".into());
+                }
+            }
         }
-        let sucht = {
-            let mut s = self.suche.lock();
-            s.versuche += 1;
-            s.zu_ende = !offen || s.versuche >= VERSUCHE;
-            !s.zu_ende
-        };
-        *self.letzte.lock() = Some(json!({ "spiel": spiel, "sucht": sucht, "quellen": stand }));
+        tracing::info!("OBS-Quellen für „{spiel}“: {stand:?}");
+        let quellen: Vec<Value> = stand
+            .iter()
+            .map(|(q, s)| json!({ "quelle": q, "stand": s }))
+            .collect();
+        *self.letzte.lock() = Some(json!({ "spiel": spiel, "quellen": quellen }));
+        *self.erledigt.lock() = spiel;
     }
 
     async fn durchlauf(&self) {
@@ -377,7 +305,6 @@ impl Spiele {
         let e = self.einstellung();
         json!({
             "an": e.an,
-            "quellen": e.quellen,
             "spiele": e.spiele,
             "laeuft": self.steam.laufend().map(|(n, _)| n),
             "letzte": self.letzte.lock().clone(),
@@ -389,26 +316,20 @@ impl Spiele {
         if let Some(an) = v["an"].as_bool() {
             e.an = an;
         }
-        if let Some(l) = v["quellen"].as_array() {
-            e.quellen = l
-                .iter()
-                .filter_map(|s| s.as_str().map(String::from))
-                .collect();
-        }
         if v["spiele"].is_array() {
             let mut l: Vec<Eintrag> = serde_json::from_value(v["spiele"].clone())?;
             for s in &mut l {
                 for t in [&mut s.spiel, &mut s.exe, &mut s.titel] {
                     *t = t.trim().to_string();
                 }
-                if woerter(&s.spiel).is_empty() || s.exe.is_empty() {
-                    bail!("Jedes Spiel braucht einen Namen und ein Programm");
+                if woerter(&s.spiel).is_empty() || (s.exe.is_empty() && s.quelle.is_empty()) {
+                    bail!("Jedes Spiel braucht einen Namen und dazu eine Quelle oder ein Programm");
                 }
             }
             e.spiele = l;
         }
         self.core.store.set_setting(KEY, &e)?;
-        *self.suche.lock() = Suche::default(); // gilt sofort, auch für ein laufendes Spiel
+        self.erledigt.lock().clear(); // gilt sofort, auch für ein laufendes Spiel
         *self.letzte.lock() = None;
         Ok(())
     }
@@ -418,7 +339,7 @@ fn neu(core: &CoreRef, steam: Arc<Steam>) -> Arc<Spiele> {
     Arc::new(Spiele {
         core: core.clone(),
         steam,
-        suche: Mutex::default(),
+        erledigt: Mutex::default(),
         letzte: Mutex::default(),
         laeuft: tokio::sync::Mutex::new(()),
     })
@@ -436,11 +357,11 @@ pub fn start(core: &CoreRef, steam: Arc<Steam>) {
     let m = me.clone();
     core.register_op(
         "spiele.einstellung",
-        "Spiele-Quelle in OBS nach dem laufenden Spiel umschalten, dazu eigene Spiele ohne Steam. {an?, quellen? (Namen der OBS-Quellen), spiele? (Liste aus {spiel, exe, titel})}",
+        "Quellen in OBS je nach laufendem Spiel ein- und ausblenden, dazu eigene Spiele ohne Steam. {an?, spiele? (Liste aus {spiel, quelle, exe, titel})}",
         move |_, v| {
             let m = m.clone();
             async move {
-                if ["an", "quellen", "spiele"].iter().any(|k| !v[*k].is_null()) {
+                if ["an", "spiele"].iter().any(|k| !v[*k].is_null()) {
                     m.speichern(&v).await?;
                     m.durchlauf().await;
                 }
@@ -449,16 +370,36 @@ pub fn start(core: &CoreRef, steam: Arc<Steam>) {
         },
     );
     core.register_op(
-        "spiele.fenster",
-        "Aufnahmequellen in OBS und die gerade offenen Fenster.",
+        "spiele.auswahl",
+        "Was man einem Spiel zuordnen kann: Quellen in den Szenen von OBS, offene Fenster und die Spiele der Steam-Bibliothek.",
         move |_, _| {
             let m = me.clone();
             async move {
-                let q = m.quellen().await?;
-                let f = m.alle_fenster(&q).await?;
+                let steam = m.steam.bibliothek().await;
+                let mut quellen: BTreeMap<String, Vec<String>> = BTreeMap::new();
+                let mut fenster = None;
+                let mut fehler = None;
+                match m.stellen().await {
+                    Ok(l) => {
+                        for (szene, s) in l {
+                            let szenen = quellen.entry(s.quelle).or_default();
+                            if !szenen.contains(&szene) {
+                                szenen.push(szene);
+                            }
+                        }
+                        let q = m.quellen().await?;
+                        // ohne Aufnahmequelle gibt OBS keine Fenster heraus
+                        if !q.is_empty() {
+                            fenster = Some(m.alle_fenster(&q).await?);
+                        }
+                    }
+                    Err(f) => fehler = Some(f.to_string()),
+                }
                 Ok(json!({
-                    "quellen": q.iter().map(|(n, a)| json!({ "name": n, "art": a })).collect::<Vec<_>>(),
-                    "fenster": f.iter().map(|f| json!({ "titel": f.titel, "exe": f.exe })).collect::<Vec<_>>(),
+                    "fehler": fehler,
+                    "steam": steam,
+                    "quellen": quellen.iter().map(|(n, s)| json!({ "name": n, "szenen": s })).collect::<Vec<_>>(),
+                    "fenster": fenster.map(|l| l.iter().map(|f| json!({ "titel": f.titel, "exe": f.exe })).collect::<Vec<_>>()),
                 }))
             }
         },
@@ -470,10 +411,6 @@ mod tests {
     use super::*;
     use sb_core::{Config, Core, Store};
 
-    fn f(titel: &str, exe: &str) -> Fenster {
-        fenster_lesen(&format!("{}:Klasse:{exe}", titel.replace(':', "#3A"))).unwrap()
-    }
-
     #[test]
     fn fenster_aus_obs() {
         let w = fenster_lesen("The Witcher 3#3A Wild Hunt #221:W2ViewportClass:witcher3.exe");
@@ -484,58 +421,32 @@ mod tests {
         assert_eq!(fenster_lesen("auto"), None);
     }
 
-    #[test]
-    fn fenster_zum_spiel() {
-        let e = Einstellung::default();
-        for (spiel, titel, exe, ja) in [
-            ("ELDEN RING", "ELDEN RING™", "eldenring.exe", true),
-            (
-                "Baldur's Gate 3",
-                "Baldur’s Gate 3 (165 FPS) (Vulkan)",
-                "bg3.exe",
-                true,
-            ),
-            (
-                "The Witcher 3: Wild Hunt",
-                "The Witcher 3",
-                "witcher3.exe",
-                true,
-            ),
-            ("Hades", "", "Hades-Win64-Shipping.exe", true),
-            ("Portal", "Portal 2 - Direct3D 9", "portal2.exe", false),
-            ("Portal 2", "Portal", "hl2.exe", false),
-            (
-                "ELDEN RING",
-                "ELDEN RING Guide - YouTube",
-                "chrome.exe",
-                false,
-            ),
-            ("Portal 2", "Portal 2", "explorer.exe", false),
-            ("Rust", "Rust Launcher", "RustLauncher.exe", false),
-        ] {
-            let l = [f("Editor", "foo.exe"), f(titel, exe)];
-            assert_eq!(finden(&e, spiel, &l).is_some(), ja, "{spiel} / {titel}");
-        }
-        // das genaueste gewinnt, bei Gleichstand das erste
-        let l = [
-            f("Rust - Server", "a.exe"),
-            f("Rust", "b.exe"),
-            f("Rust", "c.exe"),
-        ];
-        assert_eq!(finden(&e, "Rust", &l).unwrap().exe, "b.exe");
-    }
-
-    /// OBS als Nachbau: offene Fenster, gesetzte Einstellungen, erreichbar
+    /// OBS als Nachbau: offene Fenster, sichtbare Quellen, erreichbar
     #[derive(Default)]
     struct Obs {
         fenster: Vec<&'static str>,
-        gesetzt: Vec<Value>,
+        sichtbar: BTreeMap<(String, i64), bool>,
+        gesetzt: usize,
         weg: bool,
     }
+
+    /// (Ort, Nummer, Quelle); „Rahmen“ ist eine Gruppe
+    const ORTE: &[(&str, i64, &str)] = &[
+        ("Gaming", 1, "Portal-Bild"),
+        ("Gaming", 2, "Hades-Bild"),
+        ("Gaming", 3, "Kamera"),
+        ("Gaming", 4, "Rahmen"),
+        ("Rahmen", 1, "Portal-Ton"),
+        ("Pause", 1, "Portal-Bild"),
+    ];
 
     fn nachbau() -> (CoreRef, Arc<Steam>, Arc<Spiele>, Arc<Mutex<Obs>>) {
         let core = Core::new(Config::from_env(), Store::in_memory().unwrap());
         let obs = Arc::new(Mutex::new(Obs::default()));
+        for (ort, id, q) in ORTE {
+            let an = ["Kamera", "Rahmen", "Hades-Bild"].contains(q);
+            obs.lock().sichtbar.insert((ort.to_string(), *id), an);
+        }
         let o = obs.clone();
         core.register_op("obs.request", "", move |_, v| {
             let mut o = o.lock();
@@ -544,15 +455,36 @@ mod tests {
                 Err(anyhow::anyhow!("OBS ist nicht verbunden"))
             } else {
                 Ok(match v["requestType"].as_str().unwrap() {
+                    "GetSceneList" => {
+                        json!({ "scenes": [{ "sceneName": "Gaming" }, { "sceneName": "Pause" }] })
+                    }
+                    "GetSceneItemList" | "GetGroupSceneItemList" => {
+                        let l: Vec<Value> = ORTE
+                            .iter()
+                            .filter(|(ort, ..)| d["sceneName"] == json!(ort))
+                            .map(|(ort, id, q)| {
+                                json!({ "sceneItemId": id, "sourceName": q, "isGroup": *q == "Rahmen",
+                                    "sceneItemEnabled": o.sichtbar[&(ort.to_string(), *id)] })
+                            })
+                            .collect();
+                        json!({ "sceneItems": l })
+                    }
+                    "SetSceneItemEnabled" => {
+                        let k = (p(d, "sceneName"), d["sceneItemId"].as_i64().unwrap());
+                        let an = d["sceneItemEnabled"].as_bool().unwrap();
+                        assert!(o.sichtbar.insert(k, an).is_some());
+                        o.gesetzt += 1;
+                        Value::Null
+                    }
                     "GetInputList" => json!({ "inputs": [
-                        { "inputName": "Spiel", "inputKind": "game_capture", "unversionedInputKind": "game_capture" },
-                        { "inputName": "Ton", "inputKind": "wasapi_process_output_capture" },
+                        { "inputName": "Portal-Bild", "inputKind": "game_capture" },
                         { "inputName": "Kamera", "inputKind": "dshow_input" },
                     ] }),
                     "GetInputPropertiesListPropertyItems" => {
                         let mut l = vec![
-                            json!({ "itemName": "", "itemEnabled": true, "itemValue": "" }),
-                            json!({ "itemName": "alt", "itemEnabled": false, "itemValue": "Portal 2:K:portal2.exe" }),
+                            json!({ "itemEnabled": true, "itemValue": "" }),
+                            // eingestellt, aber nicht offen
+                            json!({ "itemEnabled": false, "itemValue": "x:K:FortniteClient-Win64-Shipping.exe" }),
                         ];
                         l.extend(
                             o.fenster
@@ -560,17 +492,6 @@ mod tests {
                                 .map(|w| json!({ "itemEnabled": true, "itemValue": w })),
                         );
                         json!({ "propertyItems": l })
-                    }
-                    "GetInputSettings" => json!({ "inputSettings": o
-                        .gesetzt
-                        .iter()
-                        .rev()
-                        .find(|s| s["inputName"] == d["inputName"])
-                        .map(|s| s["inputSettings"].clone())
-                        .unwrap_or(json!({})) }),
-                    "SetInputSettings" => {
-                        o.gesetzt.push(d.clone());
-                        Value::Null
                     }
                     x => panic!("{x}"),
                 })
@@ -582,54 +503,76 @@ mod tests {
         (core, steam, s, obs)
     }
 
+    fn sichtbar(obs: &Mutex<Obs>) -> Vec<String> {
+        let o = obs.lock();
+        ORTE.iter()
+            .filter(|(ort, id, _)| o.sichtbar[&(ort.to_string(), *id)])
+            .map(|(ort, _, q)| format!("{ort}/{q}"))
+            .collect()
+    }
+
     #[tokio::test]
     async fn quelle_folgt_dem_spiel() {
         let (_core, steam, s, obs) = nachbau();
-        s.speichern(&json!({ "an": true, "quellen": ["Spiel", "Ton", "Fehlt"] }))
+        s.speichern(&json!({ "an": true, "spiele": [
+            { "spiel": "portal 2", "quelle": "Portal-Bild" },
+            { "spiel": "Portal 2", "quelle": "Portal-Ton" },
+            { "spiel": "Portal 2", "quelle": "Fehlt" },
+            { "spiel": "Hades", "quelle": "Hades-Bild" } ] }))
             .await
             .unwrap();
-        steam.test_spiel(Some("Portal 2"));
-
-        // Das alte Fenster steht noch in der Liste, offen ist es nicht
-        s.durchlauf().await;
-        assert!(obs.lock().gesetzt.is_empty());
-        assert_eq!(s.json()["letzte"]["sucht"], true);
-
-        // OBS ist kurz weg, das Fenster kommt später
+        // OBS kommt erst später
+        steam.test_spiel(Some("Portal 2™"));
         obs.lock().weg = true;
         s.durchlauf().await;
         obs.lock().weg = false;
-        obs.lock().fenster = vec!["Editor:K:foo.exe", "PORTAL 2:K:portal2.exe"];
         s.durchlauf().await;
+        // in jeder Szene und in der Gruppe, alles andere bleibt
         assert_eq!(
-            obs.lock().gesetzt,
+            sichtbar(&obs),
             [
-                json!({ "inputName": "Spiel", "inputSettings": { "window": "PORTAL 2:K:portal2.exe", "capture_mode": "window" } }),
-                json!({ "inputName": "Ton", "inputSettings": { "window": "PORTAL 2:K:portal2.exe" } }),
+                "Gaming/Portal-Bild",
+                "Gaming/Kamera",
+                "Gaming/Rahmen",
+                "Rahmen/Portal-Ton",
+                "Pause/Portal-Bild"
             ]
         );
-        let l = s.json()["letzte"].clone();
-        assert_eq!(l["sucht"], false);
-        assert_eq!(l["quellen"][2]["stand"], "gibt es in OBS nicht");
+        assert_eq!(
+            s.json()["letzte"]["quellen"],
+            json!([
+                { "quelle": "Fehlt", "stand": "gibt es in OBS nicht" },
+                { "quelle": "Portal-Bild", "stand": "ok" },
+                { "quelle": "Portal-Ton", "stand": "ok" },
+            ])
+        );
 
         // danach von Hand geändert: bleibt so
-        obs.lock()
-            .gesetzt
-            .push(json!({ "inputName": "Spiel", "inputSettings": { "window": "x" } }));
+        obs.lock().sichtbar.insert(("Gaming".into(), 1), false);
+        let gesetzt = obs.lock().gesetzt;
         s.durchlauf().await;
-        assert_eq!(obs.lock().gesetzt.len(), 3);
+        assert_eq!(obs.lock().gesetzt, gesetzt);
 
-        // nächstes Spiel
-        obs.lock().fenster = vec!["Hades:K:Hades.exe"];
+        // Spiel ohne Quelle und Spielende ändern nichts
+        steam.test_spiel(Some("Rust"));
+        s.durchlauf().await;
+        steam.test_spiel(None);
+        s.durchlauf().await;
+        assert_eq!(obs.lock().gesetzt, gesetzt);
+
         steam.test_spiel(Some("Hades"));
         s.durchlauf().await;
-        assert_eq!(obs.lock().gesetzt.len(), 5);
+        assert_eq!(
+            sichtbar(&obs),
+            ["Gaming/Hades-Bild", "Gaming/Kamera", "Gaming/Rahmen"]
+        );
 
         // ausgeschaltet
         s.speichern(&json!({ "an": false })).await.unwrap();
         steam.test_spiel(Some("Portal 2"));
+        let gesetzt = obs.lock().gesetzt;
         s.durchlauf().await;
-        assert_eq!(obs.lock().gesetzt.len(), 5);
+        assert_eq!(obs.lock().gesetzt, gesetzt);
     }
 
     #[tokio::test]
@@ -650,8 +593,8 @@ mod tests {
                 .await
                 .is_err()
         );
-        s.speichern(&json!({ "an": true, "quellen": ["Spiel"], "spiele": [
-            { "spiel": "Minecraft", "exe": "javaw.exe", "titel": "minecraft" },
+        s.speichern(&json!({ "an": true, "spiele": [
+            { "spiel": "Minecraft", "exe": "javaw.exe", "titel": "minecraft", "quelle": "Portal-Bild" },
             { "spiel": "Fortnite", "exe": "FortniteClient-Win64-Shipping.exe" } ] }))
             .await
             .unwrap();
@@ -667,10 +610,7 @@ mod tests {
         obs.lock().fenster.push("Minecraft 1.21:K:javaw.exe");
         runde().await;
         assert_eq!(ereignisse(), ["GameStarted Minecraft"]);
-        assert_eq!(
-            obs.lock().gesetzt.last().unwrap()["inputSettings"]["window"],
-            "Minecraft 1.21:K:javaw.exe"
-        );
+        assert!(sichtbar(&obs).contains(&"Gaming/Portal-Bild".to_string()));
 
         // Wechsel
         obs.lock().fenster = vec!["Fortnite  :U:fortniteclient-win64-shipping.exe"];
