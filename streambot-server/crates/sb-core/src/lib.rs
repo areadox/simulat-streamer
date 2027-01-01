@@ -34,8 +34,16 @@ pub mod tresor;
 pub mod util;
 pub mod vars;
 
-/// Versionsnummer wie auf der Release-Seite, aus `streambot-server/VERSION`.
-pub const VERSION: &str = include_str!("../../../VERSION").trim_ascii();
+/// Versionsnummer wie auf der Release-Seite. In `streambot-server/VERSION` steht dahinter noch die
+/// Nummer der Vorabversion (`1.0.0-2`). Sie fehlt hier, weil dieselben Dateien später stabil werden.
+pub const VERSION: &str = {
+    let datei = include_str!("../../../VERSION");
+    let mut i = 0;
+    while datei.as_bytes()[i] != b'-' {
+        i += 1;
+    }
+    datei.split_at(i).0
+};
 
 pub use config::Config;
 pub use event::{Args, Bus, Event};

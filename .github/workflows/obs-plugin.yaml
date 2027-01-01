@@ -1,5 +1,6 @@
 # Baut das OBS-Plugin „Simulat-Streamer Multistream“ für Windows, Mac und Linux und stellt es als
-# Vorabversion „obs-plugin-vorab“ bereit. Ins Release „obs-plugin“ (fester Download-Link, siehe
+# Vorabversion „obs-plugin-vorab“ bereit, wenn der Commit auf main die Datei
+# streambot-server/VERSION ändert. Ins Release „obs-plugin“ (fester Download-Link, siehe
 # obs-plugin/README.md) kommt es mit der nächsten stabilen Version, siehe stabil.yaml.
 name: OBS-Plugin bauen
 
@@ -8,6 +9,7 @@ on:
     paths:
       - 'obs-plugin/**'
       - '.github/workflows/obs-plugin.yaml'
+      - 'streambot-server/VERSION'
       - '.github/scripts/plugin-vorab.sh'
   workflow_dispatch:
 
@@ -140,11 +142,25 @@ jobs:
             obs*.log
             obs*.png
 
+  version:
+    name: Vorabversion gewünscht?
+    runs-on: ubuntu-latest
+    outputs:
+      vorab: ${{ steps.vorab.outputs.vorab }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - id: vorab
+        run: git diff --quiet HEAD^ HEAD -- streambot-server/VERSION || echo vorab=ja >> "$GITHUB_OUTPUT"
+
   # Erst wenn alle drei gebaut und ausprobiert sind
   vorab:
     name: Als Vorabversion bereitstellen
-    needs: [windows, mac, linux]
-    if: github.ref == 'refs/heads/main'
+    needs: [version, windows, mac, linux]
+    if: github.ref == 'refs/heads/main' && needs.version.outputs.vorab == 'ja'
     runs-on: ubuntu-latest
     permissions:
       contents: write

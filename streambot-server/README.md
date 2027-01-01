@@ -114,7 +114,7 @@ Danach reicht auf der VM `update`: holt den neuen Stand, baut den Container neu 
 
 Beim ersten `update` (als root, mit systemd) richtet sich außerdem der Dienst `streambot-update.path` ein. Danach kann der Admin das Update auch in der Weboberfläche unter *Benutzer & Update* starten. Der Container legt dafür nur eine leere Datei in `data/update/` ab, und der Dienst führt dann `update.sh` aus. Er liest keinen Inhalt aus der Datei, sein Ergebnis steht in `stand/` (für den Container nur lesbar), und der Container bekommt keine weiteren Rechte (kein Docker-Socket). Abschalten: `systemctl disable --now streambot-update.path`.
 
-Dort stellst du unter *Welche Versionen* ein, was angeboten wird: nur stabile Versionen (Vorgabe) oder alle, auch Vorabversionen. Alles Neue auf `main` ist zuerst eine Vorabversion. Stabil ist der Commit, der in der Datei [`STABIL`](../STABIL) steht. Auch der Befehl `update` hält sich an diese Einstellung.
+Dort stellst du unter *Welche Versionen* ein, was angeboten wird: nur stabile Versionen (Vorgabe) oder alle, auch Vorabversionen. Auf `main` sammeln sich die Änderungen, angeboten werden sie erst als Vorabversion, sobald sich die Datei [`VERSION`](VERSION) ändert. Stabil ist der Commit, der in der Datei [`STABIL`](../STABIL) steht. Auch der Befehl `update` hält sich an diese Einstellung.
 
 Dort steht auch die Einstellung *Automatische Updates*: aus, nur Bescheid sagen (Vorgabe) oder automatisch installieren, auf Wunsch nur in einem Zeitfenster. Solange jemand streamt oder mit OBS aufnimmt, wartet die Automatik.
 

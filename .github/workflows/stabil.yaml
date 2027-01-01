@@ -3,8 +3,11 @@
 # Programm und die Plugins kopiert dieser Ablauf die Dateien der Vorabversion in die stabilen Releases.
 # Neu gebaut wird nichts: Es sind genau die ausprobierten Dateien, und ihre Echtheitsnachweise gelten weiter.
 #
-# So geht es: warten, bis die Vorabversion für den Commit fertig gebaut ist, dann STABIL per Pull Request
-# ändern und dabei streambot-server/VERSION auf die nächste Nummer setzen. Auf dem Branch wird nur geprüft.
+# Der ganze Weg:
+# 1. Änderungen sammeln sich auf main, niemand bekommt sie.
+# 2. Vorabversion: streambot-server/VERSION ändern (1.1.0-1, die nächste zum selben Release 1.1.0-2).
+#    Genau dieser Commit wird gebaut und angeboten.
+# 3. Ausprobieren. Passt alles, kommt dieser Commit per Pull Request in STABIL. Auf dem Branch wird nur geprüft.
 name: Stabile Version
 
 on:
@@ -48,7 +51,7 @@ jobs:
           commit=$(head -n 1 STABIL | tr -d ' \r')
           [[ $commit =~ ^[0-9a-f]{40}$ ]] || nein 'In STABIL muss ein vollständiger Commit stehen.'
           git merge-base --is-ancestor "$commit" origin/main || nein "$commit ist nicht auf main."
-          version=$(git show "$commit:streambot-server/VERSION" | tr -d ' \r\n')
+          version=$(git show "$commit:streambot-server/VERSION" | cut -d- -f1)
 
           # Gebaut aus einem Stand vor $commit, und seitdem hat sich in diesen Pfaden nichts geändert?
           passt() { # Name Commit Pfade…

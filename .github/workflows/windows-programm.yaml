@@ -1,5 +1,6 @@
 # Baut den Simulat-Streamer als Windows-Programm, probiert Installation, Update und Multistream auf
-# einem echten Windows aus und stellt den Installer als Vorabversion bereit (programm-freigeben.yaml).
+# einem echten Windows aus und stellt den Installer als Vorabversion bereit (programm-freigeben.yaml),
+# wenn der Commit auf main die Datei streambot-server/VERSION ändert. Sonst wird nur gebaut und geprüft.
 # Ins Release „windows-programm“ kommt er mit der nächsten stabilen Version (stabil.yaml).
 # Installierte Programme lesen dort stand.json und bieten das Update in der Weboberfläche an.
 name: Windows-Programm bauen
@@ -18,7 +19,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-programm-${{ github.ref }}
+  # auf main jeder Lauf für sich, sonst verdrängt ein neuer Commit eine wartende Vorabversion
+  group: windows-programm-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
 
 env:
   FFMPEG_VERSION: 9.0.1
@@ -32,6 +34,8 @@ jobs:
     name: Windows x64
     runs-on: windows-2022
     timeout-minutes: 90
+    outputs:
+      vorab: ${{ steps.vorab.outputs.vorab }}
     defaults:
       run:
         shell: pwsh
@@ -43,6 +47,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Soll das eine Vorabversion werden?
+        id: vorab
+        shell: bash
+        run: git diff --quiet HEAD^ HEAD -- streambot-server/VERSION || echo vorab=ja >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache/restore@v4
         with:
@@ -68,7 +77,7 @@ jobs:
             cargo build --release --locked -p simulat-streamer -p sb-echtheit
             if ($LASTEXITCODE) { throw 'Bauen fehlgeschlagen' }
             Copy-Item target/release/simulat-streamer.exe paket/
-            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DVersion=$((Get-Content VERSION).Trim())" "/DQuelle=$PWD\paket" "/O$ordner" crates\programm\installer\simulat-streamer.iss
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DVersion=$((Get-Content VERSION).Split('-')[0])" "/DQuelle=$PWD\paket" "/O$ordner" crates\programm\installer\simulat-streamer.iss
             if ($LASTEXITCODE) { throw 'Inno Setup fehlgeschlagen' }
           }
 
@@ -153,7 +162,7 @@ jobs:
   freigeben:
     name: Freigeben
     needs: windows
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.windows.outputs.vorab == 'ja'
     permissions:
       contents: write
       id-token: write
