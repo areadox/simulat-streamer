@@ -2,7 +2,7 @@
 
 🇩🇪 Deutsch · [🇬🇧 English](PLAN.en.md)
 
-Stand: 01.01.2027 · Etappen 1 und 2 umgesetzt, Etappen 3 und 4 zum großen Teil, 1.0.0 ist als stabile Version veröffentlicht
+Stand: 01.01.2027 · Etappen 1 und 2 umgesetzt, Etappen 3 und 4 zum großen Teil, 1.1.0 ist als stabile Version veröffentlicht
 
 Dieses Dokument legt fest, **was** nachgebaut wird, **in welcher Reihenfolge** und **wie** der Server aufgebaut ist. Am Ende stehen offene Fragen, die vor dem ersten Code geklärt sein sollten.
 

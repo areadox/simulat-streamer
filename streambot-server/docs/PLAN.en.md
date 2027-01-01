@@ -2,7 +2,7 @@
 
 [🇩🇪 Deutsch](PLAN.md) · 🇬🇧 English
 
-As of 1 January 2027 · stages 1 and 2 implemented, stages 3 and 4 for the most part, 1.0.0 is released as the stable version
+As of 1 January 2027 · stages 1 and 2 implemented, stages 3 and 4 for the most part, 1.1.0 is released as the stable version
 
 This document defines **what** is re-created, **in which order** and **how** the server is structured. At the end there are open questions that should be settled before the first code.
 
