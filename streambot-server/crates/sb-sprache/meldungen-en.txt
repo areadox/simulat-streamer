@@ -1052,3 +1052,7 @@ Text sprechen und den Ton zurückgeben, ohne ihn irgendwo abzuspielen. {text, st
 Stimme herunterladen, beim ersten Mal auch das Sprachprogramm. {stimme} => Download a voice, the first time also the speech program. {stimme}
 Intern: Nummern neuer Ansagen. => Internal: numbers of new announcements.
 Intern: Ton zu einer Ansage. => Internal: sound of an announcement.
+Jedes Spiel braucht einen Namen und ein Programm => Every game needs a name and a program
+gibt es in OBS nicht => does not exist in OBS
+Spiele-Quelle in OBS nach dem laufenden Spiel umschalten, dazu eigene Spiele ohne Steam. {an?, quellen? (Namen der OBS-Quellen), spiele? (Liste aus {spiel, exe, titel})} => Switch the game source in OBS to the running game, plus your own games outside Steam. {an?, quellen? (names of the OBS sources), spiele? (list of {spiel, exe, titel})}
+Aufnahmequellen in OBS und die gerade offenen Fenster. => Capture sources in OBS and the windows that are open right now.

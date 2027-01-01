@@ -65,6 +65,8 @@ struct Spiel {
     erreicht: Option<HashSet<String>>,
     alle: usize,
     ohne_erfolge: bool,
+    /// selbst eingetragen und am offenen Fenster erkannt (spiele.rs)
+    eigen: bool,
 }
 
 #[derive(Default)]
@@ -84,6 +86,8 @@ pub struct Steam {
     /// Beschreibungen der Erfolge je Spiel
     erfolge: Mutex<HashMap<u32, Arc<HashMap<String, Erfolg>>>>,
     wecken: Notify,
+    /// offenes Spiel, das der Streamer selbst eingetragen hat (spiele.rs)
+    eigenes: Mutex<Option<String>>,
     /// nur eine Abfrage gleichzeitig
     laeuft: tokio::sync::Mutex<()>,
 }
@@ -229,9 +233,22 @@ impl Steam {
             "spiel": s.spiel.as_ref().map(|g| json!({
                 "appid": g.appid, "name": g.name, "bild": g.bild, "minuten": g.minuten,
                 "erreicht": g.erreicht.as_ref().map(HashSet::len),
-                "alle": g.alle,
+                "alle": g.alle, "eigen": g.eigen,
             })),
         })
+    }
+
+    /// Name des laufenden Spiels und ob es ein selbst eingetragenes ist
+    pub(crate) fn laufend(&self) -> Option<(String, bool)> {
+        let s = self.stand.lock();
+        s.spiel.as_ref().map(|g| (g.name.clone(), g.eigen))
+    }
+
+    pub(crate) fn eigenes_setzen(&self, name: Option<String>) {
+        let neu = name.is_some();
+        if std::mem::replace(&mut *self.eigenes.lock(), name.clone()) != name && neu {
+            self.wecken.notify_one();
+        }
     }
 
     fn melden(&self) {
@@ -320,12 +337,9 @@ impl Steam {
         self.core.bus.publish(Event::new("Steam", art, a));
     }
 
-    async fn abfragen(&self) {
+    pub(crate) async fn abfragen(&self) {
         let _nur_einer = self.laeuft.lock().await;
         let z = self.zugang();
-        if z.id.is_empty() {
-            return;
-        }
         let vorher = self.json();
         let fehler = self.abfrage(&z).await.err();
         // währenddessen abgemeldet oder ein anderes Profil eingetragen?
@@ -340,14 +354,29 @@ impl Steam {
     }
 
     async fn abfrage(&self, z: &Zugang) -> Result<(), &'static str> {
-        let v = self
-            .profil(&z.schluessel, &z.id)
-            .await
-            .map_err(|s| match s {
-                401 | 403 => "Steam lehnt den Schlüssel ab",
-                _ => NICHT_ERREICHBAR,
-            })?;
-        let name = p(&v, "gameextrainfo");
+        let eigenes = self.eigenes.lock().clone();
+        let r = if z.id.is_empty() {
+            Ok(Value::Null) // kein Steam eingerichtet, eigene Spiele gehen trotzdem
+        } else {
+            self.profil(&z.schluessel, &z.id).await
+        };
+        let fehler = r.as_ref().err().map(|s| match s {
+            401 | 403 => "Steam lehnt den Schlüssel ab",
+            _ => NICHT_ERREICHBAR,
+        });
+        if let Some(f) = fehler {
+            // Ohne Antwort bleibt ein Steam-Spiel, wie es ist
+            let eigen = self.stand.lock().spiel.as_ref().map(|s| s.eigen);
+            if !eigen.unwrap_or(eigenes.is_some()) {
+                return Err(f);
+            }
+        }
+        let v = r.unwrap_or_default();
+        let mut name = p(&v, "gameextrainfo");
+        let eigen = name.is_empty() && eigenes.is_some();
+        if eigen {
+            name = eigenes.unwrap_or_default();
+        }
         let (alt, bekannt) = {
             let mut s = self.stand.lock();
             (s.spiel.clone(), std::mem::replace(&mut s.bekannt, true))
@@ -369,14 +398,16 @@ impl Steam {
                     self.ereignis("GameStopped", z, spiel, args! {});
                 }
             }
-            return Ok(());
+            return fehler.map_or(Ok(()), Err);
         }
         self.stand.lock().pause = false;
         // Spiele, die nicht von Steam kommen, haben eine viel größere Nummer
         let appid = p(&v, "gameid").parse::<u32>().ok().filter(|i| *i > 0);
         let spiel = match alt {
-            Some(s) if s.appid == appid && s.name == name => s,
+            Some(s) if s.appid == appid && s.name == name && s.eigen == eigen => s,
             alt => {
+                // Steam meldet dasselbe Spiel nur später als das offene Fenster
+                let dasselbe = alt.as_ref().is_some_and(|s| s.eigen && s.name == name);
                 let neu = Spiel {
                     appid,
                     name,
@@ -389,17 +420,23 @@ impl Steam {
                     erreicht: None,
                     alle: 0,
                     ohne_erfolge: false,
+                    eigen,
                 };
                 self.stand.lock().spiel = Some(neu.clone());
-                if let Some(alt) = &alt {
+                if let Some(alt) = &alt
+                    && !dasselbe
+                {
                     self.ereignis("GameStopped", z, alt, args! {});
                 }
-                if bekannt {
+                if bekannt && !dasselbe {
                     self.ereignis("GameStarted", z, &neu, args! {});
                 }
                 neu
             }
         };
+        if eigen {
+            return fehler.map_or(Ok(()), Err);
+        }
         let r = self.erfolge_pruefen(z, &spiel).await;
         if let Some(appid) = appid
             && spiel
@@ -497,14 +534,19 @@ impl Steam {
     }
 }
 
-pub fn start(core: &CoreRef) {
-    let me = Arc::new(Steam {
+pub(crate) fn neu(core: &CoreRef) -> Arc<Steam> {
+    Arc::new(Steam {
         core: core.clone(),
         stand: Mutex::default(),
         erfolge: Mutex::default(),
         wecken: Notify::new(),
+        eigenes: Mutex::default(),
         laeuft: tokio::sync::Mutex::new(()),
-    });
+    })
+}
+
+pub fn start(core: &CoreRef) -> Arc<Steam> {
+    let me = neu(core);
     me.melden();
     let m = me.clone();
     core.spawn_task(async move {
@@ -548,6 +590,24 @@ pub fn start(core: &CoreRef) {
             }
         },
     );
+    me
+}
+
+#[cfg(test)]
+impl Steam {
+    pub(crate) fn test_spiel(&self, name: Option<&str>) {
+        self.stand.lock().spiel = name.map(|n| Spiel {
+            appid: Some(1),
+            name: n.into(),
+            bild: String::new(),
+            minuten: None,
+            minuten_zeit: None,
+            erreicht: None,
+            alle: 0,
+            ohne_erfolge: false,
+            eigen: false,
+        });
+    }
 }
 
 #[cfg(test)]

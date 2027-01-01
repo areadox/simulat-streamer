@@ -109,6 +109,7 @@ static DASHBOARD_JS: Seite = seite!("dashboard.js");
 static ASSISTENT_JS: Seite = seite!("assistent.js");
 static SCHUTZ_JS: Seite = seite!("schutz.js");
 static VORLESEN_JS: Seite = seite!("vorlesen.js");
+static SPIELE_JS: Seite = seite!("spiele.js");
 static OFFLINE_JS: Seite = seite!("offline.js");
 static STARTCHECK_JS: Seite = seite!("startcheck.js");
 static UEBER_JS: Seite = seite!("ueber.js");
@@ -287,6 +288,12 @@ pub fn router(host: Arc<Host>) -> Router {
             "/vorlesen.js",
             get(|h: HeaderMap| async move {
                 VORLESEN_JS.antwort("text/javascript; charset=utf-8", &h)
+            }),
+        )
+        .route(
+            "/spiele.js",
+            get(|h: HeaderMap| async move {
+                SPIELE_JS.antwort("text/javascript; charset=utf-8", &h)
             }),
         )
         .route(
@@ -1521,6 +1528,7 @@ mod tests {
             ("assistent.js", &ASSISTENT_JS),
             ("schutz.js", &SCHUTZ_JS),
             ("vorlesen.js", &VORLESEN_JS),
+            ("spiele.js", &SPIELE_JS),
             ("offline.js", &OFFLINE_JS),
             ("startcheck.js", &STARTCHECK_JS),
             ("ueber.js", &UEBER_JS),

@@ -9,6 +9,7 @@ mod eve;
 mod eve_chat;
 mod eve_konto;
 mod musik;
+mod spiele;
 mod steam;
 
 use anyhow::{Result, anyhow, bail};
@@ -275,7 +276,7 @@ pub fn start(core: &CoreRef) -> Arc<Medien> {
     eve_chat::start(core);
     eve_konto::start(core);
     musik::start(core);
-    steam::start(core);
+    spiele::start(core, steam::start(core));
 
     let me = m.clone();
     core.register_op(
