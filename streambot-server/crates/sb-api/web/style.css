@@ -1097,3 +1097,14 @@ body:has(.fs-speichern:not([hidden])) #toast { margin-bottom: 64px; }
 .sp-zeile small { display: block; color: var(--muted); }
 .sp-zeile select { width: 100%; }
 @media (max-width: 600px) { .sp-zeile { grid-template-columns: minmax(0, 1fr) auto; } .sp-zeile select { grid-row: 2; grid-column: 1 / -1; } }
+
+/* Seite OBS */
+#obs .karte { margin-bottom: 14px; max-width: 900px; }
+#obs .karte h2 { margin-top: 0; }
+#obs-spiele { max-width: 900px; }
+.obs-szene { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.obs-szene small { color: var(--muted); }
+.obs-szene div > small:last-child:not(:only-child) { display: block; }
+@media (max-width: 600px) { .obs-szene { grid-template-columns: minmax(0, 1fr); } }
+#obs-mikro-stand ul { list-style: none; padding: 0; }
+#obs-mikro-stand p:first-child { margin-top: 0; }

@@ -295,6 +295,14 @@ impl Multistream {
         if an.is_empty() && stumm.is_empty() {
             return None;
         }
+        // In der Startszene ist das Mikrofon oft mit Absicht stumm
+        if an.is_empty()
+            && let Ok(szene) = self.aktuelle_szene().await
+            && self.mikro_regel(&szene) == Some(crate::mikrofon::Regel::Stumm)
+        {
+            let hinweis = format!("In der Szene „{szene}“ stumm, so eingestellt");
+            return Some(pruefung("mikro", "Mikrofon", true, hinweis));
+        }
         let hinweis = if an.is_empty() {
             format!("Stumm: {}", stumm.join(", "))
         } else {

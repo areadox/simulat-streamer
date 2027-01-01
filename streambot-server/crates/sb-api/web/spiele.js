@@ -2,12 +2,11 @@
 // Diese Programme starten ganz Verschiedenes, da entscheidet erst der Fenstertitel
 const SPIELE_SAMMEL = /^(javaw?|applicationframehost|retroarch|dolphin|pcsx2.*|rpcs3|ryujinx|cemu|scummvm|dosbox.*)\.exe$/i;
 
-async function spieleDialog() {
+let spieleStand = async () => {};   // zeigt, was gerade läuft
+async function ladeSpiele() {
   let d = await op('spiele.einstellung'), w = null;
-  const dlg = document.createElement('dialog');
-  dlg.className = 'dialog so-einst';
-  dlg.innerHTML = `<h2>Spiele und Quellen in OBS</h2>
-    <p class="hinweis">Startest du ein Spiel, blendet der Server seine Quelle in OBS ein und die Quellen der anderen Spiele aus. Sonst ändert er in OBS nichts.</p>
+  const box = $('#obs-spiele');
+  box.innerHTML = `<p class="hinweis">Startest du ein Spiel, blendet der Server seine Quelle in OBS ein und die Quellen der anderen Spiele aus. Sonst ändert er in OBS nichts.</p>
     <label class="check"><input type="checkbox" data-an ${d.an ? 'checked' : ''}> Quellen automatisch ein- und ausblenden</label>
     <div data-fehler></div>
     <div data-letzte></div>
@@ -23,10 +22,8 @@ async function spieleDialog() {
       <label data-ohne hidden>Nur wenn das im Fenstertitel steht (leer = egal) <input name="titel" autocomplete="off"></label>
       <div class="so-form-knoepfe vip-voll"><button class="primaer">Hinzufügen und speichern</button></div>
       <datalist id="spiele-steam"></datalist>
-    </form>
-    <div class="knoepfe"><button type="button" data-zu>Schließen</button></div>`;
-  document.body.appendChild(dlg);
-  const q = s => dlg.querySelector(s), f = q('[data-neu]').elements;
+    </form>`;
+  const q = s => box.querySelector(s), f = q('[data-neu]').elements;
 
   // Eine Quelle, die es gerade nicht gibt, bleibt trotzdem wählbar
   const quellenOptionen = gewaehlt => {
@@ -56,7 +53,7 @@ async function spieleDialog() {
     toast('Gespeichert');
   }
   const ohneZeigen = () => {
-    dlg.querySelectorAll('[data-ohne]').forEach(x => { x.hidden = !f.ohne.checked; });
+    box.querySelectorAll('[data-ohne]').forEach(x => { x.hidden = !f.ohne.checked; });
     if (w && w.fenster) q('[data-keine]').hidden = true;
   };
   async function laden() {
@@ -85,10 +82,7 @@ async function spieleDialog() {
     q('[data-neu]').reset();
     ohneZeigen();
   });
-  q('[data-zu]').onclick = () => dlg.close();
-  const uhr = setInterval(async () => { try { d = await op('spiele.einstellung'); letzteZeigen(); } catch {} }, 5000);
-  dlg.addEventListener('close', () => { clearInterval(uhr); dlg.remove(); });
+  spieleStand = async () => { d = await op('spiele.einstellung'); letzteZeigen(); };
   letzteZeigen(); listeZeigen();
-  dlg.showModal();
   await laden();
 }
