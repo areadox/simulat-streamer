@@ -2856,7 +2856,7 @@ async function steamEinstellungen() {
       <label>Sprache im Overlay<select name="sprache"><option value="de">Deutsch</option><option value="en">English</option></select></label>
       <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button><button type="button" id="st-vorschau">Speichern und Vorschau</button></div>
     </form>
-    <div class="knoepfe"><button type="button" id="st-spiele">Aufnahme in OBS und eigene Spiele …</button><button type="button" id="st-zu">Schließen</button></div>`;
+    <div class="knoepfe"><button type="button" id="st-spiele">Spiele und Quellen in OBS …</button><button type="button" id="st-zu">Schließen</button></div>`;
   document.body.appendChild(dlg);
   dlg.addEventListener('close', () => dlg.remove());
   const q = sel => dlg.querySelector(sel), f = q('#st-form').elements;
