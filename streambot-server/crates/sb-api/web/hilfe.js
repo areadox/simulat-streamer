@@ -70,7 +70,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>Nach der Installation startet der <b>Einrichtungs-Assistent</b> von selbst und führt dich durch Twitch, OBS und die Overlays. Später startest du ihn unten in der <i>Übersicht</i> wieder, deine Einstellungen bleiben dabei erhalten. Von Hand geht es so:</p>
       <ol class="wiki-schritte">
         <li><b>Twitch verbinden:</b> Tab <i>Übersicht</i> → bei <i>Kanal</i> auf <i>anmelden</i>. Den angezeigten Code auf <a href="https://www.twitch.tv/activate" target="_blank" rel="noopener">twitch.tv/activate</a> eingeben. Mehr unter ${link('twitch', 'Twitch verbinden')}.</li>
-        <li><b>OBS verbinden</b> (optional): IP des Streaming-PCs, Port 4455 und Passwort eintragen, siehe ${link('obs', 'OBS verbinden')}.</li>
+        <li><b>OBS verbinden</b> (optional): IP des Streaming-PCs, Port 4455 und Passwort eintragen, siehe ${link('obs', 'OBS')}.</li>
         <li><b>Overlays installieren:</b> Tab <i>Overlays</i> → <i>Installieren</i>, Adresse kopieren und in OBS als Browserquelle einfügen. Siehe ${link('overlays', 'Overlays')}.</li>
         <li><b>Erste Action bauen:</b> Tab <i>Actions</i> → <i>+ Neue Action</i>.
           <ul>
@@ -89,6 +89,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
         ['Overlays', 'Fertige Overlays installieren, alle zusammen im Bild anordnen, eigene hochladen. ' + link('overlays', 'Mehr')],
         ['Soundboard', 'Sounds mit GIFs per Knopf, Chatbefehl oder Kanalpunkte. ' + link('soundboard', 'Mehr')],
         ['Multistream', 'Gleichzeitig auf Twitch, YouTube und Kick, mit eigener Tonspur pro Plattform. ' + link('multistream', 'Mehr')],
+        ['OBS', 'Verbindung zu OBS, Mikrofon je Szene, Quellen je Spiel, Overlays je Szene. ' + link('obs', 'Mehr')],
         ['Streamplan & Checkliste', 'Deinen Zeitplan bei Twitch pflegen. ' + link('streamplan', 'Mehr') + '<br>Was vor dem Livegehen zu tun ist. ' + link('checkliste', 'Mehr')],
         ['Actions & Timer', 'Actions mit dem grafischen Editor bauen. ' + link('editor', 'Mehr') + '<br>Actions regelmäßig auslösen. ' + link('timer', 'Mehr') + '<br>Globale Variablen ansehen und ändern. ' + link('variablen', 'Mehr')],
         ['Befehle', 'Chatbefehle wie !discord anlegen. ' + link('befehle', 'Mehr') + '<br>Zitate aus dem Stream sammeln. ' + link('zitate', 'Mehr')],
@@ -137,14 +138,28 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>Einmalig für den ganzen Server: Auf <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener">dev.twitch.tv/console/apps</a> eine Anwendung registrieren (Redirect-URL ${c('http://localhost')}, Client-Typ <i>Öffentlich</i>) und die Client-ID in der ${c('.env')} als ${c('TWITCH_CLIENT_ID')} eintragen. Beim Programm für Windows, Mac und Linux ist schon eine eingebaut, da entfällt das.</p>
       ${tipp('Welche Ereignisse von Twitch kommen, siehst du unter ' + link('trigger', 'Trigger') + '.')}` },
 
-    { id: 'obs', gruppe: 'Verbindungen', titel: 'OBS verbinden', text: `
+    { id: 'obs', gruppe: 'Verbindungen', titel: 'OBS', text: `
+      <p>Im Tab <i>OBS</i> stellst du alles ein, was der Server in OBS für dich tut.</p>
+      <h3>Verbinden</h3>
       <ol class="wiki-schritte">
         <li>In OBS: <i>Werkzeuge → WebSocket-Servereinstellungen</i> → <i>WebSocket-Server aktivieren</i>. Port ist normalerweise 4455. Unter <i>Verbindungsinformationen anzeigen</i> steht das Passwort.</li>
-        <li>In der Weboberfläche: <i>Übersicht</i> → Kachel <i>OBS</i> → <i>Einstellen</i> → IP-Adresse des Streaming-PCs, Port und Passwort eintragen. Läuft OBS auf demselben PC wie das Programm, ist die Adresse ${c('127.0.0.1')}.</li>
+        <li>In der Weboberfläche: <i>OBS</i> → <i>Verbindung</i> → <i>Einstellen</i> → IP-Adresse des Streaming-PCs, Port und Passwort eintragen. Läuft OBS auf demselben PC wie das Programm, ist die Adresse ${c('127.0.0.1')}.</li>
         <li>Läuft OBS auf einem anderen Gerät als der Server, muss die Windows-Firewall dort Port 4455 im Heimnetz erlauben.</li>
       </ol>
       <p>Danach kannst du in Actions Szenen wechseln, Quellen ein- und ausblenden, Filter schalten oder jede andere OBS-Anfrage schicken (${c('obs.request')}). Siehe ${link('funktionen', 'Funktionen')} → OBS.</p>
-      ${tipp('Der Server verbindet sich nach einem OBS-Neustart von selbst wieder.')}` },
+      ${tipp('Der Server verbindet sich nach einem OBS-Neustart von selbst wieder.')}
+      <h3>Mikrofon je Szene</h3>
+      <p>Unter <i>Mikrofon</i> legst du fest, in welchen Szenen man dich hört. Wähle dein Mikrofon aus und stelle jede Szene ein:</p>
+      ${tabelle(['Einstellung', 'Beim Wechsel in die Szene'], [
+        ['Zu hören', 'Das Mikrofon geht an, auch wenn du es vorher selbst stummgeschaltet hast.'],
+        ['Stumm', 'Das Mikrofon geht aus, im Stream und in der Aufnahme von OBS. In Discord hört man dich weiter.'],
+        ['Nicht ändern', 'Der Server nimmt nur zurück, was er selbst stummgeschaltet hat. Hattest du das Mikrofon schon vorher von Hand stumm, bleibt es stumm.'],
+      ])}
+      <p>Schaltest du das Mikrofon von Hand um, bleibt es so bis zum nächsten Szenenwechsel. Der Server schaltet erst um, wenn OBS den Wechsel meldet. Sag also in den ersten Augenblicken nach dem Wechsel nichts, was niemand hören soll. Benennst du eine Szene um, während der Server verbunden ist, merkt er sich den neuen Namen.</p>
+      <h3>Spiele-Quellen</h3>
+      <p>Welche Quelle bei welchem Spiel zu sehen ist. Siehe ${link('steam', 'Steam')}.</p>
+      <h3>Overlays je Szene</h3>
+      <p>Mit einem Haken ist das Overlay in der Szene zu sehen. Es gilt für ${link('overlays', '„Alle Overlays zusammen“')}, dort stellst du auch Position und Größe ein.</p>` },
 
     { id: 'zugaenge', gruppe: 'Verbindungen', titel: 'Zugänge (Sounds und GIFs)', text: `
       <p>Mit zwei kostenlosen API-Schlüsseln kannst du im Soundboard direkt nach Sounds und GIFs suchen und sie mit einem Klick übernehmen. Eingetragen werden sie im Tab <b>Dienste</b> unter <b>Spiele, Sounds und GIFs</b>. Beim Speichern prüft der Server den Schlüssel gleich.</p>
@@ -605,9 +620,9 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       <p>In „Alle Overlays zusammen“ hat Steam zwei Ebenen, die du getrennt verschiebst: <i>Steam: Spiel</i> und <i>Steam: Neuer Erfolg</i>.</p>
       <p>Der Server fragt alle 20 Sekunden bei Steam nach, ein Erfolg erscheint also etwas später als im Spiel. Bei Spielen, die nicht von Steam kommen, gibt es nur den Namen.</p>
       <h3>Quellen in OBS ein- und ausblenden</h3>
-      <p>Jedem Spiel kannst du eine Quelle in OBS zuordnen. Startest du das Spiel, blendet der Server sie ein und die Quellen der anderen Spiele aus, in allen Szenen. An den Quellen selbst ändert er nichts. Einrichten: in den Einstellungen des Steam-Overlays auf <b>Spiele und Quellen in OBS</b> klicken, Spiel und Quelle wählen, einschalten und speichern. Hat ein Spiel mehrere Quellen, etwa Bild und Ton, fügst du es mehrmals hinzu. Mit <b>Löschen</b> nimmst du ein Spiel wieder aus der Liste, die Quelle in OBS bleibt. Pro Spielstart schaltet der Server einmal um. Endet das Spiel oder startet eines ohne Quelle, bleibt alles, wie es ist.</p>
+      <p>Jedem Spiel kannst du eine Quelle in OBS zuordnen. Startest du das Spiel, blendet der Server sie ein und die Quellen der anderen Spiele aus, in allen Szenen. An den Quellen selbst ändert er nichts. Einrichten: im Tab <i>OBS</i> unter <b>Spiele-Quellen</b> Spiel und Quelle wählen, einschalten und speichern. Hat ein Spiel mehrere Quellen, etwa Bild und Ton, fügst du es mehrmals hinzu. Mit <b>Löschen</b> nimmst du ein Spiel wieder aus der Liste, die Quelle in OBS bleibt. Pro Spielstart schaltet der Server einmal um. Endet das Spiel oder startet eines ohne Quelle, bleibt alles, wie es ist.</p>
       <h3>Spiele ohne Steam</h3>
-      <p>Im selben Fenster trägst du Spiele ein, die es bei Steam nicht gibt: Spiel starten, „Dieses Spiel gibt es nicht bei Steam“ anhaken, sein Fenster aus der Liste wählen, Namen eintragen. Sobald das Fenster offen ist, gilt das Spiel als gestartet, für Overlay, Quellen, Kategorie und Actions. Das offene Fenster hat Vorrang, auch wenn Steam gerade ein anderes Spiel meldet. Spielzeit und Erfolge gibt es dafür nicht. Erkannt werden solche Spiele nur mit OBS unter Windows. OBS muss laufen und eine Spielaufnahme oder Fensteraufnahme haben.</p>
+      <p>An derselben Stelle trägst du Spiele ein, die es bei Steam nicht gibt: Spiel starten, „Dieses Spiel gibt es nicht bei Steam“ anhaken, sein Fenster aus der Liste wählen, Namen eintragen. Sobald das Fenster offen ist, gilt das Spiel als gestartet, für Overlay, Quellen, Kategorie und Actions. Das offene Fenster hat Vorrang, auch wenn Steam gerade ein anderes Spiel meldet. Spielzeit und Erfolge gibt es dafür nicht. Erkannt werden solche Spiele nur mit OBS unter Windows. OBS muss laufen und eine Spielaufnahme oder Fensteraufnahme haben.</p>
       <h3>Kategorie automatisch setzen</h3>
       <p>Im Tab <i>Multistream</i> unter „Kategorie automatisch setzen“ einschalten. Startest du ein Spiel, stellt der Server die Kategorie bei Twitch und Kick um. YouTube kennt über die Schnittstelle nur „Gaming“, nicht das einzelne Spiel. Heißt ein Spiel auf der Plattform anders als bei Steam, trägst du es dort unter „Ausnahmen“ ein. Eine von Hand gesetzte Kategorie bleibt, bis du ein anderes Spiel startest. Hakst du dort OBS-Szenen an, gilt in ihnen „Just Chatting“ (oder was du einträgst), und beim Verlassen kommt das Spiel zurück.</p>
       <h3>Eigene Actions</h3>

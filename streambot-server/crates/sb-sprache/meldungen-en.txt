@@ -1056,3 +1056,7 @@ Jedes Spiel braucht einen Namen und dazu eine Quelle oder ein Programm => Every 
 gibt es in OBS nicht => does not exist in OBS
 Quellen in OBS je nach laufendem Spiel ein- und ausblenden, dazu eigene Spiele ohne Steam. {an?, spiele? (Liste aus {spiel, quelle, exe, titel})} => Show and hide sources in OBS depending on the running game, plus your own games outside Steam. {an?, spiele? (list of {spiel, quelle, exe, titel})}
 Was man einem Spiel zuordnen kann: Quellen in den Szenen von OBS, offene Fenster und die Spiele der Steam-Bibliothek. => What can be assigned to a game: sources in the OBS scenes, open windows and the games of the Steam library.
+In der Szene „{}“ stumm, so eingestellt => Muted in the scene “{}”, as configured
+OBS meldet keine Szene => OBS reports no scene
+Unbekannte Einstellung „{}“ (an, stumm oder leer) => Unknown setting “{}” (an, stumm or empty)
+In welchen Szenen das Mikrofon zu hören ist. {mikro? (Audioquelle, leer = alle), szenen? ({Szene: an | stumm | leer = nicht ändern})} => In which scenes the microphone can be heard. {mikro? (audio source, empty = all), szenen? ({scene: an | stumm | empty = leave as is})}

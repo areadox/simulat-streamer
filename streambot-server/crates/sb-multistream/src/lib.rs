@@ -18,6 +18,7 @@ pub mod eingang;
 mod emotes;
 mod ende;
 mod ffmpeg;
+mod mikrofon;
 mod rtmp;
 mod schluessel;
 mod startcheck;
@@ -323,6 +324,8 @@ pub struct Multistream {
     /// Hierher gibt der RTMP-Eingang eine geprüfte Verbindung ab
     rtmp_tx: mpsc::Sender<eingang::Verbindung>,
     ende: ende::Ende,
+    /// nur einer schaltet das Mikrofon
+    mikro_sperre: tokio::sync::Mutex<()>,
     dockchat: dockchat::DockChat,
     startcheck: startcheck::Startcheck,
     /// Damit nicht zwei Aufgaben dem Plugin verschiedene SRT-Passwörter schicken
@@ -1191,6 +1194,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
         vorschau: Mutex::new(None),
         rtmp_tx,
         ende: ende::Ende::neu(),
+        mikro_sperre: Default::default(),
         dockchat: Default::default(),
         startcheck: Default::default(),
         einstellen: Default::default(),
@@ -1211,6 +1215,7 @@ pub fn start(core: &CoreRef) -> Arc<Multistream> {
     core.spawn_task(m.clone().dockchat_sammeln());
     core.spawn_task(m.clone().dockchat_melden());
     startcheck::start(&m);
+    mikrofon::start(&m);
     let me = m.clone();
     core.register_op(
         "streamende.raidFensterTest",

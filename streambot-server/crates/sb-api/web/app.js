@@ -81,6 +81,7 @@ const SEITEN = {
   soundboard: ['Sounds, Bilder und GIFs auf Knopfdruck.', 'soundboard'],
   checkliste: ['Was vor dem Livegehen zu tun ist.', 'checkliste'],
   multistream: ['Titel ändern und gleichzeitig auf mehreren Plattformen streamen.', 'multistream'],
+  obs: ['Was der Server in OBS für dich einstellt.', 'obs'],
   streamplan: ['Wann du streamst, so wie es auf deinem Twitch-Kanal steht.', 'streamplan'],
   actions: ['Was passieren soll, wenn etwas passiert.', 'actions'],
   befehle: ['Worauf der Bot im Chat hört und was er antwortet.', 'befehle'],
@@ -279,8 +280,7 @@ async function ladeStatus() {
   const o = m.obs || {};
   kachel('#k-obs', 'OBS', o.enabled ? !!o.connected : null,
     `<p>${o.enabled ? esc(o.info || (o.connected ? 'verbunden' : 'getrennt')) : '<span class="hinweis">nicht eingerichtet</span>'}</p>${o.enabled && o.host ? `<p class="hinweis">${esc(o.host)}:${esc(o.port)}</p>` : ''}`,
-    '<button id="obs-einstellen">Einstellen</button>');
-  $('#obs-einstellen').onclick = versuch(obsEinstellen);
+    '<a class="knopf" href="#obs/verbindung">Einstellen</a>');
 
   // Overlays / WebSocket
   const w = m.websocket || {};
@@ -1567,7 +1567,6 @@ function siSteamStand() {
   $('#si-steam-fehlt').hidden = !!((status.modules || {}).steam || {}).verbunden;
   $('#si-steam-letzte').innerHTML = l ? `<p class="hinweis">Zuletzt um ${esc(new Date(l.zeit * 1000).toLocaleTimeString('de-DE'))}: <b>${esc(l.spiel)}</b></p>${siErgebnis(l.ergebnis)}` : '';
 }
-$('#si-spiele').onclick = versuch(() => spieleDialog());
 $('#si-steam-speichern').onclick = versuch(async () => {
   siDaten.steam = await op('streaminfo.steam', { an: $('#si-steam-an').checked, szenenKategorie: $('#si-steam-szkat').value.trim(), szenen: [...document.querySelectorAll('#si-steam-szenen :checked')].map(x => x.value), danach: $('#si-steam-danach').value.trim(), zuordnung: $('#si-steam-zuordnung').value });
   siDaten.spiel = (await op('streaminfo.get')).spiel;
@@ -2857,7 +2856,7 @@ async function steamEinstellungen() {
       <label>Sprache im Overlay<select name="sprache"><option value="de">Deutsch</option><option value="en">English</option></select></label>
       <div class="so-form-knoepfe vip-voll"><button class="primaer">Speichern</button><button type="button" id="st-vorschau">Speichern und Vorschau</button></div>
     </form>
-    <div class="knoepfe"><button type="button" id="st-spiele">Spiele und Quellen in OBS …</button><button type="button" id="st-zu">Schließen</button></div>`;
+    <div class="knoepfe"><a class="knopf" id="st-spiele" href="#obs/spiele">Spiele und Quellen in OBS</a><button type="button" id="st-zu">Schließen</button></div>`;
   document.body.appendChild(dlg);
   dlg.addEventListener('close', () => dlg.remove());
   const q = sel => dlg.querySelector(sel), f = q('#st-form').elements;
@@ -2880,7 +2879,7 @@ async function steamEinstellungen() {
   };
   q('#st-form').onsubmit = versuch(async e => { e.preventDefault(); await speichern(); });
   q('#st-vorschau').onclick = versuch(async () => { await speichern(); overlayVorschau(ORDNER + 'steam.html', 'Steam'); });
-  q('#st-spiele').onclick = versuch(spieleDialog);
+  q('#st-spiele').onclick = () => dlg.close();
   q('#st-zu').onclick = () => dlg.close();
   dlg.showModal();
 }
@@ -3506,15 +3505,12 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
   // Overlay in einer Szene zeigen oder nicht; keine Szene übrig = ausgeschaltet, alle Szenen = keine Beschränkung
   const szeneSetzen = (e, s, an) => {
     if (!e.szenen && !Z.szenen) return obsFehlt();
-    const l = (e.szenen || Z.szenen).filter(x => x !== s).concat(an ? [s] : []);
-    if (!l.length) e.an = false;
-    if (!l.length || (Z.szenen && Z.szenen.every(x => l.includes(x)))) delete e.szenen;
-    else e.szenen = l;
+    ovNurIn(e, s, an, Z.szenen);
   };
   const anSetzen = (e, an) => {
     if (!Z.szene) e.an = an;
-    else if (an && !e.an) { e.an = true; e.szenen = [Z.szene]; }   // war überall aus: nur hier an
-    else szeneSetzen(e, Z.szene, an);
+    else if (!e.szenen && !Z.szenen) obsFehlt();
+    else ovInSzene(e, Z.szene, an, Z.szenen);
   };
   const nichtInObs = s => Z.szenen && !Z.szenen.includes(s) ? ' (nicht in OBS gefunden)' : '';
   const zeichneSzenen = () => {
@@ -3789,6 +3785,17 @@ async function zeigeGesamtvorschau(pakete, istEinst, NAMEN, eigene = [], dienste
     });
 }
 
+// Ebene in einer Szene zeigen oder nicht; keine Szene übrig = ausgeschaltet, alle Szenen = keine Beschränkung
+function ovNurIn(e, szene, an, alle) {
+  const l = (e.szenen || alle).filter(x => x !== szene).concat(an ? [szene] : []);
+  if (!l.length) e.an = false;
+  if (!l.length || (alle && alle.every(x => l.includes(x)))) delete e.szenen;
+  else e.szenen = l;
+}
+function ovInSzene(e, szene, an, alle) {
+  if (an && e.an === false) { e.an = true; e.szenen = [szene]; }   // war überall aus: nur hier an
+  else ovNurIn(e, szene, an, alle);
+}
 // Zusatz-Einstellungen einer Ebene in „Alle Overlays zusammen“ (nur was vom Standard abweicht).
 // Dieselbe Darstellung steht in alle-overlays.html (verwandlung) – beide gleich halten.
 function ovExtras(e) {
@@ -4547,8 +4554,8 @@ $('#st-test').onsubmit = versuch(async e => {
 });
 
 const befehleTeil = () => ({ zitate: ladeZitate, panel: ladeBefehlePanel, together: ladeTogether }[teilVon('befehle')] || ladeBefehle)();
-const teilLaden = { befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
-const laden = { log: ladeLog, tools: () => { dnReiter().catch(() => {}); return ladeTools(false); }, overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), vorlesen: () => ladeVorlesen(), streamplan: () => ladeStreamplan(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, checkliste: () => Startcheck.zeigen(), multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, schutz: () => ladeSchutz(), offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
+const teilLaden = { obs: () => ladeObs(), befehle: befehleTeil, log: ladeLog, community: ladeCommunity };
+const laden = { obs: () => ladeObs(), log: ladeLog, tools: () => { dnReiter().catch(() => {}); return ladeTools(false); }, overlays: ladeOverlays, benutzer: ladeBenutzer, uebersicht: ladeStatus, dashboard: () => ladeDashboard(), dienste: () => ladeDienste(), aktivitaeten: () => ladeAktivitaeten(), auswertung: () => ladeAuswertung(), vorlesen: () => ladeVorlesen(), streamplan: () => ladeStreamplan(), actions: ladeActions, befehle: befehleTeil, kanalpunkte: ladeKanalpunkte, soundboard: ladeSoundboard, checkliste: () => Startcheck.zeigen(), multistream: ladeMultistream, timer: ladeTimer, community: ladeCommunity, globals: ladeGlobals, schutz: () => ladeSchutz(), offline: () => ladeOffline(), hilfe: async () => { await ladeStatus(); await Wiki.laden(); }, ueber: () => ladeUeber() };
 
 // Der Tab aus der Adresse braucht Konto und Status, darum erst danach öffnen
 umziehen();
