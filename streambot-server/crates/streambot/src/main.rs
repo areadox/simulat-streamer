@@ -34,7 +34,7 @@ async fn laufen() -> anyhow::Result<()> {
     }
     tracing::info!(
         "Simulat-Streamer {} startet, Daten in {:?}, Dateien in {:?}",
-        env!("CARGO_PKG_VERSION"),
+        sb_core::VERSION,
         config.data_dir,
         config.files_dir
     );

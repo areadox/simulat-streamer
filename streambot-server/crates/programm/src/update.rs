@@ -51,6 +51,9 @@ struct Angebot {
     #[serde(flatten)]
     stand: Stand,
     sha256: String,
+    /// Ordner, aus dem dieses Angebot stammt
+    #[serde(skip)]
+    quelle: String,
 }
 
 /// Der Stand, aus dem dieses Programm gebaut wurde (setzt der Workflow beim Bauen).
@@ -70,7 +73,10 @@ fn eigener() -> Stand {
 pub struct Updater {
     dir: PathBuf,
     http: reqwest::Client,
+    /// Ordner mit der stabilen Ausgabe
     quelle: String,
+    /// Ordner mit der neuesten Vorabversion
+    vorab: String,
     github: String,
     /// Nur für den Test im Workflow, siehe [`ungeprueft`]
     ungeprueft: bool,
@@ -101,6 +107,8 @@ fn lese(p: &Path) -> Value {
 struct Neues {
     commits: Vec<Value>,
     overlays: Vec<String>,
+    /// Installiert ist eine Vorabversion, die neuer ist als die stabile Ausgabe.
+    voraus: bool,
 }
 
 /// Mitgelieferte Overlays, deren Programmdateien (HTML/JS/CSS) unter den geänderten Dateien sind.
@@ -133,10 +141,12 @@ impl Updater {
         let env = |k: &str, std: String| std::env::var(k).unwrap_or(std);
         let dir = data_dir.join("update");
         std::fs::create_dir_all(&dir)?;
+        let release = format!("https://github.com/{REPO}/releases/download");
         let quelle = env(
             "STREAMBOT_UPDATE_URL",
-            format!("https://github.com/{REPO}/releases/download/windows-programm"),
+            format!("{release}/windows-programm"),
         );
+        let vorab = env("STREAMBOT_UPDATE_URL", format!("{release}/vorabversion"));
         let schalter = std::env::var("STREAMBOT_UPDATE_UNGEPRUEFT").ok();
         Ok(Updater {
             dir,
@@ -146,6 +156,7 @@ impl Updater {
                 .build()?,
             ungeprueft: ungeprueft(&quelle, schalter.as_deref()),
             quelle,
+            vorab,
             github: env("STREAMBOT_GITHUB_API", "https://api.github.com".into()),
             ich: eigener(),
             neuerungen: AtomicUsize::new(0),
@@ -182,8 +193,8 @@ impl Updater {
             (None, Some(g)) => g.to_string(),
             _ => jetzt(),
         };
-        let (neu, overlays) = match neu {
-            Some(n) => (json!(n.commits), json!(n.overlays)),
+        let (neu, overlays, voraus) = match neu {
+            Some(n) => (json!(n.commits), json!(n.overlays), n.voraus),
             None => {
                 let behalten = |k: &str| {
                     if gleich && alt[k].is_array() {
@@ -192,7 +203,8 @@ impl Updater {
                         json!([])
                     }
                 };
-                (behalten("neu"), behalten("overlays"))
+                let voraus = gleich && alt["voraus"] == true;
+                (behalten("neu"), behalten("overlays"), voraus)
             }
         };
         self.neuerungen
@@ -201,14 +213,14 @@ impl Updater {
             &p,
             &json!({ "dienst": 1, "aktuell": self.ich.commit, "aktuellText": self.ich.text,
                 "aktuellZeit": self.ich.zeit, "geprueft": geprueft, "neu": neu, "overlays": overlays,
-                "update": lese(&self.dir.join("letztes.json")) }),
+                "voraus": voraus, "update": lese(&self.dir.join("letztes.json")) }),
         )
     }
 
-    async fn text(&self, datei: &str) -> Result<String> {
+    async fn text(&self, quelle: &str, datei: &str) -> Result<String> {
         Ok(self
             .http
-            .get(format!("{}/{datei}", self.quelle))
+            .get(format!("{quelle}/{datei}"))
             .timeout(Duration::from_secs(30))
             .send()
             .await?
@@ -217,22 +229,24 @@ impl Updater {
             .await?)
     }
 
-    /// Die Angaben zur neuesten Ausgabe, auch im Wortlaut für [`Self::echt`].
-    async fn angebot(&self) -> Result<(Angebot, String)> {
-        let text = self.text(DATEIEN.1).await?;
-        let a = serde_json::from_str(&text).context("Antwort von GitHub nicht lesbar")?;
+    /// Die Angaben zur Ausgabe in diesem Ordner, auch im Wortlaut für [`Self::echt`].
+    async fn angebot(&self, quelle: &str) -> Result<(Angebot, String)> {
+        let text = self.text(quelle, DATEIEN.1).await?;
+        let mut a: Angebot =
+            serde_json::from_str(&text).context("Antwort von GitHub nicht lesbar")?;
+        a.quelle = quelle.into();
         Ok((a, text))
     }
 
     /// Stammen die Angaben wirklich aus unserem Projekt? Darin stehen Nummer und Prüfsumme, also
     /// sind damit auch der Download und die Reihenfolge der Versionen gesichert. Ohne Nachweis wird
     /// nichts installiert: Sonst müsste ein Angreifer ihn nur weglassen.
-    async fn echt(&self, angaben: &str) -> Result<()> {
+    async fn echt(&self, quelle: &str, angaben: &str) -> Result<()> {
         if self.ungeprueft {
             self.log(false, "Echtheit nicht geprüft (Testbetrieb)");
             return Ok(());
         }
-        let nachweis = self.text(DATEIEN.2).await.map_err(|e| {
+        let nachweis = self.text(quelle, DATEIEN.2).await.map_err(|e| {
             anyhow!("Nicht installiert: Der Echtheitsnachweis für das Update ließ sich nicht laden. Bitte später noch einmal versuchen. ({e:#})")
         })?;
         let schluessel = sb_echtheit::schluessel(&self.http, &self.dir.join("sigstore")).await?;
@@ -278,24 +292,45 @@ impl Updater {
         Ok(Neues {
             commits,
             overlays: geaenderte_overlays(&v),
+            voraus: false,
         })
     }
 
-    async fn neues(&self) -> Result<Option<(Angebot, String, Neues)>> {
-        let (a, angaben) = self.angebot().await.context("GitHub nicht erreichbar")?;
+    /// Das neueste Angebot, falls es neuer ist als dieses Programm. Vorabversionen zählen nur, wenn
+    /// sie in der Weboberfläche eingeschaltet sind (leere Datei `vorabversionen`).
+    async fn neues(&self) -> Result<(Option<(Angebot, String)>, Neues)> {
+        let (mut a, mut angaben) = self
+            .angebot(&self.quelle)
+            .await
+            .context("GitHub nicht erreichbar")?;
+        let voraus = a.stand.nummer < self.ich.nummer;
+        if self.dir.join("vorabversionen").exists() {
+            match self.angebot(&self.vorab).await {
+                Ok(v) if v.0.stand.nummer > a.stand.nummer => (a, angaben) = v,
+                Ok(_) => {}
+                Err(e) => tracing::warn!("Nach Vorabversionen sehen: {e:#}"),
+            }
+        }
         if a.stand.nummer <= self.ich.nummer {
-            return Ok(None);
+            return Ok((
+                None,
+                Neues {
+                    voraus,
+                    ..Neues::default()
+                },
+            ));
         }
         let mut l = self.aenderungen(&a.stand).await.unwrap_or_default();
+        l.voraus = voraus;
         if l.commits.is_empty() {
             l.commits
                 .push(json!({ "hash": a.stand.commit, "text": a.stand.text }));
         }
-        Ok(Some((a, angaben, l)))
+        Ok((Some((a, angaben)), l))
     }
 
     async fn pruefen(&self) -> Result<()> {
-        let neu = self.neues().await?.map(|(.., l)| l).unwrap_or_default();
+        let (_, neu) = self.neues().await?;
         self.stand(Some(neu))
     }
 
@@ -305,16 +340,17 @@ impl Updater {
         self.log(true, "==> Neuen Stand holen …");
         self.letztes("laeuft", "Update läuft …", "", 0)?;
         self.stand(None)?;
-        let Some((a, angaben, neu)) = self.neues().await? else {
+        let (angebot, neu) = self.neues().await?;
+        let Some((a, angaben)) = angebot else {
             self.log(false, "Es gibt nichts Neues.");
             self.letztes("aktuell", "Schon aktuell", &self.ich.commit, 0)?;
-            self.stand(Some(Neues::default()))?;
+            self.stand(Some(neu))?;
             return Ok(None);
         };
-        self.echt(&angaben).await?;
+        self.echt(&a.quelle, &angaben).await?;
         let daten = self
             .http
-            .get(format!("{}/{SETUP}", self.quelle))
+            .get(format!("{}/{SETUP}", a.quelle))
             .timeout(Duration::from_secs(1800))
             .send()
             .await?
@@ -428,6 +464,11 @@ mod tests {
                 async move { axum::Json(v) }
             }))
             .route(&format!("/dl/{SETUP}"), get(|| async { "setup" }))
+            .route(&format!("/vorab/{}", DATEIEN.1), get(|| async {
+                axum::Json(json!({ "nummer": 20, "commit": "ccccccc", "text": "Vorab", "zeit": "2026-01-03T00:00:00Z",
+                    "sha256": summe_von(b"vorab") }))
+            }))
+            .route(&format!("/vorab/{SETUP}"), get(|| async { "vorab" }))
             .route("/repos/areadox/simulat-streamer/compare/{x}", get(|| async {
                 axum::Json(json!({ "commits": [
                     { "sha": "aaaaaaaaaaaa", "commit": { "message": "Erstes\n\nmehr" } },
@@ -443,6 +484,7 @@ mod tests {
         let d = std::env::temp_dir().join(format!("sb-upd-{}", uuid::Uuid::new_v4()));
         let mut u = Updater::neu(&d).unwrap();
         u.quelle = format!("{url}/dl");
+        u.vorab = format!("{url}/vorab");
         u.ungeprueft = true;
         u.github = url;
         u.ich = Stand {
@@ -483,12 +525,36 @@ mod tests {
         }
     }
 
-    // sha256("setup")
-    fn summe() -> String {
-        Sha256::digest(b"setup")
+    fn summe_von(daten: &[u8]) -> String {
+        Sha256::digest(daten)
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect()
+    }
+
+    fn summe() -> String {
+        summe_von(b"setup")
+    }
+
+    #[tokio::test]
+    async fn vorabversion_nur_auf_wunsch() {
+        // stabil ist 9, installiert 10, vorab 20
+        let u = updater(9, &summe()).await;
+        u.pruefen().await.unwrap();
+        let s = lese(&u.dir.join("stand.json"));
+        assert_eq!((&s["neu"], &s["voraus"]), (&json!([]), &json!(true)));
+        assert!(u.holen().await.unwrap().is_none());
+
+        std::fs::write(u.dir.join("vorabversionen"), b"").unwrap();
+        let p = u.holen().await.unwrap().unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"vorab");
+
+        // eine neuere stabile Ausgabe gewinnt auch dann
+        let u = updater(30, &summe()).await;
+        std::fs::write(u.dir.join("vorabversionen"), b"").unwrap();
+        let p = u.holen().await.unwrap().unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"setup");
+        assert_eq!(lese(&u.dir.join("stand.json"))["voraus"], false);
     }
 
     #[tokio::test]

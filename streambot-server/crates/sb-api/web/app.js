@@ -246,6 +246,7 @@ async function ladeStatus() {
   status = await api('GET', 'status');
   const m = status.modules;
   $('#ue-version').textContent = `${status.name} ${status.version}`;
+  $('#menue-version').textContent = `Version ${status.version}`;
   const hinweise = [];
 
   // Twitch
@@ -1243,10 +1244,10 @@ function msZieleZeigen() {
   $('#ms-ziele').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { msCfg.ziele.splice(Number(b.dataset.del), 1); msZieleZeigen(); });
 }
 
-const MS_PLUGIN_URL = 'https://github.com/areadox/simulat-streamer/releases/download/obs-plugin/streambot-multistream-';
 
 function msObs() {
   const dockUrl = overlayUrl('multistream-dock.html');
+  const MS_PLUGIN_URL = `https://github.com/areadox/simulat-streamer/releases/download/obs-plugin${status.vorab ? '-vorab' : ''}/streambot-multistream-`;
   $('#ms-obs').innerHTML = `<h3>So richtest du OBS ein (einmalig)</h3>
     <div id="ms-plugin" class="ms-zeile"></div>
     <ol>
@@ -3941,6 +3942,7 @@ async function ladeUpdate() {
       der nur auf einen Auftrag von hier wartet und dann <code>update</code> startet. Der Server bekommt dadurch keine weiteren Rechte auf der VM.</p>`;
     return u;
   }
+  updateVersionen(u.vorab);
   updateAutomatik(u.automatik);
   const s = u.stand, l = s.update || {};
   const laeuft = u.wartet.starten || l.zustand === 'laeuft';
@@ -3975,6 +3977,7 @@ async function ladeUpdate() {
     </div>
     ${karte || ''}
     <p class="hinweis">Installiert: ${esc(s.aktuellText)} (<code>${esc(s.aktuell)}</code>, ${esc(zeitText(s.aktuellZeit))})</p>
+    ${s.voraus ? `<p class="hinweis">Das ist eine Vorabversion.${u.vorab ? '' : ' Sie bleibt installiert, bis es eine neuere stabile Version gibt.'}</p>` : ''}
     ${u.log ? `<details${offen ?? l.zustand === 'fehler' ? ' open' : ''}><summary>Technisches Protokoll</summary><pre class="update-log">${esc(u.log)}</pre></details>` : ''}</div>`;
   const log = box.querySelector('.update-log');
   if (log) { log.scrollTop = log.scrollHeight; log.parentElement.ontoggle = () => { log.scrollTop = log.scrollHeight; }; }
@@ -3986,6 +3989,23 @@ async function ladeUpdate() {
   });
   if (laeuft || u.wartet.pruefen) nochmal(3000);
   return u;
+}
+// Nur stabile Versionen oder alle. Gilt auch für die Hinweise auf neue Tools und Plugins.
+function updateVersionen(vorab) {
+  const box = $('#update-versionen');
+  if (!box.childElementCount) {
+    box.innerHTML = `<div class="up-box up-auto"><h4>Welche Versionen</h4>
+      <label><input type="radio" name="up-vorab" value="nein"> <span><b>Nur stabile Versionen</b><small>Neues kommt erst, wenn es ausprobiert und als stabile Version freigegeben ist.</small></span></label>
+      <label><input type="radio" name="up-vorab" value="ja"> <span><b>Alle, auch Vorabversionen</b><small>Jede Neuerung sofort. Dabei kann auch mal etwas nicht funktionieren.</small></span></label></div>`;
+    box.onchange = versuch(async () => {
+      const an = box.querySelector('[name=up-vorab]:checked').value === 'ja';
+      try { await api('PUT', 'update/versionen', { vorab: an }); } catch (e) { ladeUpdate().catch(() => {}); throw e; }
+      status.vorab = an;
+      toast('Gespeichert, sehe nach …');
+      setTimeout(() => versuch(ladeUpdate)(), 4000);
+    });
+  }
+  box.querySelector(`[name=up-vorab][value=${vorab ? 'ja' : 'nein'}]`).checked = true;
 }
 // Einstellung „Automatische Updates“. Nur einmal zeichnen, damit eine Eingabe nicht verloren geht,
 // während der Stand darüber neu geladen wird.

@@ -1,7 +1,8 @@
-﻿# Schreibt den Text der Release-Seite „windows-programm“ und gibt den Titel zurück.
-# Die Seite bleibt immer dieselbe; GitHub zeigt dort nur das Datum der ersten Veröffentlichung,
+﻿# Schreibt den Text der Release-Seite und gibt den Titel zurück: mit -Vorab für „vorabversion“, sonst
+# für die stabile Version („windows-programm“).
+# Die Seiten bleiben immer dieselben; GitHub zeigt dort nur das Datum der ersten Veröffentlichung,
 # deshalb stehen Version, Datum und Neuerungen im Titel und im Text.
-param([Parameter(Mandatory)][string]$Stand, [Parameter(Mandatory)][string]$Ziel)
+param([Parameter(Mandatory)][string]$Stand, [Parameter(Mandatory)][string]$Ziel, [switch]$Vorab)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
@@ -12,12 +13,17 @@ function Berlin($iso) {
 # -DateKind gibt es erst in neueren PowerShells: den Zeitpunkt lieber direkt aus Git holen
 $s = Get-Content $Stand -Raw | ConvertFrom-Json
 $zeit = Berlin (git log -1 --format=%cI $s.commit)
-$version = "0.1.$($s.nummer)"
+$version = "$(git show "$($s.commit):streambot-server/VERSION")".Trim()
+if ($LASTEXITCODE) { throw 'VERSION nicht gefunden' }
 $url = 'https://github.com/areadox/simulat-streamer'
-$dl = "$url/releases/download/windows-programm"
+$dl = "$url/releases/download/$(if ($Vorab) { 'vorabversion' } else { 'windows-programm' })"
+if ($Vorab) {
+  $version += " Vorabversion $($s.nummer)"
+  $hinweis = "**Das ist eine Vorabversion**: das Neueste, aber noch nicht lange ausprobiert. Die stabile Version steht [hier]($url/releases/tag/windows-programm).`n`n*This is a pre-release. The stable version is [here]($url/releases/tag/windows-programm).*`n`n"
+}
 
 $t = @"
-Version $version vom $($zeit.ToString('dd.MM.yyyy, HH:mm')) Uhr
+${hinweis}Version $version vom $($zeit.ToString('dd.MM.yyyy, HH:mm')) Uhr
 
 | Herunterladen | Beim ersten Start |
 |---|---|
@@ -25,7 +31,7 @@ Version $version vom $($zeit.ToString('dd.MM.yyyy, HH:mm')) Uhr
 | **[Mac ab macOS 12]($dl/simulat-streamer-mac.dmg)** | Programm in den Ordner *Programme* ziehen und dort starten. macOS blockiert es zuerst: *Fertig*, dann *Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen*. |
 | **[Linux (x86, 64 Bit)]($dl/simulat-streamer-linux.AppImage)** | In den Eigenschaften der Datei *Ausführen erlauben* anhaken und starten. |
 
-Ist das Programm schon installiert, reicht der Knopf *Jetzt updaten* unter *Benutzer & Update*. Die Ausgaben für Mac und Linux können ein paar Minuten nach der für Windows erscheinen. [Anleitung]($url/tree/main/streambot-server/crates/programm)
+Ist das Programm schon installiert, reicht der Knopf *Jetzt updaten* unter *Benutzer & Update*$(if ($Vorab) { ', wenn dort *Alle, auch Vorabversionen* gewählt ist. Die Ausgaben für Mac und Linux können ein paar Minuten nach der für Windows erscheinen' }). [Anleitung]($url/tree/main/streambot-server/crates/programm)
 
 *English: pick the download for your system above. On a Mac, drag the program into Applications, open it, click Done, then System Settings → Privacy & Security → Open Anyway. On Linux, allow executing the file. The interface is available in German and English. Changes are listed in German.*
 

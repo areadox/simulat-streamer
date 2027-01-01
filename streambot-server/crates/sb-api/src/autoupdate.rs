@@ -93,6 +93,26 @@ impl Automatik {
     }
 }
 
+/// Leere Datei im Auftragsordner: Gibt es sie, kommen auch Vorabversionen in Frage. `update.sh` und
+/// das Programm achten wie bei den Aufträgen nur darauf, ob sie da ist.
+const VORABVERSIONEN: &str = "vorabversionen";
+
+/// Nur stabile Versionen annehmen oder alle?
+pub fn setze_vorab(host: &Host, an: bool) -> Result<()> {
+    let dir = update_dir(host);
+    std::fs::create_dir_all(&dir)?;
+    let p = dir.join(VORABVERSIONEN);
+    if an {
+        std::fs::write(&p, b"")?;
+    } else if p.exists() {
+        std::fs::remove_file(&p)?;
+    }
+    sb_core::tools::setze_vorab(an);
+    // die Liste der Neuerungen gehört noch zur anderen Auswahl
+    std::fs::write(dir.join("pruefen"), b"")?;
+    Ok(())
+}
+
 fn schreiben(p: &Path, v: &Value) -> Result<()> {
     let tmp = p.with_extension("json.tmp");
     std::fs::write(&tmp, v.to_string())?;
@@ -195,6 +215,7 @@ async fn schritt(host: &Host, nachgesehen: &mut Option<Instant>) -> Result<()> {
 }
 
 pub fn start(host: Arc<Host>) {
+    sb_core::tools::setze_vorab(update_dir(&host).join(VORABVERSIONEN).exists());
     tokio::spawn(async move {
         let mut nachgesehen = None;
         tokio::time::sleep(Duration::from_secs(10)).await;

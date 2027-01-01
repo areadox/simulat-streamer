@@ -265,7 +265,7 @@ pub fn info(core: &CoreRef) -> Value {
     json!({
         "instanceId": instance_id(core),
         "name": core.config.instance_name,
-        "version": env!("CARGO_PKG_VERSION"),
+        "version": sb_core::VERSION,
         "os": std::env::consts::OS,
         "osVersion": "",
         "mode": "server",
@@ -379,7 +379,7 @@ async fn handle(host: Arc<Host>, path: String, socket: WebSocket) {
     let hello_info = match &fixed {
         Some(i) => info(&i.core),
         None => {
-            json!({ "name": host.config.instance_name, "version": env!("CARGO_PKG_VERSION"), "mode": "server", "source": "websocketServer" })
+            json!({ "name": host.config.instance_name, "version": sb_core::VERSION, "mode": "server", "source": "websocketServer" })
         }
     };
     let mut hello = json!({

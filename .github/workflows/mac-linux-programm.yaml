@@ -1,6 +1,6 @@
 # Baut den Simulat-Streamer als Programm für Mac (DMG, Apple- und Intel-Prozessoren) und Linux
 # (AppImage), probiert beides vom ersten Start bis zum Update aus und legt es zum Windows-Programm in
-# das Release „windows-programm“ (programm-freigeben.yaml). Installierte Programme lesen dort stand-mac.json und
+# das Release „vorabversion“ (programm-freigeben.yaml), stabil.yaml später nach „windows-programm“. Installierte Programme lesen dort stand-mac.json und
 # stand-linux.json. Titel und Text der Release-Seite schreibt windows-programm.yaml.
 name: Mac- und Linux-Programm bauen
 

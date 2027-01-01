@@ -13,6 +13,7 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 const LISTE: &str = include_str!("../../../tools.json");
@@ -20,6 +21,18 @@ const MERKEN: Duration = Duration::from_secs(3600);
 
 /// Einstellung: zuletzt gemeldete Version je Tool
 const VERSIONEN: &str = "toolVersionen";
+
+/// Auch Vorabversionen anbieten? Gilt für den ganzen Server, die Einstellung liegt bei den Updates
+/// (`sb-api/src/autoupdate.rs`).
+static VORAB: AtomicBool = AtomicBool::new(false);
+
+pub fn vorab() -> bool {
+    VORAB.load(Ordering::Relaxed)
+}
+
+pub fn setze_vorab(an: bool) {
+    VORAB.store(an, Ordering::Relaxed);
+}
 
 type Cache = Mutex<HashMap<String, (Instant, Result<Vec<Value>, String>)>>;
 fn cache() -> &'static Cache {
@@ -70,14 +83,30 @@ async fn releases(core: &Core, repo: &str, neu: bool) -> Result<Vec<Value>, Stri
 }
 
 /// Neuestes passendes Release: `tag` leer = irgendeins, mit `-` am Ende = Anfang des Tags, sonst genau.
-pub fn passendes(l: &[Value], tag: &str) -> Option<Value> {
-    l.iter()
-        .filter(|r| !r["draft"].as_bool().unwrap_or(false))
-        .find(|r| {
-            let t = r["tag_name"].as_str().unwrap_or("");
-            tag.is_empty() || (tag.ends_with('-') && t.starts_with(tag)) || t == tag
-        })
-        .cloned()
+/// Bei festem Tag liegen die Vorabversionen unter `<tag>-vorab`. Ohne `vorab` zählen Vorabversionen
+/// nur, wenn es sonst nichts gibt.
+pub fn passendes(l: &[Value], tag: &str, vorab: bool) -> Option<Value> {
+    let suche = |ok: &dyn Fn(&str, &Value) -> bool| {
+        l.iter()
+            .filter(|r| r["draft"] != true)
+            .find(|r| ok(r["tag_name"].as_str().unwrap_or(""), r))
+    };
+    let passt = |t: &str| tag.is_empty() || (tag.ends_with('-') && t.starts_with(tag)) || t == tag;
+    let stabil = suche(&|t, r| passt(t) && r["prerelease"] != true);
+    let neuestes = suche(&|t, _| passt(t));
+    let eigene_vorab = suche(&|t, _| t.strip_suffix("-vorab") == Some(tag));
+    let r = if vorab {
+        match (eigene_vorab, neuestes) {
+            // nach einer stabilen Ausgabe sind beide gleich
+            (Some(v), Some(s)) if !matches!((release_version(v), release_version(s)), (Some(v), Some(s)) if ist_neuer(v, s)) => {
+                Some(s)
+            }
+            (v, s) => v.or(s),
+        }
+    } else {
+        stabil.or(neuestes)
+    };
+    r.cloned()
 }
 
 /// Letzte Versionsnummer in einem Text: „Chat-Collection-0.0.13“ → „0.0.13“
@@ -184,10 +213,10 @@ impl Core {
             e["github"] = json!(format!("https://github.com/{repo}"));
             e["installiert"] = json!(installiert);
             match releases(self, &repo, neu).await {
-                Ok(l) => match passendes(&l, tag) {
+                Ok(l) => match passendes(&l, tag, vorab()) {
                     Some(r) => {
                         e["update"] = json!(
-                            r["prerelease"] != true
+                            (vorab() || r["prerelease"] != true)
                                 && matches!((release_version(&r), installiert),
                                     (Some(n), Some(a)) if ist_neuer(n, a))
                         );
@@ -289,14 +318,38 @@ mod tests {
             json!({"tag_name": "obs-plugin", "draft": false}),
         ];
         assert_eq!(
-            passendes(&l, "obs-plugin").unwrap()["tag_name"],
+            passendes(&l, "obs-plugin", false).unwrap()["tag_name"],
             "obs-plugin"
         );
         assert_eq!(
-            passendes(&l, "Chat-Collection-").unwrap()["tag_name"],
+            passendes(&l, "Chat-Collection-", false).unwrap()["tag_name"],
             "Chat-Collection-0.0.12"
         );
-        assert_eq!(passendes(&l, "").unwrap()["tag_name"], "streamdeck-plugin");
-        assert!(passendes(&l, "fehlt").is_none());
+        assert_eq!(
+            passendes(&l, "", false).unwrap()["tag_name"],
+            "streamdeck-plugin"
+        );
+        assert!(passendes(&l, "fehlt", false).is_none());
+    }
+
+    #[test]
+    fn vorabversionen() {
+        let r = |tag: &str, name: &str, vorab: bool| json!({"tag_name": tag, "name": name, "prerelease": vorab});
+        let l = vec![
+            r("obs-plugin-vorab", "OBS-Plugin 1.17.0", true),
+            r("streamdeck-plugin-vorab", "Stream Deck 1.3.4", true),
+            r("obs-plugin", "OBS-Plugin 1.16.0", false),
+            r("streamdeck-plugin", "Stream Deck 1.3.4", false),
+        ];
+        let t = |tag: &str, vorab: bool| passendes(&l, tag, vorab).unwrap()["tag_name"].clone();
+        assert_eq!(t("obs-plugin", false), "obs-plugin");
+        assert_eq!(t("obs-plugin", true), "obs-plugin-vorab");
+        // gleiche Version: lieber die stabile Seite
+        assert_eq!(t("streamdeck-plugin", true), "streamdeck-plugin");
+        let l = vec![r("v2", "", true), r("v1", "", false)];
+        assert_eq!(passendes(&l, "", false).unwrap()["tag_name"], "v1");
+        assert_eq!(passendes(&l, "", true).unwrap()["tag_name"], "v2");
+        // nur Vorabversionen: trotzdem zeigen
+        assert!(passendes(&l[..1], "", false).is_some());
     }
 }
