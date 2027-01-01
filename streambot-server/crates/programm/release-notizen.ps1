@@ -13,13 +13,13 @@ function Berlin($iso) {
 # -DateKind gibt es erst in neueren PowerShells: den Zeitpunkt lieber direkt aus Git holen
 $s = Get-Content $Stand -Raw | ConvertFrom-Json
 $zeit = Berlin (git log -1 --format=%cI $s.commit)
-$version = "$(git show "$($s.commit):streambot-server/VERSION")".Trim()
+$version, $vorabNummer = "$(git show "$($s.commit):streambot-server/VERSION")".Trim() -split '-'
 if ($LASTEXITCODE) { throw 'VERSION nicht gefunden' }
 $url = 'https://github.com/areadox/simulat-streamer'
 $dl = "$url/releases/download/$(if ($Vorab) { 'vorabversion' } else { 'windows-programm' })"
 if ($Vorab) {
-  $version += " Vorabversion $($s.nummer)"
-  $hinweis = "**Das ist eine Vorabversion**: das Neueste, aber noch nicht lange ausprobiert. Die stabile Version steht [hier]($url/releases/tag/windows-programm).`n`n*This is a pre-release. The stable version is [here]($url/releases/tag/windows-programm).*`n`n"
+  $version += " Vorabversion $vorabNummer"
+  $hinweis = "**Das ist eine Vorabversion**: zum Ausprobieren, bevor daraus eine stabile Version wird. Die stabile Version steht [hier]($url/releases/tag/windows-programm).`n`n*This is a pre-release. The stable version is [here]($url/releases/tag/windows-programm).*`n`n"
 }
 
 $t = @"

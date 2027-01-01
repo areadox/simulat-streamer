@@ -3996,7 +3996,7 @@ function updateVersionen(vorab) {
   if (!box.childElementCount) {
     box.innerHTML = `<div class="up-box up-auto"><h4>Welche Versionen</h4>
       <label><input type="radio" name="up-vorab" value="nein"> <span><b>Nur stabile Versionen</b><small>Neues kommt erst, wenn es ausprobiert und als stabile Version freigegeben ist.</small></span></label>
-      <label><input type="radio" name="up-vorab" value="ja"> <span><b>Alle, auch Vorabversionen</b><small>Jede Neuerung sofort. Dabei kann auch mal etwas nicht funktionieren.</small></span></label></div>`;
+      <label><input type="radio" name="up-vorab" value="ja"> <span><b>Alle, auch Vorabversionen</b><small>Neues früher bekommen, zum Ausprobieren. Dabei kann auch mal etwas nicht funktionieren.</small></span></label></div>`;
     box.onchange = versuch(async () => {
       const an = box.querySelector('[name=up-vorab]:checked').value === 'ja';
       try { await api('PUT', 'update/versionen', { vorab: an }); } catch (e) { ladeUpdate().catch(() => {}); throw e; }

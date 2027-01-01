@@ -955,7 +955,7 @@ Gib mir die vollständige Datei aus, ohne etwas abzukürzen.`;
       </ul>
       <h3>Update</h3>
       <p>Als Admin im Tab <i>Benutzer & Update</i> auf <b>Jetzt updaten</b> klicken. Du siehst dort die einzelnen Schritte und danach, was neu dabei ist. Auf der VM geht dasselbe mit dem Befehl ${c('update')}.</p>
-      <p>Unter <b>Welche Versionen</b> legst du fest, ob nur stabile Versionen angeboten werden (Vorgabe) oder auch Vorabversionen. Eine Vorabversion gibt es bei jeder Neuerung, eine stabile erst, wenn alles ausprobiert ist. Das gilt auch für die Hinweise auf neue Versionen von OBS-Plugin, Stream-Deck-Plugin und Tools. Schaltest du zurück auf stabil, bleibt eine installierte Vorabversion, bis es eine neuere stabile gibt.</p>
+      <p>Unter <b>Welche Versionen</b> legst du fest, ob nur stabile Versionen angeboten werden (Vorgabe) oder auch Vorabversionen. Eine Vorabversion ist zum Ausprobieren da, eine stabile gibt es erst, wenn alles passt. Das gilt auch für die Hinweise auf neue Versionen von OBS-Plugin, Stream-Deck-Plugin und Tools. Schaltest du zurück auf stabil, bleibt eine installierte Vorabversion, bis es eine neuere stabile gibt.</p>
       <p>Darunter stellst du unter <b>Automatische Updates</b> ein, ob der Server gar nicht von selbst nachsieht, nur Bescheid sagt oder Neuerungen selbst installiert, auf Wunsch nur zu einer bestimmten Uhrzeit. Solange jemand streamt oder mit OBS aufnimmt, wartet er damit. Klappt ein Update nicht, versucht er es am nächsten Tag noch einmal.</p>
       <p>Daten und Einstellungen bleiben dabei erhalten.</p>` },
 

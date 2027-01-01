@@ -16,8 +16,9 @@
 #   update --dienst   wird vom Systemdienst aufgerufen
 #
 # Welche Versionen in Frage kommen, steht in der Weboberfläche unter „Benutzer & Update“: nur stabile
-# (der Commit in der Datei STABIL auf GitHub) oder alle (der neueste Stand von main). Auch dafür zählt
-# nur, ob die leere Datei data/update/vorabversionen da ist.
+# (der Commit in der Datei STABIL auf GitHub) oder auch Vorabversionen (der letzte Commit auf main, der
+# die Datei VERSION geändert hat). Auch dafür zählt nur, ob die leere Datei data/update/vorabversionen
+# da ist. Was danach auf main dazukommt, wird noch gesammelt und niemandem angeboten.
 #
 # Im Terminal erscheinen die Texte in der Sprache aus der .env (STREAMBOT_SPRACHE=de oder en). Die
 # „==>“-Überschriften ohne Terminal bleiben deutsch: Daran erkennt die Weboberfläche die Schritte.
@@ -100,7 +101,7 @@ schritt() {
 
 # Commit, auf den ein Update gehen soll; leer, wenn es noch keine stabile Version gibt
 ziel() {
-  if [ -e "$AUFTRAG/vorabversionen" ]; then git rev-parse '@{u}'; return; fi
+  if [ -e "$AUFTRAG/vorabversionen" ]; then git log -1 --first-parent --format=%H '@{u}' -- VERSION; return; fi
   stabil
 }
 # Der Commit muss zum Verlauf von main gehören

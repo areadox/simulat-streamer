@@ -18,7 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: mac-linux-programm-${{ github.ref }}
+  # wie in windows-programm.yaml
+  group: mac-linux-programm-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
 
 env:
   # wie in windows-programm.yaml
@@ -42,6 +43,8 @@ jobs:
             system: linux
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    outputs:
+      vorab: ${{ steps.vorab.outputs.vorab }}
     defaults:
       run:
         shell: bash
@@ -51,6 +54,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # nur wenn der Commit die Datei VERSION ändert, wie in windows-programm.yaml
+      - name: Soll das eine Vorabversion werden?
+        id: vorab
+        run: git diff --quiet HEAD^ HEAD -- VERSION || echo vorab=ja >> "$GITHUB_OUTPUT"
 
       - name: Werkzeuge
         run: |
@@ -133,7 +141,7 @@ jobs:
     name: ${{ matrix.system }} freigeben
     needs: bauen
     # scheitert ein System, soll das andere trotzdem erscheinen
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.bauen.outputs.vorab == 'ja' }}
     strategy:
       fail-fast: false
       matrix:

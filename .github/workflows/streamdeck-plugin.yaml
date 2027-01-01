@@ -1,4 +1,5 @@
-# Baut das Stream-Deck-Plugin und stellt es als Vorabversion „streamdeck-plugin-vorab“ bereit. Ins
+# Baut das Stream-Deck-Plugin und stellt es als Vorabversion „streamdeck-plugin-vorab“ bereit, wenn
+# der Commit auf main die Datei streambot-server/VERSION ändert. Ins
 # Release „streamdeck-plugin“ kommt es mit der nächsten stabilen Version, siehe stabil.yaml.
 name: Stream-Deck-Plugin bauen
 
@@ -7,6 +8,7 @@ on:
     paths:
       - 'streamdeck-plugin/**'
       - '.github/workflows/streamdeck-plugin.yaml'
+      - 'streambot-server/VERSION'
       - '.github/scripts/plugin-vorab.sh'
   workflow_dispatch:
 
@@ -19,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - uses: actions/setup-node@v4
@@ -55,6 +58,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if git diff --quiet HEAD^ HEAD -- streambot-server/VERSION; then echo 'Keine Vorabversion gewünscht.'; exit 0; fi
           version=$(jq -r .Version streamdeck-plugin/de.areadox.streambot.sdPlugin/manifest.json)
           .github/scripts/plugin-vorab.sh streamdeck-plugin-vorab "Simulat-Streamer (Stream-Deck-Plugin)" "${version%.0}" \
             "Stream-Deck-Plugin für den Simulat-Streamer. Installation: de.areadox.streambot.streamDeckPlugin herunterladen und doppelklicken." \
