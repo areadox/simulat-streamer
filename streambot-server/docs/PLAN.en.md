@@ -2,7 +2,7 @@
 
 [🇩🇪 Deutsch](PLAN.md) · 🇬🇧 English
 
-As of 18 December 2026 · stage 1 completed, stage 2 (first version) implemented
+As of 1 January 2027 · stages 1 and 2 implemented, stages 3 and 4 for the most part, 1.1.0 is released as the stable version
 
 This document defines **what** is re-created, **in which order** and **how** the server is structured. At the end there are open questions that should be settled before the first code.
 
@@ -23,51 +23,56 @@ This document defines **what** is re-created, **in which order** and **how** the
 
 According to [streamer.bot/features](https://streamer.bot/features), there are around **490 triggers, 500 sub-actions and 30 integrations**. The basic principle is simple: a **trigger** ("when this happens") starts an **action**, which works through a list of **sub-actions** ("do this") one after the other. **Arguments** flow in between (e.g. `user`, `input0`, `viewers`).
 
+The "Status" column is as of 1 January 2027, compared with the code. ✅ is in · 🟡 partly in · ⬜ still missing. ✅ means that the functions named work, not every single Streamer.bot trigger.
+
 ### 2.1 Core
 
 Source: [docs.streamer.bot/api/sub-actions](https://docs.streamer.bot/api/sub-actions)
 
-| Area | Content |
-|---|---|
-| Actions | Run action, switch action/group/sub-action on and off, weighting (random) |
-| Action queues | Queues, blocking or parallel, pause, clear, shuffle |
-| Arguments and globals | Set argument, global variables (persistent or volatile), variables per viewer |
-| Logic | If/else, switch, while, break/continue, random number, get input, delay |
-| Commands | Chat commands with aliases, cooldowns (global and per user), permissions, groups |
-| Timers | Repeating timers, cron schedules |
-| Files | Read, write, random line, file/folder monitoring (file tail, file watcher) |
-| Network | Fetch URL, send UDP |
-| Points, quotes, groups | Viewer points with leaderboard, quotes database, user groups |
-| Signals, own events | Local signals, custom event trigger |
-| Sounds | Play sound, from folder, stop |
-| System | Key press, start program, Windows notification, process monitoring, clipboard |
-| Input devices | MIDI, controllers, hotkeys, voice control |
-| C# | Own code with access to everything via the `CPH` object |
-| Servers | WebSocket server (requests and events), HTTP server, UDP server, WebSocket clients |
+| Area | Content | Status |
+|---|---|---|
+| Actions | Run action, switch action/group/sub-action on and off, weighting (random) | 🟡 missing: switching whole groups, weighting |
+| Action queues | Queues, blocking or parallel, pause, clear, shuffle | 🟡 missing: shuffle |
+| Arguments and globals | Set argument, global variables (persistent or volatile), variables per viewer | ✅ variables per viewer only in scripts |
+| Logic | If/else, switch, while, break/continue, random number, get input, delay | 🟡 missing: switch, get input |
+| Commands | Chat commands with aliases, cooldowns (global and per user), permissions, groups | ✅ |
+| Timers | Repeating timers, cron schedules | ✅ |
+| Files | Read, write, random line, file/folder monitoring (file tail, file watcher) | 🟡 missing: file/folder monitoring |
+| Network | Fetch URL, send UDP | 🟡 fetch URL; missing: UDP |
+| Points, quotes, groups | Viewer points with leaderboard, quotes database, user groups | ✅ |
+| Signals, own events | Local signals, custom event trigger | ✅ code triggers |
+| Sounds | Play sound, from folder, stop | 🟡 missing: random sound from folder |
+| System | Key press, start program, Windows notification, process monitoring, clipboard | 🟡 only: detecting the running game by its open window |
+| Input devices | MIDI, controllers, hotkeys, voice control | ⬜ |
+| C# | Own code with access to everything via the `CPH` object | ✅ JavaScript with `CPH`, C# is translated |
+| Servers | WebSocket server (requests and events), HTTP server, UDP server, WebSocket clients | 🟡 WebSocket server; actions can be started via the web API; missing: UDP, WebSocket clients |
 
 ### 2.2 Platforms
 
-| Platform | Scope (triggers / sub-actions) | Typical functions |
-|---|---|---|
-| Twitch | 131 / 106 | Chat, follows, subs, gift subs, bits, raids, channel points, polls, predictions, Hype Train, ads, shoutouts, moderation, shared chat, Guest Star |
-| YouTube | 26 / 12 | Chat, memberships, Super Chats, stream control |
-| Kick | 18 / 27 | Chat, follows, subs, moderation, channel info |
-| Joystick.tv | – | Tips, tip goals, subathon |
+| Platform | Scope (triggers / sub-actions) | Typical functions | Status |
+|---|---|---|---|
+| Twitch | 131 / 106 | Chat, follows, subs, gift subs, bits, raids, channel points, polls, predictions, Hype Train, ads, shoutouts, moderation, shared chat, Guest Star | 🟡 missing: Guest Star |
+| YouTube | 26 / 12 | Chat, memberships, Super Chats, stream control | 🟡 chat, memberships, Super Chats, title; missing: starting/ending the broadcast |
+| Kick | 18 / 27 | Chat, follows, subs, moderation, channel info | ✅ |
+| Joystick.tv | – | Tips, tip goals, subathon | ⬜ |
 
 ### 2.3 Streaming software
 
-OBS Studio (WebSocket 4 and 5, 29 sub-actions), Meld Studio, Streamlabs Desktop, PolyPop.
+- [x] OBS Studio (WebSocket 5; not the old version 4)
+- [ ] Meld Studio
+- [ ] Streamlabs Desktop
+- [ ] PolyPop
 
 ### 2.4 Further integrations
 
-| Group | Services |
-|---|---|
-| Donations and shops | StreamElements, Streamlabs, Ko-fi, Patreon, Fourthwall, TipeeeStream, Pally.gg, Throne, TreatStream, Shopify, DonorDrive, Streamloots |
-| Chat and automation | Discord (webhooks), IFTTT, Crowd Control |
-| VTuber | VTube Studio, T.I.T.S., mtion, Streamfog |
-| Hardware and devices | Elgato (Stream Deck, Wave Link, Camera Hub, Control Center, Studio), OBSBOT, Lumia Stream |
-| Audio | Voicemod, Speaker.bot (text-to-speech) |
-| Other | HypeRate.io and Pulsoid (heart rate), pronouns API |
+| Group | Services | Status |
+|---|---|---|
+| Donations and shops | StreamElements, Streamlabs, Ko-fi, Patreon, Fourthwall, TipeeeStream, Pally.gg, Throne, TreatStream, Shopify, DonorDrive, Streamloots | 🟡 StreamElements, Streamlabs, Ko-fi, plus PayPal |
+| Chat and automation | Discord (webhooks), IFTTT, Crowd Control | 🟡 Discord (webhooks and own bot) |
+| VTuber | VTube Studio, T.I.T.S., mtion, Streamfog | ⬜ |
+| Hardware and devices | Elgato (Stream Deck, Wave Link, Camera Hub, Control Center, Studio), OBSBOT, Lumia Stream | 🟡 Stream Deck via our own plugin |
+| Audio | Voicemod, Speaker.bot (text-to-speech) | 🟡 reading aloud is built in, without Speaker.bot |
+| Other | HypeRate.io and Pulsoid (heart rate), pronouns API | ⬜ |
 
 ### 2.5 What the overlays in this repo really use
 
@@ -178,15 +183,15 @@ All points below are implemented. Deviations from the original plan:
 - Web interface initially without Svelte: simple HTML/JavaScript without a build step, actions are edited as JSON, scripts in fields of their own.
 - The overlays' C# scripts are available as JavaScript in `scripts/` and can be imported with `scripts/areadox-overlays.json`.
 
-1. Cargo workspace, configuration, SQLite, logging, Docker image
-2. Event bus and action engine with the most important core sub-actions: delay, if/else, arguments, globals, log, run action, fetch URL, read/write file
-3. Commands with cooldowns and permissions, timers
-4. Twitch: sign-in, chat, follow, sub, gift sub, bits, raid, channel points, shoutout, user info
-5. WebSocket server compatible with Streamer.bot: `Authenticate`, `Subscribe`, `UnSubscribe`, `DoAction`, `GetActions`, `GetEvents`, `GetInfo`, `General.Custom`, Twitch events
-6. Scripts (JavaScript) with the `CPH` methods that the overlays need
-7. OBS WebSocket 5: scenes, sources, filters, recording/stream
-8. Web interface, plain at first
-9. **Acceptance:** alert, shoutout and promotion overlays run against the new server
+- [x] Cargo workspace, configuration, SQLite, logging, Docker image
+- [x] Event bus and action engine with the most important core sub-actions: delay, if/else, arguments, globals, log, run action, fetch URL, read/write file
+- [x] Commands with cooldowns and permissions, timers
+- [x] Twitch: sign-in, chat, follow, sub, gift sub, bits, raid, channel points, shoutout, user info
+- [x] WebSocket server compatible with Streamer.bot: `Authenticate`, `Subscribe`, `UnSubscribe`, `DoAction`, `GetActions`, `GetEvents`, `GetInfo`, `General.Custom`, Twitch events
+- [x] Scripts (JavaScript) with the `CPH` methods that the overlays need
+- [x] OBS WebSocket 5: scenes, sources, filters, recording/stream
+- [x] Web interface, plain at first
+- [x] **Acceptance:** alert, shoutout and promotion overlays run against the new server
 
 ### Intermediate step: several users – implemented
 
@@ -194,31 +199,44 @@ Several streamers share one server (crate `sb-host`): separate login, separate d
 
 ### Intermediate step: overlays directly from the server (done, 18 December 2026)
 
-- The server delivers each user's files under `/o/<name>-<key>/…` and appends connection data automatically.
-- Install the supplied overlays with one click (incl. actions), your own files and folders by upload.
-- "Overlays" tab in the web interface with copyable OBS addresses.
+- [x] The server delivers each user's files under `/o/<name>-<key>/…` and appends connection data automatically.
+- [x] Install the supplied overlays with one click (incl. actions), your own files and folders by upload.
+- [x] "Overlays" tab in the web interface with copyable OBS addresses.
 
 ### Stage 3: expanding the integrations
 
-- ~~Remaining Twitch functions (polls, predictions, Hype Train, ads, moderation)~~ done 19 December 2026; open: shared chat, managing channel points rewards
-- ~~YouTube, Kick~~ done 24 December 2026 (chat, events, shared chat overlay; `sb-multistream/src/chat.rs`)
-- ~~Sounds via the audio browser source~~ done 19 December 2026 (sound-overlay); points, quotes, user groups done 19 December 2026 (crate sb-community, "Community" tab); ~~action queues~~ done 19 December 2026 (pause/resume/clear, history, random step, switching actions/commands/timers, daily backup)
-- ~~Discord webhooks~~ done 19 December 2026 (incl. live message); ~~StreamElements, Streamlabs, Ko-fi~~ done 19 December 2026 (crate sb-donations); open: further donation services
-- HTTP and UDP server, WebSocket clients
+- [x] Remaining Twitch functions: polls, predictions, Hype Train, ads, moderation (19 December 2026)
+- [x] Twitch: shared chat (Stream Together)
+- [x] Twitch: managing channel points rewards
+- [x] YouTube, Kick (24 December 2026: chat, events, shared chat overlay; `sb-multistream/src/chat.rs`)
+- [x] Sounds via the audio browser source (19 December 2026, sound-overlay)
+- [x] Points, quotes, user groups (19 December 2026, crate `sb-community`)
+- [x] Action queues (19 December 2026: pause/resume/clear, history, random step, switching actions/commands/timers, daily backup)
+- [x] Discord webhooks (19 December 2026, incl. live message)
+- [x] StreamElements, Streamlabs, Ko-fi (19 December 2026, crate `sb-donations`)
+- [x] PayPal (30 December 2026)
+- [ ] Further donation services (Patreon, Fourthwall, TipeeeStream and others)
+- [ ] HTTP server for your own requests from outside (starting actions already works via the web API)
+- [ ] UDP server
+- [ ] WebSocket clients
 
 ### Stage 4: compatibility and the rest
 
-- ~~Import of Streamer.bot exports (actions, commands, timers), as far as they can sensibly be translated~~ done 19 December 2026; since 20 December 2026, C# code has been translated to JavaScript automatically
-- PC agent for key presses, programs, MIDI, controllers and so on
-- Remaining integrations (Elgato, VTube Studio, Voicemod, Meld, Streamlabs Desktop and others)
-- Remaining WebSocket requests (`GetCommands`, `GetGlobals`, `GetCredits`, `GetActiveViewers`, `SendMessage` …)
+- [x] Import of Streamer.bot exports (19 December 2026: actions, commands, timers), as far as they can sensibly be translated
+- [x] Translating C# code to JavaScript automatically (20 December 2026)
+- [ ] PC agent for key presses, programs, MIDI, controllers and so on
+- [x] Stream Deck (our own plugin)
+- [ ] Remaining integrations (other Elgato programs, VTube Studio, Voicemod, Meld, Streamlabs Desktop and others)
+- [x] WebSocket requests `GetCommands`, `GetGlobals`, `GetGlobal`, `GetCredits`, `SendMessage`, `GetCodeTriggers`, `ExecuteCodeTrigger`
+- [ ] WebSocket request `GetActiveViewers`: is answered, but always returns an empty list
+- [ ] Other Streamer.bot WebSocket requests
 
 ## 6. Open questions
 
 1. ~~Name~~: Simulat-Streamer (24 December 2026). Internal names such as `streambot-server/`, `STREAMBOT_…` and the containers keep their names so that existing installations continue to run.
 2. ~~Scripting language~~: decided in favour of JavaScript (QuickJS).
 3. ~~Web interface~~: graphical action editor built (19 December 2026), still without a framework.
-4. **First platform besides Twitch:** YouTube or Kick first?
-5. **Public reachability:** Should the server be reachable from outside (for webhooks), or does it stay on the home network only?
+4. ~~First platform besides Twitch~~: YouTube and Kick are both in (24 December 2026).
+5. ~~Public reachability~~: chosen at installation, home network or internet; from a home network, webhooks work via Tailscale Funnel.
 6. **PC agent:** Is it needed at all, or are sounds via OBS enough?
 7. ~~Own repo~~: since 24 December 2026 `areadox/simulat-streamer`, previously `areadox/streamer-hilfen`.
