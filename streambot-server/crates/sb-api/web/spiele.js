@@ -32,7 +32,7 @@ async function spieleDialog() {
   const quellenOptionen = gewaehlt => {
     const l = w ? w.quellen : [], da = l.some(x => x.name === gewaehlt);
     return '<option value="">– keine –</option>' + (gewaehlt && !da ? `<option value="${esc(gewaehlt)}" selected>${esc(gewaehlt)}${w && !w.fehler ? ' ⚠' : ''}</option>` : '')
-      + l.map(x => `<option value="${esc(x.name)}" ${x.name === gewaehlt ? 'selected' : ''}>${esc(x.name)} (${esc(x.szenen.join(', '))})</option>`).join('');
+      + l.map(x => `<option value="${esc(x.name)}" ${x.name === gewaehlt ? 'selected' : ''}>${esc(x.name)} (${esc(x.szenen.slice(0, 2).join(', '))}${x.szenen.length > 2 ? ` +${x.szenen.length - 2}` : ''})</option>`).join('');
   };
   function letzteZeigen() {
     const l = d.letzte;
@@ -41,13 +41,13 @@ async function spieleDialog() {
   }
   function listeZeigen() {
     q('[data-liste]').innerHTML = !d.spiele.length ? '<p class="hinweis">Noch keine Spiele eingetragen.</p>'
-      : `<table class="tabelle"><thead><tr><th>Spiel</th><th>Quelle in OBS</th><th>Erkannt an</th><th></th></tr></thead><tbody>${d.spiele.map((s, i) => `<tr><td>${esc(s.spiel)}</td><td><select data-quelle="${i}" aria-label="Quelle in OBS">${quellenOptionen(s.quelle)}</select></td><td>${s.exe ? esc(s.exe) + (s.titel ? ` <small>mit „${esc(s.titel)}“ im Titel</small>` : '') : 'Steam'}</td><td class="aktionen"><button type="button" class="klein" data-weg="${i}">Entfernen</button></td></tr>`).join('')}</tbody></table>`;
+      : d.spiele.map((s, i) => `<div class="sp-zeile"><div><b>${esc(s.spiel)}</b><small><span>Erkannt an:</span> ${s.exe ? esc(s.exe) + (s.titel ? ` mit „${esc(s.titel)}“ im Titel` : '') : 'Steam'}</small></div><select data-quelle="${i}" aria-label="Quelle in OBS">${quellenOptionen(s.quelle)}</select><button type="button" class="gefahr" data-weg="${i}">Löschen</button></div>`).join('');
     q('[data-liste]').querySelectorAll('[data-quelle]').forEach(x => { x.onchange = versuch(async () => {
       try { await speichern({ spiele: d.spiele.map((s, i) => i === Number(x.dataset.quelle) ? { ...s, quelle: x.value } : s) }); } catch (e) { listeZeigen(); throw e; }
     }); });
     q('[data-liste]').querySelectorAll('[data-weg]').forEach(x => { x.onclick = versuch(async () => {
       const n = Number(x.dataset.weg);
-      if (confirm(`Spiel „${d.spiele[n].spiel}“ aus der Liste nehmen?`)) await speichern({ spiele: d.spiele.filter((_, i) => i !== n) });
+      if (confirm(`Spiel „${d.spiele[n].spiel}“ löschen?`)) await speichern({ spiele: d.spiele.filter((_, i) => i !== n) });
     }); });
   }
   async function speichern(neu) {
